@@ -1,0 +1,76 @@
+// A stand-in for the browser, for a test of the page's own code in Node (tools/page-test.js): a document whose
+// elements take anything and do nothing, a canvas that paints nowhere, a store, frames that the test itself calls,
+// files read from the folder instead of fetched. No video card: the test gives the game a renderer that draws nothing.
+// import './lib/page.js' first, then load the page's module with `await import(...)`.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import './three.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// a thing that answers any call with itself and any question with a thing like it (a 2D context, a style)
+const anything = (own = {}) => {
+  const fn = () => self;
+  const self = new Proxy(fn, {
+    get: (_, k) => (k in own ? own[k] : k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : self),
+    set: (_, k, v) => ((own[k] = v), true),
+  });
+  return self;
+};
+const context2d = canvas => anything({
+  canvas,
+  measureText: () => ({ width: 10 }),
+  getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+  createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+});
+function element(tag) {
+  const el = {
+    tagName: String(tag).toUpperCase(), style: {}, dataset: {}, children: [], hidden: false, textContent: '', innerHTML: '', width: 300, height: 150,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    appendChild: c => (el.children.push(c), c), append() {}, replaceChildren() {}, remove() {}, setAttribute() {},
+    addEventListener() {}, removeEventListener() {}, querySelector: () => element('div'), querySelectorAll: () => [],
+    getContext: () => context2d(el), requestPointerLock() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+  };
+  return el;
+}
+
+const byId = new Map();
+/** The frames the page has asked for and not been given yet: the test gives them (runFrames). */
+export const frames = [];
+const store = new Map([['gtamid.lang', 'ru']]); // (the page's language is the game's own: Russian)
+Object.assign(globalThis, {
+  window: globalThis,
+  document: {
+    body: element('body'), documentElement: element('html'), pointerLockElement: null,
+    getElementById: id => (byId.has(id) ? byId.get(id) : byId.set(id, element('div')).get(id)),
+    createElement: element, createElementNS: (_, tag) => element(tag), addEventListener() {}, querySelectorAll: () => [],
+  },
+  localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => void store.set(k, String(v)) },
+  location: { search: '', href: 'http://localhost/', pathname: '/' },
+  devicePixelRatio: 1, innerWidth: 800, innerHeight: 600,
+  addEventListener() {}, removeEventListener() {},
+  requestAnimationFrame: fn => frames.push(fn),
+  ProgressEvent: class {}, // (three.js tells of a file's loading with it)
+  // (a file of the folder, as the page's own server would give it; three.js asks with a Request)
+  Request: class {
+    constructor(url) {
+      this.url = url;
+    }
+  },
+  fetch: async req => {
+    const file = path.join(ROOT, String(req.url ?? req).replace(/^\.?\//, ''));
+    return fs.existsSync(file) ? new Response(fs.readFileSync(file), { status: 200 }) : new Response('', { status: 404 });
+  },
+});
+
+/** Gives the page every frame it has asked for, `n` times over, `ms` apart; returns the clock after them. */
+export async function runFrames(n, ms, from = 0) {
+  let t = from;
+  for (let i = 0; i < n; i++) {
+    t += ms;
+    for (const fn of frames.splice(0)) await fn(t);
+    await new Promise(done => setImmediate(done)); // (the page's own awaits go on)
+  }
+  return t;
+}

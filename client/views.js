@@ -1,0 +1,292 @@
+// What moves, drawn: the hero, the cars, the dummies. A view reads the Sim's state and shows it; it decides nothing.
+// The places it is given are already blended between two steps of the Sim (client/main.js), so it only eases what
+// the Sim does not have: a step up a kerb under her feet, the car's body on its springs.
+import * as THREE from 'three';
+import { DUMMY, HERO, JUMP, SLASH } from '../shared/config/core.js';
+import { ARCHER } from '../shared/config/classes.js';
+import { CARFLY, OWN_CAR, TRAFFIC } from '../shared/config/vehicles.js';
+import { carLand } from '../shared/map.js';
+import { loadModel } from './hero-model.js';
+
+const HERO_MODELS = { blade: 'assets/models/assassin.glb', archer: 'assets/models/archer.glb' }; // her model, by her class
+// a model that has no clip of its own for what she does plays the nearest it has
+const SPARE = { run: 'walk', jump: 'idle' };
+const FADE = 0.15; // s: one clip blends into the next
+const SPIN = 16; // rad/s: how fast she spins in the storm
+const STEP = 18; // a second: her feet take a kerb this fast (not in one frame)
+const KINK = { rise: 0.1, steep: 1.5 }; // a rise of her feet in one frame of more than `rise` m, steeper than `steep` (rise / run), is a step, not a slope
+const TILT = 18; // a second: a car's body takes a new slope this fast (the foot of a ramp is a kink)
+const NOSE = { up: 0.45, down: 0.3 }; // rad: in the air its nose points along its flight, no more than this
+// the car's body: its springs settle at `spring` a second; it rolls `roll` rad for each m/s² of a bend and pitches
+// `pitch` rad for each m/s² of the engine or the brakes, `max` rad at most
+const BODY = { spring: 12, roll: 0.0035, pitch: 0.0022, max: 0.07 };
+const DECK = 1; // m over the ground: higher than this a car stands on a bridge (no kerbs under its wheels there)
+// a police car's two lamps: lit and dark, each; how many times a second they change places on a chase
+const SIREN = { red: [0xff2222, 0x3a0808], blue: [0x2a55ff, 0x080c3a], rate: 4 };
+const DUMMY_LOOK = { straw: 0xd9b66b, wood: 0x7a5533, hit: 0xff5a3c, fall: 9 }; // fall: a second, how fast it tips over and gets up
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+
+/** Loads the hero's model of every class, and a car of every kind. @returns {Promise<{hero:Record<string, any>, cars:Map<string, any>}>} */
+export async function loadModels() {
+  const kinds = Object.keys(TRAFFIC), classes = Object.keys(HERO_MODELS), files = [...classes.map(k => HERO_MODELS[k]), OWN_CAR.glb, ...kinds.map(k => TRAFFIC[k])];
+  const all = await Promise.all(files.map(loadModel)), heroes = all.splice(0, classes.length), [hers, ...cars] = all;
+  return { hero: Object.fromEntries(classes.map((k, i) => [k, heroes[i]])), cars: new Map([['hers', hers], ...kinds.map((k, i) => /** @type {[string, any]} */ ([k, cars[i]]))]) };
+}
+
+const shadows = root => root.traverse(o => o.isMesh && (o.castShadow = true));
+
+export class HeroView {
+  /** @param scene @param {Record<string, any>} gltfs  her model for each class (loadModels) */
+  constructor(scene, gltfs) {
+    /** Her model for each class: its root, its clips, the clip it plays. Only her class's is seen. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string}>} */
+    this.rigs = {};
+    for (const cls in gltfs) {
+      const root = gltfs[cls].scene, mixer = new THREE.AnimationMixer(root);
+      shadows(root);
+      // (a skinned mesh is culled by the box of its rest pose: mid-swing it would vanish at the screen's edge)
+      root.traverse(o => o.isSkinnedMesh && (o.frustumCulled = false));
+      root.visible = false;
+      scene.add(root);
+      const clips = Object.fromEntries(gltfs[cls].animations.map(c => [c.name, mixer.clipAction(c)]));
+      for (const once of ['attack', 'jump']) {
+        if (!clips[once]) continue;
+        clips[once].setLoop(THREE.LoopOnce, 1);
+        clips[once].clampWhenFinished = true;
+      }
+      this.rigs[cls] = { root, mixer, clips, now: '' };
+    }
+    this.rig = this.rigs.blade; // the one she wears now
+    this.last = null; // where she was drawn last
+    this.lift = 0; // m: what is left of a step she took (her feet are drawn this much off the Sim's, fading)
+    this.y = 0;
+    this.play('idle');
+  }
+
+  /** Her model as it is drawn now. */
+  get root() {
+    return this.rig.root;
+  }
+
+  play(name) {
+    const R = this.rig, clip = R.clips[name] ? name : SPARE[name], next = R.clips[clip];
+    if (R.now === clip) return next;
+    // (one clip blends into the next; the first one of a model is there at once: chosen while the game stands, she
+    // must not hang in the pose her model was made in)
+    if (R.now) (R.clips[R.now].fadeOut(FADE), next.reset().fadeIn(FADE).play());
+    else next.reset().play();
+    R.now = clip;
+    return next;
+  }
+
+  /** @param {import('../shared/hero.js').Hero} h  @param at  her place and yaw, blended between two steps */
+  update(h, at, dt) {
+    // (another class: its model takes the place of the one she wore)
+    if (this.rigs[h.cls] && this.rigs[h.cls] !== this.rig) {
+      this.rig.root.visible = false;
+      this.rig = this.rigs[h.cls];
+      this.rig.mixer.stopAllAction(); // (whatever it played when she last wore it)
+      this.rig.now = '';
+    }
+    this.root.visible = !h.inCar;
+    // Her height is the Sim's, exactly (eased, she would sink into a steep hill). Only a sudden step (a kerb, the top
+    // of a low thing) is taken softly: the jump of her feet is kept and fades.
+    if (this.last && !h.air && !h.inCar) {
+      const rise = at.y - this.last.y, run = Math.hypot(at.x - this.last.x, at.z - this.last.z);
+      if (Math.abs(rise) > KINK.rise && Math.abs(rise) > KINK.steep * run && Math.abs(rise) < HERO.step + JUMP.snap) this.lift -= rise;
+    }
+    this.lift *= 1 - ease(STEP, dt);
+    this.last = { x: at.x, y: at.y, z: at.z };
+    this.y = at.y + this.lift;
+    if (h.inCar) return;
+    this.root.position.set(at.x, this.y + (h.dead ? 0.2 : 0), at.z);
+    this.root.rotation.set(h.dead ? -Math.PI / 2 : 0, at.yaw, 0, 'YXZ'); // (fallen, she lies on her back)
+    if (h.spell) {
+      // a spell holds the pose of the blade's blow; in the storm she spins with it; aiming, she draws her bow as far as she is into it
+      const a = this.play('attack'), aimed = h.spell.kind === 'aimed';
+      a.paused = true;
+      a.time = (aimed ? Math.min(1, h.spell.t / ARCHER.aimed.time) * ARCHER.shot.at : SLASH.at) * a.getClip().duration;
+      if (h.spell.kind === 'storm') this.root.rotation.y = at.yaw + h.spell.t * SPIN;
+    } else if (h.swing >= 0) {
+      // the cut is not played, it is set: the Sim knows how far into the swing she is, the clip shows exactly that
+      const a = this.play('attack');
+      a.paused = true;
+      a.time = (h.swing / h.cast) * a.getClip().duration;
+    } else if (h.air) this.play('jump').timeScale = this.rig.clips.jump ? this.rig.clips.jump.getClip().duration / ((2 * JUMP.v) / JUMP.g) : 1;
+    else if (h.moving) {
+      // (a model with no run of its own walks the faster)
+      const run = h.run && !!this.rig.clips.run;
+      this.play(run ? 'run' : 'walk').timeScale = Math.hypot(h.vx, h.vz) / (run ? HERO.run : HERO.walk);
+    } else this.play('idle').timeScale = 1;
+    this.rig.mixer.update(dt);
+  }
+}
+
+class CarView {
+  /** @param gltf  the model of its kind @param {import('../shared/car.js').Car} c */
+  constructor(scene, gltf, c) {
+    this.scene = scene;
+    this.root = new THREE.Group(); // on the ground: the wheels are its children
+    this.root.rotation.order = 'YXZ'; // first where it heads, then the slope under it
+    this.body = new THREE.Group(); // on the springs: it leans over the wheels
+    // every car is a copy of its kind's model: the shapes are shared (one upload to the video card), only the paint is its own
+    const model = gltf.scene.clone(true);
+    shadows(model);
+    this.paints = [];
+    model.traverse(o => {
+      if (!o.isMesh || o.material.name !== 'paint') return;
+      o.material = o.material.clone();
+      o.material.color.setHex(c.color);
+      this.paints.push(o.material);
+    });
+    // a police car's lamps (the model's parts siren_r, siren_b): each its own plain colour, lit in turn on a chase
+    this.sirens = ['red', 'blue'].map(k => {
+      const lamp = model.getObjectByName('siren_' + k[0]);
+      if (lamp) lamp.material = new THREE.MeshBasicMaterial({ color: SIREN[k][1] });
+      return lamp ? { mat: lamp.material, look: SIREN[k] } : null;
+    }).filter(Boolean);
+    this.flash = 0; // s of flashing so far
+    // each wheel (a rear axle is one part) gets a pivot at its own middle: the pivot steers, the wheel inside it rolls
+    this.wheels = [...model.children].filter(o => o.name.startsWith('wheel')).map(mesh => {
+      const pivot = new THREE.Group();
+      pivot.position.copy(mesh.position);
+      mesh.position.set(0, 0, 0);
+      pivot.add(mesh);
+      this.root.add(pivot);
+      return { pivot, mesh, front: pivot.position.z > 0 };
+    });
+    // where its wheels stand, from its own model: m from its middle to an axle, to a side; a wheel's radius
+    const front = this.wheels.filter(w => w.front).map(w => w.pivot.position);
+    this.axle = front[0].z;
+    this.side = Math.abs(front[0].x);
+    this.wheelR = front[0].y;
+    this.body.add(model);
+    this.root.add(this.body);
+    scene.add(this.root);
+    this.rolled = 0; // rad the wheels have turned
+    this.last = null; // the last frame's yaw and speed: the bend and the push are their change
+    this.y = 0;
+    this.kerb = { y: 0, pitch: 0, roll: 0 }; // what the kerbs under its wheels add, on its springs
+    this.land = null; // the slope of the land under it (in the air: the way it flies); null: not drawn yet
+  }
+
+  /** Out of the picture: what is its own is given back to the video card (its paint; the shapes are its kind's). */
+  drop() {
+    this.scene.remove(this.root);
+    for (const m of this.paints) m.dispose();
+    for (const l of this.sirens) l.mat.dispose();
+  }
+
+  /** @param {import('../shared/car.js').Car} c  @param at  its place and yaw, blended  @param speed  along its nose, m/s */
+  update(c, at, speed, W, dt) {
+    const sn = Math.sin(at.yaw), cs = Math.cos(at.yaw), a = this.axle, b = this.side, L = carLand(W);
+    const spot = (along, left) => [at.x + sn * along + cs * left, at.z + cs * along - sn * left];
+    // The kerb under each wheel (a kerb is a look: the Sim's land for a car has none). The car settles onto it on its
+    // springs, on the middle of the four and tilted by their difference. On a bridge there are no kerbs.
+    const onDeck = at.y - W.groundAt(at.x, at.z) > DECK;
+    const kerbAt = (along, left) => (onDeck || c.air ? 0 : W.surfaceAt(...spot(along, left)) - W.groundAt(...spot(along, left)));
+    const fl = kerbAt(a, b), fr = kerbAt(a, -b), rl = kerbAt(-a, b), rr = kerbAt(-a, -b);
+    const k = ease(BODY.spring, dt), K = this.kerb;
+    K.y += ((fl + fr + rl + rr) / 4 - K.y) * k;
+    K.pitch += (Math.atan2((rl + rr - fl - fr) / 2, 2 * a) - K.pitch) * k;
+    K.roll += (Math.atan2((fl + rl - fr - rr) / 2, 2 * b) - K.roll) * k;
+    // the land: its height is the Sim's own (no springs: up a steep hill they would lag the car into the ground); it
+    // lies along the slope under it, and in the air its nose follows its flight
+    const rise = (along, left) => (L.landAt(...spot(along, left), at.y) - L.landAt(...spot(-along, -left), at.y)) / 2;
+    const pitch = c.air ? clamp(-Math.atan2(c.vy, Math.max(Math.abs(speed), 4)), -NOSE.up, NOSE.down) : -Math.atan(rise(1, 0));
+    const roll = c.air ? 0 : Math.atan(rise(0, 1));
+    if (!this.land) this.land = { pitch, roll }; // (first seen: as it stands, no settling from level)
+    this.land.pitch += (pitch - this.land.pitch) * ease(c.air ? CARFLY.noseEase : TILT, dt);
+    this.land.roll += (roll - this.land.roll) * ease(c.air ? CARFLY.noseEase : TILT, dt);
+    this.y = at.y + K.y;
+    this.root.rotation.set(this.land.pitch + K.pitch, at.yaw, this.land.roll + K.roll);
+    this.root.position.set(at.x, this.y, at.z);
+
+    // the body leans out of a bend and sits back under the engine: from how the yaw and the speed changed this frame
+    if (this.last && dt > 0) {
+      const bend = (speed * Math.atan2(Math.sin(at.yaw - this.last.yaw), Math.cos(at.yaw - this.last.yaw))) / dt, push = (speed - this.last.speed) / dt;
+      this.body.rotation.z += (clamp(bend * BODY.roll, -BODY.max, BODY.max) - this.body.rotation.z) * k;
+      this.body.rotation.x += (clamp(-push * BODY.pitch, -BODY.max, BODY.max) - this.body.rotation.x) * k;
+    }
+    this.last = { yaw: at.yaw, speed };
+
+    // after her, its lamps flash: red and blue in turn
+    if (this.sirens.length) {
+      this.flash = c.cop ? this.flash + dt : 0;
+      const red = c.cop && Math.floor(this.flash * SIREN.rate) % 2 === 0;
+      this.sirens.forEach((l, k) => l.mat.color.setHex(l.look[c.cop && red === (k === 0) ? 0 : 1]));
+    }
+
+    this.rolled += (speed * dt) / this.wheelR;
+    for (const w of this.wheels) {
+      w.mesh.rotation.x = this.rolled;
+      if (w.front) w.pivot.rotation.y = c.steer;
+    }
+  }
+}
+
+/**
+ * The cars in sight. The map holds hundreds of cars and the street's come and go: a car is given a view when it is
+ * to be drawn, and its view is dropped when it is not (far away, or gone from the game).
+ */
+export class CarViews {
+  /** @param {Map<string, any>} models  a model for every kind of car, and 'hers' */
+  constructor(scene, models) {
+    this.scene = scene;
+    this.models = models;
+    /** @type {Map<number, CarView>} a car's number → its view */
+    this.views = new Map();
+  }
+
+  /** The car's own view: where it is drawn now (the camera follows the one she drives). */
+  of(c) {
+    return this.views.get(c.id);
+  }
+
+  /** @param {{c:import('../shared/car.js').Car, at:{x:number, y:number, z:number, yaw:number}, speed:number}[]} cars  the cars to draw, each with its blended place */
+  update(cars, W, dt) {
+    const drawn = new Set();
+    for (const { c, at, speed } of cars) {
+      let v = this.views.get(c.id);
+      if (!v) this.views.set(c.id, (v = new CarView(this.scene, this.models.get(c.hers ? 'hers' : c.type), c)));
+      v.update(c, at, speed, W, dt);
+      drawn.add(c.id);
+    }
+    for (const [id, v] of this.views) if (!drawn.has(id)) (v.drop(), this.views.delete(id));
+  }
+}
+
+// A training dummy: a post with a straw body. It reddens when cut and tips over the way the blow went.
+export class DummyView {
+  /** @param {import('../shared/sim.js').Dummy} d */
+  constructor(scene, d) {
+    this.straw = new THREE.MeshStandardMaterial({ color: DUMMY_LOOK.straw, roughness: 1 }); // its own: each reddens alone
+    const wood = new THREE.MeshStandardMaterial({ color: DUMMY_LOOK.wood, roughness: 1 });
+    const part = (geo, mat, y) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.y = y;
+      m.castShadow = true;
+      return m;
+    };
+    this.root = new THREE.Group();
+    this.root.rotation.order = 'YXZ';
+    this.root.add(
+      part(new THREE.CylinderGeometry(0.06, 0.08, 1.2, 6), wood, 0.6),
+      part(new THREE.CylinderGeometry(DUMMY.r * 0.8, DUMMY.r * 0.65, 0.75, 8), this.straw, 1.15),
+      part(new THREE.BoxGeometry(1.1, 0.1, 0.1), wood, 1.35),
+      part(new THREE.SphereGeometry(0.19, 8, 6), this.straw, 1.72),
+    );
+    this.root.position.set(d.x, d.y, d.z);
+    scene.add(this.root);
+    this.tilt = 0;
+  }
+
+  /** @param {import('../shared/sim.js').Dummy} d */
+  update(d, dt) {
+    this.straw.color.setHex(d.hit > 0 ? DUMMY_LOOK.hit : DUMMY_LOOK.straw);
+    if (d.down) this.root.rotation.y = d.dir; // (it falls away from the blow)
+    this.tilt += ((d.down ? Math.PI / 2 : 0) - this.tilt) * ease(DUMMY_LOOK.fall, dt);
+    this.root.rotation.x = this.tilt + (d.hit > 0 ? 0.12 : 0); // a cut rocks it back
+  }
+}

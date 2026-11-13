@@ -1,0 +1,110 @@
+// Collisions with the solid things of the world. Two sources:
+//  * a sparse grid of fixed boxes (buildings, houses, posts, wrecks, standing stones), filled once;
+//  * vegetation (tree trunks, rocks), made on demand per 64 m cell by the world generator, so an 8x8 km map does not
+//    have to hold every tree in memory.
+// A box with `small` set (a post, a trunk) stops bodies but not spells.
+// A box with `top` (the world height of its top) is low: tires, wrecks, rocks. Something higher than its top passes
+// over it, and a hero can stand on it. A box without `top` is a wall of any height (houses, trees).
+
+export class SparseGrid {
+  constructor(cell = 16) {
+    this.cell = cell;
+    this.map = new Map();
+    this.boxes = [];
+    this.stamp = new Uint32Array(0);
+    this.q = 0;
+  }
+  key(ix, iz) {
+    return ix * 100003 + iz;
+  }
+  add(b) {
+    const i = this.boxes.push(b) - 1, c = this.cell;
+    for (let ix = Math.floor(b.minX / c); ix <= Math.floor(b.maxX / c); ix++)
+      for (let iz = Math.floor(b.minZ / c); iz <= Math.floor(b.maxZ / c); iz++) {
+        const k = this.key(ix, iz);
+        let l = this.map.get(k);
+        if (!l) this.map.set(k, (l = []));
+        l.push(i);
+      }
+    return b;
+  }
+  near(minX, minZ, maxX, maxZ, fn) {
+    if (this.stamp.length !== this.boxes.length) this.stamp = new Uint32Array(this.boxes.length);
+    const q = ++this.q, c = this.cell;
+    for (let ix = Math.floor(minX / c); ix <= Math.floor(maxX / c); ix++)
+      for (let iz = Math.floor(minZ / c); iz <= Math.floor(maxZ / c); iz++) {
+        const l = this.map.get(this.key(ix, iz));
+        if (!l) continue;
+        for (const i of l) {
+          if (this.stamp[i] === q) continue;
+          this.stamp[i] = q;
+          if (fn(this.boxes[i]) === true) return true;
+        }
+      }
+    return false;
+  }
+}
+
+export class Collision {
+  // veg: { cell, get(ix, iz) -> { boxes } }
+  constructor(grid, veg) {
+    this.grid = grid;
+    this.veg = veg;
+  }
+  // fn(box) for every solid box that may touch the rectangle; fn returning true stops the walk
+  near(minX, minZ, maxX, maxZ, fn) {
+    if (this.grid.near(minX, minZ, maxX, maxZ, fn)) return true;
+    const C = this.veg.cell, pad = 2;
+    for (let ix = Math.floor((minX - pad) / C); ix <= Math.floor((maxX + pad) / C); ix++)
+      for (let iz = Math.floor((minZ - pad) / C); iz <= Math.floor((maxZ + pad) / C); iz++)
+        for (const b of this.veg.get(ix, iz).boxes) {
+          if (b.maxX < minX || b.minX > maxX || b.maxZ < minZ || b.minZ > maxZ) continue;
+          if (fn(b) === true) return true;
+        }
+    return false;
+  }
+  // pushes a circle (p.x, p.z, radius r) out of every box; returns the push normal of the last box hit, or null.
+  // over: a body whose feet can reach this height steps over (or onto) the low boxes under it
+  // skipSmall: a trunk, a post, a lamp (small, no top given — for one walking it is as high as the sky) does not stop one
+  // flying above the trees (a car in the air)
+  resolve(p, r, over = -Infinity, skipSmall = false) {
+    let hit = null;
+    this.near(p.x - r, p.z - r, p.x + r, p.z + r, c => {
+      if (c.top !== undefined && c.top <= over) return;
+      if (skipSmall && c.small && c.top === undefined) return;
+      const nx = Math.max(c.minX, Math.min(p.x, c.maxX)), nz = Math.max(c.minZ, Math.min(p.z, c.maxZ));
+      const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) return;
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2);
+        p.x += (dx / d) * (r - d);
+        p.z += (dz / d) * (r - d);
+        hit = { x: dx / d, z: dz / d };
+      } else {
+        const o = [p.x - c.minX, c.maxX - p.x, p.z - c.minZ, c.maxZ - p.z], m = Math.min(...o);
+        if (m === o[0]) { p.x = c.minX - r; hit = { x: -1, z: 0 }; }
+        else if (m === o[1]) { p.x = c.maxX + r; hit = { x: 1, z: 0 }; }
+        else if (m === o[2]) { p.z = c.minZ - r; hit = { x: 0, z: -1 }; }
+        else { p.z = c.maxZ + r; hit = { x: 0, z: 1 }; }
+      }
+    });
+    return hit;
+  }
+  // is the point inside a box? big: only boxes that stop spells (skips posts and trunks); y: a point this high passes over low boxes
+  blocked(x, z, big = false, y = -Infinity) {
+    return this.near(x, z, x, z, c => !(big && c.small) && !(c.top !== undefined && c.top <= y) && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ);
+  }
+  // how far a ray from (x,z) along the unit (dx,dz) goes before it meets a wall (at most max)
+  ray(x, z, dx, dz, max, big = true) {
+    for (let s = 0.5; s <= max; s += 0.5) if (this.blocked(x + dx * s, z + dz * s, big)) return s;
+    return max;
+  }
+  // the highest top of a low box under the point that is not higher than `reach` (else `base`, the ground)
+  floor(x, z, reach, base) {
+    let f = base;
+    this.near(x, z, x, z, c => {
+      if (c.top !== undefined && c.top > f && c.top <= reach && x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) f = c.top;
+    });
+    return f;
+  }
+}

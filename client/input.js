@@ -1,0 +1,156 @@
+// The keys and the mouse, turned into what the Sim is asked for in one step.
+// Two kinds of keys: held ones (W: walk while it is down) and pressed ones (F: once a press). A press is remembered
+// until a step takes it, so it is never lost on a frame that ran no step, and never used twice.
+import { CLASSES } from '../shared/config/classes.js';
+
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyC', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Tab', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
+// The keys of a class's spells, in the order of its list (config/classes.js CLASSES): which spell a key casts is the
+// class's own matter, the page only knows the key's place.
+const SPELL_KEYS = ['Mouse2', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
+// An order to the pet is the right button, or Ctrl + the left one. With Ctrl held the browser takes the keys for
+// its own (Ctrl+S saves the page, Ctrl+D bookmarks it): while the game is played every key with Ctrl is kept from
+// it. Ctrl+W (close the tab) no page can keep: the browser is made to ask before it closes a game that is on.
+
+// The mouse's false moves. With the mouse captured, Chrome on Windows now and then reports a move that never was: one
+// huge one right after the capture, or, in the middle of a turn, one many times the moves round it. Taken as they
+// come, the camera jerks aside. afterLock: ms after the capture in which nothing counts; huge: px, a move this long
+// is never a hand; spike, times, window: in the middle of a turn (two moves or more in the last `window` ms) a move
+// over `spike` px and over `times` × the average of those (+ still px) is a glitch
+export const MOUSE = { afterLock: 150, huge: 350, spike: 120, times: 6, still: 8, window: 80 };
+
+/**
+ * Tells a hand's moves from the browser's false ones (the page counts only what `real()` lets through).
+ * With the mouse's RAW moves (captureMouse) there are no false ones, and nothing is held back: raw moves of a quick
+ * hand are hundreds of counts in one frame, and a filter made for the usual capture took the first frames of every
+ * flick for a glitch (the F8 log of 13 Nov: eleven «jumps» dropped in seven seconds of driving, each a real move).
+ */
+export class MouseFilter {
+  constructor() {
+    this.recent = []; // the last moves: [when, how long]
+    this.lockedAt = -Infinity; // ms: when the mouse was captured
+    this.raw = false; // the mouse was taken with its raw moves: every move is the hand's
+  }
+
+  /** @param {number} dx @param {number} dy  px of one move @param {number} now  ms @returns {boolean} a hand moved it */
+  real(dx, dy, now) {
+    if (this.raw) return true;
+    const m = Math.max(Math.abs(dx), Math.abs(dy)), r = this.recent;
+    if (now - this.lockedAt < MOUSE.afterLock || m > MOUSE.huge) return false;
+    while (r.length && now - r[0][0] > MOUSE.window) r.shift();
+    const avg = r.length ? r.reduce((sum, q) => sum + q[1], 0) / r.length : 0;
+    // (only in the middle of a turn: from rest the first move of a flick may well be big)
+    const spike = r.length >= 2 && m > MOUSE.spike && m > MOUSE.times * (avg + MOUSE.still);
+    r.push([now, m]);
+    return !spike;
+  }
+}
+
+/**
+ * Takes the mouse for the game (the cursor goes, its moves come as numbers), asking for its RAW moves: what the hand
+ * did, before Windows «improves» it. Without them Chrome on Windows keeps the hidden cursor inside the window by
+ * putting it back to the middle, and while it does so a steady turn stalls for a tenth of a second and then comes all
+ * at once: the picture hangs and jumps, a few times a second (seen on a recording: the game went on, the turn did
+ * not). A browser or a system that has no raw moves gets the usual capture. A refusal is not an error (Chrome refuses
+ * a second capture within a second of Esc): the start screen stays and she clicks again.
+ * @param {Element} el
+ * @returns {Promise<'raw' | 'usual' | null>} how the mouse was taken; null: refused
+ */
+export function captureMouse(el) {
+  const usual = () => Promise.resolve(el.requestPointerLock()).then(() => /** @type {'usual'} */ ('usual'), () => null);
+  let asked;
+  try {
+    asked = el.requestPointerLock({ unadjustedMovement: true });
+  } catch {
+    return usual();
+  }
+  // (an old browser answers nothing: it knows no raw moves and has taken the mouse the usual way)
+  if (!asked) return Promise.resolve('usual');
+  return asked.then(() => /** @type {'raw'} */ ('raw'), err => (err && err.name === 'NotSupportedError' ? usual() : null));
+}
+
+export class Input {
+  /** @param {HTMLElement} el  what holds the mouse while the game is played */
+  constructor(el) {
+    this.el = el;
+    this.held = new Set();
+    this.pressed = new Set();
+    this.dx = this.dy = 0;
+    this.locked = false; // the mouse is ours: the game runs
+    this.mouse = new MouseFilter();
+    this.bag = false; // the list of her things is open (Tab)
+    addEventListener('keydown', e => {
+      if (this.locked && e.ctrlKey) e.preventDefault();
+      if (!this.locked && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
+      if (!GAME_KEYS.has(e.code)) return;
+      e.preventDefault(); // (Space would scroll the page, Tab would leave the game)
+      if (e.repeat) return;
+      if (e.code === 'Tab') this.bag = !this.bag;
+      this.held.add(e.code);
+      this.pressed.add(e.code);
+    });
+    addEventListener('keyup', e => this.held.delete(e.code));
+    addEventListener('blur', () => this.held.clear()); // (a key let go in another window never sends its keyup)
+    el.addEventListener('mousedown', e => {
+      if (!this.locked) return;
+      // the left button cuts, the right one is the lunge; the middle one, or Ctrl + the left, is an order to the pet
+      if (e.button === 1) e.preventDefault(); // (the middle button would start the page's own scrolling)
+      if (e.button === 1 || (e.button === 0 && e.ctrlKey)) this.pressed.add('Order');
+      else if (e.button === 2) this.pressed.add('Mouse2');
+      else if (e.button === 0) this.pressed.add('Mouse0');
+    });
+    el.addEventListener('contextmenu', e => e.preventDefault()); // (the right button is a spell's)
+    addEventListener('beforeunload', e => this.locked && e.preventDefault());
+    document.addEventListener('mousemove', e => {
+      if (!this.locked) return;
+      if (!this.mouse.real(e.movementX, e.movementY, performance.now())) {
+        window.REC?.note('мышь', `скачок ${e.movementX},${e.movementY} пропущен`); // (the F8 log: client/rec.js)
+        return;
+      }
+      this.dx += e.movementX;
+      this.dy += e.movementY;
+    });
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === el;
+      if (this.locked) this.mouse.lockedAt = performance.now();
+      else (this.held.clear(), this.pressed.clear());
+    });
+  }
+
+  /** Takes the mouse for the game (a click asks for it). How it was taken decides whether its moves are filtered. */
+  async capture() {
+    const mode = await captureMouse(this.el);
+    if (!mode) return;
+    this.mouse.raw = mode === 'raw';
+    window.REC?.note('мышь', mode === 'raw' ? 'захват: сырые движения, без фильтра' : 'захват: обычный, с фильтром скачков');
+  }
+
+  /** How far the mouse went since the last call, px. */
+  look() {
+    const d = { x: this.dx, y: this.dy };
+    this.dx = this.dy = 0;
+    return d;
+  }
+
+  /**
+   * One step's input; the presses are used up. W is "away from the camera", so the camera's yaw turns the keys into a
+   * direction in the world.
+   * @param {() => {x:number, y:number, z:number, dx:number, dy:number, dz:number}} [ray]  the ray from the camera through the middle of the screen (asked for only when an order is given)
+   * @param {keyof typeof CLASSES} [cls]  her class: its spells are what the spells' keys cast
+   * @returns {import('../shared/sim.js').Input}
+   */
+  take(camYaw, ray, cls = 'blade') {
+    const on = code => this.held.has(code), once = code => this.pressed.has(code);
+    const slot = SPELL_KEYS.findIndex(once);
+    const ahead = +on('KeyW') - +on('KeyS'), left = +on('KeyA') - +on('KeyD');
+    const sn = Math.sin(camYaw), cs = Math.cos(camYaw);
+    const inp = {
+      mx: sn * ahead + cs * left, mz: cs * ahead - sn * left,
+      run: on('ShiftLeft') || on('ShiftRight'), jump: once('Space'), attack: once('Mouse0'), aim: camYaw, use: once('KeyF'),
+      throttle: ahead, steer: left, handbrake: on('Space'),
+      dash: once('KeyQ'), spell: (slot >= 0 && CLASSES[cls].spells[slot]) || null, swap: once('KeyC'),
+      tame: once('KeyT'), order: once('Order') && ray ? ray() : null,
+    };
+    this.pressed.clear();
+    return inp;
+  }
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA MID Fable</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc7ee; font: 14px/1.4 system-ui, sans-serif; color: #fff; user-select: none; }
+  #view { display: block; width: 100%; height: 100%; }
+  #hud > * { position: fixed; text-shadow: 0 1px 3px #000a; pointer-events: none; }
+  #dot { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fffc; box-shadow: 0 0 2px #000; }
+  #hint { left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 14px; border-radius: 8px; background: #0008; font-size: 16px; }
+  #speed { right: 28px; bottom: 22px; font-size: 16px; }
+  #speed b { font-size: 44px; font-variant-numeric: tabular-nums; }
+  #fps { right: 12px; top: 8px; opacity: .7; font-variant-numeric: tabular-nums; }
+  #keys { left: 12px; top: 34px; right: 110px; opacity: .8; } /* (under the graphics' own FPS line, clear of the counter on the right) */
+  #stars { right: 26px; top: 34px; font-size: 28px; letter-spacing: 4px; color: #ffd76a; }
+  #news { left: 50%; top: 14%; transform: translateX(-50%); padding: 6px 18px; border-radius: 8px; background: #0008; font-size: 20px; }
+  #hp { left: 16px; bottom: 32px; width: 260px; height: 20px; border-radius: 6px; background: #0009; overflow: hidden; }
+  #mp { left: 16px; bottom: 18px; width: 260px; height: 10px; border-radius: 5px; background: #0009; overflow: hidden; }
+  #mpFill { height: 100%; width: 100%; background: linear-gradient(#5aa6ff, #2a62c4); }
+  #spells { left: 50%; bottom: 18px; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: #0008; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #hpFill { height: 100%; width: 100%; background: linear-gradient(#e5484d, #b3262b); }
+  #hpText { position: absolute; inset: 0; text-align: center; line-height: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #pet { left: 16px; bottom: 58px; padding: 3px 10px; border-radius: 6px; background: #0008; color: #9ff0b6; }
+  #feed { left: 16px; bottom: 90px; max-width: 46%; font-size: 15px; line-height: 1.5; }
+  #boss { left: 50%; top: 128px; transform: translateX(-50%); width: min(560px, 70%); height: 24px; border-radius: 6px; background: #0009; overflow: hidden; }
+  #bossFill { height: 100%; width: 100%; background: linear-gradient(#ffb347, #e07b00); }
+  #bossText { position: absolute; inset: 0; text-align: center; line-height: 24px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #foe { left: 50%; top: 160px; transform: translateX(-50%); padding: 3px 12px; border-radius: 6px; background: #0007; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #dead { left: 50%; top: 42%; transform: translateX(-50%); padding: 10px 22px; border-radius: 10px; background: #400a; font-size: 22px; white-space: nowrap; }
+  #hurt { inset: 0; background: radial-gradient(transparent 55%, #c00a 100%); opacity: 0; }
+  #bag { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(900px, 86%); max-height: 88%; overflow: hidden; padding: 12px 18px; border-radius: 10px; background: #0b1622f2; white-space: pre-wrap; font-size: 13px; line-height: 1.35; }
+  #dmg { inset: 0; overflow: hidden; }
+  #dmg .n { position: absolute; left: 0; top: 0; font: 700 22px/1 system-ui, sans-serif; color: #ffe2b0; text-shadow: 0 0 4px #000, 0 2px 2px #000c; white-space: nowrap; will-change: transform, opacity; }
+  #dmg .crit { font-size: 34px; color: #ffe066; }
+  #dmg .pet { font-size: 17px; color: #9ff0b6; }
+  #flash { inset: 0; background: #fff; opacity: 0; }
+  [hidden] { display: none !important; }
+  #start { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1622b0; text-align: center; cursor: pointer; }
+  #start h1 { margin: 0 0 8px; font-size: 40px; letter-spacing: 1px; }
+  #start p { margin: 0; font-size: 18px; opacity: .9; }
+  /* the choice of her class (client/class-pick.js): a card for each, hers lit */
+  #classes { margin-top: 20px; display: flex; gap: 150px; justify-content: center; cursor: default; } /* (the gap: she stands in the middle of the screen, seen between the cards) */
+  #classes button { width: 250px; padding: 12px 14px; border: 2px solid #ffffff30; border-radius: 10px; background: #ffffff14; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+  #classes button b { display: block; margin-bottom: 4px; font-size: 20px; }
+  #classes button span { font-size: 13px; opacity: .85; }
+  #classes button.on { border-color: #ffd76a; background: #ffd76a2e; }
+  #classNote { min-height: 20px; margin-top: 8px; font-size: 14px; color: #ffb347; }
+  #gfx { margin-top: 22px; font-size: 14px; cursor: default; }
+  #gfx button { margin: 0 3px; padding: 4px 10px; border: 0; border-radius: 6px; background: #ffffff26; color: #fff; font: inherit; cursor: pointer; }
+  #gfx button.on { background: #ffd76a; color: #222; }
+  #gfx label { margin-left: 10px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="dot"></div>
+  <div id="hint" hidden></div>
+  <div id="speed" hidden><b>0</b> км/ч</div>
+  <div id="fps"></div>
+  <div id="stars" hidden></div>
+  <div id="news" hidden></div>
+  <div id="hurt"></div>
+  <div id="flash"></div>
+  <div id="dmg"></div>
+  <div id="boss" hidden><div id="bossFill"></div><div id="bossText"></div></div>
+  <div id="foe" hidden></div>
+  <div id="dead" hidden></div>
+  <div id="feed"></div>
+  <div id="pet" hidden></div>
+  <div id="hp"><div id="hpFill"></div><div id="hpText"></div></div>
+  <div id="mp"><div id="mpFill"></div></div>
+  <div id="spells" hidden></div>
+  <div id="bag" hidden></div>
+  <div id="keys">
+    Пешком: WASD — идти · Shift — бег · Пробел — прыжок · Q — рывок · F — сесть в машину<br>
+    Клинок: ЛКМ — удар клинком (три подряд — серия, третий тяжёлый) · ПКМ — выпад · E — вихрь · R — призрачный натиск<br>
+    Лучник (героя выбирают на старте и на паузе по Esc; C — сменить вне боя): ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд<br>
+    В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — звук<br>
+    Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (простые фигуры, low-poly, детальные)
+  </div>
+</div>
+<div id="start"><div><h1>GTA MID Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><div id="gfx"></div></div></div>
+
+<!-- __BUILD__ is put in by serve.js: every start of the server names the code by a new address, so no browser and no
+     cache on the way (Cloudflare keeps .js for 4 hours) can hand out the code of the last deploy. This page itself is
+     never kept. -->
+<!-- F8: the developer's replay, 10–20 s of video and a log (client/rec.js, GTA MID's own file). It asks its server whether
+     the session it finds in this browser is the developer's; this game has no sessions yet, so the page leaves a word in
+     their place, and serve.js, which answers this computer only, says yes. -->
+<script>try { localStorage.setItem('gtamidfable.rec', 'local'); } catch {}</script>
+<script src="./v/__BUILD__/client/rec.js" data-game="GtaMidFable" data-canvas="view" data-sid="gtamidfable.rec"></script>
+<script type="importmap">{"imports":{"three":"./v/__BUILD__/vendor/three.module.js","three/addons/":"./v/__BUILD__/vendor/addons/"}}</script>
+<script type="module" src="./v/__BUILD__/client/main.js"></script>
+</body>
+</html>

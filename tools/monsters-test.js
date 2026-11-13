@@ -1,0 +1,318 @@
+// The checks of the creatures, run in Node with no browser:  node tools/monsters-test.js
+// The monsters round the cities, her fight, her fall and her rising, and the whole of it under wild keys. (The cards,
+// the taming, the pet, the invasions and the things that drop: tools/pet-test.js.) Like tools/sim-test.js: played on
+// the real map by handing the Sim inputs; no luck (the creatures' random is seeded), no random places. A test of one
+// thing has nobody else about: a game `alone()` has no packs and no invasions, only what the test puts on the runway.
+import assert from 'node:assert/strict';
+import { TICK, HERO, SLASH } from '../shared/config/core.js';
+import { MON, SPECIES, TIER, TIERS, FIGHT, RAID } from '../shared/config/bestiary.js';
+import { isFree, startOf } from '../shared/map.js';
+import { Sim, NO_INPUT } from '../shared/sim.js';
+import { kindsOf } from '../shared/monsters.js';
+import { hurtHero } from '../shared/life.js';
+import { W, test, input, play, until, flat, alone, stand, inCity, beast, go, cutAt, X0, Z0, HOUSE, run } from './lib/creatures.js';
+
+test('the places the tests are played at are what they are taken for', () => {
+  for (let x = X0; x <= X0 + 130; x += 5) assert.ok(!W.col.blocked(x, Z0) && W.slopeAt(x, Z0).s < 0.06, `the runway is not flat and empty at ${x}`);
+  assert.ok(HOUSE && W.col.blocked(HOUSE.x, HOUSE.z) && HOUSE.w === 25, 'no house where the corner test wants one');
+});
+
+// ---- 1. the monsters round the cities ----
+const wild = p => p.city !== 'portals' && p.city !== 'show'; // a pack round a city
+test('packs stand round every city, on open land outside it, apart; all eighteen kinds are there', () => {
+  const P = new Sim(W).monsters.packs.filter(wild); // (the pack by the portals and the show by the runway have their own tests)
+  assert.equal(Object.keys(SPECIES).length, 18);
+  for (const c of W.cities) assert.ok(P.filter(p => p.city === c.id).length >= MON.least, `${c.name} has too few packs`);
+  for (const p of P) {
+    assert.ok(!W.cityAt(p.x, p.z) && !W.seaAt(p.x, p.z) && !W.col.blocked(p.x, p.z), `a pack of ${p.kind} stands in a city, in the sea or in a wall`);
+    assert.ok(p.out >= MON.ring[0] && p.out <= MON.ring[1] && p.members.length >= TIER[p.tier].pack[0] && p.members.length <= TIER[p.tier].pack[1]);
+    assert.ok(P.every(q => q === p || flat(p, q) > MON.apart), 'two packs stand in one place');
+    for (const m of p.members) assert.ok(m.kind === p.kind && m.hp === SPECIES[m.kind].hp && !W.col.blocked(m.x, m.z) && flat(m, p) < MON.spread + 8, `a ${m.kind} is not with its pack`);
+  }
+  for (const kind in SPECIES) assert.ok(P.some(p => p.kind === kind), `no pack of ${kind} anywhere`);
+});
+
+test('the higher the tier the stronger the creature, the fewer its packs and the further from the city', () => {
+  const P = new Sim(W).monsters.packs.filter(wild), mean = l => l.reduce((a, b) => a + b, 0) / l.length;
+  const of = tier => P.filter(p => p.tier === tier);
+  for (let i = 1; i < TIERS.length; i++) {
+    const lo = TIERS[i - 1], hi = TIERS[i], power = t => mean(kindsOf(t).map(k => SPECIES[k].hp * SPECIES[k].dmg));
+    assert.ok(power(hi) > power(lo) * 1.5, `tier ${hi} is not stronger than ${lo}`);
+    assert.ok(of(hi).length < of(lo).length, `tier ${hi} has ${of(hi).length} packs, ${lo} has ${of(lo).length}`);
+    assert.ok(mean(of(hi).map(p => p.out)) > mean(of(lo).map(p => p.out)), `tier ${hi} stands nearer to the cities than ${lo}`);
+    assert.ok(TIER[hi].card < TIER[lo].card && TIER[hi].tame < TIER[lo].tame && TIER[hi].xp > TIER[lo].xp);
+  }
+  assert.ok(of('S').length >= W.cities.length && of('D').length > P.length * 0.4);
+});
+
+test('she comes into the world at the airfield, by the portals, her car beside her; a pack of yetis stands among the portals, near but not upon her', () => {
+  const sim = new Sim(W), h = sim.hero, A = W.decor.airfield, p = sim.monsters.packs.find(q => q.city === 'portals');
+  sim.life = sim.raid.next = Infinity;
+  assert.ok(flat(h, A.hub) < 0.01 && h.hp === FIGHT.hp && flat(sim.car, h) < 30 && sim.car.hers, 'she does not start by the airfield\'s pad with her car');
+  const gates = W.portals.filter(g => flat(g, A.safe) < A.safe.r);
+  assert.ok(gates.length >= 3 && gates.every(g => flat(g, h) < 80), 'the portals are not by where she starts');
+  assert.ok(p && p.kind === MON.portals.kind && p.members.length === MON.portals.size && p.members.every(m => m.kind === 'yeti' && !W.col.blocked(m.x, m.z)), 'no pack of yetis by the portals');
+  assert.ok(gates.every(g => flat(g, p) < 30), 'the yetis are not among the portals');
+  assert.ok(p.members.every(m => flat(m, h) > SPECIES.yeti.aggro + 10), 'the yetis stand upon her as she comes into the world');
+  play(sim, 20);
+  assert.ok(h.hp === FIGHT.hp && p.members.every(m => !m.foe), 'standing where she came into the world she is fought');
+  // she walks to the portals: the fight begins
+  const to = Math.atan2(p.x - h.x, p.z - h.z);
+  assert.ok(until(sim, 20, () => p.members.some(m => m.foe === 'hero'), go(Math.sin(to), Math.cos(to))), 'she came to the portals and nobody went for her');
+});
+
+test('the show: one creature of every kind stands along the runway, each alone; they go for nobody; one struck fights alone, and fallen it is back before her eyes', () => {
+  const sim = new Sim(W), h = sim.hero, A = W.decor.airfield, show = sim.monsters.packs.filter(p => p.city === 'show');
+  sim.life = sim.raid.next = Infinity;
+  assert.deepEqual(show.map(p => p.kind), Object.keys(SPECIES), 'the show is not one of every kind');
+  for (const p of show) {
+    const m = p.members[0];
+    assert.ok(p.members.length === 1 && flat(m, p) < 2 && !W.col.blocked(m.x, m.z), `the ${p.kind} of the show is not alone at its place`);
+    assert.ok(Math.abs(p.x - A.x) < A.len / 2 && m.z + m.r < A.z - A.w / 2, `the ${p.kind} stands on the runway or past its end`);
+    assert.ok(show.every(q => q === p || flat(p, q) >= MON.show.gap - 0.01), 'two of the show stand together');
+    assert.ok(Math.abs(p.x - h.x) < MON.wake && Math.abs(p.z - h.z) < MON.wake, `the ${p.kind} of the show is too far to be seen from where she comes into the world`);
+  }
+  // she stands a step from the wolf: nobody goes for her, nobody strolls away
+  const wolf = show[0].members[0], orc = show[1].members[0];
+  stand(sim, wolf.x, wolf.z + 2.2, Math.PI);
+  h.safe = 0;
+  play(sim, 5);
+  assert.ok(show.every(p => !p.members[0].foe && flat(p.members[0], p) < 2) && h.hp === FIGHT.hp, 'a creature of the show went for her, or strolled away');
+  // she cuts the wolf: it fights her, its neighbour does not
+  assert.ok(until(sim, 3, () => wolf.foe === 'hero', cutAt(sim, wolf)), 'struck, the wolf of the show does not fight');
+  assert.ok(until(sim, 6, () => h.hp < FIGHT.hp), 'the wolf she struck does not strike back');
+  assert.ok(!orc.foe && orc.hp === orc.max, 'the wolf\'s neighbour came to its help');
+  // it falls, and is back while she stands there, looking its way, going for nobody
+  assert.ok(until(sim, 30, () => show[0].wait > 0, cutAt(sim, wolf)), 'the wolf of the show did not fall');
+  play(sim, TIER.D.respawn + 1);
+  const back = show[0].members[0];
+  assert.ok(back && back !== wolf && back.hp === back.max && back.stand === 0 && flat(h, show[0]) < MON.far, 'the wolf of the show is not back before her');
+  play(sim, 3);
+  assert.ok(!back.foe, 'the wolf that came back went for her');
+});
+
+test('a pack far from her is not stepped; near her it lives: it strolls round its place and stays by it', () => {
+  const sim = new Sim(W), p = sim.monsters.packs.find(q => q.tier === 'D' && q.city === 'city'), was = JSON.stringify(sim.monsters.packs);
+  sim.life = sim.raid.next = Infinity;
+  inCity(sim);
+  play(sim, 20);
+  assert.equal(sim.monsters.near.length, 0, 'creatures live though she is a kilometre away');
+  assert.equal(JSON.stringify(sim.monsters.packs), was, 'a pack far from her changed');
+  stand(sim, p.x + 40, p.z); // (out of their sight)
+  const from = p.members.map(m => ({ x: m.x, z: m.z }));
+  play(sim, 30);
+  assert.ok(sim.monsters.near.length >= p.members.length, 'the pack by her does not live');
+  assert.ok(p.members.some((m, i) => flat(m, from[i]) > 0.5), 'nobody of the pack strolled in half a minute');
+  assert.ok(p.members.every(m => flat(m, p) < MON.spread + MON.wander.r + 2 && !m.foe), 'a creature left its place, or went for her from 40 m');
+  assert.equal(sim.hero.hp, FIGHT.hp);
+});
+
+// ---- 2. the fight ----
+test('a creature goes for her when she is near, winds up and strikes; a blow she steps back from misses', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), orc = beast(sim, 'orc', X0 + 30, Z0), S = SPECIES.orc;
+  play(sim, 2);
+  assert.ok(!orc.foe && h.hp === FIGHT.hp, 'it went for her from 30 m');
+  stand(sim, X0 + 30 - S.aggro + 1, Z0);
+  assert.ok(until(sim, 6, () => h.hp < FIGHT.hp), 'it never struck her');
+  assert.equal(orc.foe, 'hero');
+  assert.equal(h.hp, FIGHT.hp - S.dmg, 'its blow did not take what it should');
+  assert.ok(flat(orc, h) <= S.range + HERO.r + MON.reach + 0.01, 'it struck from further than its reach');
+  // the next blow: she runs from it as it winds up
+  assert.ok(until(sim, 4, () => orc.swing >= 0), 'it did not wind up again');
+  const hp = h.hp, away = Math.sign(h.x - orc.x);
+  play(sim, S.wind + 0.1, go(away, 0));
+  assert.equal(h.hp, hp, 'a blow she ran from landed');
+});
+
+test('what a creature shoots flies: standing she is hit; stepping aside she is not; behind a house it does not shoot', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), wisp = beast(sim, 'wispBlue', X0 + 10, Z0), S = SPECIES.wispBlue;
+  assert.ok(until(sim, 1, () => sim.monsters.shots.length === 1), 'it did not shoot');
+  assert.equal(h.hp, FIGHT.hp, 'a shot hit her the moment it was let go');
+  assert.ok(until(sim, 2, () => h.hp < FIGHT.hp) && h.hp === FIGHT.hp - S.dmg && !sim.monsters.shots.length, 'the shot did not hit her standing');
+  assert.ok(flat(wisp, h) > 8, 'a shooter came up to her instead of shooting');
+  assert.ok(until(sim, 3, () => sim.monsters.shots.length === 1), 'no second shot');
+  const hp = h.hp;
+  until(sim, 2, () => !sim.monsters.shots.length, go(0, 1));
+  assert.ok(h.hp === hp && Math.abs(h.z - Z0) > 2, 'a shot she ran aside from hit her');
+  // a house between them: it has no clear way for a shot
+  const town = alone(), far = SPECIES.wispBlue.range - 1;
+  stand(town, HOUSE.x, HOUSE.z + far / 2);
+  beast(town, 'wispBlue', HOUSE.x, HOUSE.z - far / 2, { raid: true });
+  play(town, 1.5);
+  assert.ok(!town.monsters.shots.length && town.hero.hp === FIGHT.hp, 'it shot through a house');
+});
+
+test('a creature gets round the corner of a house to her', () => {
+  const sim = alone(), h = stand(sim, HOUSE.x, HOUSE.z + HOUSE.d / 2 + 3), wolf = beast(sim, 'wolf', HOUSE.x, HOUSE.z - HOUSE.d / 2 - 3, { raid: true });
+  assert.ok(until(sim, 25, () => h.hp < FIGHT.hp), `in 25 s it did not get to her: it is ${flat(wolf, h).toFixed(0)} m away`);
+  assert.ok(!W.col.blocked(wolf.x, wolf.z), 'it ended in the wall');
+});
+
+test('her blade hurts a creature in front of her and fells it: it lies, then it is gone', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), wolf = beast(sim, 'wolf', X0 + 2, Z0), behind = beast(sim, 'yeti', X0 - 2.5, Z0);
+  const cuts = Math.ceil(SPECIES.wolf.hp / SLASH.dmg);
+  h.safe = 5;
+  play(sim, SLASH.cast, cutAt(sim, wolf));
+  assert.equal(wolf.hp, SPECIES.wolf.hp - SLASH.dmg, 'one cut did not take the blade\'s blow');
+  assert.equal(h.safe, 0, 'her own blow did not end the peace she rose with');
+  assert.equal(behind.hp, SPECIES.yeti.hp, 'the blade hurt the one behind her');
+  assert.ok(until(sim, cuts * SLASH.cd + 1, () => wolf.dead > 0, cutAt(sim, wolf)), `${cuts} cuts did not fell it`);
+  assert.ok(sim.monsters.near.includes(wolf), 'it is gone at once: it should lie a moment');
+  play(sim, MON.corpse + 0.1, go(1, 0)); // (she runs on, away from the other one)
+  assert.ok(wolf.gone && !sim.monsters.near.includes(wolf) && !sim.monsters.loose.includes(wolf), 'the fallen one is still there');
+  assert.ok(h.hp > 0);
+});
+
+test('every blow that lands on a creature is noted for the page: where, how much, by whom, a critical one, the one that fells', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), yeti = beast(sim, 'yeti', X0 + 2.5, Z0), H = sim.monsters.hits;
+  yeti.dmg = 0;
+  play(sim, SLASH.cast, cutAt(sim, yeti));
+  assert.equal(H.length, 1, 'one cut is not one blow noted');
+  assert.deepEqual({ ...H[0], tick: 0 }, { n: 1, tick: 0, x: yeti.x - yeti.r, y: yeti.y + yeti.h * 0.6, z: yeti.z, dmg: SLASH.dmg, crit: false, by: 'hero', kind: 'slash', fell: false, boss: false });
+  sim.loot.take({ slot: 4, tier: 3, lv: 10, v: 100, af: [] }); // (a ring: every blow a critical one)
+  h.chainT = 99; // (a first cut of a chain again: its plain blow)
+  until(sim, 2, () => H.length > 1, cutAt(sim, yeti));
+  assert.ok(H[1].crit && H[1].dmg === SLASH.dmg * FIGHT.crit && H[1].n === 2, 'a critical blow is not noted as one');
+  sim.monsters.damage(yeti, 5, 'pet');
+  assert.ok(H[2].by === 'pet' && !H[2].crit && H[2].dmg === 5);
+  yeti.hp = 3;
+  sim.monsters.damage(yeti, 50, 'pet');
+  assert.ok(H[3].fell && H[3].dmg === 3, 'the blow that felled it is not noted so, or takes more than was left');
+  const wolf = beast(sim, 'wolf', X0 + 20, Z0, { hp: 1000 });
+  for (let i = 0; i < 100; i++) sim.monsters.damage(wolf, 1, 'hero');
+  assert.ok(H.length === MON.hits && H.at(-1).n === sim.monsters.struck && sim.monsters.struck === 104 && H[0].n === 104 - MON.hits + 1, 'the blows kept are not the last ones');
+  assert.ok(h.hp > 0);
+});
+
+test('a fallen pack is back after its time, whole, and only when she is away', () => {
+  const sim = new Sim(W), p = sim.monsters.packs.find(q => q.tier === 'D' && q.city === 'city');
+  sim.life = sim.raid.next = Infinity;
+  stand(sim, p.x + 30, p.z);
+  sim.step(NO_INPUT);
+  for (const m of [...p.members]) sim.monsters.damage(m, 1e9, 'hero');
+  play(sim, MON.corpse + 0.1);
+  assert.ok(!p.members.length && p.wait > 0, 'the fallen pack is not waiting to come back');
+  play(sim, TIER.D.respawn + 1);
+  assert.ok(!p.members.length, 'the pack came back before her eyes');
+  stand(sim, p.x + MON.far + 20, p.z);
+  play(sim, 0.1);
+  assert.ok(p.members.length === p.size && p.members.every(m => m.hp === m.max && !m.dead), 'the pack is not back, whole');
+});
+
+test('led too far from home a creature lets her go, walks back and is whole again', () => {
+  const sim = alone(), h = stand(sim, X0 + 5, Z0), wolf = beast(sim, 'wolf', X0, Z0);
+  play(sim, 0.5);
+  sim.monsters.damage(wolf, 50, 'hero');
+  play(sim, (MON.leash + 30) / HERO.run, go(1, 0));
+  assert.ok(flat(wolf, wolf.home) <= MON.leash + 1 && !wolf.foe, `it followed her ${flat(wolf, wolf.home).toFixed(0)} m from home`);
+  const hp = h.hp;
+  play(sim, 15);
+  assert.ok(flat(wolf, wolf.home) < 2 && wolf.hp === wolf.max && !wolf.back, 'it is not home and whole');
+  assert.ok(h.hp >= hp, 'it went on hurting her');
+});
+
+test('left alone her health comes back; in a fight it does not', () => {
+  const sim = alone(), h = stand(sim, X0, Z0);
+  hurtHero(sim, 300);
+  play(sim, FIGHT.calm - 0.5);
+  assert.equal(h.hp, FIGHT.hp - 300, 'her health came back at once');
+  play(sim, 3);
+  assert.ok(h.hp > FIGHT.hp - 300 + 30 && h.hp < FIGHT.hp, 'her health does not come back');
+  play(sim, 1 / FIGHT.regen);
+  assert.equal(h.hp, FIGHT.hp, 'her health is not whole again, or is over the top');
+});
+
+test('she falls: she lies and nothing she asks is done; then she rises whole where she came into the world, safe for a moment', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), orc = beast(sim, 'orc', X0 + 2, Z0);
+  h.hp = 1;
+  assert.ok(until(sim, 4, () => h.dead > 0), 'a blow that took all her health did not fell her');
+  assert.ok(sim.events.some(e => e.kind === 'died') && h.hp === 0);
+  const at = { x: h.x, z: h.z };
+  play(sim, 1, input({ mx: 1, run: true, jump: true, attack: true, use: true }));
+  assert.ok(flat(h, at) < 0.05 && !h.air && h.swing < 0, 'fallen, she moved');
+  assert.ok(!orc.foe, 'it goes on at her though she lies');
+  play(sim, FIGHT.down);
+  assert.ok(!h.dead && h.hp === FIGHT.hp, 'she did not rise whole');
+  assert.ok(flat(h, startOf(W)) < 3 && !W.col.blocked(h.x, h.z), 'she did not rise where she came into the world');
+  assert.ok(sim.events.some(e => e.kind === 'rose') && h.safe > 0 && hurtHero(sim, 100) === 0, 'risen, she is not safe for a moment');
+  play(sim, FIGHT.safe + 0.1);
+  assert.ok(hurtHero(sim, 100) === 100, 'she stays safe for ever');
+  // wherever she falls (here: in Mid-City), she rises at the airfield
+  const town = inCity(alone());
+  hurtHero(town, 1e9);
+  play(town, FIGHT.down + 0.1);
+  assert.ok(flat(town.hero, startOf(W)) < 3 && town.events.at(-1).place === startOf(W).name, 'fallen in the city she did not rise at the airfield');
+});
+
+test('at the wheel: her car run into a creature hurts it, the harder the faster; the creatures hit her there too, and fallen she is out of the car', () => {
+  const sim = alone(), c = sim.car, yeti = beast(sim, 'yeti', X0 + 60, Z0);
+  Object.assign(c, { x: X0, z: Z0, yaw: Math.PI / 2, y: W.groundAt(X0, Z0), vx: 0, vz: 0 });
+  Object.assign(sim.hero, { inCar: true, x: c.x, z: c.z });
+  assert.ok(until(sim, 8, () => yeti.hp < yeti.max, input({ throttle: 1 })), 'her car went through it and did not hurt it');
+  const v = Math.hypot(c.vx, c.vz), took = yeti.max - yeti.hp;
+  assert.ok(v > 15 && Math.abs(took - Math.min(yeti.max, v * FIGHT.runOver.dmg)) < FIGHT.runOver.dmg, `at ${v.toFixed(0)} m/s it took ${took.toFixed(0)}`);
+  assert.equal(yeti.foe, 'hero');
+  // standing by a creature in her car she is struck, and falls out of it
+  const park = alone(), orc = beast(park, 'orc', X0 + 3, Z0);
+  Object.assign(park.car, { x: X0, z: Z0, y: W.groundAt(X0, Z0), vx: 0, vz: 0 });
+  Object.assign(park.hero, { inCar: true, x: X0, z: Z0, hp: 30 });
+  assert.ok(until(park, 6, () => park.hero.dead > 0) && !park.hero.inCar, 'the creature did not get her at the wheel');
+  assert.ok(orc.cd > 0);
+});
+
+test('she cannot walk through a creature, and two creatures do not stand in one place', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), yeti = beast(sim, 'yeti', X0 + 6, Z0), a = beast(sim, 'orc', X0 + 40, Z0), b = beast(sim, 'orc', X0 + 40.1, Z0);
+  h.safe = 60; // (nobody goes for her: only the bodies are tried)
+  play(sim, 3, go(1, 0, false));
+  assert.ok(flat(h, yeti) >= HERO.r + yeti.r - 0.05 && h.x < yeti.x, 'she walked into a creature');
+  assert.ok(flat(a, b) > (a.r + b.r) * 0.7, 'two creatures stand in one place');
+});
+
+test('the same inputs give the same fight (what a server and a replay need)', () => {
+  const run = () => {
+    const sim = new Sim(W), p = sim.monsters.packs.find(q => q.tier === 'D' && q.city === 'city'), m = p.members[0];
+    stand(sim, p.x + 12, p.z);
+    play(sim, 25, i => (i % 240 < 120 ? cutAt(sim, m)() : go(Math.sin(i / 50), Math.cos(i / 70))));
+    return JSON.stringify([sim.hero, sim.monsters.packs, sim.monsters.shots, sim.pet.it, sim.loot.cards, sim.loot.worn, sim.events]);
+  };
+  assert.equal(run(), run());
+});
+
+// ---- the whole of it ----
+test('the same inputs give the same game through an invasion (what a server and a replay need)', () => {
+  const run = () => {
+    const sim = inCity(new Sim(W));
+    play(sim, RAID.first + 40, i => input({ mx: Math.sin(i / 90), mz: Math.cos(i / 130), run: i % 400 < 300, attack: i % 50 === 0, aim: i / 100, tame: i % 97 === 0, jump: i % 211 === 0 }));
+    return JSON.stringify([sim.hero, sim.monsters.loose, sim.monsters.shots, sim.monsters.hits, sim.pet.it, sim.loot.cards, sim.loot.worn, sim.events, sim.raid.next, sim.cars.length]);
+  };
+  const a = run();
+  assert.ok(a.includes('"raid"'), 'no invasion came in the game played');
+  assert.equal(a, run());
+});
+
+test('five minutes of wild keys in a city under invasion after invasion: never a NaN, nobody in a wall, she always rises', () => {
+  const sim = inCity(new Sim(W)), h = sim.hero;
+  let a = 7, raids = 0, falls = 0, inp = NO_INPUT;
+  const rnd = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296), sound = b => Number.isFinite(b.x + b.y + b.z + b.yaw + b.hp);
+  sim.pet.it = sim.pet.make('wolf', h); // (a pet from the start: its fights and its orders are tried too)
+  play(sim, 300, i => {
+    if (!sim.raid.on && sim.raid.next > 5) (sim.raid.next = 5), raids++;
+    if (sim.raid.on && i % 3600 === 3599) sim.raid.end('raidGone'); // (a new one every minute)
+    if (i % 30 === 0) {
+      const yaw = rnd() * 6.28, order = rnd() < 0.1 ? { x: h.x, y: h.y + 5, z: h.z, dx: Math.sin(yaw) * 0.8, dy: -0.6, dz: Math.cos(yaw) * 0.8 } : null;
+      inp = input({ mx: Math.sin(yaw), mz: Math.cos(yaw), run: rnd() < 0.7, attack: rnd() < 0.8, aim: rnd() * 6.28, jump: rnd() < 0.1, tame: rnd() < 0.3, order,
+        dash: rnd() < 0.2, spell: rnd() < 0.4 ? ['lunge', 'storm', 'phantom'][Math.floor(rnd() * 3)] : null });
+      assert.ok(sound(h) && (!sim.pet.it || sound(sim.pet.it)), `a NaN after ${(i * TICK).toFixed(1)} s`);
+      assert.ok(isFree(W, h.x, h.z, 0.1, h.y) && h.hp >= 0 && h.hp <= sim.loot.hpMax + 1e-6, `she is in a wall, or her health is wrong, after ${(i * TICK).toFixed(1)} s`);
+      for (const m of sim.monsters.near) assert.ok(sound(m) && !W.col.blocked(m.x, m.z, true, m.y + HERO.step), // (in no wall: a post, or what is low enough to step onto, is none to a creature)
+        `a ${m.kind} is in a wall or a NaN after ${(i * TICK).toFixed(1)} s at ${m.x.toFixed(2)}, ${m.z.toFixed(2)}, its feet at ${m.y.toFixed(2)}, the ground at ${W.groundAt(m.x, m.z).toFixed(2)}, r ${m.r.toFixed(2)}, boss ${m.boss}, dead ${m.dead}, gone ${m.gone}, yaw ${m.yaw}, hp ${m.hp}`);
+    }
+    if (h.dead && h.dead <= TICK) falls++;
+    if (h.safe > FIGHT.safe - 2 * TICK) inCity(sim); // (risen at the airfield, she is put back into the city: this test is of the invasions)
+    return i % 30 === 0 ? inp : { ...inp, order: null, tame: false, dash: false, spell: null };
+  });
+  assert.ok(raids >= 3 && falls >= 1 && !h.dead === (h.hp > 0), `${raids} invasions, she fell ${falls} times`);
+  assert.ok(sim.told > 20 && sim.monsters.shots.every(s => Number.isFinite(s.x + s.y + s.z)));
+});
+
+run();

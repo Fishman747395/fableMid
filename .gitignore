@@ -1,0 +1,17 @@
+# not for GitHub: installed packages, copies before big edits, what waits to be deleted
+node_modules/
+backups/
+_to_delete/
+*.log
+# F8 replays (client/rec.js), when the folder picked for them is this one
+/videos10secforcloud/
+# secrets: every env file, only the examples go to git
+.env
+.env.*
+*.env
+!*.env.example
+!.env.example
+# what Higgsfield made, as it came (tools/hf/fetch.mjs), and the list of its addresses: they hold the account's id
+/tools/hf/raw/
+/tools/hf/sheets/
+/tools/hf/manifest.json

@@ -1,0 +1,63 @@
+// Her health: the blows she takes, how it comes back, her fall and her rising where she came into the world (the
+// airfield, by the portals).
+// Plain functions of the Sim, called by what hurts her (monsters.js) and once a step (Sim.step).
+import { FIGHT } from './config/bestiary.js';
+import { floorAt, freeSpot, startOf } from './map.js';
+
+/**
+ * A blow to her. Her armour takes its share; in the moments after she rose nothing hurts her. Returns what it took.
+ * @param {import('./sim.js').Sim} sim @param {number} dmg
+ */
+export function hurtHero(sim, dmg) {
+  const h = sim.hero;
+  if (h.dead || h.safe > 0 || h.dodge > 0) return 0; // (fallen; just risen; in a dash or a spell that carries her)
+  const miss = sim.loot.bonus.dodge;
+  if (miss > 0 && sim.pet.luck() < miss / 100) return 0; // (her pet's gift: now and then a blow misses her)
+  const took = Math.min(h.hp, dmg * (1 - Math.min(sim.loot.bonus.armor, FIGHT.armorMax) / 100));
+  h.hp -= took;
+  h.calm = 0;
+  h.hurt = FIGHT.flash;
+  if (h.hp <= 0 && !sim.pet.saves()) fall(sim); // (a pet with the skill for it keeps her on her feet, once in a long while)
+  return took;
+}
+
+/** Health back to her, no more than she can have. */
+export function healHero(sim, hp) {
+  const h = sim.hero;
+  if (!h.dead) h.hp = Math.min(sim.loot.hpMax, h.hp + hp);
+}
+
+// she has fallen: out of her car, lying where she was until she rises
+function fall(sim) {
+  const h = sim.hero;
+  h.hp = 0;
+  h.dead = FIGHT.down;
+  h.inCar = false;
+  h.vx = h.vz = 0;
+  h.swing = -1;
+  sim.tell('died');
+}
+
+// she rises, whole, where she came into the world: by the airfield's pad, near the portals
+function rise(sim) {
+  const h = sim.hero, W = sim.world, at = startOf(W);
+  const spot = freeSpot(W, at.x, at.z, h.r, W.surfaceAt(at.x, at.z)) || at;
+  Object.assign(h, { x: spot.x, z: spot.z, yaw: at.yaw, vx: 0, vz: 0, vy: 0, air: false, dead: 0, hp: sim.loot.hpMax, safe: FIGHT.safe, calm: 0 });
+  h.y = floorAt(W, h.x, h.z, W.surfaceAt(h.x, h.z));
+  sim.tell('rose', { place: at.name });
+}
+
+/** One step of her health: lying, she waits to rise; left alone long enough, she heals. */
+export function stepLife(sim, dt) {
+  const h = sim.hero, B = sim.loot.bonus, max = sim.loot.hpMax;
+  h.hurt = Math.max(0, h.hurt - dt);
+  h.safe = Math.max(0, h.safe - dt);
+  if (h.dead) {
+    if ((h.dead -= dt) <= 0) rise(sim);
+    return;
+  }
+  h.calm += dt;
+  h.mendT = Math.max(0, h.mendT - dt);
+  const back = B.regen + (h.calm > FIGHT.calm ? max * FIGHT.regen * (1 + B.rgK) : 0) + (h.mendT > 0 ? h.mend : 0);
+  h.hp = Math.min(max, h.hp + back * dt);
+}

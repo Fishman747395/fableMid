@@ -1,0 +1,80 @@
+﻿# GtaMidFable: выложить игру на сервер MID на место GTA MID (gta.mid.now показывает эту игру). Запускается из
+# deploy-gtamidfable.bat; вернуть GTA MID на место: restore-gtamid.bat (-Mode restore).
+# Служба gtamid останавливается, но НИЧЕГО её не удаляется: /opt/gtamid с сохранениями игроков и настройками остаётся
+# как есть. Перед остановкой копия её папки data скачивается в ..\GTAMID\backups (как при выкладке самой GTA MID).
+# Адрес сервера и ключ для входа те же, что у GTA MID: адрес из ..\GTAMID\deploy\host.txt или ..\server\deploy\host.txt,
+# ключ ~\.ssh\mid_deploy.
+# МЫ СТРИМИМ: адрес сервера нигде не печатается. Всё, что отвечают ssh и scp, идёт через Hide, который заменяет адрес на <SERVER_IP>.
+param([string]$Mode = "")
+$ErrorActionPreference = "Continue"
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+$here = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)   # ...\GtaMidFable
+$up = Split-Path -Parent $here                                                 # the folder GTAMID and MID (server) lie in too
+Set-Location $here
+function Fail($m) { Write-Host $m -ForegroundColor Red; exit 1 }
+foreach ($t in "ssh", "scp", "tar") { if (-not (Get-Command $t -ErrorAction SilentlyContinue)) { Fail "В Windows не найдена программа $t." } }
+
+# the same two places GTA MID's own deploy looks in, in the same order
+$own = Join-Path $up "GTAMID\deploy\host.txt"
+$mid = Join-Path $up "server\deploy\host.txt"
+$hostFile = if (Test-Path $own) { $own } elseif (Test-Path $mid) { $mid } else { $null }
+if (-not $hostFile) { Fail "Не нашёл адрес сервера: нет ни ..\GTAMID\deploy\host.txt, ни ..\server\deploy\host.txt." }
+$ip = (Get-Content $hostFile -Raw).Trim()
+if ($ip -notmatch '^[0-9a-zA-Z\.\-:]+$') { Fail "В host.txt не адрес сервера." }
+function Hide { process { ("$_" -replace [regex]::Escape($ip), "<SERVER_IP>") } }
+Write-Host "Сервер: адрес из host.txt (не показываю: идёт стрим)"
+
+$key = Join-Path (Join-Path $env:USERPROFILE ".ssh") "mid_deploy"
+if (-not (Test-Path $key)) { Fail "Нет ключа ~\.ssh\mid_deploy. Его создаёт выкладка GTA MID (deploy-gtamid.bat)." }
+$opts = @("-q", "-i", $key, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=20", "-o", "BatchMode=yes")
+& ssh @opts "root@$ip" "echo ok" 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) { Fail "Войти на сервер по ключу не получилось." }
+
+if ($Mode -eq "restore") {
+  Write-Host "Возвращаю GTA MID на её место..."
+  & ssh @opts "root@$ip" "test -f /opt/gtamidfable/deploy/setup.sh && bash /opt/gtamidfable/deploy/setup.sh restore" 2>&1 | Hide
+  if ($LASTEXITCODE -ne 0) { Fail "Вернуть не получилось. Пришлите Claude текст выше (адреса в нём уже скрыты)." }
+  Write-Host ""
+  Write-Host "  ГОТОВО. GTA MID снова на своём месте (https://gta.mid.now), служба GtaMidFable остановлена." -ForegroundColor Green
+  exit 0
+}
+
+# Before GTA MID is stopped: a copy of its whole data folder (the players' saves, the wallets, the economy) to this
+# computer, where GTA MID's own deploy keeps them. A failure here stops the deploy: the players' data come first.
+# (tar ends with 1 when a file changed while it read — the server saves every 30 s: the copy is still good)
+$bk = Join-Path $up "GTAMID\backups"
+if (Test-Path $bk) {
+  $bkData = Join-Path $bk ("gtamid-data-" + (Get-Date -Format "dd.MM.yyyy_HH.mm") + ".tgz")
+  & ssh @opts "root@$ip" 'if test -d /opt/gtamid/data; then tar --warning=no-file-changed --warning=no-file-removed -czf /root/gtamid-data-backup.tgz -C /opt/gtamid data; [ $? -le 1 ]; else echo none; fi' 2>&1 | Hide | Tee-Object -Variable saved | Out-Null
+  if ($LASTEXITCODE -ne 0) { Fail "Не удалось сделать копию сохранений GTA MID на сервере. Выкладка остановлена: GTA MID работает как прежде." }
+  if ("$saved" -match "none") { Write-Host "  Папки data у GTA MID на сервере нет: копировать нечего." }
+  else {
+    & scp @opts "root@${ip}:/root/gtamid-data-backup.tgz" $bkData 2>&1 | Hide
+    if ($LASTEXITCODE -ne 0) { Fail "Не удалось скачать копию сохранений GTA MID. Выкладка остановлена: GTA MID работает как прежде." }
+    & ssh @opts "root@$ip" "rm -f /root/gtamid-data-backup.tgz" 2>$null | Out-Null
+    Write-Host "  Копия сохранений GTA MID: ..\GTAMID\backups\$(Split-Path -Leaf $bkData)" -ForegroundColor Green
+  }
+} else { Write-Host "  Папки ..\GTAMID\backups нет: копию сохранений GTA MID не скачиваю (на сервере они остаются нетронутыми)." -ForegroundColor Yellow }
+
+Write-Host "Собираю файлы игры..."
+# what the page needs and nothing else: the page, its server, its code, three.js, the models and pictures (tools\deploy-test.js checks the list)
+$files = @("index.html", "serve.js", "package.json", "client", "shared", "vendor", "assets", "deploy/setup.sh")
+$pack = Join-Path $env:TEMP ("gtamidfable-" + (Get-Date -Format "dd.MM.yyyy.HH.mm.ss") + ".tgz")
+& tar -czf $pack -C $here @files
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pack)) { Fail "Не удалось собрать архив." }
+Write-Host "Отправляю на сервер ($([math]::Round((Get-Item $pack).Length/1MB,1)) МБ)..."
+& scp @opts $pack "root@${ip}:/root/gtamidfable-deploy.tgz" 2>&1 | Hide
+$sent = $LASTEXITCODE
+Remove-Item $pack -Force -ErrorAction SilentlyContinue
+if ($sent -ne 0) { Fail "Не удалось отправить файлы." }
+
+Write-Host "Настраиваю и запускаю..."
+# the old files go first (a renamed module must not stay); the game keeps no data on the server, only whose place it took
+$remote = "mkdir -p /opt/gtamidfable && cd /opt/gtamidfable && rm -rf client shared vendor assets deploy index.html serve.js package.json && tar -xzf /root/gtamidfable-deploy.tgz -C /opt/gtamidfable && rm -f /root/gtamidfable-deploy.tgz && sed -i 's/\r$//' deploy/setup.sh && bash deploy/setup.sh"
+& ssh @opts "root@$ip" $remote 2>&1 | Hide
+if ($LASTEXITCODE -ne 0) { Fail "Настройка на сервере завершилась с ошибкой. Пришлите Claude текст выше (адреса в нём уже скрыты)." }
+Write-Host ""
+Write-Host "  ГОТОВО. https://gta.mid.now показывает GtaMidFable (одиночная игра, без входа по кошельку)." -ForegroundColor Green
+Write-Host "  GTA MID остановлена, её файлы, сохранения и настройки на сервере не тронуты. Вернуть её: restore-gtamid.bat." -ForegroundColor Yellow
+Write-Host "  До возврата НЕ запускайте deploy-gtamid.bat в папке GTAMID: две службы не поделят один порт." -ForegroundColor Yellow
+Write-Host "  Обновить игру после правок: запустите этот файл ещё раз."

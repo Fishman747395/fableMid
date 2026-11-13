@@ -1,0 +1,38 @@
+{
+ "low": [
+  "angel",
+  "centaur",
+  "cerberus",
+  "deathTyrant",
+  "djinn",
+  "dragon",
+  "kraken",
+  "naga",
+  "nightmare",
+  "orc",
+  "predator",
+  "salamander",
+  "skeleton",
+  "unicorn",
+  "wolf",
+  "yeti"
+ ],
+ "fine": [
+  "angel",
+  "centaur",
+  "cerberus",
+  "deathTyrant",
+  "djinn",
+  "dragon",
+  "kraken",
+  "naga",
+  "nightmare",
+  "orc",
+  "predator",
+  "salamander",
+  "skeleton",
+  "unicorn",
+  "wolf",
+  "yeti"
+ ]
+}

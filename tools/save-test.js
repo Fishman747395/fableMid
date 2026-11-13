@@ -1,0 +1,138 @@
+// The checks of her game kept between visits, run in Node with no browser:  node tools/save-test.js
+// The record (shared/save.js): what is written comes back as it was; a record that is not one is refused whole.
+// The page's keeper (client/save.js), on a store of the test's own in place of the browser's.
+import assert from 'node:assert/strict';
+import { SLOTS, PET } from '../shared/config/bestiary.js';
+import { SAVE_V, saveOf, readSave, loadSave } from '../shared/save.js';
+import { startOf } from '../shared/map.js';
+import { setClass } from '../shared/classes.js';
+import { Saver } from '../client/save.js';
+import { W, test, play, flat, alone, stand, petOf, X0, Z0, run } from './lib/creatures.js';
+
+const KEY = 'gtamidfable.save';
+const copy = x => JSON.parse(JSON.stringify(x)); // (as the browser keeps it: text, read again)
+/** A game with things on her, cards and a pet that has learnt something. */
+function rich() {
+  const sim = alone(), L = sim.loot;
+  stand(sim, X0, Z0);
+  for (let i = 0; i < 40; i++) L.take(L.roll(1 + (i % 5), 5 + i * 2));
+  L.cards = { wolf: 3, dragon: 1 };
+  L.pity = 0.04;
+  petOf(sim, 'cerberus', 42).xp = 17;
+  return sim;
+}
+/** A store like the browser's, that counts what is written to it. */
+function store(first = {}) {
+  const kept = new Map(Object.entries(first)), s = { kept, writes: 0, getItem: k => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => (s.writes++, void kept.set(k, String(v))) };
+  return s;
+}
+
+test('her things, her cards and her pet come back in a new game as they were; she is whole, where every game begins', () => {
+  const a = rich(), record = copy(saveOf(a)), b = alone(), at = startOf(W);
+  assert.ok(record.v === SAVE_V && record.worn.filter(Boolean).length >= 5 && record.pet.lvl === 42, 'the game of this test has too little to keep');
+  assert.ok(loadSave(b, record), 'the record the game wrote is refused');
+  assert.deepEqual(b.loot.worn, a.loot.worn);
+  assert.deepEqual(b.loot.cards, { wolf: 3, dragon: 1 });
+  assert.deepEqual(b.loot.bonus, a.loot.bonus, 'what her things give her is not summed again');
+  assert.ok(b.loot.pity === 0.04 && b.hero.hp === b.loot.hpMax && b.loot.hpMax === a.loot.hpMax && b.hero.fast === a.hero.fast);
+  const p = b.pet.it, was = a.pet.it;
+  assert.ok(p && p.kind === 'cerberus' && p.lvl === 42 && p.xp === 17 && p.max === was.max && p.dmg === was.dmg && p.hp === p.max, 'her pet is not what it was');
+  assert.ok(flat(p, b.hero) < 5 && flat(p, b.hero) > p.r && flat(b.hero, at) < 1e-9, 'her pet is not by her, or she is not where a game begins');
+  // (not behind her: there it stands between her and the camera)
+  assert.ok((p.x - b.hero.x) * Math.sin(b.hero.yaw) + (p.z - b.hero.z) * Math.cos(b.hero.yaw) > -1, 'her pet stands behind her, before the camera');
+  const e = b.events.at(-1);
+  assert.ok(e.kind === 'loaded' && e.things === record.worn.filter(Boolean).length && e.cards === 2 && e.pet === 'Цербер' && e.lvl === 42);
+  assert.deepEqual(copy(saveOf(b)), record, 'written again, the record is another');
+  play(b, 2); // (and the game goes on with it)
+  assert.ok(Number.isFinite(b.hero.hp + b.pet.it.x + b.pet.it.hp));
+
+  const bare = alone(), none = alone();
+  assert.ok(loadSave(none, copy(saveOf(bare))) && !none.pet.it && none.loot.worn.every(it => it === null), 'a game with nothing in it is not kept as one');
+});
+
+test('every thing the game can drop is a thing the record takes', () => {
+  const sim = alone(), L = sim.loot;
+  for (let i = 0; i < 3000; i++) {
+    const it = L.roll(1 + (i % 5), 1 + (i % 100));
+    L.worn[it.slot] = it;
+    assert.ok(readSave(copy(saveOf(sim))), `a thing the game made is refused: ${JSON.stringify(it)}`);
+  }
+});
+
+test('a record that is not one is refused whole and the game is untouched; what the game does not know is left out', () => {
+  const good = copy(saveOf(rich())), slot = good.worn.findIndex(it => it && it.af.length);
+  const broken = {
+    'nothing': () => null, 'a word': () => 'save', 'a list': () => [], 'no form': r => delete r.v, 'a form of later': r => (r.v = SAVE_V + 1),
+    'no cards': r => delete r.cards, 'cards in a list': r => (r.cards = [1]), 'a card of no kind': r => (r.cards.griffin = 1), 'a card of __proto__': r => Object.defineProperty(r.cards, '__proto__', { value: 1, enumerable: true }),
+    'no cards of a kind': r => (r.cards.wolf = 0), 'half a card': r => (r.cards.wolf = 1.5), 'a card as a word': r => (r.cards.wolf = '3'),
+    'too few slots': r => r.worn.pop(), 'a thing in another slot': r => (r.worn[slot].slot = (slot + 1) % SLOTS.length), 'a thing that is a word': r => (r.worn[slot] = 'blade'), 'a slot left out': r => delete r.worn[slot],
+    'a tier of none': r => (r.worn[slot].tier = 6), 'a level of none': r => (r.worn[slot].lv = 0), 'a thing too good': r => (r.worn[slot].v = 1e9), 'a thing of no number': r => (r.worn[slot].v = null),
+    'a property of no kind': r => (r.worn[slot].af[0].k = 'luck'), 'a property too good': r => (r.worn[slot].af[0].v = 1e6), 'a negative property': r => (r.worn[slot].af[0].v = -1),
+    'more properties than its tier': r => (r.worn[slot].af = Array(6).fill(r.worn[slot].af[0])), 'properties not in a list': r => (r.worn[slot].af = {}),
+    'pity under none': r => (r.pity = -1), 'pity as a word': r => (r.pity = '0'), 'no word of a pet': r => delete r.pet, 'a pet of no kind': r => (r.pet.kind = 'griffin'),
+    'a pet over its last level': r => (r.pet.lvl = PET.maxLvl + 1), 'half a level': r => (r.pet.lvl = 1.5), 'learning under none': r => (r.pet.xp = -1), 'a pet that is a word': r => (r.pet = 'wolf'),
+    'a class of none': r => (r.cls = 'mage'), 'a class that is a number': r => (r.cls = 1), 'a class of __proto__': r => (r.cls = '__proto__'),
+  };
+  for (const [name, spoil] of Object.entries(broken)) {
+    const r = copy(good), out = spoil(r), sim = rich(), before = copy(saveOf(sim)), told = sim.told;
+    assert.equal(loadSave(sim, out === null || typeof out === 'string' || Array.isArray(out) ? out : r), false, `a broken record is taken: ${name}`);
+    assert.deepEqual(copy(saveOf(sim)), before, `a refused record changed the game: ${name}`);
+    assert.equal(sim.told, told, `a refused record is told of: ${name}`);
+  }
+  const more = copy(good), sim = alone();
+  Object.assign(more, { gold: 1e9 }), (more.worn[slot].curse = true), (more.pet.hp = -5);
+  assert.ok(loadSave(sim, more), 'a record with words the game does not know is refused');
+  assert.deepEqual(copy(saveOf(sim)), good, 'words the game does not know came into it');
+});
+
+test('the page keeps the record: read at the start, written only when it has changed, a broken one put aside, a browser that keeps nothing borne', () => {
+  // nothing kept yet: she plays, and what she has is written, once
+  const s = store(), a = rich(), first = new Saver(a, s);
+  assert.equal(first.load(), 'none');
+  first.update(1);
+  assert.equal(s.writes, 0, 'written before its time');
+  first.update(5);
+  first.update(5);
+  first.flush();
+  assert.ok(s.writes === 1 && readSave(JSON.parse(s.kept.get(KEY))), 'what she has is not written, or written again unchanged');
+  a.loot.cards.orc = 1;
+  first.update(5);
+  assert.ok(s.writes === 2 && JSON.parse(s.kept.get(KEY)).cards.orc === 1, 'a new card is not written');
+
+  // the next visit: it is all there, and nothing is written until something changes
+  const b = alone(), second = new Saver(b, s);
+  assert.equal(second.load(), 'loaded');
+  assert.ok(b.pet.it && b.pet.it.lvl === 42 && b.loot.cards.orc === 1);
+  second.flush();
+  assert.equal(s.writes, 2, 'read, the record is written again at once');
+
+  // a record that cannot be read: put aside, the game begins anew and is kept from now on
+  for (const raw of ['{"v":1,"cards', JSON.stringify({ v: SAVE_V + 1, later: true })]) {
+    const bad = store({ [KEY]: raw }), c = alone(), third = new Saver(c, bad);
+    assert.equal(third.load(), 'bad');
+    assert.ok(bad.kept.get(KEY + '.bad') === raw && !c.pet.it, 'the record that could not be read is lost');
+    third.flush();
+    assert.ok(readSave(JSON.parse(bad.kept.get(KEY))) && bad.kept.get(KEY + '.bad') === raw);
+  }
+
+  // a browser that keeps nothing: she plays on
+  const deaf = { getItem: () => { throw new Error('no store'); }, setItem: () => { throw new Error('no store'); } }, d = rich(), fourth = new Saver(d, deaf);
+  assert.equal(fourth.load(), 'none');
+  fourth.flush();
+  fourth.update(60);
+  assert.ok(d.pet.it && fourth.last === '');
+});
+
+test('her class is kept; a record written before there were classes is the blade\'s', () => {
+  const a = rich();
+  setClass(a, 'archer');
+  const record = copy(saveOf(a)), b = alone();
+  assert.ok(record.cls === 'archer' && loadSave(b, record), 'the archer\'s record is refused');
+  assert.ok(b.hero.cls === 'archer' && 'aimed' in b.hero.cds && !('lunge' in b.hero.cds), 'she does not come back as the archer');
+  delete record.cls;
+  const c = alone();
+  setClass(c, 'archer');
+  assert.ok(loadSave(c, record) && c.hero.cls === 'blade' && 'lunge' in c.hero.cds, 'a record with no class in it is not the blade\'s');
+});
+
+run();

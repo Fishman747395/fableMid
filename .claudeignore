@@ -1,0 +1,6 @@
+# Files the AI sessions must not read: secrets (keys of the Solana node, admin, tunnel). The examples are fine.
+.env
+.env.*
+*.env
+!*.env.example
+!.env.example
