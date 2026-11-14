@@ -9,6 +9,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc7ee; font: 14px/1.4 system-ui, sans-serif; color: #fff; user-select: none; }
   #view { display: block; width: 100%; height: 100%; }
   #hud > * { position: fixed; text-shadow: 0 1px 3px #000a; pointer-events: none; }
+  #map { inset: 0; width: 100%; height: 100%; } /* (the map of the world, M: under the rest of the screen's lines) */
   #dot { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fffc; box-shadow: 0 0 2px #000; }
   #hint { left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 14px; border-radius: 8px; background: #0008; font-size: 16px; }
   #speed { right: 28px; bottom: 22px; font-size: 16px; }
@@ -36,17 +37,24 @@
   #dmg .n { position: absolute; left: 0; top: 0; font: 700 22px/1 system-ui, sans-serif; color: #ffe2b0; text-shadow: 0 0 4px #000, 0 2px 2px #000c; white-space: nowrap; will-change: transform, opacity; }
   #dmg .crit { font-size: 34px; color: #ffe066; }
   #dmg .pet { font-size: 17px; color: #9ff0b6; }
+  #dmg .heal { font-size: 26px; color: #7dffa0; }
   #flash { inset: 0; background: #fff; opacity: 0; }
   [hidden] { display: none !important; }
-  #start { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1622b0; text-align: center; cursor: pointer; }
+  #start { position: fixed; inset: 0; box-sizing: border-box; padding-top: 16vh; display: grid; place-items: start center; background: #0b1622b0; text-align: center; cursor: pointer; } /* (its words over her head, the cards under her feet) */
   #start h1 { margin: 0 0 8px; font-size: 40px; letter-spacing: 1px; }
   #start p { margin: 0; font-size: 18px; opacity: .9; }
   /* the choice of her class (client/class-pick.js): a card for each, hers lit */
-  #classes { margin-top: 20px; display: flex; gap: 150px; justify-content: center; cursor: default; } /* (the gap: she stands in the middle of the screen, seen between the cards) */
+  #classes { position: fixed; left: 0; right: 0; bottom: 12vh; display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; cursor: default; } /* (a row under her feet: she stands in the middle of the screen, seen over the cards) */
   #classes button { width: 250px; padding: 12px 14px; border: 2px solid #ffffff30; border-radius: 10px; background: #ffffff14; color: #fff; font: inherit; text-align: left; cursor: pointer; }
   #classes button b { display: block; margin-bottom: 4px; font-size: 20px; }
   #classes button span { font-size: 13px; opacity: .85; }
   #classes button.on { border-color: #ffd76a; background: #ffd76a2e; }
+  #classes button i { display: none; margin-top: 6px; font-style: normal; font-weight: 700; color: #ffd76a; }
+  #classes button.soon { opacity: .45; cursor: default; } /* (a class open to the developer only: «coming soon») */
+  #classes button.soon i { display: block; }
+  #dev { position: fixed; right: 16px; bottom: 14px; font-size: 13px; opacity: .8; }
+  #dev button { padding: 5px 12px; border: 1px solid #ffffff40; border-radius: 8px; background: #ffffff14; color: #fff; font: inherit; cursor: pointer; }
+  [data-cls][hidden] { display: none; }
   #classNote { min-height: 20px; margin-top: 8px; font-size: 14px; color: #ffb347; }
   #gfx { margin-top: 22px; font-size: 14px; cursor: default; }
   #gfx button { margin: 0 3px; padding: 4px 10px; border: 0; border-radius: 6px; background: #ffffff26; color: #fff; font: inherit; cursor: pointer; }
@@ -57,6 +65,7 @@
 <body>
 <canvas id="view"></canvas>
 <div id="hud">
+  <canvas id="map" hidden></canvas>
   <div id="dot"></div>
   <div id="hint" hidden></div>
   <div id="speed" hidden><b>0</b> км/ч</div>
@@ -76,23 +85,27 @@
   <div id="spells" hidden></div>
   <div id="bag" hidden></div>
   <div id="keys">
-    Пешком: WASD — идти · Shift — бег · Пробел — прыжок · Q — рывок · F — сесть в машину<br>
-    Клинок: ЛКМ — удар клинком (три подряд — серия, третий тяжёлый) · ПКМ — выпад · E — вихрь · R — призрачный натиск<br>
-    Лучник (героя выбирают на старте и на паузе по Esc; C — сменить вне боя): ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд<br>
-    В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — звук<br>
+    Пешком: WASD — идти · Shift — бег · Пробел — прыжок (в воздухе ещё раз) · Q — рывок · F — сесть в машину<br>
+    <span data-cls="blade">Клинок: ЛКМ — удар клинком (три подряд — серия, третий тяжёлый) · ПКМ — выпад · E — вихрь · R — призрачный натиск<br></span>
+    <span data-cls="archer">Лучник (героя выбирают на старте и на паузе по Esc; C — сменить вне боя): ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд<br></span>
+    <span data-cls="assassin">Ассасин: ЛКМ — кинжалы (каждый удар ставит метку, до 5; в спину бьёт сильнее) · ПКМ — шаг в тень за спину врагу · E — расправа (тратит метки) · R — дымовая шашка · 1 — невидимость (первый удар из неё — крит) · 2 — яд на кинжалы · 3 — метка смерти<br></span>
+    <span data-cls="healer">Хил: ЛКМ — молния света (летит во врага в прицеле) · ПКМ — лечение · E — великое исцеление (1,4 с подготовки) · R — обновление (лечит 10 с) · 1 — щит · 2 — очищение (сбивает врагам удар и ярость) · 3 — поднять павшего питомца · 4 — святилище (в круге никто не падёт). Лечит того, кому хуже: тебя или питомца<br></span>
+    <span data-cls="warlock">Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)<br></span>
+    В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта · N — звук<br>
     Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (простые фигуры, low-poly, детальные)
   </div>
 </div>
-<div id="start"><div><h1>GTA MID Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><div id="gfx"></div></div></div>
+<div id="start"><div><h1>GTA MID Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><div id="dev"></div><div id="gfx"></div></div></div>
 
 <!-- __BUILD__ is put in by serve.js: every start of the server names the code by a new address, so no browser and no
      cache on the way (Cloudflare keeps .js for 4 hours) can hand out the code of the last deploy. This page itself is
      never kept. -->
 <!-- F8: the developer's replay, 10–20 s of video and a log (client/rec.js, GTA MID's own file). It asks its server whether
-     the session it finds in this browser is the developer's; this game has no sessions yet, so the page leaves a word in
-     their place, and serve.js, which answers this computer only, says yes. -->
-<script>try { localStorage.setItem('gtamidfable.rec', 'local'); } catch {}</script>
-<script src="./v/__BUILD__/client/rec.js" data-game="GtaMidFable" data-canvas="view" data-sid="gtamidfable.rec"></script>
+     the session it finds in this browser is the developer's (dev-gate.js: her Phantom wallet signs on the start screen,
+     client/dev.js). With no session yet the page leaves a word in its place: serve.js says yes to it on the developer's
+     own computer, no on the public server. -->
+<script>try { localStorage.getItem('gtamidfable.sid') || localStorage.setItem('gtamidfable.sid', 'local'); } catch {}</script>
+<script src="./v/__BUILD__/client/rec.js" data-game="GtaMidFable" data-canvas="view" data-sid="gtamidfable.sid"></script>
 <script type="importmap">{"imports":{"three":"./v/__BUILD__/vendor/three.module.js","three/addons/":"./v/__BUILD__/vendor/addons/"}}</script>
 <script type="module" src="./v/__BUILD__/client/main.js"></script>
 </body>

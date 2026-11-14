@@ -4,9 +4,9 @@
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH, DUMMY, MANA } from '../shared/config/core.js';
 import { AIL, RAID } from '../shared/config/bestiary.js';
-import { CLASSES, ARCHER } from '../shared/config/classes.js';
+import { CLASSES, CLASS_KEYS, ARCHER, OPEN } from '../shared/config/classes.js';
 import { NO_INPUT } from '../shared/sim.js';
-import { setClass, pickClass } from '../shared/classes.js';
+import { setClass, pickClass, openClasses, classesOf } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
 import { test, input, play, until, flat, alone, stand, beast, X0, Z0, HOUSE, run } from './lib/creatures.js';
 
@@ -47,7 +47,7 @@ test('C makes her the next class, from the game\'s first moment, but not in a fi
   once(sim, { swap: true });
   assert.ok(h.cls === 'archer' && sim.events.at(-1).kind === 'noSwap', 'she changed her class in a fight');
   peace(sim);
-  once(sim, { swap: true });
+  for (let i = CLASS_KEYS.indexOf('archer'); i < CLASS_KEYS.length; i++) once(sim, { swap: true }); // (through the classes after her, each in its turn, and round to the first)
   assert.ok(h.cls === 'blade' && h.cds.lunge === 0, 'C did not bring the blade back');
   once(sim, { spell: 'aimed', aim: EAST });
   assert.ok(!h.spell && h.mp >= mp, 'the blade drew a bow');
@@ -74,6 +74,21 @@ test('the choice of a class (the start screen, the pause): the same rule as C; w
 });
 
 // ---- the bow ----
+test('a game open to some classes only (a player\'s: OPEN): she is one of them, the rest are refused, C goes round them alone; the developer\'s opens all', () => {
+  const sim = alone(), h = stand(sim, X0, Z0);
+  assert.ok(OPEN.length >= 1 && OPEN.every(c => CLASS_KEYS.includes(c)) && classesOf(sim) === CLASS_KEYS, 'OPEN names a class there is not, or a game is not open to all from the start');
+  assert.equal(h.cls, 'blade');
+  openClasses(sim, OPEN);
+  assert.ok(h.cls === OPEN[0] && sim.events.length === 0, 'she stays a class she may not be, or the start tells of a change');
+  const shut = CLASS_KEYS.find(c => !OPEN.includes(c));
+  assert.ok(!pickClass(sim, shut) && h.cls === OPEN[0] && sim.events.at(-1).kind === 'noClass', `the class ${shut} was taken, or she was not told why not`);
+  for (let i = 0; i < CLASS_KEYS.length + 1; i++) sim.step(input({ swap: true })), sim.step(NO_INPUT);
+  assert.ok(OPEN.includes(h.cls), `C made her ${h.cls}, which is not open`);
+  openClasses(sim, CLASS_KEYS);
+  assert.ok(h.cls === OPEN[0] && pickClass(sim, shut) && h.cls === shut, 'the developer\'s game does not open every class, or opening them changed her class');
+  assert.ok(JSON.parse(JSON.stringify(sim.classes)).length === CLASS_KEYS.length, 'the open classes do not go into JSON');
+});
+
 test('the left button draws the bow: an arrow leaves, flies along her aim and stops in the first creature; there is no chain', () => {
   const { sim, h, them: [a, b], H } = range('yeti', ARCHER.eye.from - 2, ARCHER.eye.from + 2); // (the first so near that the eagle's eye adds nothing)
   once(sim, shoot);

@@ -65,10 +65,12 @@ import { stepFeat, stopFeat, firstWait } from './feats.js';
  * @property {boolean} tried  taming it was tried (once a creature)
  * @property {number} ranOver  s until her car can hurt it again
  * @property {boolean} moving
- * @property {{stun:number, fear:number, blind:number, soft:number, weak:number, burn:number, seed:number, slow:number}} ail  s each thing a skill of her pet's, or a spell of hers, laid on it still holds (config AIL)
+ * @property {{stun:number, fear:number, blind:number, soft:number, weak:number, burn:number, seed:number, slow:number, sleep:number}} ail  s each thing a skill of her pet's, or a spell of hers, laid on it still holds (config AIL)
  * @property {number} burn  what it loses a second while it burns
  * @property {'hero' | 'pet'} burnBy  who set it on fire (the burn's bites are that one's blows)
  * @property {number} bite  s until the burn's next bite
+ * @property {number} marks  the assassin's marks on it (assassin.js): 0 to ASSASSIN.mark.most; her finisher spends them
+ * @property {number} markT  s the marks still hold
  *
  * @typedef {{x:number, z:number, out:number, city:string, tier:'D'|'C'|'B'|'A'|'S', kind:string, size:number, members:Mon[], wait:number, stand?:number}} Pack
  *   out: m from its city's edge; city: its city's id ('portals': the pack among the airfield's portals; 'show': one
@@ -249,24 +251,24 @@ export class Monsters {
       home: o.home ? { x: o.home.x, z: o.home.z } : null, foe: null, back: false, stand: show ? o.stand : null, taunt: 0, swing: -1, cd: 0,
       slam: -1, slamCd: RAID.slam.cd / 2, feat: -1, featCd: firstWait(kind, id), featAt: null, dash: null, lift: 0, fury: 0, hit: 0, dead: 0, gone: false, to: null, stroll: show ? 0 : this.between(MON.wander.every), stuck: 0, gain: Infinity, detour: 0,
       side: show || this.random() < 0.5 ? 1 : -1, boss: !!o.boss, guard: o.boss ? RAID.guard.max : 0, open: 0, stage: 0, raid: !!o.raid, tried: false, ranOver: 0, moving: false,
-      ail: { stun: 0, fear: 0, blind: 0, soft: 0, weak: 0, burn: 0, seed: 0, slow: 0 }, burn: 0, burnBy: 'pet', bite: 0,
+      ail: { stun: 0, fear: 0, blind: 0, soft: 0, weak: 0, burn: 0, seed: 0, slow: 0, sleep: 0 }, burn: 0, burnBy: 'pet', bite: 0, marks: 0, markT: 0,
     };
   }
 
   /**
    * A skill of her pet's, or a spell of hers, lays a thing on a creature for `secs` s (config AIL; 'taunt': it must
-   * go for the pet). What is there already is not made shorter. A leader is never stunned nor afraid. Returns
-   * whether it took.
-   * @param {Mon} m @param {'stun'|'fear'|'blind'|'soft'|'weak'|'burn'|'seed'|'slow'|'taunt'} kind
+   * go for the pet). What is there already is not made shorter. A leader is never stunned, afraid nor asleep.
+   * Returns whether it took.
+   * @param {Mon} m @param {'stun'|'fear'|'blind'|'soft'|'weak'|'burn'|'seed'|'slow'|'sleep'|'taunt'} kind
    * @param {number} [dps]  of a burn: health a second @param {'hero' | 'pet'} [by]  of a burn: whose fire it is
    */
   afflict(m, kind, secs, dps = 0, by = 'pet') {
     if (m.dead || m.gone) return false;
     if (kind === 'taunt') return (m.taunt = Math.max(m.taunt, secs)), (m.foe = 'pet'), (m.back = false), true;
-    if (m.boss && (kind === 'stun' || kind === 'fear')) return false;
+    if (m.boss && (kind === 'stun' || kind === 'fear' || kind === 'sleep')) return false;
     m.ail[kind] = Math.max(m.ail[kind], secs * (m.boss ? AIL.boss : 1));
     if (kind === 'burn') (m.burn = Math.max(m.burn, dps)), (m.burnBy = by);
-    if (kind === 'stun' || kind === 'fear') (m.swing = m.slam = -1), stopFeat(m);
+    if (kind === 'stun' || kind === 'fear' || kind === 'sleep') (m.swing = m.slam = -1), stopFeat(m);
     return true;
   }
 
@@ -311,6 +313,7 @@ export class Monsters {
   foeOf(m) {
     const sim = this.sim, h = sim.hero, p = sim.pet.it;
     const her = !h.dead && h.safe <= 0 ? h : null, pet = p && !p.down && !p.riding ? p : null;
+    const seen = h.unseen > 0 ? null : her; // (unseen, the assassin is noticed by nobody; one that is after her already keeps her)
     const body = who => (who === 'hero' ? her : who === 'pet' ? pet : null);
     if (m.taunt > 0 && pet) return (m.foe = 'pet'), pet;
     if (m.foe) {
@@ -318,14 +321,15 @@ export class Monsters {
       if (held && body(m.foe)) return body(m.foe);
       // (its foe is gone or fallen: the other one, if that one is by)
       const other = m.foe === 'hero' ? 'pet' : 'hero';
-      if (held && body(other) && flat(m, body(other)) < SPECIES[m.kind].aggro) return (m.foe = other), body(other);
+      const next = other === 'hero' ? seen : pet;
+      if (held && next && flat(m, next) < SPECIES[m.kind].aggro) return (m.foe = other), next;
       m.foe = null;
       m.back = !m.raid;
       return null;
     }
     if (m.back || m.stand !== null) return null; // (one of the show goes for nobody: only a blow gives it a foe, damage())
     const aggro = m.raid ? RAID.aggro : SPECIES[m.kind].aggro, sees = b => b && flat(m, b) < aggro && Math.abs(b.y - m.y) < MON.level * 2;
-    if (sees(her)) return (m.foe = 'hero'), her;
+    if (sees(seen)) return (m.foe = 'hero'), seen;
     if (sees(pet)) return (m.foe = 'pet'), pet;
     return null;
   }
@@ -353,7 +357,7 @@ export class Monsters {
     }
     // (a leader whose guard is worn through stands stunned)
     if (m.open > 0) return void (m.open = Math.max(0, m.open - dt));
-    if (m.ail.stun > 0) return void ((m.swing = m.slam = -1), stopFeat(m));
+    if (m.ail.stun > 0 || m.ail.sleep > 0) return void ((m.swing = m.slam = -1), stopFeat(m));
     if (m.ail.fear > 0) {
       // afraid, it runs from her pet (from her, if the pet is gone)
       const from = this.sim.pet.it || this.sim.hero, ax = m.x - from.x, az = m.z - from.z, ad = Math.hypot(ax, az) || 1;
@@ -511,10 +515,11 @@ export class Monsters {
    * A blow to a creature, by her or by her pet. It goes for whoever struck it, and its pack with it. The blow is
    * noted for the page to show (`hits`). Returns what it took.
    * @param {Mon} m @param {'hero' | 'pet'} by @param {boolean} [crit]  a critical blow of her blade
-   * @param {'slash' | 'heavy' | 'lunge' | 'storm' | 'phantom' | 'car' | 'burn' | 'arrow' | 'aimed' | 'rain' | 'pierce' | 'trap'} [kind]  what kind of blow of hers ('burn': a bite of a burn; the last five: the archer's)
+   * @param {'slash' | 'heavy' | 'lunge' | 'storm' | 'phantom' | 'car' | 'burn' | 'arrow' | 'aimed' | 'rain' | 'pierce' | 'trap' | 'stab' | 'finisher' | 'doom' | 'bolt' | 'shade' | 'curse' | 'leech' | 'rune' | 'reap'} [kind]  what kind of blow of hers ('burn': a bite of a burn; then the archer's five; then the assassin's three; the healer's; the last five: the warlock's, 'curse' a bite of a curse)
    */
   damage(m, dmg, by, crit = false, kind = 'slash') {
     if (m.dead) return 0;
+    if (kind !== 'burn' && kind !== 'curse') m.ail.sleep = 0; // (any blow wakes a sleeper; a bite of what burns or curses by the second is no blow)
     if (m.ail.soft > 0) dmg *= AIL.soft;
     if (by === 'hero') this.sim.hero.safe = 0; // (her own blow ends the peace she rose with)
     // a leader's guard: while it holds a blow takes less and wears it; worn through, the leader stands open a while
@@ -523,7 +528,7 @@ export class Monsters {
       if (m.open > 0) dmg *= G.openK;
       else {
         dmg *= G.shut;
-        // (a burn's bite wears no guard)
+        // (a burn's bite wears no guard; nor does a curse's: its wear is 0)
         if ((m.guard -= kind === 'burn' ? 0 : G.wear[by === 'pet' ? 'pet' : kind]) <= 0) (m.guard = G.max), (m.open = G.open), (m.swing = m.slam = -1), this.sim.tell('raidOpen');
       }
     }

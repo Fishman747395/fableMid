@@ -2,7 +2,7 @@
 // the news of the creatures, the invasion's leader, what she wears and her cards (Tab).
 // The page is touched only when a text really changes: writing the same text every frame makes the browser lay it out again.
 import { MANA } from '../shared/config/core.js';
-import { CLASSES, ARCHER, spellOf } from '../shared/config/classes.js';
+import { CLASSES, ARCHER, ASSASSIN, HEALER, WARLOCK, spellOf } from '../shared/config/classes.js';
 import { SPECIES, FIGHT, PET, LOOT, SLOTS, AFFIX, TIER, RAID } from '../shared/config/bestiary.js';
 import { xpFor } from '../shared/pet.js';
 import { KITS, PETS } from '../shared/config/pets.js';
@@ -15,8 +15,13 @@ const NEWS = { wanted: 'Розыск! Уходи от полиции', lost: 'У
 const FPS_EVERY = 0.5; // s between two readings of the frame counter
 const FEED = { lines: 6, each: 7 }; // the news of the creatures: how many lines at most, s a line stays
 const KEY_NAMES = ['ПКМ', 'E', 'R', '1', '2', '3', '4']; // the keys of a class's spells, in the order of its list (config/classes.js CLASSES)
-const SPELL_NAMES = { lunge: 'Выпад', storm: 'Вихрь', phantom: 'Натиск', aimed: 'Прицельный', rain: 'Град', pierce: 'Пронзающая', trap: 'Капкан', leap: 'Отскок', quiver: 'Колчан' };
+const SPELL_NAMES = { lunge: 'Выпад', storm: 'Вихрь', phantom: 'Натиск', aimed: 'Прицельный', rain: 'Град', pierce: 'Пронзающая', trap: 'Капкан', leap: 'Отскок', quiver: 'Колчан', shadow: 'Шаг в тень', finisher: 'Расправа', smoke: 'Дым', stealth: 'Невидимость', poison: 'Яд', doom: 'Метка смерти',
+  mend: 'Лечение', grace: 'Исцеление', renew: 'Обновление', ward: 'Щит', purge: 'Очищение', raise: 'Поднятие', haven: 'Святилище',
+  agony: 'Агония', leech: 'Вытягивание', plague: 'Чума', rune: 'Руна', sleep: 'Сон', tap: 'Дань крови', reap: 'Жатва',
+};
 const QUIVER = { fire: 'огонь', ice: 'лёд', venom: 'яд' }; // the elements of the archer's arrows
+const ON = { hero: 'на тебе', pet: 'на питомце' }, WHOM = { hero: 'тебя', pet: 'питомца' }; // the healer's friends (healer.js Who), as her spells' words name them
+const CURSE = { agony: 'агония', plague: 'чума' }; // the warlock's curses (warlock.js Sort), as the line of a creature names them
 const FOE_NEAR = 14; // m: the creature nearest to her within this is named on the screen
 // what a pet gives her, in words (a key of loot.js Bonus → its value said)
 const GIFT = {
@@ -30,7 +35,7 @@ const OWN = {
   bat: v => `бьёт в ${num(1 / v)} раза чаще`, twice: v => `${pc(v)} шанс ударить дважды`, stun: v => `${pc(v)} шанс оглушить ударом`, crit: v => `${pc(v)} шанс крита`,
   burn: () => 'удары поджигают', dodge: v => `${pc(v)} уклонение`, guard: v => `замечает врагов в ${num(v)} раза дальше`, hide: () => 'те, кого он бьёт, идут на тебя, а не на него',
 };
-const AILING = { stun: 'оглушение', fear: 'страх', blind: 'слепота', soft: 'уязвимость', weak: 'слабость', burn: 'горение', seed: 'метка ветра', slow: 'замедление', taunt: 'вызов на себя' };
+const AILING = { stun: 'оглушение', fear: 'страх', blind: 'слепота', soft: 'уязвимость', weak: 'слабость', burn: 'горение', seed: 'метка ветра', slow: 'замедление', sleep: 'сон', taunt: 'вызов на себя' };
 const num = v => String(+v.toFixed(1)), pc = v => num(v * 100) + '%', sign = v => (v > 0 ? '+' : '−') + pc(Math.abs(v));
 const gifts = o => Object.keys(o).map(k => GIFT[k](o[k])).join(', ');
 /** A pet's skill in a line: what it does, from its own numbers (config/pets.js): the words never differ from the game. */
@@ -57,7 +62,39 @@ const SAY = {
   noFoe: () => 'Рядом нет врагов для «Призрачного натиска»',
   class: e => `Герой: ${CLASSES[e.cls].name}`,
   noSwap: () => 'Героя меняют вне боя: когда на тебя никто не нападает',
+  noClass: () => 'Этот герой скоро появится',
   quiver: e => `Стрелы: ${QUIVER[e.el]}`,
+  stealth: () => 'Ты невидима: кто ещё не напал, тебя не заметит. Первый удар из тени — критический',
+  smoke: () => 'Дым: враги в нём тебя потеряли и бьют мимо',
+  venom: () => `Кинжалы отравлены на ${ASSASSIN.poison.secs} с`,
+  doom: e => `Метка смерти: ${e.name}. Бей: в конце часть урона вернётся`,
+  doomEnd: e => `Метка смерти сработала: ${e.dmg}`,
+  noAim: () => 'Нет врага в прицеле (или он за стеной)',
+  noCalm: e => `В тень не уйти: тебя только что ударили. Ещё ${e.secs} с без урона`,
+  noMarks: () => 'Расправе нужны метки: сначала ударь врага кинжалами',
+  whole: () => 'Лечить некого: все целы',
+  noFallen: () => 'Поднимать некого: питомец не повержен',
+  renew: e => `Обновление ${ON[e.who]}: ${pct(HEALER.renew.heal * HEALER.renew.secs)} здоровья за ${HEALER.renew.secs} с`,
+  ward: e => `Щит ${ON[e.who]}: примет ${pct(HEALER.ward.takes)} здоровья за ${HEALER.ward.secs} с`,
+  wardEnd: e => (e.broke ? `Щит ${ON[e.who]} разбит` : `Щит ${ON[e.who]} истёк`),
+  purge: e => (e.foes ? `Очищение: врагам рядом (${e.foes}) сбит удар и ярость, ${HEALER.purge.weak} с они бьют слабее` : 'Очищение: рядом нет врагов'),
+  raised: e => `${e.name} снова на ногах`,
+  haven: () => `Святилище на ${HEALER.haven.life} с: в круге никто не падёт`,
+  kept: e => `Святилище удержало ${WHOM[e.who]} на ногах`,
+  agony: e => `Агония: ${e.name} теряет здоровье ${WARLOCK.agony.secs} с`,
+  plague: e => `Чума: ${e.name}. Падёт — чума перейдёт на соседа`,
+  plagueOn: e => `Чума перешла: ${e.name}`,
+  leech: e => `Вытягивание жизни: ${e.name}. Нить рвётся дальше ${WARLOCK.leech.snap} м и за стеной`,
+  rune: () => `Руна оцепенения под ногами: сработает, когда враг подойдёт вплотную (лежит ${WARLOCK.rune.life} с)`,
+  runeBurst: e => `Руна сработала: врагов в круге — ${e.foes}, оглушены на ${WARLOCK.rune.hold} с`,
+  sleep: e => `Сон: ${e.name} спит ${WARLOCK.sleep.secs} с. Разбудит любой удар (проклятия не будят)`,
+  stands: () => 'Главаря не усыпить',
+  tap: e => `Дань крови: −${e.hp} здоровья, +${e.mana} маны`,
+  noBlood: () => 'Слишком мало здоровья для дани крови',
+  fullMana: () => 'Мана и так полная',
+  reap: e => `Жатва: проклятия сработали разом (врагов: ${e.foes}) — ${e.dmg} урона, тебе +${e.hp} здоровья`,
+  noCurse: () => 'Жатве нужны проклятия: сначала прокляни врага (ПКМ, R)',
+  howl: e => `${e.name} воет: на тебя идут все, кто рядом, и они быстрее`,
   raidOpen: () => `Защита главаря пробита! Он оглушён на ${RAID.guard.open} с: бей`,
   raidStage: e => `Главарь в ярости (${e.stage} из ${RAID.stages.length}): бьёт чаще`,
   tameFail: e => `${e.name}: приручить не вышло (второй попытки нет)`,
@@ -189,12 +226,21 @@ export class Hud {
     // (her class's spells by their keys, then the dash, then her class: C changes it)
     const name = k => (k === 'quiver' ? `${SPELL_NAMES[k]}: ${QUIVER[ARCHER.quiver.kinds[h.quiver]]}` : SPELL_NAMES[k]);
     const spells = CLASSES[h.cls].spells.map((k, i) => ready(KEY_NAMES[i], name(k), h.cds[k], spellOf(k).mp || 0));
-    this.show(el.spells, inCar || h.dead ? '' : [...spells, ready('Q', 'Рывок', h.dashCd, 0), `C ${CLASSES[h.cls].name}`].join('  ·  '));
+    // (and what holds on her for a while: the assassin unseen, her daggers poisoned; the healer's shield, renewal and
+    // sanctuary; the warlock's curses, thread and rune)
+    const K = sim.warlock;
+    const L = sim.healer, mine = list => list.find(o => o.who === 'hero'), ward = mine(L.wards), renew = mine(L.renews);
+    const on = [
+      h.unseen > 0 && `НЕВИДИМА ${Math.ceil(h.unseen)} с`, h.venom > 0 && `яд на кинжалах ${Math.ceil(h.venom)} с`,
+      ward && `ЩИТ ${Math.ceil(ward.hp)} · ${Math.ceil(ward.left)} с`, renew && `обновление ${Math.ceil(renew.left)} с`, L.haven && `святилище ${Math.ceil(HEALER.haven.life - L.haven.t)} с`,
+      K.curses.length && `проклятий ${K.curses.length}`, K.leech && `нить ${Math.ceil(K.leech.bites * WARLOCK.leech.every)} с`, K.rune && `руна ${Math.ceil(WARLOCK.rune.life - K.rune.t)} с`,
+    ].filter(Boolean);
+    this.show(el.spells, inCar || h.dead ? '' : [...spells, ready('Q', 'Рывок', h.dashCd, 0), `C ${CLASSES[h.cls].name}`, ...on].join('  ·  '));
     const red = (h.hurt / FIGHT.flash).toFixed(1);
     if (this.shown.get(el.hurt) !== red) (this.shown.set(el.hurt, red), (el.hurt.style.opacity = red));
     // her pet
     const p = sim.pet.it;
-    this.show(el.pet, !p ? '' : `${SPECIES[p.kind].name} · ур. ${p.lvl} · ${p.down ? `повержен, встанет через ${Math.ceil(p.down)} с` : `${Math.ceil(p.hp)}/${p.max}`}${p.lvl < PET.maxLvl ? ` · опыт ${p.xp}/${xpFor(p.lvl)}` : ''}${p.post ? ' · держит место' : p.sent ? ' · атакует по приказу' : ''}`);
+    this.show(el.pet, !p ? '' : `${SPECIES[p.kind].name} · ур. ${p.lvl} · ${p.down ? `повержен, встанет через ${Math.ceil(p.down)} с` : `${Math.ceil(p.hp)}/${p.max}`}${p.lvl < PET.maxLvl ? ` · опыт ${p.xp}/${xpFor(p.lvl)}` : ''}${p.post ? ' · держит место' : p.sent ? ' · атакует по приказу' : ''}${L.wards.some(o => o.who === 'pet') ? ' · щит' : ''}${L.renews.some(o => o.who === 'pet') ? ' · обновление' : ''}`);
     // the invasion's leader
     const R = sim.raid.on;
     el.boss.hidden = !R;
@@ -202,13 +248,14 @@ export class Hud {
       this.fill(el.bossFill, R.boss.hp / R.boss.max);
       this.show(el.bossText, `Главарь: ${SPECIES[R.boss.kind].name} [${R.boss.tier}] · ${Math.ceil(R.boss.hp)} / ${R.boss.max} · ${R.boss.open > 0 ? `ОГЛУШЁН ${Math.ceil(R.boss.open)} с` : `защита ${Math.ceil(R.boss.guard)}/${RAID.guard.max}`} · уйдёт через ${Math.ceil(R.left)} с`);
     }
-    // the creature nearest to her
+    // the creature nearest to her (with what is laid on it: the assassin's marks and her mark of death too)
+    const doom = sim.assassin.doom;
     let foe = null, fd = FOE_NEAR;
     for (const m of sim.monsters.near) {
       const d = Math.hypot(m.x - h.x, m.z - h.z) - m.r;
       if (!m.dead && !m.gone && d < fd) (fd = d), (foe = m);
     }
-    this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${SPECIES[foe.kind].name} [${foe.tier}] · ${Math.ceil(foe.hp)}/${foe.max}${!foe.boss && foe.hp <= foe.max * PET.tameAt ? (foe.tried ? ' · приручить не вышло' : ' · можно приручить') : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}` : '');
+    this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${SPECIES[foe.kind].name} [${foe.tier}] · ${Math.ceil(foe.hp)}/${foe.max}${!foe.boss && foe.hp <= foe.max * PET.tameAt ? (foe.tried ? ' · приручить не вышло' : ' · можно приручить') : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
     this.feed(sim, dt);
     this.show(el.bag, bag ? this.bag(sim) : '');
 

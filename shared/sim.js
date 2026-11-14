@@ -18,6 +18,9 @@ import { Loot } from './loot.js';
 import { stepLife } from './life.js';
 import { stepSpells } from './spells.js';
 import { Archer } from './archer.js';
+import { Assassin } from './assassin.js';
+import { Healer } from './healer.js';
+import { Warlock } from './warlock.js';
 import { swapClass } from './classes.js';
 
 /**
@@ -74,7 +77,12 @@ export class Sim {
     this.monsters = new Monsters(this); // the creatures round the cities
     this.pet = new Pet(this); // the taming, and her pet
     this.raid = new Raid(this); // the invasions of the cities
+    /** The classes she may be (classes.js openClasses); null: every one. @type {(keyof typeof import('./config/classes.js').CLASSES)[] | null} */
+    this.classes = null;
     this.archer = new Archer(this); // what the archer's bow and spells put into the world: arrows, traps, rains
+    this.assassin = new Assassin(this); // the assassin's daggers, and what her spells put into the world: smoke, the mark of death
+    this.healer = new Healer(this); // the healer's bolts, and what she lays on her friends: renewals, shields, the sanctuary
+    this.warlock = new Warlock(this); // the warlock's bolts, her curses on the creatures, the thread of her leech, her rune
     this.seed = (W.seed ^ 0x9e3779b9) >>> 0; // where the game's own random numbers are (random())
     // the dummies: by the start, on her right
     const right = { x: -Math.cos(at.yaw), z: Math.sin(at.yaw) }, ahead = { x: Math.sin(at.yaw), z: Math.cos(at.yaw) };
@@ -125,14 +133,17 @@ export class Sim {
       h.z = c.z;
       h.yaw = c.yaw;
     } else {
-      // (the blade has landed, or the arrow leaves the bow)
-      if (stepHero(h, inp, this.world, dt)) h.cls === 'archer' ? this.archer.loose('arrow') : this.cut();
+      // (the blade has landed, or the arrow leaves the bow, or a dagger has landed, or a bolt leaves her hand: of light, of shadow)
+      if (stepHero(h, inp, this.world, dt)) h.cls === 'archer' ? this.archer.loose('arrow') : h.cls === 'assassin' ? this.assassin.stab() : h.cls === 'healer' ? this.healer.bolt() : h.cls === 'warlock' ? this.warlock.shade() : this.cut();
       this.keepOff(h);
     }
     this.police.step(dt);
     stepLife(this, dt);
     this.monsters.step(dt);
     this.archer.step(dt);
+    this.assassin.step(dt);
+    this.healer.step(dt);
+    this.warlock.step(dt);
     this.pet.step(inp, dt);
     this.raid.step(dt);
     this.stepDummies(dt);

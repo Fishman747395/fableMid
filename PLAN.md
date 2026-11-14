@@ -8,13 +8,13 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 0 | The folder: the core as it stood, `CLAUDE.md`, lint, typecheck, the tests green | built 12 Nov (its code is kept in `backups/milestone-0/`: the core's own 5×5 city, 40 tests) |
 | 1 | The core on the real map, single player: she walks its hills, decks and kerbs; cars by type, crashes by weight, the camera; the drivers on the road graph | built 12 Nov; the owner drove it the same night (the camera hitched on turning: fixed, see below; **the fix is not yet seen by the owner**) |
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | not started (ask first) |
-| 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov (below), **not yet played by the owner**; the rest not started |
+| 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; the rest not started |
 
 ## The classes, and the archer (13 Nov, late evening): the owner's wish
 
 The owner asked for five classes (the assassin, the archer, the healer, the summoner, the warlock), about eight
 spells each, and chose: the archer first, all of its spells at once (the keys 1 to 4 added), a model of its own.
-The design of all five (talked through with the owner; nothing of it but the archer is in the code):
+The design of all five (talked through with the owner; of it the archer, the assassin and the healer are in the code):
 - **The assassin**: unseen until she strikes; her blows lay marks (up to 5) that a finisher spends; a step behind
   the foe, a smoke bomb; the mark of death as the last spell.
 - **The healer**: a bolt of light on the left button (the owner's wish: one spell that hurts, a plain blow), a quick
@@ -38,7 +38,7 @@ The design of all five (talked through with the owner; nothing of it but the arc
   7 m, unhurt, those by her slow), the quiver (3: fire burns, ice slows, venom makes every blow take 30% more). A
   new thing laid on a creature: `slow` (half its speed). A burn has an owner now (`burnBy`): one lit by her arrow is
   her blow, with no pet to take it for.
-- **The agent's decisions**: her model is the old game's archer (`assets/models/archer.glb`: it has bones and clips
+- **The agent's decisions** (her model is her own since: «The heroes' models from Higgsfield», below): her model is the old game's archer (`assets/models/archer.glb`: it has bones and clips
   to stand, walk and shoot; no run and no jump of its own: it walks the faster and stands in the air), not one of
   Higgsfield's, which is one piece and could only rock; «sees the unseen» of the eagle's eye is left out (nobody
   is unseen in this game yet); the rain needs no aiming at the ground (it falls on the creature in her aim); the
@@ -47,8 +47,346 @@ The design of all five (talked through with the owner; nothing of it but the arc
   in a headless Chrome (`tools/headless/archer-shots.mjs`: her model from the front and walking, an arrow in
   flight, the aimed shot's line, a trap, a rain, the piercing arrow). **Not played by a hand: every number is a
   first guess** (her bow against a pack that runs at her, the eagle's eye's reach, the rain's and the trap's size).
-- **Not done**: the four other classes; her spells' own clips (she holds the bow's pose); the English words of the
+- **Not done**: the other classes (the assassin came the night after: below); her spells' own clips (she holds the bow's pose); the English words of the
   new lines (`client/i18n-en.js` is a copied file).
+
+### The assassin (14 Nov, night): the second class, built whole by an agent while the owner slept
+
+The design's line: «unseen until she strikes; her blows lay marks (up to 5) that a finisher spends; a step behind the
+foe, a smoke bomb; the mark of death as the last spell». The kit the agent filled it in with (`shared/assassin.js`,
+numbers `ASSASSIN` in `config/classes.js`; × is of her blade's blow, 64):
+- **The daggers** (the left button): a stab every 0.36 s, ×0.5, on the nearest creature within 2.6 m and ±1 rad of
+  her aim (one creature, not all in the arc: she is the class of one foe), one hand after the other; she moves at
+  0.7 of her speed while she stabs. Every stab that lands lays a **mark** on the creature (`Mon.marks`), 5 at most;
+  they fade 10 s after the last. **A blow in the back** (within 1.2 rad of straight behind) takes ×1.4.
+- **The shadow step** (ПКМ, 20 mana, 6 s): she stands 1 m behind the creature nearest to her aim (16 m, ±0.6 rad, no
+  wall between), looking at its back, unhurt for 0.3 s; the blow it was winding up is lost. It does not strike.
+- **The finisher** (E, 25, 5 s): spends the marks of the creature in her reach (3 m): ×0.6 and ×0.6 more a mark
+  (×3.6 with five). No mark there: nothing is cast, nothing is paid.
+- **The smoke bomb** (R, 30, 20 s): a cloud of 5 m for 5 s at her feet. As it bursts, the creatures in it that were
+  after her let her go (a leader does not) and she is unseen for 3 s; while it hangs, a creature in it is blind.
+- **The stealth** (1, 15, 12 s): unseen for 12 s: a creature that is not after her yet does not notice her (the hook
+  is three lines of `monsters.js foeOf`: `hero.unseen`); one that is after her keeps her. Her first blow out of it
+  is a sure critical one (×2) and ends it; so does a blow she takes, and the wheel of a car. **The owner's rule
+  (14 Nov, morning): she can hide only when no blow has reached her for 5 s** (`ASSASSIN.stealth.calm`, her
+  `calm`); refused, nothing is spent and she is told how long to wait (`noCalm`). And the owner confirmed: the smoke
+  does not fool a leader.
+- **The poison** (2, 20, 16 s): for 8 s every stab that lands poisons: half of what the stab took a second for 4 s
+  (the `burn` rule with her as its owner).
+- **The mark of death** (3, 50, 30 s; the last spell): on the creature nearest to her aim (14 m): for 6 s every blow
+  takes ×1.3 of it (`AIL.soft`; half the time on a leader), and at the end 30% of all it lost in that time, by
+  anybody's hand, falls on it once more. One at a time; it is gone with a creature that falls.
+- A leader's guard is worn by a stab 0.5, by the finisher and by the end of the mark of death 3.
+- **The agent's decisions**: six spells, not seven (a seventh would be a thrown knife: more state and one more
+  picture for little; the key 4 is free); the shadow step does not strike (the step and the blow are two choices:
+  out of the stealth the step keeps her unseen, and the stab after it is the critical one in the back, ×0.5 × 2 ×
+  1.4); the stealth may be cast in a fight only when she has not been struck for 5 s (the owner's rule: see «The stealth»); it shakes nobody off, the
+  smoke is what shakes them off; a creature's howl still calls the creatures round to her, unseen or not; the
+  mark of death counts what the pet took too; her model (her own since: «The heroes' models from Higgsfield», below) is the old game's `assassin-ninja.glb` (rigged, the same
+  five clips as the blade's: she holds one sword, not two daggers; no new model was made); the blade keeps
+  `assassin.glb`. Unseen, her model is drawn see-through (`views.js UNSEEN`): its materials are see-through from
+  the start, so that hiding builds no shader. The cards of the start screen are a row under her feet now (three
+  did not fit beside her), its words over her head.
+- **Her numbers against the others'** (a probe on one creature that turns to her, nothing worn, no pet): ten
+  seconds of the blade's cuts take about 1170 (1480 with its spells), of the archer's bow 925 (1660), of her
+  daggers 864 (1290 with the finisher; 1830 beginning from the stealth with everything). Thirty seconds with
+  everything: the blade 4990, the archer 5430, she 4450. **Not played by a hand: every number is a first guess**,
+  above all the stealth's 12 s, the smoke's 3 s of hiding and the reach of her daggers against creatures that leap.
+- **The picture** (`client/assassin-fx.js`, in the group of what glows; everything made once): a violet crescent
+  for each dagger (green while poisoned), little daggers over a creature's head as many as its marks (bigger and
+  beating with five), wisps about her and her model see-through while she is unseen, three thin lines from where
+  she stood and a burst where she comes at the shadow step, a cloud of smoke over a circle of runes, a burst and
+  two slashes at the finisher that grow with the marks spent, a red sign over the marked creature with a ring
+  under it and the sign bursting at the end. Five pictures from Higgsfield (`assets/fx/`: `mark-dagger`,
+  `death-mark`, `smoke`, `burst-shadow`, `circle-smoke`); a soft dot stands for one that has not come.
+- **The sounds**: eight from Higgsfield, brought and in `assets/sound/`: `dagger`, `stealth`, `shadowStep`, `smoke`,
+  `finisher`, `poison`, `deathMark`, `deathBlow`; her stab's swing is the blade's `swing`.
+- Checked: 16 tests in `tools/assassin-test.js`, one more in `save-test.js`, a part of `page-test.js`; seen by the
+  agent in a headless Chrome (`tools/headless/assassin-shots.mjs`). Found there and mended: light added to a bright
+  sky is not seen (the marks and the sign have a dark patch behind them and their own colours), a streak of 1.5 m
+  by 13 m and a cloud of additive puffs whitened the whole picture (thin lines; smoke laid over, not added).
+- **Not done**: clips of her own (she holds the blade's pose for a stab); two daggers in her hands; the smoke is
+  thin seen from afar; nobody has heard the sounds (a headless Chrome plays them, nobody listens); the English
+  words of the new lines; the three other classes.
+
+### The healer (14 Nov, morning): the third class, built whole by an agent while the owner slept
+
+The design's line: «a bolt of light on the left button (the owner's wish: one spell that hurts, a plain blow), a quick
+heal and a great one, a heal over time, a shield, a cleansing, a raising, a sanctuary where nobody falls. Alone she
+heals herself and her pet: allies come with online». The kit the agent filled it in with (`shared/healer.js`, numbers
+`HEALER` in `config/classes.js`; × is of her blade's blow, 64; a heal is a share of the healed one's whole health and
+grows with what makes her spells harder, `spK`):
+- **The bolt of light** (the left button): a cast of 0.5 s, the bolt leaves in the middle of it; one every 0.6 s, ×0.7;
+  she moves at 0.6 of her speed while she casts. It flies at 55 m/s **at the creature nearest to her within 32 m and
+  ±0.4 rad of her aim** (no wall between) and turns as that one moves, so it does not miss («flying at the creature
+  in her aim like a lightning», the owner's words); the first creature in its way takes it; nobody in her aim: straight,
+  32 m, as far as a wall (so it fells a dummy). It is her one thing that hurts; it has her blade's thirst (`ls`).
+- **Whom a heal is for** (`Healer.whom`): of her friends within 30 m (herself; her pet on its feet) the one that has
+  lost the greatest share of its health; nobody has lost more than 2%: herself. A friend is a word (`'hero'`, `'pet'`),
+  not a body: with online an ally is one more word, and only `body`, `full` and `friends` learn of it.
+- **The quick heal** (ПКМ, 20 mana, 4 s): at once, 18% of whom's health. Nobody hurt: nothing is cast, nothing paid.
+- **The great heal** (E, 40, 14 s): she gathers light for 1.4 s, at 0.3 of her speed, no bolt meanwhile; then 45% to
+  the one who needs it most as it lands and 15% to her other friend. A blow does not break it.
+- **The renewal** (R, 25, 10 s): 4% a second for 10 s (40% in all); a new one takes the old one's place on the same friend.
+- **The shield** (1, 30, 16 s): for 8 s it takes the blows in its friend's place, up to 30% of that one's health (after
+  her armour's share); a blow it takes whole is no blow to her (no flash, the assassin would stay unseen).
+- **The cleansing** (2, 25, 12 s): a wave of 8 m round her: every creature in it loses the blow or the trick it was
+  winding up and the fury of a howl, and strikes at 0.7 for 5 s (`AIL.weak`). A leader keeps its blow and is weak
+  half the time.
+- **The raising** (3, 50, 45 s): her fallen pet stands up by her at once with half its health (`Pet.rise`, which its
+  own getting up uses too). Nobody lies: nothing is cast.
+- **The sanctuary** (4, 60, 60 s; the last spell): a circle of 6 m at her feet for 8 s: a friend who stands in it
+  cannot fall (a blow that would fell it leaves it 1 health; told once a friend) and gets 3% a second.
+- What she laid does not outlast her fall nor her being the healer. A leader's guard is worn by a bolt 0.7.
+- **The agent's decisions, and why**:
+  - *A heal chooses whom by itself, the most hurt.* There is no key to choose a friend, and the pet fights where she
+    aims: a rule by her aim would give the pet the heal she needs herself. With online the ally in her aim can be
+    asked first, in `whom` alone.
+  - *The cleansing is a wave on the creatures, not a taking-off from friends.* Nothing lays a thing on her or on her
+    pet in this game yet (the creatures' tricks strike and throw, they leave nothing), so a cleansing of friends
+    would be a key that does nothing. It takes from the creatures what a howl gave them and the blow they were about
+    to land; the place where a friend's ills would be taken off is marked in `healer.js START.purge`.
+  - *The raising is the pet's only.* She cannot cast when she lies, and what keeps her from falling is the
+    sanctuary. Without a pet the key says so and costs nothing.
+  - *The bolt turns in flight but is no sure hit by a rule*: it is a point that flies, as an arrow is, and whoever
+    stands in its way takes it; it ends at a wall and at land that rises.
+  - *Seven spells, every key taken*: the design named seven.
+- **Her numbers against the others'** (the same probe as the assassin's: one creature that comes back to her, nothing
+  worn, no pet): ten seconds of her bolts take 762 (the blade's cuts 1174, the archer's bow 913, the daggers 864: she
+  has no other blow, the others have their spells on top); thirty seconds 2240 (3693, 2699, 2624). Standing against
+  one creature that strikes, healing as her spells come ready: an orc, a nightmare and a naga do not fell her in a
+  minute (the blade that only cuts falls at 47, 24 and 18 s); a cerberus fells her at 41 s (the blade at 9).
+  **Not played by a hand: every number is a first guess**, above all how much mana a heal is worth (seven a second
+  bring about 40 health a second: one creature of the first three tiers cannot fell her at all), the bolt's reach and
+  aim, the shield's size, the sanctuary's 8 s.
+- **The picture** (`client/healer-fx.js`; everything made once): the bolt is a **lightning from her sceptre's head**
+  (read from her model, `heroView.held`) **to where it flies**, six pieces of the lightning's picture through points
+  thrown off the straight way and thrown anew 22 times a second, with a glowing head; as it lands the lightning
+  stands a moment between the sceptre and the struck, with a burst. A heal: a pillar of light, motes that rise, and
+  the number it gave over the healed (`+90`, green: `fight-fx.js number`); the great one: a circle of leaves that
+  grows under her and light that gathers at the sceptre, then a taller pillar and wings; a renewal: the circle
+  under the friend and motes; a shield: a golden bubble that swells at a blow and bursts into shards; the cleansing:
+  a ring that runs out; the raising and a friend kept by the sanctuary: wings; the sanctuary: a seal of runes on the
+  ground with motes rising from it. Eight pictures from Higgsfield (`assets/fx/`: `bolt-light`, `burst-light`,
+  `pillar`, `wings`, `ward`, `wave-light`, `circle-heal`, `circle-haven`; 1.7 MB, `.png` drawn over the world).
+- **Found in the headless pictures and mended**: from behind her a straight lightning is a dot (hence the zigzag in
+  space, from the sceptre); a white pillar, burst and wings with their own glow were one white blot that hid her
+  (big solid pictures are painted gold or green and half seen through: `LOOK.solid`); the seal of 12 m and the wave
+  of 16 m among the things that glow whitened the whole screen (they lie in the scene now, as painted); an event's
+  word named `n` wrote over the event's number, so the page never saw the cleansing (`foes` now; a line in `CLAUDE.md`).
+- **The sounds**: eleven from Higgsfield, in `assets/sound/`: `bolt`, `boltHit`, `heal`, `graceCast`, `grace`, `renew`,
+  `ward`, `wardBreak`, `purge`, `raise`, `haven`. 32 takes were made; the silent ones (both first `boltHit`, three of
+  five `ward`) were made again; each was chosen by its loudness and by how soon it begins (`ffmpeg volumedetect`,
+  `silencedetect`), not by ear. The takes are in `tools/hf/raw/sound/healer/`.
+- **Her model** was made the night before (`assets/models/hero/healer.glb`: white and gold, a sceptre with a sun);
+  it is wired now (`views.js HERO_MODELS`). Her blow's clip lands at 0.5 of the cast, as `tools/hf/heroes.py` cut it,
+  so nothing was built again. Gathering the great heal she lifts her sceptre by the same clip.
+- **Tests changed, and why**: `archer-test.js` and `assassin-test.js` pressed C a fixed number of times to come back
+  to the blade: they go through `CLASS_KEYS` now (one more class is in the turn); `page-test.js` counted three cards
+  and passed from the assassin to the blade (now to the healer, and from her to the blade), and looked for the
+  blade's burst after the swing was over: a fifth of a second that the new frames before it shifted by one (it is
+  looked for while the swing goes on).
+- Checked: 17 tests in `tools/healer-test.js`, a part of `page-test.js`, one more check in `save-test.js`; seen by the
+  agent in a headless Chrome (`tools/headless/healer-shots.mjs`: 28 pictures, from behind, from her side and on sand;
+  `hero-shots.mjs healer`: her model standing from three sides, walking, running, in the air, casting; no error of
+  the page); what a first cast gives the video card, counted by `blow-gl.mjs <high|low> healer`: no shader built and
+  no picture sent by any of her eight (the raising: four small buffers, 4 KB, which seem to be the pet's own as it
+  stands up). The first count found the three circles' pictures sent at their first cast: a picture put into its
+  group after the group was freed from culling was culled in the frames of the heat (mended; `page-test.js` looks
+  for a part of her picture that can be culled).
+- **Spent**: 28.2 of the 60 credits given (1193.8 → 1165.6): 8 pictures, 32 takes of sounds.
+- **Not done**: clips of her own for a spell (a heal cast at once moves no limb of hers); a choice of whom by a key
+  or by her aim; nothing to cleanse off a friend; the raising of herself; the sounds were not heard by anybody; on
+  bright sand a heal is still a pale blot for a third of a second and the leaves' circle is not seen on the runway's
+  white marks; from behind her the bolt is a short bright flicker between her sceptre and the creature (a lightning
+  only from the side: the way of looking along it); the raised pet stands up behind her, between her and the camera,
+  so its wings fill the screen for a second; the English words of the new lines; the summoner and the warlock.
+
+### The heroes' models from Higgsfield (14 Nov, night): the owner's order, «всех героев и всё вообще делать с Higgsfield»
+
+Each class has a model of its own now, made with Higgsfield, on bones, with the five clips her view plays (idle,
+walk, run, jump, attack) and her weapon in her hand: the blade (a samurai in red armour, a golden katana), the
+archer (a green hood, a quiver, a bow), the assassin (black and violet, a half-mask, two daggers); and three that
+wait for their classes: the healer (white and gold, a sceptre with a sun), the summoner (teal and orange, antlers,
+empty hands), the warlock (black, a crown of horns, a staff with a green crystal). `assets/models/hero/<class>.glb`,
+about 1 MB each; the three classes of the game wear theirs (`client/views.js HERO_MODELS`).
+- **What was wrong with the old ones** (looked at in a headless Chrome before anything was made: `tools/hf/sheets/
+  heroes-before-after.jpg`): the blade's was a clean, bright samurai but a doll: plain colours, a mask for a face,
+  legs as two sticks set side by side, stiff clips; the archer's was a townswoman in a green jumper with a bow, no
+  run and no jump of her own (she walked the faster and stood in the air); the assassin wore the blade's skeleton
+  with a katana, not daggers. The new ones are better in all three: a face, armour and cloth that are painted, a
+  body that turns with its blow, a run and a jump for each, the right weapon. Where the old blade is still ahead:
+  its flat bright look is the world's own, the new one is painted (lightened to match, `heroes.py LIGHT`).
+  The old files stay in `assets/models/`: one line of `HERO_MODELS` brings one back.
+- **How a hero is made** (the recipe is in `CLAUDE.md`): a picture (`nano_banana_pro`, 2 credits: the whole figure
+  from the front, A-pose, on white; drawn from the blade's picture as its style, so that the six are one family) →
+  a body (`meshy_v7_image_to_3d`, 8000 triangles, a picture on it, `pose_mode: 'a-pose'`, 38 credits) → bones and
+  a clip (`meshy_rigging` on the body's address, 8 credits a clip) → a weapon: its own picture, lifted by
+  `sam_3_3d` (1 credit) → `tools/hf/heroes.py` (Blender's module) joins it all into one file → `tools/hf/
+  hero-sheet.py` draws the sheet (`tools/hf/sheets/heroes.jpg`) → `tools/headless/hero-shots.mjs` shows her in the
+  game.
+- **The agent's decisions, and why**:
+  - *Not `model_type: 'lowpoly'`*: Higgsfield fails every such call tonight (five tries, none charged). The
+    standard kind at 8000 triangles from a low-poly picture gives the same look.
+  - *The weapon is a thing of its own, put into her fist by the script.* `pose_mode: 'a-pose'` gives a body the
+    bones fit well, but it takes away what she holds (the blade came without her katana). A weapon bound whole to
+    the hand's bone does not bend, and one model of it serves both hands (the daggers). The bow's string is too
+    thin to be lifted from a picture: the script draws it, two thin strips from tip to tip.
+  - *Four clips are the blade's, carried over to the others* (idle, walk, run, jump; 32 credits once, not 160):
+    every body is rigged apart, even two calls on one body differ, so a clip is carried bone by bone as «how far
+    the bone is turned from its rest, in the world», not as the file's numbers. Each class has its own blow: the
+    blade a slash (Meshy's `Right_Hand_Sword_Slash`), the archer a shot (`Archery_Shot`: Meshy's archer shoots to
+    her left, the clip is turned so that the arrow leaves along her yaw), the assassin a thrust (`Thrust_Slash`,
+    her feet pinned: its lunge is not a step of the Sim's), the three casters a cast each.
+  - *A blow is cut out of its clip so that it lands where the Sim lands it*: the page sets the clip by how far the
+    Sim is into her swing (`SLASH.at`, `ARCHER.shot.at`, `ASSASSIN.stab.at`), so `heroes.py HEROES` names the
+    clip's beginning, its hit and its end. A class that changes its `at` changes its line there.
+  - *The idle is Meshy's `Idle_02`*, not its first `Idle`: that one looks about and over her shoulder all the
+    time, her hips turned up to 80° from where the camera looks. The jump is the airborne part of `Regular_Jump`
+    with her hips pinned (the Sim lifts her). The walk is `Casual_Walk` made 1.7 times quicker: `HERO.walk` is
+    5.5 m/s, a brisk pace.
+  - *Her size*: her shoulders at 0.8 of `HERO.h`, so the top of her head is about 1.8 m and horns, a hood's peak
+    and antlers stand over it (1.83 to 1.98 m to the top): by the mesh's own top a horned class would be smaller
+    than a bare-headed one.
+  - *Every clip sets every bone*: the exporter leaves out a bone that stands still through a clip, and in the
+    page such a bone goes back to its rest, whatever the clip held it at (`tools/looks-test.js` checks it).
+  - *Every class's model is drawn in the first three frames, under her feet* (`views.js WARM`): a hero is a
+    megabyte with a picture now, and `first-sight.js` does not find a skinned or a hidden thing, so the model of a
+    class she had not worn yet went to the video card in the frame she changed to it (counted in a headless
+    Chrome: 2 shapes, 3 pictures and, for the assassin, 2 shaders in that frame; now none: all go up as the game
+    begins).
+  - *`tools/lib/page.js` tells the page that a picture has come* (it is not read): three.js's loader waits for a
+    model's own picture, and `page-test.js` would hang on a hero. The detailed creatures are built there too now.
+- **Checked**: `tools/looks-test.js` (the six files: bones, the five clips, every bone in every clip, triangles,
+  size, feet on 0, the height), `tools/page-test.js` (every class of `CLASSES` wears a model of its own, read by
+  the page's loader, with bones and the five clips); seen by the agent in Blender (the sheet: all six, at rest
+  from three sides and eleven moments of the clips) and in a headless Chrome (`hero-shots.mjs`: the three classes
+  standing from three sides, walking, running, in the air, striking; the assassin see-through when unseen; the
+  start screen's cards): no limb fused, no rig twisted, no error of the page.
+- **Spent**: 362 of the 500 credits given (1584 → 1222): 16 pictures, 6 bodies, 12 clips of which 2 are spare
+  (the first idle and a fighting stance, in `tools/hf/raw/model/hero/`), 6 lifts of weapons (one of a bow drawn
+  wrong). A hero more costs about 50: a picture, a body, one clip of its own.
+- **Traps met** (in the recipe now): `sam_3_3d` finds a thing by a word it knows («sword» found the staff that
+  «staff», «stick» and «wand» did not; a failed call costs nothing); a picture's sword that crosses her skirt
+  would be fused to it (hence the weapons apart); a script named `inspect.py` beside Blender's module breaks its
+  start (Python takes it for its own `inspect`).
+- **Not played by a hand: every number is a first guess**: where a blow is cut, how fast she walks, how her fist
+  holds a thing (the katana's lean, the bow's size), how light her picture is.
+- **Not done**: a clip of her own for a spell (a spell holds the pose of her blow, as before), for her fall (she
+  lies on her back in her idle), for the dash; the assassin stabs with her right hand only (the Sim changes
+  hands); she slides while she strikes on the move (the whole body plays the blow: no layers of clips); a hero is
+  1 MB where the old was 0.3 (the picture is a quarter of it, the rest is Meshy's mesh cut along every seam of
+  its picture); the three waiting classes are not wired and their casts were chosen by their names, not seen
+  moving before they were bought. Not seen on the owner's video card.
+
+### The blade and the archer, checked and finished with Higgsfield (14 Nov, night): the owner's «чекни ассасина и лучницу и доделай, переделай с Higgsfield, если надо»
+
+Every blow and spell of the two heroes was looked at in a headless Chrome, one picture each (`tools/headless/
+blow-shots.mjs`; the pictures before and after: `backups/night/polish/pictures/`), judged as the owner would, and what
+was a plain shape was drawn anew with pictures from Higgsfield. Their sounds were measured (nobody can listen here).
+- **The verdicts, before** (plain: a shape of one colour; magic: something painted, with light of its own):
+  - *The blade's three cuts*: plain, and in the wrong place: a flat yellow crescent 3 m before her, swept from her
+    left to her right, while the new model's katana goes from her right to her left 1 to 1.6 m from her.
+  - *A blow that lands, the lunge, the phantom rush, the dash*: plain: square sparks (points with no picture) and
+    nothing else; the lunge near the camera was one white blot.
+  - *The storm*: plain: the same crescent going round her.
+  - *The archer's arrow (any element, the aimed one, the piercing one)*: plain: a glowing bar with a ball, in another
+    colour for each element; as it left the bow its tail stood 2 m out of her back.
+  - *The aimed shot*: half magic: the star at her bow is Higgsfield's, the line of her aim was hardly seen.
+  - *The rain*: half: the circle is Higgsfield's, the arrows a white blur of bars. *The leap back*: plain (sparks).
+  - *The trap, its snap, an arrow's hit, the quiver's turn*: magic already; left as they were.
+- **Built: the blade's picture** (`client/blade-fx.js`, new; the old crescent is gone from `fight-fx.js`):
+  the katana leaves a **ribbon of light exactly where it goes**: the page reads the hand's bone of her model every
+  frame (`client/hero-grip.js` finds what a model holds; `views.js held()`), so the ribbon follows whatever clip
+  her model plays: an arc in a cut, a ring round her in the storm, a streak behind her in the lunge. A cut lets a
+  **wave** go (the picture of a slash, laid across the blow's own arc and flying out to its reach: 3.4 m, the heavy
+  one 4.25 m and of ember, with a burst at her blade); the storm turns a **whirl** (a picture) with sparks flung
+  off; the lunge, the dash and the phantom rush leave a **streak** and **after-images** (her own model once more, of
+  one pale colour, standing as she stood); a blow of a rush draws a **slash of light** across the struck; every blow
+  of hers throws a painted **burst**. All sparks are round and soft now (`fight-fx.js`).
+- **Built: the archer's picture** (`client/archer-fx.js`): an arrow is the **picture of an arrow of its element**
+  (fire, ice, venom), turned to the camera, with a glowing head; it **grows out of her bow** and is never drawn
+  behind her; the piercing arrow is a **lance** and leaves a beam along its whole way; the rain's arrows are
+  pictures of arrows of gold; the **light of the aimed shot and the flash of a shot are at the hand that holds her
+  bow** (read from her model, as the katana is), the ray of her aim begins there and is seen now; her leap back
+  and her dash leave a streak of wind; a blow of hers throws the painted burst.
+- **Ten pictures made** (`nano_banana_pro`, 2 credits each): `slash`, `whirl` (made twice: the first came on white),
+  `streak`, `impact`, `arrow-fire`, `arrow-ice`, `arrow-venom`, `arrow-rain`, `lance`. All were looked at before
+  they were used.
+- **The agent's decisions, and why**:
+  - *The ribbon follows the model's bone, the wave is laid by the Sim's numbers.* The katana is a metre long and
+    the blow reaches 3.4 m: a trail at the katana alone would lie about the blow's reach, a crescent at the reach
+    alone (the old one) had nothing to do with the katana. So both: the ribbon is the katana's, the wave is the blow's.
+  - *One clip, one way.* The model has one clip of a blow, so all three cuts of a chain go from her right to her
+    left; the picture no longer pretends the second goes the other way. The heavy one differs by its size, its
+    colour and its burst.
+  - *The new pictures are drawn over the world, not added to it* (`fx-parts.js over()`), as `.png` whose black is
+    see-through (`tools/hf/light-pic.py`): added light is lost on bright sand and on the sky, and by the green of a
+    picture alone (three.js's `alphaMap`) a red flame was all but unseen. They cost 1.1 MB together (the JPEGs
+    would be 0.3). The old pictures (the circles, the star) stay `.jpg`, added: they were fine.
+  - *An arrow is a quarter as wide as it is long, drawn a little taller*: it is mostly seen from behind her, flying
+    away, where any arrow is all but a line; its head and its sparks are what is seen there.
+  - *She is not drawn half-way through a jump of the Sim* (`game.js LEAPT`): a step that moves her more than 2 m
+    (the phantom rush, the assassin's shadow step) used to be blended as a walk, one frame in mid-air.
+  - *What is hidden is given to the video card as the game begins* (`fx-parts.js HEAT`): the two modules' things are
+    drawn for three frames far under the world, at the start and whenever a picture has come; the sparks' clouds
+    are drawn empty for three frames; one bar of health is drawn from the start (`monster-views.js`: a bar was
+    first seen, and its shader built, at her first blow that landed). Counted in a headless Chrome
+    (`tools/headless/blow-gl.mjs`, on `low` and on `high`): every blow and spell of the two builds no shader and
+    sends no picture; before, her first blow that landed built two shaders.
+- **The sounds** (`client/sound.js`). Measured, of the two heroes' 22: five were recordings of nothing but a hiss
+  (`swing`, `heavy`, `crit`, `bow`, `trapSet`: their loudest 26 to 52 dB under full), `quiver` was silence with a
+  blip at its end, and nine began late (`cut` 0.2 s, `dash` 0.23, `arrowHit` 0.4, `lunge` 0.47, `hurt` 0.5,
+  `trapSnap` 0.54, `aimed` 0.74, `click` 0.78: a blow heard half a second late is another blow's).
+  - *Every recording is measured once, when it has come* (`fit`): it is played from where its sound begins and as
+    loud at its loudest as the others (never more than 12 times louder: a hiss stays a hiss); some are quieter by
+    their kind (`LOUD`) and a few are cut short (`LONG`: a leap of a quarter of a second had a second of wind).
+    This mends the late and the quiet ones of every system, and those that come later.
+  - *Made again* (`mirelo_text_to_audio`, 0.25 credits a take; one take in three is silence, so several were made
+    and the best taken by its shape: `backups/night/polish/pictures/sounds-before-and-first-takes.png`): `swing`,
+    `cut`, `heavy`, `crit`, `bow`, `aimed`, `pierce`, `trapSet`, `leap`. *New*: `swingHeavy` (the third cut of a
+    chain), `jump` (her jump and the one in the air), `quiverFire`, `quiverIce`, `quiverVenom` (the quiver's new
+    element; the old `quiver.mp3` is in `_to_delete/`). The old files: `backups/night/polish/sound-old/`.
+- **Checked**: one more test in `tools/page-test.js` (the ribbon's newest piece is within half a metre of her
+  katana's tip in every frame of a cut; the wave where she stands; the whirl; the streak and the after-image of a
+  lunge; the after-images and slashes of the phantom rush; the arrow's picture never behind her; the light of the
+  aimed shot at her bow's hand; the lance and its beam; `swingHeavy`, `jump`, `quiverIce` asked for; `fit` on made
+  recordings); its checks of the blade's trail now look at `bladeFx.trail` (the trail changed its module, not its
+  rule). Seen by the agent in a headless Chrome: 41 pictures after (`after-blade-1/2.jpg`, `after-archer-1/2.jpg`,
+  `after-sand.jpg`), no error of the page.
+- **Spent**: 28.4 of the 100 credits given (1222.2 → 1193.8): 10 pictures, 33 takes of sounds.
+- **Not played by a hand: every number is a first guess**: how long the ribbon and the wave are seen, how bright
+  the whirl is, how big the bursts are, how loud each sound is among the others. **Not heard by anybody**: the
+  sounds were chosen by their loudness and their shape in time, not by ear; one that sounds wrong for its action
+  is made again for a quarter of a credit.
+- **Not done, or weak still**: from behind, the lunge into a creature near the camera is still a white flash for
+  its fifth of a second, and the rain seen from its side is a pillar of light (the glow of many bright things
+  together); the three cuts look alike but for the third; the blade has no picture of its own for a critical blow;
+  other systems' recordings that are nothing but a hiss are not made again (`card`, `item`, `tameFail`: measured,
+  under −38 dB); the assassin was not touched (its own task, the night before). The white `whirl.png` is still in
+  `tools/hf/raw/fx/` (moved away it would be fetched again): `whirl-2.png` is the one used.
+
+### A quicker fight (14 Nov, night): the owner wanted her faster, her jump higher, the creatures faster and with tricks
+
+The owner chose: +30 % of her speed, a jump of 2 m and one more in the air, a trick for every kind.
+- **Built: her** (`config/core.js`): she walks 5.5 and runs 10 m/s (were 4.2 and 7.5); her jump rises 2 m (was 1)
+  and in the air she jumps once more (`JUMP.again`, `hero.again`). The pet keeps up at 10.8.
+- **Built: her second jump is a somersault** (the owner, 14 Nov: «так будет эффектнее»): the picture's own
+  (`client/views.js FLIP`: one turn forward in 0.5 s about her middle, begun when the Sim takes her jump in the air
+  away, over as she lands). The Sim knows nothing of it. Her body turns stretched out: a tuck wants a clip.
+- **Built: the creatures** are a quarter faster, every kind (`SPECIES speed`); she still outruns them all.
+- **Built: the tricks** (`shared/feats.js`, numbers `FEATS`, one a kind in `SPECIES feat`): a leap at where she
+  stood (skeleton, salamander, predator, cerberus), a charge along a line (orc, red wisp, unicorn, dragon), a slam
+  of the ground round it (yeti, kraken, naga, angel), a blink to her back (blue wisp, nightmare, djinn), a howl
+  that calls the creatures round and makes them quicker (wolf, centaur, death tyrant). Each is wound up 0.45 to
+  0.9 s and drawn where it will fall (`monster-views.js warnOf`: a red circle, a red lane, a flicker, a yellow
+  ring); a leap's landing and a slam miss her in the air; a charge and a slam throw her. No luck is taken.
+- **Made, and brought since**: six sounds of the tricks (`featLeap`, `featCharge`, `featSlam`, `featBlink`,
+  `featHowl`, `featWarn`), in `assets/sound/`.
+- Checked: 8 tests in `tools/feats-test.js`, one more in `sim-test.js` (the second jump) and in `page-test.js`;
+  seen by the agent in a headless Chrome (the circle, the lane, the ring). **Not played by a hand: every number is
+  a first guess**, above all how often the tricks come (`cd`) and how hard they hit against her 500 health.
+- Not done: a leader of an invasion uses its kind's trick as any other (not tuned for its size); the pet has none.
 
 ### The look and the sound of magic (13 Nov, night): the owner found the effects weak and raw
 
@@ -62,17 +400,215 @@ from Higgsfield.
   other shaders than the screen, so none of the ones built ahead fitted. Now the world is drawn straight to the
   screen as before, and only what glows (`glow.root`: the archer's things and the look of a blow) is drawn once
   more into a buffer of half the size, blurred and added over. It glows through walls; off on the lowest graphics.
-- **Built: the sounds of the fight** (`client/sound.js`; M: off and on): 21 of the sounds brought before are
+- **Built: the sounds of the fight** (`client/sound.js`; N: off and on, M since 14 Nov is the map): 21 of the sounds brought before are
   heard now (the blade's swing and blows, a critical blow, the three spells, the dash, her hurt and her fall, a
   creature's fall, a card, a thing, taming, the pet's level, an invasion, a leader's guard broken, a car's door,
   the stars). The Sim plays nothing: the page reads its events, the blows' notes and her state.
-- **Made, not brought yet** (in `tools/hf/manifest.json`; the owner's `hf-fetch.bat`): ten sounds of the archer
+- **Made, and brought since** (they are in `assets/sound/` and `assets/fx/`; several sounds were made again: «The blade and the archer, checked», above): ten sounds of the archer
   (`bow`, `arrowHit`, `aim`, `aimed`, `rain`, `trapSnap`, `trapSet`, `pierce`, `quiver`, `leap`) and three
-  pictures (`fx/circle-trap`, `fx/circle-rain`, `fx/flare`). Until they are in `assets/sound/` and `assets/fx/`
-  her bow is silent and the circles are plain rings.
+  pictures (`fx/circle-trap`, `fx/circle-rain`, `fx/flare`).
 - **Not done**: music, the cars' sounds (the engine, a skid, a crash, the siren need sounds that last and a note
   of a crash from the Sim), a creature's growl and blow. Not heard by the agent: a headless Chrome loads and plays
   the sounds, nobody listens. The glow's cost on the owner's video card is not measured.
+
+## The developer's mode, and the archer alone for the players (14 Nov, afternoon): the owner's wish
+
+The owner: «чернокнижника и вообще всех героев, кроме лучника, пока удали из игры, но оставь в коде и для разработчика»,
+and «режим разработчика по кошельку, копию того, что в GTA MID, на тот же кошелёк».
+- **Built: the door** (`dev-gate.js`, wired in `serve.js`), GTA MID's own way (its `server/gate.js`, `common/chain.js`,
+  cut down): `/auth/nonce` gives a text with a code, Phantom signs it (`signMessage`: no transaction), `/auth/verify`
+  checks the Ed25519 signature (node's crypto) and keeps a session (in memory: a restart ends it), `/auth/adm` says
+  whether the session's wallet is `ADMIN_WALLET`. 30 requests a minute from a visitor, 2 KB a request. The address
+  never leaves the server. On the developer's own computer she is the developer with no wallet, as before.
+- **Deploy** (prepared, not run): `deploy.ps1` reads the `ADMIN_WALLET` line of `..\GTAMID\deploy\gtamid.env` (the
+  same wallet as GTA MID's) and sends it; `setup.sh` keeps it in `/etc/gtamidfable/admin.env`, root's alone, and the
+  service reads it (`EnvironmentFile`). `dev-gate.js` is packed. Nothing of it is printed.
+- **Built: the classes open to players** (`OPEN` in `config/classes.js`: the archer). `shared/classes.js`
+  `openClasses`, `classesOf`: a closed class is refused (`noClass`), C goes round the open ones; the page opens them
+  all to the developer (`client/dev.js`). The start screen: closed classes are dim cards «Скоро», their lines of the
+  keys' help are hidden; the button «Я разработчик (Phantom)» in its corner.
+- Checked: `tools/serve-test.js` (a real Ed25519 wallet signs: the developer's let in, another not; a forged
+  signature, a code used twice, another wallet's code refused; the address in no answer; 429), `deploy-test.js`,
+  `archer-test.js` (open classes), `page-test.js` (a player's cards, the developer's); headless start screen as a
+  player (PUBLIC=1) and as the developer. **Not checked**: Phantom itself (no wallet in a headless browser), the
+  deploy script on Windows (no PowerShell here).
+
+## One system of trees, and every tree tall (14 Nov, afternoon): the owner's wish
+
+The owner: every tree of the map must be big, of several kinds, never her own height; and new maps (Warsaw, Paris)
+must not cost the work again. Built by an agent (stopped by a server restart before its report; this section is
+the orchestrator's, from the agent's notes in `backups/night/trees/NOTES.md` and its own checks).
+- **Built**: `shared/trees.js` (`TREES` in `config/core.js`; `map.js` calls `growTrees`): every tree of the map's
+  plants, of the cities (`W.urb`), the dead trees and the forest's is one kind of data, asked by cells; the trees
+  are taken out of the copied drawers' data, no copied file is edited. `client/trees.js` (`TreesView`) and
+  `client/tree-shapes.js` draw them all (moved out of `client/forest.js`, which keeps the leaves and the air).
+  Kinds: oak, pine, birch, palm, dead, and the forest's gold. Crowns from Higgsfield (`assets/tex/tree-crown-*.png`).
+- Known: a tree inside a wall or by a deck is not taken (it stays short or is not drawn); the real cities past the
+  edge (Minsk, Warsaw) are not in the system yet.
+- Checked: `tools/trees-test.js` (10 tests), lint 0, typecheck 0, `test:fast` 247 ok; `world-same-test` in it.
+  Headless (`tools/headless/tree-probe.mjs`), still frames, before → after: fields 174 → 237 draw calls, 0.81 → 0.77 M
+  triangles; a city street 179 → 221, 0.89 → 0.81 M; the coast 179 → 228, 0.45 → 0.35 M; the forest 123 → 121. No
+  shader built in any. Not measured again while turning; not run on a real video card.
+- A new map's trees: CLAUDE.md «Add trees to a map».
+
+## The map of the world (14 Nov, noon): the owner's wish, «нажать M, чтобы увидеть карту»
+
+- **Built**: `client/world-map.js`. M opens and shuts it (`input.map`, as Tab is the bag); the sound's key moved
+  from M to N. The world (13.8 km) is painted once into a picture of 4096 px (3.4 m a pixel): the lands' tint by
+  `W.biomeAt` (a sample each 27 m, smoothed), ponds and rivers, the cities' grounds and houses (`W.urb`), the 4660
+  roads (14 m wide or more: yellow). It is painted while the game stands (the start screen, the pause): about a
+  quarter of a second in a headless Chrome, felt nowhere; opened, a frame of it costs about 5 ms there.
+- Marks (`marksOf(sim)`, read from the Sim): her arrow by her yaw, the car she drove last, the packs that stand by
+  their tier's colour (the things' colours; not the show by the runway), an invasion's leader (a pulsing ring) and
+  its creatures, her pet and the place it was sent to, the police after her. Names of the cities and, nearer, of
+  the villages. The wheel: five scales, 600 m to 15 km across the screen.
+- Checked: `tools/page-test.js` (open, shut on the pause, she in the middle, the marks as the Sim has them, the
+  wheel); looked at in a headless Chrome at the airfield, in the city, in the forest and the whole world.
+- Not done: a minimap in a corner; no names of the lands; the lands' borders are stepped when near.
+
+## The forest (14 Nov, night): the owner's video, built by an agent while the owner slept
+
+The owner showed a video of a hand-painted autumn forest: «можно ли сделать лес таким же? чтобы деревья прям до
+неба будто и ты едешь прям по лесу, по дороге, тропинке». His decisions that night: a real dense forest (its trees
+are obstacles), this game's own layer over the map, the forest land no longer GTA MID's. What was there: a pine of
+7.6 m every 15 m. **No copied file was touched.**
+
+The design, the smallest that does it:
+- **The Sim: `shared/forest.js`**, called once by `buildMap` after the map and its decor. Trees stand about the
+  points of a 5 m grid of the whole world, each moved up to 1.6 m (so two trunks are never nearer than she is wide:
+  she always passes, a car does not), 20 to 31 m tall. A point's numbers come from the point itself (its own seeded
+  stream), so a cell of 64 m is made when asked for, in any order, the same. About 140 trees a cell, 514 000 in the
+  13.7 km² of forest land.
+- **No line at the edge.** `W.forest.depth(x, z)` is 0 at the edge of the forest land and 1 some 75 to 250 m in (from
+  the land's own soft share, `W.biomeW`). The trees thin out by it (12% of the grid's points at the edge, 92% deep),
+  and the page's haze, light, falling leaves and sound thicken by the same number.
+- **A road stays a road**: no trunk within 3 m of a road's edge (`W.roadClear`), none in a village, an arena, a
+  camp, a lot by the road (`W.noVeg`), a river, on a cliff, round a car of the map, or within 1.6 m of anything
+  solid.
+- **Collisions**: `W.col`'s source of plants is replaced by one that answers with the map's own boxes and the
+  trunks, kept in squares of 16 m (the map's own are 64 m: a look through 600 boxes for every circle of every car
+  was too many). A trunk is `small` with no top: a wall as high as the sky to her and to a car, **nothing to a
+  creature or the pet** (they go through every trunk and post already, `monsters.js outOfWalls`: with trunks as
+  walls a crowd wedges itself for good; five times as many trunks would make it worse), and nothing to an arrow, a
+  spell or the camera.
+- **The map's own short trees under the tall ones become bushes** (`W.vegCell` is wrapped: the same place, kind
+  `shrub`, no trunk), all of them from half the depth on, fewer towards the edge. Why: a green cone among golden
+  trunks is another forest; the copied `terrain.js` draws whatever `W.vegCell` gives. Rocks stay.
+- **The page: `client/forest.js`** (the trees) and `client/forest-air.js` (the mood). Blocks of 128 m round the camera. Near (a block any point of which is within 90 m, times the
+  graphics setting): three instanced things a block: trunks (bark, two bare branches), crowns (three cut-out clusters of
+  leaves a tree, 15 m up and higher: over the camera's usual look), fallen leaves laid on the ground as it tilts.
+  Further, as far as the map's plants are drawn: one thing a block, a stem and a blob a tree. Past the haze:
+  nothing. Never a mesh a tree. A block is built in steps within 2.5 ms a frame; every material is drawn from the
+  first frame (tiny seeds under the camera) so no shader is built on the way into the forest.
+- **The mood**, blended by the depth where she is: the fog from 230..880 m to 4..170 m and golden, the sun and the
+  sky's light warmer, the sky's horizon the haze's colour; 220 leaves falling round the camera; shafts of light
+  between the trunks; the forest's air (a 15 s loop that fades into itself) and a bird now and then
+  (`sound.js air()`). `game.js` keeps the open land's haze in a number of its own, so the two do not fight.
+- **Light on the ground in patches**: whole, the crowns roof the forest and everything under them is shade. In
+  the sun's shadow a crown's picture is drawn 1.8 times smaller, a trunk twice as wide (a thin shadow is blurred
+  away by the shadows' soft edge). Both by a changed depth shader (`shadowOf`).
+- **Pictures and sounds from Higgsfield** (15.75 credits of 120): bark, a cluster of golden leaves, a patch of fallen
+  leaves (`assets/tex/forest-*`; the two on black are cut out by `tools/hf/cutout.py`), `forestAir`, two birds, a
+  woodpecker. A first, orange pair of leaf pictures was made again in gold: nearer to the video.
+
+Measured (headless Chrome, High, standing in the car in the middle of the forest road, `tools/headless/forest-probe.mjs`):
+
+| | draw calls a frame | triangles a frame | while the camera turns twice round |
+|---|---|---|---|
+| before | 139 still, 165 avg and 264 at most turning | 0.49 M still, 0.72 M avg and 1.06 M at most turning | 0 shaders built; 220 buffers, 206 KB, 142 KB in the biggest frame |
+| after | 138 still, 177 avg and 249 at most turning | 0.92 M still, 1.03 M avg and 1.37 M at most turning | 0 shaders built; 139 buffers, 208 KB, 190 KB in the biggest frame |
+
+The draw calls did not grow (the near haze hides what stood behind it, and a block is one to three calls). The
+triangles nearly doubled standing still: some 3 800 whole trees round the camera at 50 triangles each, drawn twice
+(the picture and the sun's shadow), and 5 500 plain ones at 14. Turning the camera builds no shader and sends no
+heap: the biggest frame is under `first-sight.js`'s 256 KB. If the forest is heavy on the owner's video card, the
+knobs are `WOOD.near` (how near trees are whole), `WOOD.crown.at` (clusters a tree) and `WOOD.far.share`.
+Tests: `tools/forest-test.js` (9: the road N driven its whole 1.3 km both ways by a driver of the street, nearest
+bark 4.8 m from the car's body; off the road a car hits a trunk in 3 s and stands 63 m in; she walks 200 m between
+the trunks in 39 s; a creature goes through a trunk, she does not; the same forest in any order; out of the forest
+the map's walls are its own), a part of `tools/page-test.js` (what is drawn is the Sim's own trees, all of them
+near her). `tools/world-same-test.js` is unchanged and passes: it builds the copied world alone.
+
+Seen by the agent in a headless Chrome (the pictures, beside the video's frame: `backups/night/forest/shots/`); the
+sounds were measured (their length and loudness), nobody has listened to them.
+
+Not done, or not known:
+- **Not played by a hand: every number is a first guess** (the grid's step, the haze's 170 m, the crowns' height,
+  how much sun comes through). The haze may be too near for driving fast: `AIR.mood.far` in `client/forest-air.js`.
+- The video's brush-stroke rendering is its engine's own and was not copied; long evening shadows are not there
+  either: the game's clock stands at noon, the sun is high.
+- The ground itself is still the map's dark green where no leaves lie (its colour is in the copied `terrain.js`),
+  and so is the strip of 3 m between a road and the first leaves.
+- At the forest's edge, where the haze is thin, the change from whole trees to plain ones (90 to 270 m away, by where the blocks lie) can be seen,
+  and the fallen leaves end there.
+- The taiga, the hills and the other lands are as they were. No paths of their own in the forest: she walks
+  between any two trunks.
+- Walking straight into the middle of a trunk's side stops her dead, as at every wall (the map's boxes are
+  squares); she slides off its corners.
+
+## The trees (14 Nov, day): one system for every map, and every tree tall, built by an agent
+
+The owner: «лес получился супер, надо бы заменить все деревья на карте большими деревьями такими... Они не могут
+быть роста с персонажа», and: will every new map (Warsaw, Paris) cost as much again? The answer built: ONE system.
+
+- **The Sim: `shared/trees.js`**, called by `buildMap` after the forest. `W.trees.cell(ix, iz).trees` is every tree
+  of a 64 m cell as plain data `{x, z, r, h, k, kind, c, y?}`, the same from the same seed in any order. Sources: the
+  forest (`kind: 'gold'`, its own generator and sizes), the map's own plants (oak, pine, birch, palm, dead: 188 000
+  of them), the cities' trees in `W.urb`, the port's palms, the dead trees round a pool. 710 000 trees in all.
+- **The copied files are untouched.** The trees are taken out of their DATA when the map is built: `W.vegCell` is
+  wrapped once more (it gives the bushes, reeds, rocks and cacti, so the copied `terrain.js` draws no tree),
+  `W.urb` loses its trees (not its cacti), a city's `trees` and `W.deadTrees` are emptied. `world-same-test` (the
+  copied world alone) is unchanged.
+- **Decision: the walls stay where they are.** Every tree already had a `small` box of half 0.3·s m from its
+  builder; a tree's `r` IS that half-size, so nothing of the collisions changed (the drivers' and the creatures'
+  tests were tuned on them) and `forest.js` goes on owning the forest's buckets. Why not one new collider layer:
+  it would move walls in every city for no gain. The price: `trees.js` gathers, it does not own the walls; only
+  `W.trees.plant(list)` (a new map's trees) adds walls of its own (`W.solids.add`).
+- **Tall by kind** (`TREES.kinds`): oak 18..28 m, pine 20..30, birch 16..25, palm 13..19, dead 12..18, gold as the
+  forest makes it; never under `TREES.least` 12 m. Measured over the map: 76 % of all trees are 18..31 m.
+- **A crown does not cut into a house** (decision): a tree's `c` (m from trunk to the crown's edge) is the room to
+  the nearest wall that stands over 5 m, less 0.5 m, between 1.6 m and its kind's most; a tree squeezed to a slim
+  crown is also lower (down to 0.7 of its kind, never under 12 m): a street's tree by a tower is a slim column, in
+  a park a broad one. Why not move or drop the tight ones: the map's places and walls stay the map's.
+- **Left the map's own short tree:** one within 8 m of a bridge's deck (77: a tall one would stand through the
+  road) and one the map put inside a wall (376: it would stand out of the roof; a city's is drawn by nobody).
+- **The page: `client/trees.js`** (`TreesView`, the forest's block machinery generalised) draws every tree;
+  `client/tree-shapes.js` holds the shapes; `client/forest.js` keeps what is the forest's own (the fallen leaves,
+  laid under the blocks that view draws whole, and the air). A kind is a line of `LOOK`: trunk's shape (bent, oak,
+  mast, palm, bare), bark's colour over the one bark picture (a birch: lit until only its dark strokes are left),
+  its clusters of leaves (shares of the height, widths as shares of `c`), the cluster's shape (`roof`: three
+  pieces, seen from under; `ball`: two more upright, for a tree that stands alone and is seen from its side), its
+  far ball. Near: a trunk mesh and a crown mesh a kind a block. Far: ONE mesh a block for all kinds (two balls of
+  twenty faces a tree: a thin tall one, a wide one). A block of at most 160 trees (not the forest) is whole twice
+  as far (180 m on High): alone against the sky a plain tree is seen for what it is.
+- **A trunk is never drawn wider than its wall** (the task's rule): every trunk's shape is 1 radius wide at the
+  ground. The forest's was 1.25: its trunks are a fifth slimmer at the very foot now, nothing else of its look changed.
+- **Higgsfield**: four crown pictures (`nano_banana_pro`, 2 credits each: oak, pine, birch, palm), cut out by
+  `tools/hf/cutout.py` into `assets/tex/tree-crown-*.png`. The pine came on white: its ground was made black by
+  hand first (`backups/night/trees/pine-on-black.png`). Balance 1165.56 before.
+- **A city's street trees stand where the map put them**, 1.2 m from the street's edge (bark 0.9 m at the least),
+  most on the pavement: NOT a car's width from the edge, as the task asked. Out of the cities every trunk is at
+  least 2.6 m from a road's edge (a car is 1.9 m wide). To move them is to move their walls in `W.solids`: the owner's call.
+- **Not done: the real cities (Minsk, Warsaw).** Their trees are made and drawn inside the copied
+  `client/real-city-scene.js` (`trees(g, t)`, about line 310, called at line 291) and exist nowhere in the map's
+  data; they are tall already (a wood in a park). To hand them over, that function would have to give its `spots`
+  to `W.trees.plant` instead of building meshes: an edit of a copied file, so it was left.
+
+Measured (headless Chrome, High, on foot, 29 frames still and 121 turning twice round; `tools/headless/tree-probe.mjs`):
+@@COUNTS@@
+No shader is built and no program linked while turning, at any place, before or after.
+
+Tests: `tools/trees-test.js` (10), `tools/forest-test.js` (9; its last test now looks for the map's edge trees in
+`W.trees`), `tools/page-test.js` (the forest's part reads the blocks a kind at a time; the city's trees are checked
+there too). `npm run test:fast`: 247 ok lines (237 before).
+
+Seen by the agent in a headless Chrome (before and after: `backups/night/trees/shots/`). What is not yet good:
+- Far trees are balls on sticks; in open land the line where whole trees end (180 m) can be seen, more than in the forest.
+- A birch's trunk is pale pink-grey rather than white with black marks: it wears the forest's bark picture, lit.
+- An oak's trunk is slim for its crown (its wall is 0.6 to 0.9 m across and the bark may not be wider).
+- Crowns are flat pieces: from right under a lone tree one sees the crossing planes.
+- Shrubs, reeds, rocks and cacti are the map's own low models still, beside 20 m trees.
+- Not played by a hand: every number is a first guess.
 
 ## Milestone 3, the police, as built (13 Nov)
 

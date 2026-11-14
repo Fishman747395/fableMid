@@ -1,9 +1,10 @@
-// The creatures, drawn: the monsters near her, her pet, what they shoot, a leader's circle before its blow falls.
+// The creatures, drawn: the monsters near her, her pet, what they shoot, a leader's circle before its blow falls,
+// where a creature's own trick will fall (feats.js) while it is wound up.
 // A view reads the Sim's state and shows it; it decides nothing. A creature's place is the Sim's, eased (the Sim
 // moves them 60 times a second; the screen draws oftener); how it walks, winds up, shows a blow and falls is made
 // here from that state.
 import * as THREE from 'three';
-import { SPECIES, RAID } from '../shared/config/bestiary.js';
+import { SPECIES, RAID, FEATS } from '../shared/config/bestiary.js';
 import { turnTo } from '../shared/hero.js';
 import { slamR } from '../shared/monsters.js';
 import { monsterLook, lookOf } from './monster-looks.js';
@@ -27,6 +28,12 @@ const SHOT = { wispBlue: 0x7fc4ff, salamander: 0xff8a2a, centaur: 0xd8c08a, djin
 // (a pet's skill is shown as a ring where it was cast, by the skill's type: pet-skills.js cast)
 const RING = { slam: 0xff3a2a, roar: 0xffd76a, area: 0xffffff, hit: 0xffffff, heal: 0x6ef0a0, rise: 0x6ef0a0, post: 0x6ef0a0, pet: 0x6ef0a0 };
 const FX_FOR = 0.45; // s the ring of a pet's ability is seen
+// what is laid on the ground stands this many m over it: the airfield's tarmac is drawn 0.12 m over the land
+const UP = 0.2;
+// a trick wound up: where it will fall, red, filling as it comes (a howl: yellow, spreading); blink: rad/s it flickers
+// howlR: m its ring spreads to (the howl itself reaches further: FEATS.howl.r)
+const WARN = { color: 0xff3a2a, howl: 0xffd76a, blink: 40, howlR: 8 };
+const strip = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); // (its length along +z from its start)
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const bars = { back: new THREE.SpriteMaterial({ color: 0x14181e }), foe: new THREE.SpriteMaterial({ color: 0xe5484d }), boss: new THREE.SpriteMaterial({ color: 0xff9f1a }), pet: new THREE.SpriteMaterial({ color: 0x46c36f }) };
@@ -34,9 +41,18 @@ const flatRing = new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), disc
 const glow = new Map();
 const glowOf = (color, see) => glow.get(color + ':' + see) || glow.set(color + ':' + see, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: see, depthWrite: false })).get(color + ':' + see);
 
+// A thing laid on the ground at a place, tilted as the ground is there: laid level, a wide ring sinks into a hillside
+// (the runway itself rises 2 cm a metre).
+export function lay(g, W, x, y, z) {
+  const s = W.slopeAt(x, z);
+  g.position.set(x, y + UP, z);
+  g.rotation.set(-Math.atan(s.sz), g.rotation.y, Math.atan(s.sx));
+}
+
 // a ring lying on the ground (a leader's circle, the pet's place, the flash of its ability)
 function groundRing(scene, color, filled = false) {
   const g = new THREE.Group();
+  g.frustumCulled = false; // (it jumps from place to place: far-cull.js must leave it alone)
   g.add(new THREE.Mesh(flatRing, glowOf(color, 0.9)));
   if (filled) g.add(new THREE.Mesh(disc, glowOf(color, 0.18)));
   g.visible = false;
@@ -83,13 +99,45 @@ class BeastView {
     this.scene.remove(this.root);
     if (this.mark) this.scene.remove(this.mark);
     if (this.circle) this.scene.remove(this.circle);
+    if (this.warn) this.scene.remove(this.warn.ring, this.warn.lane);
+  }
+
+  // where its trick will fall, while it is wound up (and a leap's landing while it flies)
+  warnOf(m, A, t, W) {
+    const sort = SPECIES[this.kind].feat, F = FEATS[sort], on = m.feat >= 0 || (sort === 'leap' && !!m.dash);
+    if (!on && !this.warn) return;
+    if (!this.warn) {
+      const lane = new THREE.Group();
+      lane.rotation.order = 'YXZ'; // (turned along its way, then tipped up or down it)
+      lane.add(new THREE.Mesh(strip, glowOf(WARN.color, 0.18)), new THREE.Mesh(strip, glowOf(WARN.color, 0.5)));
+      lane.traverse(o => (o.frustumCulled = false));
+      this.scene.add(lane);
+      this.warn = { ring: groundRing(this.scene, sort === 'howl' ? WARN.howl : WARN.color, sort !== 'howl'), lane };
+      this.warn.ring.traverse(o => (o.frustumCulled = false));
+    }
+    const { ring, lane } = this.warn, full = Math.min(1, m.dash ? 1 : Math.max(0, m.feat) / F.wind);
+    ring.visible = on && (sort === 'leap' || sort === 'slam' || sort === 'howl');
+    lane.visible = on && sort === 'charge';
+    this.lean.visible = !(on && sort === 'blink' && Math.sin(t * WARN.blink) > 0); // (it flickers before it is gone)
+    if (!on) return;
+    if (sort === 'leap') lay(ring, W, m.featAt.x, A.y, m.featAt.z), ring.scale.setScalar(F.r);
+    if (sort === 'slam') lay(ring, W, A.x, A.y, A.z), ring.scale.setScalar(F.r + m.r);
+    if (sort === 'howl') lay(ring, W, A.x, A.y, A.z), ring.scale.setScalar(Math.max(0.1, WARN.howlR * full));
+    if (ring.children[1]) ring.children[1].scale.setScalar(full);
+    if (sort === 'charge') {
+      const dx = m.featAt.x - A.x, dz = m.featAt.z - A.z, d = Math.hypot(dx, dz) || 1, len = d + F.over, s = W.slopeAt(A.x, A.z);
+      lane.position.set(A.x, A.y + UP, A.z);
+      lane.rotation.set(-Math.atan((s.sx * dx + s.sz * dz) / d), Math.atan2(dx, dz), 0);
+      lane.children[0].scale.set(m.r * 2, 1, len);
+      lane.children[1].scale.set(m.r * 2, 1, len * full);
+    }
   }
 
   /**
    * @param m  the creature (a monster or the pet): x, y, z, yaw, h, hp, max, swing, cd, hit, moving
-   * @param lies  it has fallen @param eye  the camera's place @param t  s, for what moves by itself
+   * @param lies  it has fallen @param eye  the camera's place @param t  s, for what moves by itself @param W  the map
    */
-  update(m, lies, eye, dt, t) {
+  update(m, lies, eye, dt, t, W) {
     const S = SPECIES[this.kind], k = ease(LOOK.follow, dt);
     if (!this.at || Math.hypot(m.x - this.at.x, m.z - this.at.z) > 6) this.at = { x: m.x, y: m.y, z: m.z, yaw: m.yaw }; // (new, or put elsewhere: where it is)
     const A = this.at, was = { x: A.x, z: A.z };
@@ -100,7 +148,7 @@ class BeastView {
     const went = Math.hypot(A.x - was.x, A.z - was.z);
     this.walked += went;
     this.going += ((dt > 0 && went / dt > LOOK.slow && !lies ? 1 : 0) - this.going) * ease(LOOK.going, dt);
-    this.root.position.set(A.x, A.y, A.z);
+    this.root.position.set(A.x, A.y + (m.lift || 0), A.z); // (a leap: over the ground)
     this.root.rotation.y = A.yaw;
 
     // its body: hovering, leaning into its blow, swelling when struck, lying when fallen
@@ -144,11 +192,12 @@ class BeastView {
     // a leader's circle: seen while its blow on it is wound up, filling as the blow comes
     if (m.slam >= 0) {
       if (!this.circle) this.circle = groundRing(this.scene, RING.slam, true);
-      this.circle.position.set(A.x, A.y + 0.08, A.z);
+      lay(this.circle, W, A.x, A.y, A.z);
       this.circle.scale.setScalar(slamR(m));
       this.circle.children[1].scale.setScalar(Math.min(1, m.slam / RAID.slam.wind));
     }
     if (this.circle) this.circle.visible = m.slam >= 0;
+    if (m.feat !== undefined) this.warnOf(m, A, t, W); // (a pet has no trick)
   }
 }
 
@@ -162,6 +211,13 @@ export class MonsterViews {
     this.fx = groundRing(scene, RING.roar); // the flash of the pet's ability
     this.fxAt = null; // the ability shown now, and for how long it has been
     this.fxAge = 0;
+    // A bar of health is hidden until its creature is hurt: the first blow of the game would be the first sight of
+    // a bar, and its shader would be built in that frame (counted in a headless Chrome: two shaders at her first
+    // blow that lands). So one bar is drawn from the start, far under the world, where nothing of it is seen.
+    const first = new THREE.Sprite(bars.back);
+    first.frustumCulled = false;
+    first.position.y = -1e4;
+    scene.add(first);
   }
 
   /** @param {import('../shared/sim.js').Sim} sim  @param eye  the camera's place  @param t  s */
@@ -176,7 +232,7 @@ export class MonsterViews {
         this.views.set(key, (v = new BeastView(this.scene, m.kind, m.k || 1, who)));
         if (was) Object.assign(v, { at: was.at, walked: was.walked, fallen: was.fallen }); // (it goes on from where it stood)
       }
-      v.update(m, lies, eye, dt, t);
+      v.update(m, lies, eye, dt, t, sim.world);
       drawn.add(key);
     };
     for (const m of sim.monsters.near) if (!m.gone && near(m)) show(m.id, m, m.boss ? 'boss' : 'foe', m.dead > 0);

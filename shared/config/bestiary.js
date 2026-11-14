@@ -103,10 +103,11 @@ export const FEATS = {
 // runs from her pet; blind: its blows miss; soft: a blow takes `soft` times as much of it; weak: its own blows take
 // `weak` times as much; burn: it loses health by the second (fire, poison, a bleeding wound: one rule), in bites
 // `tick` s apart; seed: a mark that one skill plants and another sets off; slow: it goes at the share `slow` of its
-// speed (the archer's ice, her leap back). A leader is never stunned and never afraid («a leader stands»); the rest
-// holds on it for `boss` of the time. flee: the share of its speed it runs away at.
+// speed (the archer's ice, her leap back); sleep: it stands and does nothing until its time is out or a blow wakes it
+// (the warlock's; a bite of a burn or of a curse is no blow). A leader is never stunned, never afraid and never
+// asleep («a leader stands»); the rest holds on it for `boss` of the time. flee: the share of its speed it runs away at.
 export const AIL = { soft: 1.3, weak: 0.7, boss: 0.5, tick: 0.5, flee: 0.8, slow: 0.5 };
-export const AILS = /** @type {const} */ (['stun', 'fear', 'blind', 'soft', 'weak', 'burn', 'seed', 'slow']);
+export const AILS = /** @type {const} */ (['stun', 'fear', 'blind', 'soft', 'weak', 'burn', 'seed', 'slow', 'sleep']);
 
 // Her fight (life.js). hp: her health; calm: s without a blow after which it comes back, `regen` of the whole a second;
 // down: s she lies before she rises at the airfield; safe: s after rising nobody goes for her (until she strikes);
@@ -147,11 +148,12 @@ export const RAID = {
   slam: { r: 7, dmg: 2.2, wind: 1.3, cd: 9 }, // its blow on a circle: m from its body's edge, × its blow, s it is seen coming, s between two
   // The leader's guard. While it holds, a blow takes `shut` of what it would; every blow wears it by its kind (her
   // plain cut 1, the heavy third and the lunge the most; the archer's arrow 0.7, her aimed and piercing ones the
-  // most); worn through, the leader is open for `open` s: it stands stunned and a blow takes `openK` times as much;
+  // most; the assassin's stab 0.5, her finisher and the end of her mark of death the most; the healer's bolt as an
+  // arrow; the warlock's bolt a little less, her rune and her reaping the most, a bite of a curse nothing); worn through, the leader is open for `open` s: it stands stunned and a blow takes `openK` times as much;
   // then the guard is whole again.
   guard: {
     max: 6, shut: 0.5, open: 4, openK: 2,
-    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, rain: 0.5, pierce: 3, trap: 2 },
+    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, rain: 0.5, pierce: 3, trap: 2, stab: 0.5, finisher: 3, doom: 3, bolt: 0.7, shade: 0.7, curse: 0, leech: 0.5, rune: 2, reap: 3 },
   },
   // its rage: under each of these shares of its health it strikes and winds up its circle `rage` times as often
   stages: [0.66, 0.33], rage: 0.8,

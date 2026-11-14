@@ -25,7 +25,7 @@ assert.ok(text('restore-gtamid.bat').includes('-Mode restore'));
 // folders the server hands out, the setup; nothing of the tools, the copies, the notes
 const list = ps1.match(/\$files = @\(([^)]*)\)/)[1].split(',').map(s => s.trim().replace(/"/g, ''));
 for (const f of list) assert.ok(fs.existsSync(path.join(ROOT, f)), `the deploy packs ${f}, which is not there`);
-assert.deepEqual([...list].sort(), ['assets', 'client', 'deploy/setup.sh', 'index.html', 'package.json', 'serve.js', 'shared', 'vendor'], 'the deploy packs another list than the page needs');
+assert.deepEqual([...list].sort(), ['assets', 'client', 'deploy/setup.sh', 'dev-gate.js', 'index.html', 'package.json', 'serve.js', 'shared', 'vendor'], 'the deploy packs another list than the page needs');
 const served = text('serve.js').match(/const PUBLIC = \[([^\]]*)\]/)[1].split(',').map(s => s.trim().replace(/['/]/g, ''));
 for (const dir of served) assert.ok(list.includes(dir), `the server hands out ${dir}/, the deploy does not pack it`);
 // (no secret rides along in a packed folder)
@@ -44,6 +44,10 @@ assert.ok(ps1.indexOf('gtamid-data-backup') < ps1.indexOf('deploy/setup.sh"') &&
 
 // on the public server nobody is the developer (the F8 replay is not for the visitors)
 assert.ok(sh.includes('Environment=PUBLIC=1') && sh.includes('ExecStart=/usr/bin/node serve.js'));
+// but the developer's wallet (GTA MID's ADMIN_WALLET) is: it rides to the server from GTA MID's env file, root's alone there,
+// and is never printed on the way (we stream)
+assert.ok(sh.includes('EnvironmentFile=-$ETC/admin.env') && sh.includes('install -m 600 "$ADMIN_FROM" "$ETC/admin.env"') && sh.includes('rm -f "$ADMIN_FROM"'), 'the developer\'s wallet is not kept for the service, root\'s alone');
+assert.ok(ps1.includes('GTAMID\\deploy\\gtamid.env') && !/Write-Host[^\n]*\$adm\b/.test(ps1) && !/echo[^\n]*ADMIN/.test(sh), 'the developer\'s wallet may be printed');
 assert.ok(isDeveloper({}) === true && isDeveloper({ PUBLIC: '1' }) === false);
 
 console.log('  ok  the deploy: the right files, fit for Windows, the server and a stream; GTA MID is only stopped; no developer on the public server');

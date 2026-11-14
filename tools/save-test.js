@@ -6,6 +6,7 @@ import { SLOTS, PET } from '../shared/config/bestiary.js';
 import { SAVE_V, saveOf, readSave, loadSave } from '../shared/save.js';
 import { startOf } from '../shared/map.js';
 import { setClass } from '../shared/classes.js';
+import { CLASSES, CLASS_KEYS } from '../shared/config/classes.js';
 import { Saver } from '../client/save.js';
 import { W, test, play, flat, alone, stand, petOf, X0, Z0, run } from './lib/creatures.js';
 
@@ -133,6 +134,20 @@ test('her class is kept; a record written before there were classes is the blade
   const c = alone();
   setClass(c, 'archer');
   assert.ok(loadSave(c, record) && c.hero.cls === 'blade' && 'lunge' in c.hero.cds, 'a record with no class in it is not the blade\'s');
+});
+
+test('every class comes back from its record, with its own spells; the assassin comes back seen, her daggers clean; the healer with no shield', () => {
+  for (const cls of CLASS_KEYS) {
+    const a = rich();
+    setClass(a, cls);
+    Object.assign(a.hero, { unseen: 5, venom: 5 }); // (what is of a fight is not kept)
+    Object.assign(a.healer, { wards: [{ who: 'hero', hp: 50, max: 50, left: 5 }], renews: [{ who: 'hero', left: 5 }], haven: { x: 0, y: 0, z: 0, t: 0, kept: [] } });
+    const record = copy(saveOf(a)), b = alone();
+    assert.ok(record.cls === cls && !('unseen' in record) && !/wards|renews|haven/.test(JSON.stringify(record)) && loadSave(b, record), `the record of the class «${cls}» is refused, or keeps what is of a fight`);
+    assert.ok(b.hero.cls === cls && Object.keys(b.hero.cds).join() === CLASSES[cls].spells.join() && b.hero.unseen === 0 && b.hero.venom === 0, `she does not come back as «${cls}»`);
+    assert.ok(!b.healer.wards.length && !b.healer.renews.length && !b.healer.haven, `«${cls}» comes back with a healer's shield`);
+  }
+  assert.ok(CLASS_KEYS.includes('assassin') && CLASS_KEYS.includes('healer'), 'the assassin or the healer is not among the classes');
 });
 
 run();

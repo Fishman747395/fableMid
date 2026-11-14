@@ -34,7 +34,7 @@ test('a leap: it crouches where she sees it, flies at where she stood and strike
   let top = 0;
   through(sim, m, () => ((top = Math.max(top, m.lift)), NO_INPUT));
   assert.ok(top > F.top * 0.9 && flat(m, h) < F.r && m.lift === 0, `it flew ${top.toFixed(1)} m high and landed ${flat(m, h).toFixed(1)} m from her`);
-  assert.equal(lost(h), SPECIES.skeleton.dmg * F.dmg, 'its landing did not strike her');
+  assert.ok(near(lost(h), SPECIES.skeleton.dmg * F.dmg, 1e-6), 'its landing did not strike her');
 });
 
 test('a leap misses her if she steps out of it, or jumps as it lands', () => {
@@ -51,7 +51,7 @@ test('a charge: it runs at her along the line it looked at, strikes and throws h
   let { sim, h, m } = face('orc', 10);
   assert.ok(m.feat >= 0, 'the orc did not wind up a charge');
   until(sim, 3, () => lost(h) > 0);
-  assert.equal(lost(h), SPECIES.orc.dmg * F.dmg, 'the charge did not strike her');
+  assert.ok(near(lost(h), SPECIES.orc.dmg * F.dmg, 1e-6), 'the charge did not strike her');
   assert.ok(h.vx < -F.throw * 0.8 && !m.dash, `she was not thrown back (${h.vx.toFixed(1)} m/s), or it runs on`);
   ({ sim, h, m } = face('orc', 10));
   play(sim, F.wind, go(0, 1));
@@ -63,8 +63,8 @@ test('a slam: all near it are struck and thrown when it falls; she jumps it', ()
   const F = FEATS.slam;
   let { sim, h, m } = face('yeti', 2.5);
   assert.ok(m.feat >= 0 && m.swing < 0, 'the yeti did not wind up a slam');
-  play(sim, F.wind + 2 * TICK);
-  assert.equal(lost(h), SPECIES.yeti.dmg * F.dmg, 'the slam did not strike her');
+  until(sim, F.wind + 0.2, () => lost(h) > 0);
+  assert.ok(near(lost(h), SPECIES.yeti.dmg * F.dmg, 1e-6), 'the slam did not strike her');
   assert.ok(h.vx < -F.throw * 0.8, 'the slam did not throw her');
   ({ sim, h, m } = face('yeti', 2.5));
   play(sim, F.wind + 2 * TICK, jumpAt(F.wind - 0.4));

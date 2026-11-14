@@ -128,6 +128,7 @@ export function stepFeat(M, m, foe, dt) {
     if ((m.feat += dt) < F.wind) return true;
     m.feat = -1;
     m.featCd = F.cd;
+    M.sim.tell('featGo', { sort, x: m.x, z: m.z });
     BEGIN[sort](M, m, F, foe);
     return true;
   }

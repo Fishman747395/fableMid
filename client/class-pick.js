@@ -1,15 +1,21 @@
 // The choice of her class: a card for each class on the start screen, which is the pause's screen too (Esc), hers
-// lit. A click on a card asks the Sim (shared/classes.js pickClass): whether she may change now is the Sim's rule,
+// lit; a class she may not be yet (shared/classes.js classesOf) is a dim card «coming soon», and its line of the keys'
+// help (index.html data-cls) is hidden. A click on a card asks the Sim (shared/classes.js pickClass): whether she may change now is the Sim's rule,
 // not the page's. Refused (she is in a fight), the page says why for a while.
 import { CLASSES, CLASS_KEYS } from '../shared/config/classes.js';
-import { pickClass } from '../shared/classes.js';
+import { pickClass, classesOf } from '../shared/classes.js';
 
 // what a class is, in a line
 const ROLE = {
   blade: 'Ближний бой: серия из трёх ударов, выпад, вихрь, призрачный натиск',
   archer: 'Дальний бой: стрелы по прицелу, прицельный выстрел, град, капкан, отскок',
+  assassin: 'Скрытность и кинжалы: невидимость, метки и расправа, шаг в тень за спину, дым, яд, метка смерти',
+  healer: 'Лечит себя и питомца: молния света, быстрое и великое исцеление, обновление, щит, очищение, поднятие, святилище',
+  warlock: 'Урон со временем: стрела тьмы, проклятия агонии и чумы, вытягивание жизни, руна оцепенения, сон, дань крови, жатва',
 };
 const REFUSED = 'В бою героя не сменить: сначала разберись с теми, кто на тебя напал';
+const SOON = 'Скоро'; // on the card of a class she may not be yet
+const SOON_NOTE = 'Этот герой скоро появится';
 const NOTE_FOR = 4; // s the refusal is on the screen
 
 export class ClassPick {
@@ -22,13 +28,17 @@ export class ClassPick {
     this.note = note;
     this.sim = sim;
     this.left = 0; // s the refusal is still shown
+    this.said = REFUSED; // what the refusal says
+    this.open = ''; // the classes she may be, as they were last shown
     /** A class's key → its card. @type {Map<string, HTMLButtonElement>} */
     this.cards = new Map(CLASS_KEYS.map(cls => {
-      const card = document.createElement('button'), name = document.createElement('b'), role = document.createElement('span');
+      const card = document.createElement('button'), name = document.createElement('b'), role = document.createElement('span'), soon = document.createElement('i');
       name.textContent = CLASSES[cls].name;
       role.textContent = ROLE[cls];
+      soon.textContent = SOON;
       card.appendChild(name);
       card.appendChild(role);
+      card.appendChild(soon);
       card.onclick = e => {
         e.stopPropagation(); // (a click on the start screen takes the mouse and plays: a click on a card only chooses)
         this.pick(cls);
@@ -42,6 +52,7 @@ export class ClassPick {
   pick(cls) {
     const ok = pickClass(this.sim, cls);
     this.left = ok ? 0 : NOTE_FOR;
+    this.said = classesOf(this.sim).includes(/** @type {any} */ (cls)) ? REFUSED : SOON_NOTE;
     return ok;
   }
 
@@ -50,11 +61,17 @@ export class ClassPick {
     this.left = Math.max(0, this.left - dt);
     if (this.el.hidden === show) this.el.hidden = !show;
     if (!show) return;
+    const open = classesOf(this.sim);
     for (const [cls, card] of this.cards) {
-      const lit = cls === this.sim.hero.cls ? 'on' : '';
+      const lit = cls === this.sim.hero.cls ? 'on' : open.includes(cls) ? '' : 'soon';
       if (card.className !== lit) card.className = lit;
     }
-    const said = this.left > 0 ? REFUSED : '';
+    // (the keys' help: only the lines of the classes she may be)
+    if (this.open !== open.join()) {
+      this.open = open.join();
+      for (const line of document.querySelectorAll('[data-cls]')) line.hidden = !open.includes(/** @type {any} */ (line).dataset.cls);
+    }
+    const said = this.left > 0 ? this.said : '';
     if (this.note.textContent !== said) this.note.textContent = said;
   }
 }

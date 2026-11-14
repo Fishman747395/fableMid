@@ -1,26 +1,23 @@
-// The look of a blow: what makes her blade felt. The trail of the swing, sparks where a blow lands, the number it
-// took flying up, a shake of the camera, a moment's stillness of the creatures, a ring where one fell, a flash of the
-// screen at a critical blow.
-// It decides nothing: it reads the blows the Sim has noted (sim.monsters.hits), her swing and her own hurt, and shows
+// The look of a blow, whatever dealt it: sparks where it lands, the number it took flying up, a shake of the camera,
+// a moment's stillness of the creatures, a ring where one fell, a flash of the screen at a critical blow. (What is
+// seen of a class's own weapon and spells is that class's module: blade-fx.js, archer-fx.js, assassin-fx.js.)
+// It decides nothing: it reads the blows the Sim has noted (sim.monsters.hits), her rush and her own hurt, and shows
 // them. The stillness is of the picture only (the creatures' views stand for a few frames): the Sim never stops, so
 // a server can run it as it is.
 import * as THREE from 'three';
-import { SLASH, SPELLS } from '../shared/config/core.js';
+import { softDot } from './archer-fx.js';
+import { HEAT } from './fx-parts.js';
 
-const HEAVY = new Set(['heavy', 'lunge', 'phantom', 'aimed', 'pierce']); // the blows of hers that are shown as heavy ones (FX.heavy)
-const LIGHT = new Set(['arrow', 'rain', 'burn']); // and those that come often or from afar: felt only a little, as her pet's are
+const HEAVY = new Set(['heavy', 'lunge', 'phantom', 'aimed', 'pierce', 'finisher', 'doom']); // the blows of hers that are shown as heavy ones (FX.heavy)
+const LIGHT = new Set(['arrow', 'rain', 'burn', 'stab']); // and those that come often or from afar: felt only a little, as her pet's are
 
 export const FX = {
-  // the trail of her blade: seen between these shares of the swing; a crescent `arc` rad long at the end of the
-  // blade's reach (`outer` of it), `band` m wide in its middle and thin at its ends, swept across ±`sweep` rad in
-  // front of her at `y` m over her feet
-  trail: { from: 0.3, to: 0.85, arc: 1.7, sweep: 0.6, y: 1.1, outer: 0.92, band: 1.1, tilt: 0.22, color: 0xffc46b, see: 1 },
   // sparks: how many a blow throws (a critical one, one that fells: more), m/s, s they live, how fast they fall, m
-  // across; back: how much of their way is back at whoever struck
-  sparks: { max: 900, hit: 20, crit: 44, fell: 64, speed: [2.5, 9], life: [0.25, 0.6], g: 13, size: 0.2, back: 0.7, low: 0.5 },
+  // across (a soft round dot: its bright middle is a third of that); back: how much of their way is back at whoever
+  // struck; y: m over her feet those of a rush are left
+  sparks: { max: 900, hit: 20, crit: 44, fell: 64, speed: [2.5, 9], life: [0.25, 0.6], g: 13, size: 0.42, back: 0.7, low: 0.5, y: 1.1 },
   colors: { hero: [0xffb347, 0xfff1c8, 0xff7a2a], crit: [0xffe066, 0xffffff, 0xffb347], pet: [0x8ff0b0, 0xffffff, 0x46c36f], rush: [0xbfe4ff, 0xffffff, 0x7fc4ff] },
-  heavy: { size: 1.3, shake: 0.6, stop: 0.09, sparks: 44 }, // the third cut of a chain, the lunge, the phantom rush: a wider trail, a harder shake, a longer stillness, more sparks
-  spin: 22, // rad/s: in the storm the trail goes round her, at the storm's reach
+  heavy: { shake: 0.6, stop: 0.09, sparks: 44 }, // the third cut of a chain, the lunge, the phantom rush: a harder shake, a longer stillness, more sparks
   rush: 4, // sparks a frame she leaves behind, carried by a dash or the lunge
   blink: 0.14, // how white the screen goes at each blow of the phantom rush
   // the numbers: s one is seen, m it rises, px it is shown from this near at most
@@ -37,22 +34,6 @@ const pick = l => l[Math.floor(Math.random() * l.length)];
 const between = r => r[0] + Math.random() * (r[1] - r[0]);
 const ringShape = new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2);
 
-// The trail's shape: a crescent lying flat before her (her front is +z), brightest along its outer edge and in its
-// middle, fading to nothing at its ends and its inner edge (each corner carries its own see-through).
-function crescent() {
-  const T = FX.trail, R = SLASH.range * T.outer, N = 24, pos = [], col = [], idx = [], c = new THREE.Color(T.color);
-  for (let i = 0; i <= N; i++) {
-    const t = i / N, a = (t - 0.5) * T.arc, full = Math.sin(t * Math.PI), sn = Math.sin(a), cs = Math.cos(a);
-    pos.push(sn * R, 0, cs * R, sn * (R - T.band * full), 0, cs * (R - T.band * full));
-    col.push(c.r, c.g, c.b, full, c.r, c.g, c.b, 0);
-    if (i < N) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  g.setIndex(idx);
-  return g;
-}
 
 export class FightFx {
   /**
@@ -81,15 +62,10 @@ export class FightFx {
     cloud.setAttribute('position', this.pos);
     cloud.setAttribute('color', this.col);
     cloud.setDrawRange(0, 0);
-    this.cloud = new THREE.Points(cloud, new THREE.PointsMaterial({ size: S.size, vertexColors: true, transparent: true, depthWrite: false }));
+    this.cloud = new THREE.Points(cloud, new THREE.PointsMaterial({ size: S.size, map: softDot(), vertexColors: true, transparent: true, depthWrite: false })); // (round and soft: a spark, not a square)
     this.cloud.frustumCulled = false; // (its points are anywhere round her: never culled by a box worked out once)
+    this.warm = HEAT.frames; // frames left in which the cloud is drawn though it is empty: its shader and its buffers go to the video card as the game begins, not at her first blow that lands
     scene.add(this.cloud);
-
-    // the trail of the blade: a crescent lying before her, turned through the swing
-    this.trail = new THREE.Mesh(crescent(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-    this.trail.rotation.order = 'YXZ';
-    this.trail.visible = false;
-    scene.add(this.trail);
 
     // the rings where creatures fell
     this.rings = Array.from({ length: FX.ring.n }, () => {
@@ -166,31 +142,19 @@ export class FightFx {
   }
 
   /**
-   * One frame of what is seen: the trail, the sparks, the numbers, the rings, the flash; the camera is shaken (after
+   * One frame of what is seen: the sparks, the numbers, the rings, the flash; the camera is shaken (after
    * it has been put in its place for this frame).
    * @param {import('../shared/sim.js').Sim} sim  @param camera  the three.js camera
    * @param {{x:number, y:number, z:number, yaw:number}} at  where she is drawn
    * @param {number} dt  s of this frame (0: the game is paused)
    */
   update(sim, camera, at, dt) {
-    const h = sim.hero, T = FX.trail, S = FX.sparks;
+    const h = sim.hero, S = FX.sparks;
     this.clock += dt;
     this.stop = Math.max(0, this.stop - dt);
 
-    // the trail: through the middle of the swing, sweeping across before her (the second cut of a chain the other
-    // way, the third one wider); in the storm it goes round and round her
-    // (the archer's draw is no swing of a blade: it leaves no trail)
-    const p = h.swing >= 0 && !h.inCar && h.cls !== 'archer' ? (h.swing / h.cast - T.from) / (T.to - T.from) : -1, storm = !!h.spell && h.spell.kind === 'storm';
-    this.trail.visible = storm || (p >= 0 && p <= 1);
-    if (this.trail.visible) {
-      const way = h.combo === 1 ? -1 : 1;
-      this.trail.position.set(at.x, at.y + T.y, at.z);
-      this.trail.rotation.set(0, storm ? this.clock * FX.spin : at.yaw + (0.5 - p) * 2 * T.sweep * way, storm ? 0 : T.tilt * way);
-      this.trail.scale.setScalar(storm ? SPELLS.storm.r / (SLASH.range * T.outer) : h.combo === 2 ? FX.heavy.size : 1);
-      this.trail.material.opacity = storm ? T.see : Math.sin(p * Math.PI) * T.see;
-    }
     // carried (a dash, the lunge) she leaves sparks behind; each blow of the phantom rush blinks the screen
-    if (h.rush && dt > 0) this.burst(at.x, at.y + T.y, at.z, FX.rush, FX.colors.rush, 0, 0);
+    if (h.rush && dt > 0) this.burst(at.x, at.y + S.y, at.z, FX.rush, FX.colors.rush, 0, 0);
     const blows = h.spell && h.spell.kind === 'phantom' ? h.spell.n : 0;
     if (blows > this.blows) this.flash = Math.max(this.flash, FX.blink);
     this.blows = blows;
@@ -209,7 +173,7 @@ export class FightFx {
       this.sparks[n++] = s;
     }
     this.sparks.length = n;
-    this.cloud.visible = n > 0; // (no sparks: the glow has nothing of it to draw)
+    this.cloud.visible = n > 0 || this.warm-- > 0; // (no sparks: the glow has nothing of it to draw)
     this.cloud.geometry.setDrawRange(0, n);
     this.pos.needsUpdate = this.col.needsUpdate = true;
 

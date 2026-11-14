@@ -1,6 +1,7 @@
 // The map, as the Sim asks it. The map itself is the copied world (world.js builds it from a seed: the land, the roads,
-// the cities, the bridges, every wall) with its decor (gta/decor.js: the stunt ramps, the airfield, the pier). This file
-// turns that big world into the few questions the hero and the cars ask:
+// the cities, the bridges, every wall) with its decor (gta/decor.js: the stunt ramps, the airfield, the pier), this
+// game's own forest over its forest land (forest.js) and every tree of it made a tall one (trees.js). This file turns
+// that big world into the few questions the hero and the cars ask:
 //   a car:  the land under its wheels (the ground or a bridge's deck), a wall of the land, a circle out of the walls
 //           (carLand: the engine's Land, core/car.js), a bridge's rails;
 //   she:    the floor under her feet (the ground with its kerbs, a deck, a low thing she stands on), a wall of the land
@@ -8,6 +9,8 @@
 // Plain functions of the world: no DOM, no three.js, no Math.random, no clock.
 import { buildWorld } from './world.js';
 import { buildDecor } from './gta/decor.js';
+import { growForest } from './forest.js';
+import { growTrees } from './trees.js';
 import { CORE_CAR, SLOPE } from './config/vehicles.js';
 import { HERO } from './config/core.js';
 
@@ -15,6 +18,8 @@ import { HERO } from './config/core.js';
 export function buildMap(seed) {
   const W = buildWorld(seed);
   buildDecor(W, {});
+  growForest(W); // (after the map: its trees keep clear of everything built before them)
+  growTrees(W); // (last: every tree of the map, the forest's too, is one kind of thing from here on)
   return W;
 }
 

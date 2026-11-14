@@ -163,9 +163,9 @@ export class Pet {
     const p = this.it;
     if (!p || p.down || p.riding) return;
     if (p.own.dodge > 0 && this.luck() < p.own.dodge) return;
-    p.hp -= dmg * (1 - p.own.armor);
+    p.hp -= this.sim.healer.ward('pet', dmg * (1 - p.own.armor)); // (the healer's shield takes its part first)
     p.hit = MON.flash;
-    if (p.hp > 0) return;
+    if (p.hp > 0 || this.sim.healer.keeps('pet')) return; // (in her sanctuary it does not fall)
     const i = readyOf(p, 'rise');
     if (i >= 0) {
       const s = KITS[p.kind].skills[i];
@@ -177,6 +177,14 @@ export class Pet {
     Object.assign(p, { hp: 0, down: PET.down, swing: -1, sent: null, post: null, dash: false, strong: 1, leapt: -1 });
     this.sim.loot.sum(); // (lying, it gives her nothing)
     this.sim.tell('petDown');
+  }
+
+  /** A fallen pet stands up by her, with this share of its health (its time has come: whole; the healer's raising: a part). */
+  rise(share = 1) {
+    const p = this.it;
+    Object.assign(p, { down: 0, hp: p.max * share });
+    this.beside(p);
+    this.sim.loot.sum(); // (on its feet, it gives her its gifts again)
   }
 
   // by her side, on its feet
@@ -209,7 +217,7 @@ export class Pet {
     if (p.sent) return p.sent;
     let best = null, bd = Infinity;
     for (const m of this.sim.monsters.near) {
-      if (m.dead || m.gone || !m.foe || flat(m, post) > PET.guard * p.own.guard) continue;
+      if (m.dead || m.gone || !m.foe || m.ail.sleep > 0 || flat(m, post) > PET.guard * p.own.guard) continue; // (it leaves a sleeper alone: its blow would wake it)
       const d = flat(m, p);
       if (d < bd) (bd = d), (best = m);
     }
@@ -228,7 +236,7 @@ export class Pet {
     p.gap = Math.max(0, p.gap - dt);
     p.moving = false;
     if (p.down) {
-      if ((p.down -= dt) <= 0) (p.down = 0), (p.hp = p.max), this.beside(p), sim.loot.sum();
+      if ((p.down -= dt) <= 0) this.rise();
       return;
     }
     // she drives: it rides with her, and gets out with her

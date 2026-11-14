@@ -34,10 +34,47 @@ assert.ok(game && frames.length === 1, 'the game did not start its frames');
 const { sim, input, carViews, cam } = game;
 console.log(`  ok  the game is built: ${scene.children.length} things on the stage, ${sim.cars.length} cars on the map`);
 
+// every class has a model of its own, read by the page's own loader: bones, and the five clips her view plays (a
+// class with no model would be drawn in the blade's, a model with no clip would hang in the pose it was made in)
+const { HERO_MODELS } = await import('../client/views.js');
+const { CLASSES } = await import('../shared/config/classes.js');
+for (const cls in CLASSES) {
+  const R = game.heroView.rigs[cls];
+  assert.ok(HERO_MODELS[cls] && R, `the class ${cls} has no model`);
+  for (const clip of ['idle', 'walk', 'run', 'jump', 'attack']) assert.ok(R.clips[clip], `the model of the class ${cls} has no clip «${clip}»`);
+  let bones = 0;
+  R.root.traverse(o => o.isSkinnedMesh && (bones = Math.max(bones, o.skeleton.bones.length)));
+  assert.ok(bones >= 20, `the model of the class ${cls} has ${bones} bones`);
+}
+assert.equal(new Set(Object.values(HERO_MODELS)).size, Object.keys(HERO_MODELS).length, 'two classes wear one model');
+console.log(`  ok  every class wears a model of its own with bones and the five clips: ${Object.keys(CLASSES).join(', ')}`);
+
 // paused (the mouse is not hers): frames are drawn, the Sim stands
 t = await runFrames(5, 16, t);
 assert.ok(drawn === 5 && sim.tick === 0, `paused, ${drawn} frames were drawn and the Sim made ${sim.tick} steps`);
+// (the models she does not wear were drawn in the first frames, under her feet, so that the video card has them: after
+// them only hers is drawn)
+assert.ok(game.heroView.warm === 0 && Object.values(game.heroView.rigs).filter(R => R.root.visible).length === 1 && game.heroView.root.visible, 'after the first frames a model she does not wear is still drawn, or hers is not');
 console.log('  ok  paused it draws and the Sim stands');
+
+// a player's game: she is the archer, the rest are dim cards «coming soon» and their lines of the keys' help are hidden;
+// the developer's (her wallet: client/dev.js) opens every class. (Here nobody answers «is she the developer?»: a player's.)
+{
+  const { OPEN, CLASS_KEYS } = await import('../shared/config/classes.js'), { setClass } = await import('../shared/classes.js');
+  const { classPick } = game, soon = CLASS_KEYS.find(c => !OPEN.includes(c)), note = document.getElementById('classNote');
+  t = await runFrames(1, 16, t);
+  assert.ok(OPEN.includes(sim.hero.cls) && classPick.cards.get(sim.hero.cls).className === 'on' && CLASS_KEYS.filter(c => !OPEN.includes(c)).every(c => classPick.cards.get(c).className === 'soon'), 'a player is not the archer, or the other classes are not cards «coming soon»');
+  classPick.cards.get(soon).onclick({ stopPropagation() {} });
+  t = await runFrames(1, 16, t);
+  assert.ok(OPEN.includes(sim.hero.cls) && note.textContent === 'Этот герой скоро появится', `a class «coming soon» was taken, or she was not told so: «${note.textContent}»`);
+  game.develop();
+  t = await runFrames(1, 16, t);
+  assert.ok(CLASS_KEYS.every(c => classPick.cards.get(c).className !== 'soon'), 'the developer\'s game still has cards «coming soon»');
+  setClass(sim, 'blade'); // (the scenes below were written for the blade)
+  classPick.left = 0;
+  t = await runFrames(1, 16, t);
+  console.log('  ok  a player is the archer, the rest «coming soon»; the developer\'s game opens every class');
+}
 
 // she walks: W held for two seconds of frames at 144 Hz
 input.locked = true;
@@ -46,7 +83,7 @@ const from = { x: sim.hero.x, z: sim.hero.z };
 t = await runFrames(288, 1000 / 144, t);
 const walked = Math.hypot(sim.hero.x - from.x, sim.hero.z - from.z);
 assert.ok(Math.abs(sim.tick - 120) <= 1, `two seconds at 144 frames a second were ${sim.tick} steps of the Sim, not 120`);
-assert.ok(walked > 6 && walked < 9, `she walked ${walked.toFixed(1)} m in two seconds`);
+assert.ok(walked > 9 && walked < 11.5, `she walked ${walked.toFixed(1)} m in two seconds`); // (5.5 m/s: config/core.js HERO.walk)
 const she = scene.getObjectByProperty('isSkinnedMesh', true);
 assert.ok(she, 'her model is not on the stage');
 assert.ok(camera.position.distanceTo(new THREE.Vector3(sim.hero.x, sim.hero.y + 2, sim.hero.z)) < 8, 'the camera is not behind her');
@@ -147,7 +184,7 @@ console.log(`  ok  the creatures: drawn, named, tamed with T, ordered with the m
     assert.ok(tris.attributes.color && !tris.attributes.uv, 'the low-poly model has no colours in its corners, or a picture');
   }
   for (let i = 1; i < LOOKS.length; i++) {
-    nextLook(); // (the detailed look's picture cannot be read without a browser: its creatures stay in plain shapes here)
+    nextLook(); // (the detailed look's picture is not read here, tools/lib/page.js says it has come: its models are built with nothing painted on them)
     t = await runFrames(20, 16, t);
     assert.ok(view(yeti) && view(wisp) && view(yeti).lean.children.length === 1, `in the look «${lookNow()}» a creature is missing`);
   }
@@ -161,14 +198,14 @@ console.log(`  ok  the creatures: drawn, named, tamed with T, ordered with the m
 
 // the look of a blow: her blade at a creature leaves a trail, throws sparks, shows the number, shakes the camera,
 // stills the creatures a moment; all of it is gone soon after
-const { fightFx } = game, yeti = sim.monsters.add('yeti', h.x, h.z + 2.5, { home: { x: h.x, z: h.z + 2.5 } });
+const { fightFx, bladeFx } = game, yeti = sim.monsters.add('yeti', h.x, h.z + 2.5, { home: { x: h.x, z: h.z + 2.5 } });
 sim.pet.it = null;
 sim.loot.sum(); // (her pet's bond goes with it: the number of her blow is her blade's own)
 yeti.dmg = 0;
 cam.yaw = 0; // (the blade is aimed where the camera looks: at it)
 input.pressed.add('Mouse0');
 let sawTrail = false;
-for (let i = 0; i < 40 && sim.monsters.struck === 0; i++) (t = await runFrames(1, 16, t)), (sawTrail = sawTrail || fightFx.trail.visible);
+for (let i = 0; i < 40 && sim.monsters.struck === 0; i++) (t = await runFrames(1, 16, t)), (sawTrail = sawTrail || bladeFx.trail.visible);
 let sawStop = fightFx.stop > 0, shook = fightFx.trauma;
 assert.ok(sim.monsters.struck === 1 && sawTrail, 'her blade did not land on the creature before her, or left no trail');
 const still = camera.position.clone();
@@ -180,7 +217,7 @@ assert.ok(sawStop && shook > 0 && camera.position.distanceTo(still) > 0, 'the bl
 assert.ok(game.sound.played.includes('swing') && game.sound.played.includes('cut'), `her swing and its blow are not heard: ${game.sound.played}`);
 assert.ok(fightFx.cloud.visible && fightFx.cloud.parent === game.glow.root && game.glow.root.parent === scene && !game.glow.on, 'the sparks are not among the things that glow, or a page with no video card glows');
 t = await runFrames(120, 16, t);
-assert.ok(!fightFx.sparks.length && !fightFx.cloud.visible && !fightFx.numbers.length && fightFx.trauma === 0 && fightFx.stop === 0 && !fightFx.trail.visible, 'two seconds on, the look of the blow is still there');
+assert.ok(!fightFx.sparks.length && !fightFx.cloud.visible && !fightFx.numbers.length && fightFx.trauma === 0 && fightFx.stop === 0 && !bladeFx.trail.visible, 'two seconds on, the look of the blow is still there');
 yeti.hp = 1;
 sim.monsters.damage(yeti, 5, 'hero');
 t = await runFrames(2, 16, t);
@@ -198,9 +235,9 @@ t = await runFrames(30, 16, t);
 assert.ok(sim.monsters.hits.at(-1).kind === 'lunge' && h.cds.lunge > 0 && /^ПКМ Выпад \d/.test(text('spells')) && mpBar.style.width !== '100.0%', `the right button did not lunge: «${text('spells')}»`);
 input.pressed.add('KeyE');
 t = await runFrames(8, 16, t);
-assert.ok(h.spell && h.spell.kind === 'storm' && fightFx.trail.visible && /E Вихрь \d/.test(text('spells')), 'E did not raise the storm, or its trail is not seen');
+assert.ok(h.spell && h.spell.kind === 'storm' && bladeFx.trail.visible && /E Вихрь \d/.test(text('spells')), 'E did not raise the storm, or its trail is not seen');
 t = await runFrames(100, 16, t);
-assert.ok(!h.spell && !fightFx.trail.visible, 'the storm does not end');
+assert.ok(!h.spell && !bladeFx.trail.visible, 'the storm does not end');
 input.pressed.add('KeyQ');
 t = await runFrames(3, 16, t);
 assert.ok(h.dashCd > 0 && /Q Рывок \d/.test(text('spells')), 'Q did not dash');
@@ -214,7 +251,7 @@ h.mp = 100;
 console.log('  ok  her spells and her dash: the right button, E, R and Q reach the Sim; the screen shows the mana and what is not ready');
 
 // the archer: C makes her one (her other model is drawn, her spells' line is her own); her arrow, her trap, her rain
-// and the line of her aim are drawn where the Sim has them; C again brings the blade back
+// and the line of her aim are drawn where the Sim has them; C again makes her the next class, the assassin
 const { archerFx, heroView } = game, mark = sim.monsters.add('yeti', h.x, h.z + 9, { home: { x: h.x, z: h.z + 9 }, hp: 100 });
 mark.dmg = 0;
 sim.monsters.afflict(mark, 'stun', 600);
@@ -226,7 +263,7 @@ input.pressed.add('Mouse0');
 let sawArrow = false;
 const struckWas = sim.monsters.struck;
 for (let i = 0; i < 60 && sim.monsters.struck === struckWas; i++) (t = await runFrames(1, 16, t)), (sawArrow = sawArrow || (!!archerFx.arrows[0] && archerFx.arrows[0].visible));
-assert.ok(sawArrow && sim.monsters.hits.at(-1).kind === 'arrow' && !fightFx.trail.visible, 'her arrow is not drawn, or did not hit, or her bow leaves a blade\'s trail');
+assert.ok(sawArrow && sim.monsters.hits.at(-1).kind === 'arrow' && !bladeFx.trail.visible, 'her arrow is not drawn, or did not hit, or her bow leaves a blade\'s trail');
 assert.ok(['click', 'bow', 'arrowHit'].every(s => game.sound.played.includes(s)) && !game.sound.played.slice(-3).includes('swing'), `the change of her class, her shot or its blow is not heard, or her bow sounds as a blade: ${game.sound.played}`);
 assert.ok(archerFx.arrows[0].parent === game.glow.root && archerFx.sparks.cloud.parent === game.glow.root, 'her arrow and its sparks are not among the things that glow');
 input.pressed.add('Digit1');
@@ -250,9 +287,158 @@ mark.gone = true; // (the fight is over: nobody is after her)
 t = await runFrames(2, 16, t);
 input.pressed.add('KeyC');
 t = await runFrames(3, 16, t);
-assert.ok(h.cls === 'blade' && heroView.rig === heroView.rigs.blade && heroView.root.visible && !heroView.rigs.archer.root.visible, 'C did not bring the blade back');
+assert.ok(h.cls === 'assassin' && heroView.rig === heroView.rigs.assassin && heroView.root.visible && !heroView.rigs.archer.root.visible && !heroView.rigs.blade.root.visible, 'C did not make her the assassin, or her model is not the assassin\'s own');
 h.mp = 100;
 console.log('  ok  the archer: C changes her class and her model; her arrow, trap, rain and aim are drawn; her spells\' line is her own');
+
+// the assassin: her spells' line is her own; her dagger leaves its own trail and a mark over the creature; unseen,
+// she is drawn seen-through; the sign of the mark of death, the finisher's burst, the smoke's cloud and the shadow
+// step's streak are drawn where the Sim has them, among the things that glow; C makes her the next class, the healer
+{
+  const { assassinFx } = game, glows = o => o.parent === game.glow.root, shown = list => list.some(o => o.visible);
+  const prey = sim.monsters.add('yeti', h.x, h.z + 2.5, { home: { x: h.x, z: h.z + 2.5 }, hp: 100 });
+  prey.dmg = 0;
+  prey.yaw = Math.PI; // (it looks at her: its back is the far side)
+  sim.monsters.afflict(prey, 'stun', 600);
+  t = await runFrames(2, 16, t);
+  assert.ok(text('spells').startsWith('ПКМ Шаг в тень  ·  E Расправа  ·  R Дым  ·  1 Невидимость  ·  2 Яд  ·  3 Метка смерти  ·  Q Рывок') && text('spells').endsWith('C Ассасин') && hud.lines.some(l => l.text === 'Герой: Ассасин'), `the assassin's line of spells says «${text('spells')}»`);
+  const stab = async () => {
+    const was = sim.monsters.struck;
+    let saw = false;
+    input.pressed.add('Mouse0');
+    for (let i = 0; i < 40 && sim.monsters.struck === was; i++) (t = await runFrames(1, 16, t)), (saw = saw || shown(assassinFx.trails.map(o => o.mesh)));
+    return saw && sim.monsters.struck > was && sim.monsters.hits.at(-1).kind === 'stab' && !bladeFx.trail.visible;
+  };
+  assert.ok(await stab(), 'her dagger did not land, or left no trail of its own, or left the blade\'s');
+  const dagger = assassinFx.marks[0][0];
+  assert.ok(prey.marks === 1 && dagger.visible && !assassinFx.marks[0][1].visible && Math.hypot(dagger.position.x - prey.x, dagger.position.z - prey.z) < 0.1 && dagger.position.y > prey.y + prey.h, 'the mark is not drawn over the creature she stabbed');
+  assert.ok(text('foe').includes('метки 1/5') && ['swing', 'dagger'].every(s => game.sound.played.includes(s)) && assassinFx.trails.every(o => glows(o.mesh)) && glows(dagger), `the mark is not on the screen («${text('foe')}»), or her dagger is not heard: ${game.sound.played}`);
+  // unseen: her model is seen-through until her next blow, a sure critical one
+  const mats = heroView.rig.mats;
+  input.pressed.add('Digit1');
+  t = await runFrames(3, 16, t);
+  assert.ok(h.unseen > 0 && mats.length && mats.every(m => m.transparent && m.opacity < 0.5) && text('spells').includes('НЕВИДИМА') && hud.lines.some(l => l.text.startsWith('Ты невидима')), 'the key 1 did not hide her, or she is drawn as ever');
+  t = await runFrames(25, 16, t); // (her daggers are ready again)
+  assert.ok((await stab()) && sim.monsters.hits.at(-1).crit && prey.marks === 2, 'her blow out of the shadow is not a critical one');
+  t = await runFrames(2, 16, t);
+  assert.ok(h.unseen === 0 && mats.every(m => m.opacity === 1) && !text('spells').includes('НЕВИДИМА') && shown(assassinFx.bursts.map(b => b.s)), 'seen again, she is still drawn seen-through, or the blow out of the shadow has no burst');
+  // the mark of death, then the finisher
+  h.mp = 100;
+  input.pressed.add('Digit3');
+  t = await runFrames(3, 16, t);
+  const sign = assassinFx.doom.sign;
+  assert.ok(sim.assassin.doom && sign.visible && assassinFx.doom.ring.visible && Math.hypot(sign.position.x - prey.x, sign.position.z - prey.z) < 0.1 && sign.position.y > dagger.position.y && glows(sign), 'the key 3 laid no mark of death, or its sign is not over the creature');
+  assert.ok(text('foe').includes('метка смерти') && hud.lines.some(l => l.text.startsWith('Метка смерти: Йети')) && game.sound.played.includes('deathMark'), `the mark of death is not on the screen: «${text('foe')}»`);
+  input.pressed.add('KeyE');
+  t = await runFrames(3, 16, t);
+  assert.ok(sim.monsters.hits.at(-1).kind === 'finisher' && prey.marks === 0 && !dagger.visible && shown(assassinFx.bursts.map(b => b.s)) && shown(assassinFx.slashes) && game.sound.played.includes('finisher'), 'E did not spend the marks, or the finisher is not seen or heard');
+  // the smoke at her feet, then the step behind the creature
+  h.mp = 100;
+  input.pressed.add('KeyR');
+  t = await runFrames(3, 16, t);
+  const cloud = assassinFx.smokes[0], smoke = sim.assassin.smokes[0];
+  assert.ok(smoke && cloud.g.visible && cloud.ground.visible && Math.hypot(cloud.g.position.x - smoke.x, cloud.g.position.z - smoke.z) < 0.01 && glows(cloud.g) && cloud.paints[0].opacity > 0 && cloud.paints[0].alphaMap && game.sound.played.includes('smoke'), 'R threw no smoke bomb, or its cloud is not drawn where it hangs');
+  input.pressed.add('Mouse2');
+  t = await runFrames(3, 16, t);
+  assert.ok(h.z > prey.z && shown(assassinFx.streaks.map(o => o.mesh)) && game.sound.played.includes('shadowStep'), 'the right button did not put her behind the creature, or the step leaves no streak');
+  // all of it is gone when it is over in the Sim: the smoke, the mark of death (its blow is told)
+  t = await runFrames(380, 16, t);
+  assert.ok(!sim.assassin.smokes.length && !cloud.g.visible && !cloud.ground.visible && !sim.assassin.doom && !sign.visible && !shown(assassinFx.streaks.map(o => o.mesh)) && !shown(assassinFx.bursts.map(b => b.s)), 'the smoke, the sign of the mark of death or a burst stays in the picture');
+  assert.ok(sim.monsters.hits.some(b => b.kind === 'doom') && hud.lines.some(l => l.text.startsWith('Метка смерти сработала')), 'the end of the mark of death is not told');
+  prey.gone = true; // (the fight is over: nobody is after her)
+  t = await runFrames(2, 16, t);
+  input.pressed.add('KeyC');
+  t = await runFrames(3, 16, t);
+  assert.ok(h.cls === 'healer' && heroView.rig === heroView.rigs.healer && heroView.root.visible && !heroView.rigs.assassin.root.visible, 'C did not make her the healer, or her model is not the healer\'s own');
+  h.mp = 100;
+  console.log('  ok  the assassin: her model, her daggers\' trail, the marks, seen-through while unseen, the mark of death, the finisher, the smoke, the shadow step');
+}
+
+// the healer: her spells' line is her own; her bolt is drawn as a lightning where the Sim has it and, landed, stands
+// between her sceptre and the struck; a heal has its pillar and its number; the renewal's circle, the shield's
+// bubble, the cleansing's wave, the sanctuary's seal, the light of the great heal and the wings of a raising are
+// drawn where the Sim has them, among the things that glow, and are gone when they are over; C brings the blade back
+{
+  const { healerFx } = game, L = sim.healer, glows = o => o.parent === game.glow.root, shown = list => list.some(o => o.visible), heard = s => game.sound.played.includes(s);
+  const by = (o, b, far = 0.01) => Math.hypot(o.position.x - b.x, o.position.z - b.z) < far, key = async code => (input.pressed.add(code), (h.mp = 100), (t = await runFrames(3, 16, t)));
+  const prey = sim.monsters.add('yeti', h.x + Math.sin(cam.yaw) * 9, h.z + Math.cos(cam.yaw) * 9, { home: { x: h.x, z: h.z }, hp: 100 });
+  prey.dmg = 0;
+  sim.monsters.afflict(prey, 'stun', 600);
+  t = await runFrames(2, 16, t);
+  assert.ok(text('spells').startsWith('ПКМ Лечение  ·  E Исцеление  ·  R Обновление  ·  1 Щит  ·  2 Очищение  ·  3 Поднятие  ·  4 Святилище  ·  Q Рывок') && text('spells').endsWith('C Хил') && hud.lines.some(l => l.text === 'Герой: Хил'), `the healer's line of spells says «${text('spells')}»`);
+  assert.ok(heroView.rig.grip, 'the healer\'s model holds no sceptre');
+  // the bolt: a lightning in flight, its head where the Sim's bolt is; landed, it stands between her sceptre and the struck
+  input.pressed.add('Mouse0');
+  let sawBolt = false, sawStar = false;
+  const was = sim.monsters.struck;
+  for (let i = 0; i < 80 && sim.monsters.struck === was; i++) {
+    t = await runFrames(1, 16, t);
+    const b = L.bolts[0], pic = healerFx.bolts[0];
+    sawStar = sawStar || shown(healerFx.stars.map(o => o.s));
+    if (!b) continue;
+    sawBolt = true;
+    assert.ok(pic.head.visible && by(pic.head, b) && pic.zap.parts.every(o => o.visible) && pic.zap.parts.at(-1).position.distanceTo(pic.head.position) < 0.01, 'her bolt is not drawn where it flies, or its lightning does not end at it');
+  }
+  const hit = sim.monsters.hits.at(-1), arc = healerFx.arcs.find(a => a.left > 0 && a.zap.parts[0].visible), tip = new THREE.Vector3();
+  assert.ok(sawBolt && hit.kind === 'bolt' && !bladeFx.trail.visible, 'her bolt did not fly, or did not land, or her sceptre leaves a blade\'s trail');
+  assert.ok(heroView.held(new THREE.Vector3(), tip) && arc && arc.from.distanceTo(tip) < 0.5 && arc.to.distanceTo(new THREE.Vector3(hit.x, hit.y, hit.z)) < 0.01 && tip.y > heroView.y + 0.3, 'the lightning does not stand between her sceptre and the struck');
+  assert.ok(shown(healerFx.bursts.map(b => b.s)) && sawStar && ['bolt', 'boltHit'].every(heard) && !game.sound.played.slice(-3).includes('swing'), `her bolt has no burst or no star at her sceptre, or is not heard, or sounds as a blade: ${game.sound.played}`);
+  assert.ok([healerFx.bolts[0].head, arc.zap.parts[0], healerFx.bursts[0].s, healerFx.sparks.cloud, healerFx.renews[0].g, healerFx.wards[0].s].every(glows), 'her things are not among the things that glow');
+  assert.ok([healerFx.haven.g, healerFx.waves[0].g].every(o => o.parent === scene), 'the seal and the wave, metres wide, are among the things that glow: they would whiten the picture');
+  // (a thing of a pool is never culled, down to its last part: culled, it is not drawn in the frames of the heat, and its picture goes to the video card at the first cast)
+  const culled = [];
+  for (const o of healerFx.things) o.traverse(c => c.frustumCulled && culled.push(c.type));
+  assert.ok(healerFx.things.length > 40 && !culled.length, `${culled.length} parts of her picture can be culled: ${culled.slice(0, 4)}`);
+  // the quick heal: a pillar of light on her, and what it gave said over her
+  Object.assign(h, { hp: 100, calm: -600 });
+  await key('Mouse2');
+  const pillar = healerFx.pillars.find(p => p.s.visible);
+  assert.ok(h.hp > 150 && pillar && by(pillar.s, h, 0.5) && fightFx.numbers.some(n => n.el.textContent.startsWith('+') && n.el.className.includes('heal')) && heard('heal'), 'the right button did not heal her, or the heal has no pillar, no number or no sound');
+  // the renewal's circle under her, the shield's bubble about her
+  await key('KeyR');
+  assert.ok(L.renews.length === 1 && healerFx.renews[0].g.visible && by(healerFx.renews[0].g, h, 0.5) && text('spells').includes('обновление') && hud.lines.some(l => l.text.startsWith('Обновление на тебе')), 'R laid no renewal, or its circle is not under her');
+  await key('Digit1');
+  const bubble = healerFx.wards[0].s;
+  assert.ok(L.wards.length === 1 && bubble.visible && by(bubble, h, 0.5) && bubble.position.y > heroView.y + 0.5 && bubble.material.opacity > 0.5 && text('spells').includes('ЩИТ') && heard('ward'), 'the key 1 laid no shield, or its bubble is not about her');
+  const hpWas = h.hp;
+  hurtHero(sim, 20);
+  t = await runFrames(2, 16, t);
+  assert.ok(h.hp >= hpWas && healerFx.wards[0].struck > 0, 'the shield did not take the blow, or does not show it');
+  // the cleansing's wave, the sanctuary's seal
+  await key('Digit2');
+  assert.ok(shown(healerFx.waves.map(w => w.g)) && hud.lines.some(l => l.text.startsWith('Очищение')) && heard('purge'), 'the key 2 sent no wave');
+  await key('Digit4');
+  const seal = healerFx.haven.g;
+  assert.ok(L.haven && seal.visible && by(seal, L.haven) && seal.scale.x > 3 && text('spells').includes('святилище') && heard('haven'), 'the key 4 laid no sanctuary, or its seal is not drawn where it lies');
+  // the great heal: the circle under her and the light at her sceptre while she gathers it; then the pillar and the wings
+  Object.assign(h, { hp: 100, calm: -600 });
+  await key('KeyE');
+  t = await runFrames(20, 16, t);
+  assert.ok(h.spell && h.spell.kind === 'grace' && healerFx.gather.g.visible && healerFx.charge.visible && healerFx.charge.position.distanceTo(healerFx.tip) < 0.01 && heard('graceCast'), 'E did not begin the great heal, or its light is not seen');
+  for (let i = 0; i < 120 && h.spell; i++) t = await runFrames(1, 16, t);
+  assert.ok(!h.spell && h.hp > 300 && !healerFx.gather.g.visible && !healerFx.charge.visible && shown(healerFx.wings.map(w => w.s)) && healerFx.pillars.some(p => p.s.visible && p.h > 6) && heard('grace'), 'the great heal did not land, or has no pillar and no wings');
+  // the raising: her fallen pet is up, under wings
+  const p = (sim.pet.it = sim.pet.make('wolf', { x: h.x - 20, y: h.y, z: h.z, yaw: 0 })); // (out of her sanctuary: there it would not fall)
+  sim.pet.grow(p);
+  sim.pet.hurt(1e9);
+  t = await runFrames(90, 16, t); // (the wings of the great heal are gone)
+  assert.ok(p.down > 0 && !shown(healerFx.wings.map(w => w.s)), 'the pet of this test did not fall');
+  await key('Digit3');
+  assert.ok(p.down === 0 && shown(healerFx.wings.map(w => w.s)) && healerFx.pillars.some(q => q.s.visible && by(q.s, p, 0.5)) && hud.lines.some(l => l.text === 'Волк снова на ногах') && heard('raise'), 'the key 3 did not raise her pet, or the raising is not seen');
+  sim.pet.it = null;
+  sim.loot.sum();
+  // all of it is gone when it is over in the Sim
+  t = await runFrames(680, 16, t);
+  const still = [...healerFx.zaps.flatMap(z => z.parts), ...healerFx.bolts.map(b => b.head), ...healerFx.bursts.map(b => b.s), ...healerFx.pillars.map(q => q.s), ...healerFx.wings.map(w => w.s), ...healerFx.renews.map(c => c.g), ...healerFx.wards.map(w => w.s), ...healerFx.waves.map(w => w.g), seal, healerFx.gather.g];
+  assert.ok(!L.renews.length && !L.wards.length && !L.haven && !shown(still), 'a renewal, a shield, the sanctuary or a picture of theirs stays');
+  prey.gone = true; // (the fight is over: nobody is after her)
+  t = await runFrames(2, 16, t);
+  // (C goes on through the classes after the healer, round to the blade)
+  for (let i = 0; i < Object.keys(CLASSES).length && h.cls !== 'blade'; i++) (input.pressed.add('KeyC'), (t = await runFrames(3, 16, t)));
+  assert.ok(h.cls === 'blade' && heroView.rig === heroView.rigs.blade && heroView.root.visible && !heroView.rigs.healer.root.visible, 'C did not bring the blade back');
+  h.mp = 100;
+  console.log('  ok  the healer: her model and her sceptre, the bolt\'s lightning, the heal\'s pillar and number, the renewal, the shield, the cleansing, the sanctuary, the great heal, the raising');
+}
 
 // the choice of her class: the cards are on the screen while the game stands (its start, the pause), hers lit; a
 // click on one asks the Sim and her model is the new class's at once, though no step is made; in a fight she is
@@ -262,7 +448,7 @@ t = await runFrames(2, 16, t);
 assert.ok(cardsEl.hidden, 'the cards of the classes are on the screen while she plays');
 input.locked = false;
 t = await runFrames(2, 16, t);
-assert.ok(!cardsEl.hidden && cardsEl.children.length === 2 && classPick.cards.get('blade').className === 'on' && classPick.cards.get('archer').className === '', 'on the pause the cards are not shown, or hers is not lit');
+assert.ok(!cardsEl.hidden && cardsEl.children.length === Object.keys(CLASSES).length && classPick.cards.get('blade').className === 'on' && classPick.cards.get('archer').className === '', 'on the pause the cards are not shown, or hers is not lit');
 const stood = sim.tick;
 click('archer');
 t = await runFrames(2, 16, t);
@@ -284,6 +470,21 @@ t = await runFrames(2, 16, t);
 assert.ok(h.cls === 'blade' && cardsEl.hidden && heroView.rig === heroView.rigs.blade, 'the blade could not be chosen back, or the cards stay as she plays');
 console.log('  ok  the choice of her class on the start screen and the pause: a click on a card, her model at once; refused in a fight');
 
+// a creature's trick: while it is wound up, where it will fall is drawn and a growl is heard; a leap is drawn in the air
+const leaper = sim.monsters.add('skeleton', h.x + 8, h.z, { home: { x: h.x + 8, z: h.z } });
+leaper.featCd = 0;
+t = await runFrames(3, 16, t);
+const leapView = monsterViews.views.get(leaper.id);
+assert.ok(leaper.feat >= 0 && leapView.warn && leapView.warn.ring.visible && !leapView.warn.lane.visible, 'the leap wound up is not drawn where it will fall');
+assert.ok(game.sound.played.includes('featWarn'), 'the leap wound up is not heard');
+let rose = 0;
+for (let i = 0; i < 90 && (leaper.feat >= 0 || leaper.dash); i++) (t = await runFrames(1, 16, t)), (rose = Math.max(rose, leapView.root.position.y - leaper.y));
+assert.ok(rose > 1 && !leapView.warn.ring.visible && game.sound.played.includes('featLeap'), `the leap rose ${rose.toFixed(1)} m in the picture, or its mark stays, or it is not heard`);
+leaper.gone = true;
+h.hp = sim.loot.hpMax;
+t = await runFrames(2, 16, t);
+console.log('  ok  a creature\'s trick: drawn where it will fall while wound up, heard, a leap drawn in the air');
+
 // an invasion in the city: the leader is drawn huge with its health on the screen; fallen, she is told so and rises
 Object.assign(h, { x: sim.world.spawn.x, z: sim.world.spawn.z, y: 0.25 });
 sim.raid.next = 0;
@@ -295,7 +496,246 @@ assert.ok(monsterViews.views.size >= sim.raid.on.mob.length + 1, 'the crowd is n
 hurtHero(sim, 1e9);
 t = await runFrames(10, 16, t);
 assert.ok(text('dead').startsWith('Ты пала') && text('hpText').startsWith('0 /'), 'fallen, she is not told so');
-await runFrames(300, 16, t);
+t = await runFrames(300, 16, t);
 assert.ok(!h.dead && text('dead') === '' && h.hp > 0, 'she did not rise');
 console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the leader ${boss.k.toFixed(1)} times its kind; she falls and rises`);
+
+// the forest: on its road (the north road, where it runs deep in the forest land) the trees round her are drawn,
+// the Sim's own; the haze comes near, leaves fall, the forest is heard; out of it all of that is gone
+{
+  const { forest, trees } = game, W = sim.world, rd = W.roads.find(r => r.id === 'N'), deepAt = rd.pts.findIndex(p => W.forest.depth(p[0], p[1]) === 1) + 20, [fx, fz] = rd.pts[deepAt];
+  sim.raid.next = Infinity;
+  sim.monsters.packs = [];
+  const openFar = scene.fog.far;
+  assert.ok(forest.deep === 0 && forest.air.leaves.count === 1 && openFar > 600, 'the forest\'s mood is on in the city');
+  Object.assign(h, { x: fx, z: fz, y: W.surfaceAt(fx, fz), vx: 0, vz: 0, inCar: false });
+  t = await runFrames(600, 16, t);
+  // (a block's trees are drawn a kind at a time: trees.js)
+  const blocks = [...trees.blocks.values()], whole = blocks.filter(b => b.whole && b.kinds.every(k => k.trunks.visible)), drawn = whole.reduce((n, b) => n + b.kinds.reduce((m, k) => m + k.trunks.count, 0), 0);
+  // places kept by the metre they are in; `has`: is one of them within a centimetre of (x, z)? (the picture keeps a place less finely than the Sim)
+  const places = () => {
+    const by = new Map(), key = (x, z) => Math.floor(x) * 100003 + Math.floor(z);
+    return {
+      add: (x, z) => void (by.get(key(x, z)) || by.set(key(x, z), []).get(key(x, z))).push([x, z]),
+      has: (x, z) => [-1, 0, 1].some(a => [-1, 0, 1].some(b => (by.get(key(x + a, z + b)) || []).some(p => Math.hypot(p[0] - x, p[1] - z) < 0.01))),
+    };
+  };
+  const cellsNear = (far, f) => {
+    for (let ix = Math.floor((fx - far) / W.VC); ix <= Math.floor((fx + far) / W.VC); ix++) for (let iz = Math.floor((fz - far) / W.VC); iz <= Math.floor((fz + far) / W.VC); iz++) W.trees.cell(ix, iz).trees.forEach(f);
+  };
+  const real = places(), shown = places(), m4 = new THREE.Matrix4(), at = new THREE.Vector3();
+  cellsNear(400, tr => real.add(tr.x, tr.z));
+  let ghosts = 0, missing = 0;
+  for (const b of whole)
+    for (const k of b.kinds)
+      for (let i = 0; i < k.trunks.count; i++) {
+        k.trunks.getMatrixAt(i, m4);
+        at.setFromMatrixPosition(m4);
+        shown.add(at.x, at.z);
+        if (!real.has(at.x, at.z)) ghosts++;
+      }
+  // (every tree of the Sim as near to the camera as whole trees are drawn is one of them: nothing she can run into is unseen)
+  assert.ok(trees.nearR >= 60, `whole trees are drawn only ${trees.nearR} m from the camera`);
+  cellsNear(trees.nearR + 10, tr => Math.hypot(tr.x - camera.position.x, tr.z - camera.position.z) < trees.nearR - 1 && !shown.has(tr.x, tr.z) && missing++);
+  assert.ok(whole.length >= 3 && drawn > 1000 && ghosts === 0 && missing === 0, `${whole.length} blocks of trees are drawn whole round her, ${drawn} trunks, ${ghosts} of them not the Sim's, ${missing} of the Sim's near her not drawn`);
+  assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.trunks.count > 200 && k.crowns.count === k.trunks.count * 3) && b.floor && b.floor.count > 200), 'a block near her has no crowns or no leaves on the ground');
+  assert.ok(blocks.some(b => b.far && !b.whole) && blocks.length < 200, `${blocks.length} blocks are kept, none of them a far one`);
+  assert.ok(forest.deep > 0.98 && scene.fog.far < 260 && scene.fog.near < 20 && forest.air.leaves.count > 100, `deep in the forest: ${forest.deep.toFixed(2)}, the haze ends at ${scene.fog.far.toFixed(0)} m, ${forest.air.leaves.count} leaves fall`);
+  assert.ok(game.sound.airs.forestAir > 0.98, 'the forest is not heard');
+  const n = trees.built;
+  t = await runFrames(120, 16, t);
+  assert.equal(trees.built, n, 'standing still, the forest goes on being built');
+  // back in the city: the haze as it was, no leaf, no sound of the forest, and the far blocks given back
+  Object.assign(h, { x: W.spawn.x, z: W.spawn.z, y: 0.25 });
+  t = await runFrames(600, 16, t);
+  assert.ok(forest.deep < 0.01 && Math.abs(scene.fog.far - openFar) < 30 && forest.air.leaves.count === 1 && game.sound.airs.forestAir < 0.01, `back in the city the forest's mood is ${forest.deep.toFixed(3)}, the haze ends at ${scene.fog.far.toFixed(0)} m`);
+  assert.ok(![...trees.blocks.values()].some(b => (b.kinds || b.far || b.floor) && b.trees.some(tr => tr.kind === 'gold')), 'the forest\'s trees are still kept in the city');
+  // the city's own trees are trees like the forest's: tall, drawn by the same view, and by nothing else
+  const town = [...trees.blocks.values()].filter(b => b.whole), kinds = new Set(town.flatMap(b => b.kinds.map(k => k.kind)));
+  const street = town.flatMap(b => b.trees);
+  assert.ok(town.length >= 2 && street.length > 30 && kinds.has('oak') && !kinds.has('gold'), `${town.length} blocks of the city's trees are drawn whole: ${street.length} trees, ${[...kinds].join(', ')}`);
+  assert.ok(street.every(tr => tr.h >= 12) && town.every(b => b.kinds.every(k => !k.crowns || k.crowns.count >= k.trunks.count)), 'a tree of the city is short, or has no crown');
+  assert.ok(!W.urb.some(o => o.t === 'tree' && o.k !== 'cactus') && !W.vegCell(0, 20).objs.some(o => o.k === 'oak' || o.k === 'pine' || o.k === 'birch'), 'a tree is still left to the map\'s own drawers');
+  console.log(`  ok  the forest: ${drawn} trunks drawn whole round her on its road, all of them the Sim's; the haze near, leaves falling, heard; gone in the city, where ${street.length} tall trees of its own are drawn`);
+}
+
+// the pictures of the blade's and the archer's blows sit on their models: the katana's ribbon runs where her hand
+// holds the katana, a cut lets a wave go before her, the storm turns a whirl round her, the lunge and the phantom
+// rush leave a streak and after-images; the archer's arrow grows out of her bow and never lies behind her, the
+// light of the aimed shot is at the hand that holds her bow, the piercing arrow is a lance and leaves a beam; her
+// heavy swing, her jump and her quiver's element are heard; a recording's silence is cut and its loudness evened
+{
+  const { setClass } = await import('../shared/classes.js'), { fit, SOUND } = await import('../client/sound.js');
+  const { archerFx } = game, W = sim.world, tip = new THREE.Vector3(), pommel = new THREE.Vector3(), hand = new THREE.Vector3(), X = A.x + 30, Z = A.z;
+  const glows = o => o.parent === game.glow.root, heard = name => game.sound.played.includes(name);
+  const place = cls => {
+    if (h.cls !== cls) setClass(sim, cls);
+    Object.assign(h, { x: X, z: Z, y: W.surfaceAt(X, Z), vx: 0, vz: 0, vy: 0, air: false, inCar: false, yaw: 0, hp: sim.loot.hpMax, dead: 0, mp: 100, swing: -1, swingCd: 0, spell: null, rush: null, combo: 0, chainT: 99, dashCd: 0, unseen: 0, quiver: 0 });
+    for (const k in h.cds) h.cds[k] = 0;
+    cam.yaw = 0;
+  };
+  const foe = dz => {
+    const m = sim.monsters.add('yeti', X, Z + dz, { home: { x: X, z: Z + dz }, hp: 100 });
+    m.dmg = 0;
+    sim.monsters.afflict(m, 'stun', 600);
+    return m;
+  };
+  sim.raid.next = Infinity;
+  sim.monsters.packs = [];
+  sim.monsters.loose = [];
+  place('blade');
+  const dummy = foe(2.5);
+  t = await runFrames(4, 16, t);
+  // a cut: the ribbon's newest piece lies along her katana, a little past its tip; the wave is let go where she stands
+  input.pressed.add('Mouse0');
+  let onBlade = 0, pieces = 0, wave = null, burst = false; // (the burst lives a fifth of a second: it is looked for while the swing goes on, not after it)
+  for (let i = 0; i < 40 && !(h.swing < 0 && pieces); i++) {
+    t = await runFrames(1, 16, t);
+    const piece = bladeFx.ribbon.list[0];
+    if (h.swing >= 0 && piece && piece.age < 0.02 && heroView.held(pommel, tip)) (pieces++, (onBlade = Math.max(onBlade, Math.hypot(piece.bx - tip.x, piece.by - tip.y, piece.bz - tip.z))));
+    wave = wave || bladeFx.waves.find(w => w.mesh.visible);
+    burst = burst || bladeFx.hits.some(o => o.s.visible);
+  }
+  assert.ok(pieces >= 5 && onBlade < 0.5 && glows(bladeFx.trail), `the ribbon of her cut has ${pieces} pieces, ${onBlade.toFixed(2)} m from her katana's tip at the most`);
+  assert.ok(wave && glows(wave.mesh) && Math.hypot(wave.mesh.position.x - h.x, wave.mesh.position.z - h.z) < 0.3 && Math.abs(wave.mesh.rotation.y - h.yaw) < 0.01 && burst, 'her cut let no wave go before her, or its blow threw no burst');
+  // the third cut of a chain is the heavy one: its own swing is heard
+  Object.assign(h, { swing: -1, swingCd: 0, combo: 1, chainT: 0.3 });
+  input.pressed.add('Mouse0');
+  t = await runFrames(3, 16, t);
+  assert.ok(h.combo === 2 && heard('swingHeavy'), `the heavy cut's swing is not heard: ${game.sound.played}`);
+  t = await runFrames(60, 16, t);
+  input.pressed.add('KeyE');
+  t = await runFrames(10, 16, t);
+  assert.ok(h.spell && h.spell.kind === 'storm' && bladeFx.whirl.visible && glows(bladeFx.whirl) && Math.hypot(bladeFx.whirl.position.x - h.x, bladeFx.whirl.position.z - h.z) < 0.3 && bladeFx.whirl.material.opacity > 0, 'the storm turns no whirl round her');
+  t = await runFrames(100, 16, t);
+  assert.ok(!bladeFx.whirl.visible, 'the storm over, its whirl is still there');
+  place('blade');
+  input.pressed.add('Mouse2');
+  t = await runFrames(6, 16, t);
+  assert.ok(h.z > Z + 1 && bladeFx.streaks.list.some(s => s.mesh.visible && glows(s.mesh)) && bladeFx.ghosts.some(g => g.body.visible && glows(g.body) && g.body.position.z < h.z), 'the lunge leaves no streak, or no after-image behind her');
+  t = await runFrames(60, 16, t);
+  place('blade');
+  input.pressed.add('KeyR');
+  let ghosts = 0, cuts = false;
+  for (let i = 0; i < 20; i++) (t = await runFrames(1, 16, t)), (ghosts = Math.max(ghosts, bladeFx.ghosts.filter(g => g.body.visible).length)), (cuts = cuts || bladeFx.cuts.some(c => c.s.visible));
+  assert.ok(sim.monsters.hits.at(-1).kind === 'phantom' && ghosts >= 1 && cuts, `the phantom rush left ${ghosts} after-images, or no slash across the struck`);
+  t = await runFrames(90, 16, t);
+  place('blade');
+  input.pressed.add('Space');
+  t = await runFrames(3, 16, t);
+  assert.ok(h.air && heard('jump'), `her jump is not heard: ${game.sound.played}`);
+  t = await runFrames(90, 16, t);
+  assert.ok(![...bladeFx.things, bladeFx.trail].some(o => o.visible), 'a second and a half on, something of the blade\'s picture is still drawn');
+
+  // the archer
+  dummy.gone = true;
+  place('archer');
+  const mark = foe(24);
+  t = await runFrames(4, 16, t);
+  input.pressed.add('Mouse0');
+  let behind = 0, seen = 0;
+  for (let i = 0; i < 60 && !(seen && !sim.archer.arrows.length); i++) {
+    t = await runFrames(1, 16, t);
+    const a = sim.archer.arrows[0], pic = archerFx.arrows[0].children[0];
+    if (a && archerFx.arrows[0].visible) (seen++, (behind = Math.max(behind, h.z - (a.z - pic.scale.z))));
+  }
+  assert.ok(seen >= 3 && behind <= 0, `her arrow's picture was drawn in ${seen} frames, ${behind.toFixed(2)} m of it behind her`);
+  input.pressed.add('Mouse2');
+  t = await runFrames(30, 16, t);
+  assert.ok(h.spell && h.spell.kind === 'aimed' && archerFx.charge.visible && heroView.held(pommel, tip, hand), 'the aimed shot is not being drawn, or her model holds no bow');
+  assert.ok(archerFx.charge.position.distanceTo(hand) < 0.05 && hand.z - h.z > 0.3 && hand.y - h.y > 1 && hand.y - h.y < 1.8, `the light of the aimed shot is not at her bow: ${archerFx.charge.position.toArray().map(v => v.toFixed(2))}, her hand ${hand.toArray().map(v => v.toFixed(2))}`);
+  t = await runFrames(150, 16, t);
+  h.mp = 100;
+  input.pressed.add('KeyR');
+  t = await runFrames(6, 16, t);
+  const lance = sim.archer.arrows.find(a => a.kind === 'pierce'), drawn = archerFx.arrows[sim.archer.arrows.indexOf(lance)];
+  assert.ok(lance && drawn.visible && drawn.children[0].geometry === archerFx.shapes.lance && archerFx.streaks.list.some(s => s.mesh.visible && glows(s.mesh) && Math.abs(s.to.z - lance.z) < 0.01), 'the piercing arrow is no lance, or leaves no beam along its way');
+  input.pressed.add('Digit3');
+  t = await runFrames(2, 16, t);
+  assert.ok(heard('quiverIce') && !heard('quiver'), `her quiver's ice is not heard: ${game.sound.played}`);
+  mark.gone = true;
+  t = await runFrames(120, 16, t);
+  assert.ok(!archerFx.arrows.some(g => g.visible) && !archerFx.streaks.list.some(s => s.mesh.visible), 'two seconds on, an arrow or its beam is still drawn');
+
+  // a recording: half a second of silence, then a quiet sound: it is played from where the sound begins, and louder
+  const clip = data => ({ sampleRate: 1000, getChannelData: () => Float32Array.from(data) });
+  const late = fit(clip([...Array(500).fill(0), ...Array(200).fill(0.1)])), faint = fit(clip(Array(300).fill(1e-4))), none = fit(clip(Array(300).fill(0)));
+  assert.ok(Math.abs(late.from - (0.5 - SOUND.fit.lead)) < 0.002 && Math.abs(late.gain - SOUND.fit.peak / 0.1) < 1e-6, `a late quiet recording is played from ${late.from} s, ${late.gain} times louder`);
+  assert.ok(faint.gain === SOUND.fit.most && faint.from === 0 && none.gain === 1 && none.from === 0, 'a recording of nothing is made a hiss');
+  console.log('  ok  the blade\'s and the archer\'s pictures on their models: the katana\'s ribbon, the wave, the whirl, the streaks and after-images; the arrow out of her bow, the light at it, the lance; their sounds, cut and evened');
+}
+
+// her second jump is drawn as a somersault: one whole turn about her middle, over before she lands; a plain jump has none
+// the map of the world (M): open while she plays, shut on the pause; she is in its middle; it marks what the Sim has
+// (the packs that stand, an invasion, her pet, the police, the car she left); the wheel brings it nearer
+{
+  const { worldMap } = game, el = document.getElementById('map'), { toScreen, marksOf } = await import('../client/world-map.js');
+  input.locked = true;
+  t = await runFrames(2, 16, t);
+  assert.ok(el.hidden && !worldMap.open, 'the map is on the screen before M');
+  input.map = true; // (what M does: client/input.js)
+  t = await runFrames(2, 16, t);
+  const h = sim.hero, M = worldMap.marks, of = k => M.filter(m => m.k === k), [mx, my] = toScreen(worldMap.view, h.x, h.z);
+  assert.ok(!el.hidden && worldMap.open && worldMap.world, 'M did not open the map, or the world was not painted');
+  assert.ok(M[0].k === 'her' && M[0].x === h.x && M[0].z === h.z && Math.abs(mx - worldMap.view.w / 2) < 1e-9 && Math.abs(my - worldMap.view.h / 2) < 1e-9, 'she is not in the middle of the map');
+  // (the packs were taken away by the scenes before: two are put back, one standing, one fallen and waiting)
+  const packs = sim.monsters.packs, stands = { x: h.x + 200, z: h.z, tier: 'C', wait: 0, members: [sim.monsters.make('orc', h.x + 200, h.z)] }, waits = { x: h.x - 200, z: h.z, tier: 'A', wait: 30, members: [] };
+  sim.monsters.packs = [stands, waits];
+  t = await runFrames(1, 16, t);
+  const marked = worldMap.marks.filter(m => m.k === 'pack');
+  assert.ok(marked.length === 1 && marked[0].x === stands.x && marked[0].tier === 'C', `the packs are marked wrong: ${JSON.stringify(marked)}`);
+  sim.monsters.packs = packs;
+  assert.ok(of('car').length === (h.inCar ? 0 : 1) && of('cop').length === sim.police.cars.length && of('pet').length === (sim.pet.it && !sim.pet.it.riding ? 1 : 0), 'her car, the police or her pet is not marked as the Sim has them');
+  // an invasion: its leader and its creatures
+  const boss = sim.monsters.add('orc', h.x + 300, h.z, { raid: true }), mob = [sim.monsters.add('wolf', h.x + 310, h.z, { raid: true })], was = sim.raid.on;
+  sim.raid.on = { city: 'Мид-Сити', boss, mob, left: 60 };
+  const raid = marksOf(sim); // (read at once: a step of the Sim would judge this made-up invasion)
+  assert.ok(raid.filter(m => m.k === 'boss').length === 1 && raid.find(m => m.k === 'boss').x === boss.x && raid.filter(m => m.k === 'mob').length === 1, 'an invasion is not marked');
+  sim.raid.on = was;
+  boss.gone = mob[0].gone = true;
+  // the wheel: nearer, then no nearer than the nearest
+  const far = worldMap.view.s;
+  for (let i = 0; i < 9; i++) worldMap.zoom(-1);
+  t = await runFrames(1, 16, t);
+  assert.ok(worldMap.view.s > far * 3 && worldMap.z === 0, 'the wheel did not bring the map nearer');
+  worldMap.zoom(+2);
+  // the pause hides it; M again shuts it
+  input.locked = false;
+  t = await runFrames(1, 16, t);
+  assert.ok(el.hidden, 'the map stays on the pause\'s screen');
+  input.locked = true;
+  input.map = false;
+  t = await runFrames(1, 16, t);
+  assert.ok(el.hidden && !worldMap.open, 'M again did not shut the map');
+  console.log(`  ok  the map of the world (M): she in its middle, the packs that stand, an invasion, the car, the pet and the police as the Sim has them; the wheel; shut on the pause`);
+}
+
+// (played last: its second and a half would shift every scene after it)
+{
+  const V = game.heroView, h = sim.hero, { HERO } = await import('../shared/config/core.js');
+  // (alone on the runway, on her feet, whole)
+  sim.monsters.loose = [];
+  sim.monsters.packs = [];
+  sim.raid.next = Infinity;
+  const F = sim.world.decor.airfield;
+  Object.assign(h, { inCar: false, x: F.x + 30, z: F.z, y: sim.world.surfaceAt(F.x + 30, F.z), vx: 0, vz: 0, vy: 0, air: false, dead: 0, hp: sim.loot.hpMax, spell: null, swing: -1, rush: null, again: 1, jumpCd: 0 });
+  input.locked = true;
+  input.held.clear();
+  t = await runFrames(3, 16, t);
+  input.pressed.add('Space');
+  let turned = 0, most = 0;
+  for (let i = 0; i < 20; i++) (t = await runFrames(1, 16, t)), (turned = Math.max(turned, Math.abs(V.root.rotation.x)));
+  assert.ok(h.air && h.again === 1 && V.flip < 0 && turned === 0, 'her first jump is drawn as a somersault');
+  input.pressed.add('Space');
+  for (let i = 0; i < 34 && h.air; i++) {
+    t = await runFrames(1, 16, t);
+    most = Math.max(most, V.root.rotation.x);
+    if (V.flip >= 0) assert.ok(Math.abs(V.root.position.y + (HERO.h / 2) * Math.cos(V.root.rotation.x) - (V.y + HERO.h / 2)) < 1e-6, 'in the somersault her middle leaves the place the Sim has it');
+  }
+  assert.ok(h.again === 0 && most > Math.PI * 1.9 && most <= Math.PI * 2, `her second jump turned her ${(most / Math.PI * 180).toFixed(0)} degrees, not once round`);
+  for (let i = 0; i < 90 && h.air; i++) t = await runFrames(1, 16, t);
+  t = await runFrames(2, 16, t);
+  assert.ok(!h.air && V.flip < 0 && V.root.rotation.x === 0 && h.again === 1, 'landed, she is still turned over');
+  console.log('  ok  her second jump in the air is drawn as a somersault about her middle; landed, she stands upright');
+}
 process.exit(0);

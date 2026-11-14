@@ -3,16 +3,34 @@
 // the Sim does not have: a step up a kerb under her feet, the car's body on its springs.
 import * as THREE from 'three';
 import { DUMMY, HERO, JUMP, SLASH } from '../shared/config/core.js';
-import { ARCHER } from '../shared/config/classes.js';
+import { ARCHER, HEALER } from '../shared/config/classes.js';
 import { CARFLY, OWN_CAR, TRAFFIC } from '../shared/config/vehicles.js';
 import { carLand } from '../shared/map.js';
 import { loadModel } from './hero-model.js';
+import { gripOf } from './hero-grip.js';
 
-const HERO_MODELS = { blade: 'assets/models/assassin.glb', archer: 'assets/models/archer.glb' }; // her model, by her class
+// Her model, by her class: made with Higgsfield and fitted by tools/hf/heroes.py (bones, the five clips this view
+// plays: idle, walk, run, jump, attack; what she holds is bound to her hand). The summoner's model waits beside
+// them: a class gets its line here when it is in CLASSES.
+export const HERO_MODELS = {
+  blade: 'assets/models/hero/blade.glb', archer: 'assets/models/hero/archer.glb', assassin: 'assets/models/hero/assassin.glb', healer: 'assets/models/hero/healer.glb',
+  warlock: 'assets/models/hero/warlock.glb',
+};
+// A class that can be unseen (the assassin's stealth: hero.unseen) is drawn seen-through then, this much of her left.
+// Its model is drawn as a see-through thing from the start, whole: so its shader is the one built ahead, and the
+// first time she hides builds nothing (a material that becomes see-through in the game needs another shader).
+const UNSEEN = { assassin: 0.3 };
 // a model that has no clip of its own for what she does plays the nearest it has
 const SPARE = { run: 'walk', jump: 'idle' };
 const FADE = 0.15; // s: one clip blends into the next
+// As the game begins every class's model is drawn for `frames` frames, `under` m under her feet where nobody sees it:
+// its shape, its picture and its shader go to the video card while the start screen stands, not in the frame she
+// first becomes that class (first-sight.js does not find them: a skinned mesh is never culled, a hidden one never drawn).
+const WARM = { frames: 3, under: 5 };
 const SPIN = 16; // rad/s: how fast she spins in the storm
+// her second jump, in the air, is a somersault: one turn forward in `time` s, round a point `at` of her height up
+// her body (not round her feet: she would swing like a door)
+const FLIP = { time: 0.5, turns: 1, at: 0.5 };
 const STEP = 18; // a second: her feet take a kerb this fast (not in one frame)
 const KINK = { rise: 0.1, steep: 1.5 }; // a rise of her feet in one frame of more than `rise` m, steeper than `steep` (rise / run), is a step, not a slope
 const TILT = 18; // a second: a car's body takes a new slope this fast (the foot of a ramp is a kink)
@@ -40,7 +58,7 @@ const shadows = root => root.traverse(o => o.isMesh && (o.castShadow = true));
 export class HeroView {
   /** @param scene @param {Record<string, any>} gltfs  her model for each class (loadModels) */
   constructor(scene, gltfs) {
-    /** Her model for each class: its root, its clips, the clip it plays. Only her class's is seen. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string}>} */
+    /** Her model for each class: its root, its clips, the clip it plays; its materials if it can be seen-through, and how much of her is seen; what it holds (hero-grip.js). Only her class's is drawn. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string, mats:any[], see:number, grip:any}>} */
     this.rigs = {};
     for (const cls in gltfs) {
       const root = gltfs[cls].scene, mixer = new THREE.AnimationMixer(root);
@@ -55,11 +73,18 @@ export class HeroView {
         clips[once].setLoop(THREE.LoopOnce, 1);
         clips[once].clampWhenFinished = true;
       }
-      this.rigs[cls] = { root, mixer, clips, now: '' };
+      /** @type {any[]} */
+      const mats = [];
+      if (UNSEEN[cls]) root.traverse(o => o.isMesh && mats.push(...[].concat(o.material)));
+      for (const m of mats) m.transparent = true;
+      this.rigs[cls] = { root, mixer, clips, now: '', mats, see: 1, grip: gripOf(root) };
     }
     this.rig = this.rigs.blade; // the one she wears now
+    this.warm = WARM.frames; // frames left in which the models she does not wear are drawn too
     this.last = null; // where she was drawn last
     this.lift = 0; // m: what is left of a step she took (her feet are drawn this much off the Sim's, fading)
+    this.again = 1; // the jumps she had left in the air when she was last drawn (the Sim's `again`)
+    this.flip = -1; // s into her somersault, -1: none
     this.y = 0;
     this.play('idle');
   }
@@ -67,6 +92,21 @@ export class HeroView {
   /** Her model as it is drawn now. */
   get root() {
     return this.rig.root;
+  }
+
+  /**
+   * Where the two ends of what she holds are in the world as she is drawn in this frame (the katana's pommel and its
+   * tip, the two tips of the bow): for the pictures of her blows. False in a car, and for a model with empty hands.
+   * @param a  a vector that takes the first end @param b  and the second @param [hand]  and one for the hand that holds it
+   */
+  held(a, b, hand) {
+    const G = this.rig.grip;
+    if (!G || !this.root.visible) return false;
+    G.bone.updateWorldMatrix(true, false); // (her bones are where this frame's clip put them: the drawing has not been through them yet)
+    a.copy(G.a).applyMatrix4(G.bone.matrixWorld);
+    b.copy(G.b).applyMatrix4(G.bone.matrixWorld);
+    if (hand) hand.setFromMatrixPosition(G.bone.matrixWorld);
+    return true;
   }
 
   play(name) {
@@ -89,7 +129,22 @@ export class HeroView {
       this.rig.mixer.stopAllAction(); // (whatever it played when she last wore it)
       this.rig.now = '';
     }
+    if (this.warm > 0) {
+      this.warm--;
+      for (const cls in this.rigs) {
+        const R = this.rigs[cls];
+        if (R === this.rig) continue;
+        R.root.visible = this.warm > 0;
+        R.root.position.set(at.x, at.y - WARM.under, at.z);
+      }
+    }
     this.root.visible = !h.inCar;
+    // (unseen, she is seen through, dimly)
+    const see = h.unseen > 0 ? UNSEEN[h.cls] || 1 : 1;
+    if (this.rig.see !== see) {
+      this.rig.see = see;
+      for (const m of this.rig.mats) m.opacity = see;
+    }
     // Her height is the Sim's, exactly (eased, she would sink into a steep hill). Only a sudden step (a kerb, the top
     // of a low thing) is taken softly: the jump of her feet is kept and fades.
     if (this.last && !h.air && !h.inCar) {
@@ -102,11 +157,24 @@ export class HeroView {
     if (h.inCar) return;
     this.root.position.set(at.x, this.y + (h.dead ? 0.2 : 0), at.z);
     this.root.rotation.set(h.dead ? -Math.PI / 2 : 0, at.yaw, 0, 'YXZ'); // (fallen, she lies on her back)
+    // Her second jump (the Sim has just taken her jump in the air away): a somersault, the picture's own. It ends
+    // with its turn, or as she lands or falls.
+    if (h.air && !h.dead && h.again < this.again) this.flip = 0;
+    this.again = h.again;
+    if (this.flip >= 0 && (!h.air || h.dead || (this.flip += dt) >= FLIP.time)) this.flip = -1;
+    if (this.flip >= 0) {
+      // (eased at both ends; her middle stays where the Sim has it while her feet go round it)
+      const p = this.flip / FLIP.time, a = (p * p * (3 - 2 * p)) * FLIP.turns * Math.PI * 2, c = HERO.h * FLIP.at, back = -c * Math.sin(a);
+      this.root.rotation.x = a;
+      this.root.position.set(at.x + Math.sin(at.yaw) * back, this.y + c - c * Math.cos(a), at.z + Math.cos(at.yaw) * back);
+    }
     if (h.spell) {
-      // a spell holds the pose of the blade's blow; in the storm she spins with it; aiming, she draws her bow as far as she is into it
-      const a = this.play('attack'), aimed = h.spell.kind === 'aimed';
+      // a spell holds the pose of the blade's blow; in the storm she spins with it; aiming, she draws her bow as far
+      // as she is into it, and gathering the great heal she lifts her sceptre so
+      const a = this.play('attack'), kind = h.spell.kind;
+      const drawn = kind === 'aimed' ? Math.min(1, h.spell.t / ARCHER.aimed.time) * ARCHER.shot.at : kind === 'grace' ? Math.min(1, h.spell.t / HEALER.grace.time) * HEALER.bolt.at : SLASH.at;
       a.paused = true;
-      a.time = (aimed ? Math.min(1, h.spell.t / ARCHER.aimed.time) * ARCHER.shot.at : SLASH.at) * a.getClip().duration;
+      a.time = drawn * a.getClip().duration;
       if (h.spell.kind === 'storm') this.root.rotation.y = at.yaw + h.spell.t * SPIN;
     } else if (h.swing >= 0) {
       // the cut is not played, it is set: the Sim knows how far into the swing she is, the clip shows exactly that

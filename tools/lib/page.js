@@ -32,6 +32,14 @@ function element(tag) {
     addEventListener() {}, removeEventListener() {}, querySelector: () => element('div'), querySelectorAll: () => [],
     getContext: () => context2d(el), requestPointerLock() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
   };
+  if (el.tagName === 'IMG') {
+    // A picture is not read here (nothing would draw it): as soon as it is asked for, the page is told that it has
+    // come. A model that carries its picture inside (a hero's: three.js's loader waits for it) is built whole.
+    const told = { load: [], error: [] };
+    el.addEventListener = (kind, fn) => void told[kind]?.push(fn);
+    el.removeEventListener = (kind, fn) => void (told[kind] = (told[kind] || []).filter(f => f !== fn));
+    Object.defineProperty(el, 'src', { get: () => '', set() { setImmediate(() => told.load.slice().forEach(fn => fn.call(el))); } });
+  }
   return el;
 }
 
@@ -41,6 +49,7 @@ export const frames = [];
 const store = new Map([['gtamid.lang', 'ru']]); // (the page's language is the game's own: Russian)
 Object.assign(globalThis, {
   window: globalThis,
+  self: globalThis, // (three.js's loader of models asks it for URL, to hand a model's own picture to an <img>)
   document: {
     body: element('body'), documentElement: element('html'), pointerLockElement: null,
     getElementById: id => (byId.has(id) ? byId.get(id) : byId.set(id, element('div')).get(id)),

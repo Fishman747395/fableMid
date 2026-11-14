@@ -2,12 +2,16 @@
 // the spell's own, dealt through the monsters' `damage` (so the cards, the pet's learning, a leader's guard and the
 // page's sparks all follow as for a plain cut). Called once a step before she moves: a dash and the lunge carry her
 // (hero.js `rush`), and while one does nothing hurts her (`dodge`).
-// The dash and the mana are every class's; the three spells are the blade's. The archer's are archer.js: a key of
-// hers begins one there, and the one that lasts is stepped from here.
+// The dash and the mana are every class's; the three spells are the blade's. The archer's are archer.js, the
+// assassin's assassin.js, the healer's healer.js and the warlock's warlock.js: a key of hers begins one there, and the one that lasts is
+// stepped from here.
 import { HERO, DASH, MANA, SPELLS } from './config/core.js';
 import { MON } from './config/bestiary.js';
 import { floorAt, isFree } from './map.js';
 import { castArcher, ARCHER_STEP } from './archer.js';
+import { castAssassin } from './assassin.js';
+import { castHealer, HEALER_STEP } from './healer.js';
+import { castWarlock } from './warlock.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // the creatures she can strike within r m of her (of their edge), on her level
@@ -18,7 +22,7 @@ function strike(sim, m, kind) {
   return sim.monsters.damage(m, blow.dmg * SPELLS[kind].dmg * (1 + sim.loot.bonus.spK), 'hero', blow.crit, kind);
 }
 
-// a spell begins, if it is ready, she has the mana, and (the phantom rush) there is somebody to rush at
+// a spell of the blade's begins, if it is ready, she has the mana, and (the phantom rush) there is somebody to rush at
 function cast(sim, kind, aim) {
   const h = sim.hero, S = SPELLS[kind];
   if (!S || h.cds[kind] > 0) return;
@@ -36,6 +40,9 @@ function cast(sim, kind, aim) {
   }
   if (kind === 'phantom') h.dodge = S.hits * S.every + 0.3;
 }
+
+// what casts a spell, by her class
+const CAST = { blade: cast, archer: castArcher, assassin: castAssassin, healer: castHealer, warlock: castWarlock };
 
 const STEP = {
   // the lunge: everything by her way is cut once as she flies past
@@ -85,6 +92,6 @@ export function stepSpells(sim, inp, dt) {
     h.dodge = DASH.safe;
     h.swing = -1;
   }
-  if (inp.spell && !h.spell && !h.rush) (h.cls === 'archer' ? castArcher : cast)(sim, inp.spell, inp.aim);
-  if (h.spell) (h.spell.t += dt), (STEP[h.spell.kind] || ARCHER_STEP[h.spell.kind])(sim, h, h.spell, inp);
+  if (inp.spell && !h.spell && !h.rush) CAST[h.cls](sim, inp.spell, inp.aim);
+  if (h.spell) (h.spell.t += dt), (STEP[h.spell.kind] || ARCHER_STEP[h.spell.kind] || HEALER_STEP[h.spell.kind])(sim, h, h.spell, inp);
 }

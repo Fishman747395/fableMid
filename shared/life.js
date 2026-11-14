@@ -13,11 +13,16 @@ export function hurtHero(sim, dmg) {
   if (h.dead || h.safe > 0 || h.dodge > 0) return 0; // (fallen; just risen; in a dash or a spell that carries her)
   const miss = sim.loot.bonus.dodge;
   if (miss > 0 && sim.pet.luck() < miss / 100) return 0; // (her pet's gift: now and then a blow misses her)
-  const took = Math.min(h.hp, dmg * (1 - Math.min(sim.loot.bonus.armor, FIGHT.armorMax) / 100));
-  h.hp -= took;
+  // (what her armour lets through meets the healer's shield first: a blow it takes whole is no blow to her)
+  const through = dmg * (1 - Math.min(sim.loot.bonus.armor, FIGHT.armorMax) / 100), left = sim.healer.ward('hero', through);
   h.calm = 0;
+  if (left <= 0 && through > 0) return 0;
+  const took = Math.min(h.hp, left);
+  h.hp -= took;
   h.hurt = FIGHT.flash;
-  if (h.hp <= 0 && !sim.pet.saves()) fall(sim); // (a pet with the skill for it keeps her on her feet, once in a long while)
+  h.unseen = 0; // (a blow taken: the assassin is seen again)
+  // (in the healer's sanctuary she does not fall; a pet with the skill for it keeps her on her feet, once in a long while)
+  if (h.hp <= 0 && !sim.healer.keeps('hero') && !sim.pet.saves()) fall(sim);
   return took;
 }
 

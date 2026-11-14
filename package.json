@@ -9,7 +9,7 @@
     "start": "node serve.js",
     "lint": "eslint .",
     "typecheck": "tsc -p .",
-    "test:fast": "node tools/imports-test.js && node tools/world-same-test.js && node tools/sim-test.js && node tools/monsters-test.js && node tools/pet-test.js && node tools/fight-test.js && node tools/archer-test.js && node tools/save-test.js && node tools/camera-test.js && node tools/first-sight-test.js && node tools/looks-test.js && node tools/page-test.js && node tools/serve-test.js && node tools/deploy-test.js",
+    "test:fast": "node tools/imports-test.js && node tools/world-same-test.js && node tools/sim-test.js && node tools/forest-test.js && node tools/trees-test.js && node tools/monsters-test.js && node tools/pet-test.js && node tools/fight-test.js && node tools/archer-test.js && node tools/assassin-test.js && node tools/healer-test.js && node tools/warlock-test.js && node tools/feats-test.js && node tools/save-test.js && node tools/camera-test.js && node tools/first-sight-test.js && node tools/looks-test.js && node tools/page-test.js && node tools/serve-test.js && node tools/deploy-test.js",
     "test": "npm run test:fast"
   },
   "devDependencies": {

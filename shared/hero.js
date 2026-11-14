@@ -4,7 +4,7 @@
 // the same place of the map at two heights.
 import { HERO, JUMP, SLASH, MANA } from './config/core.js';
 import { FIGHT } from './config/bestiary.js';
-import { ARCHER } from './config/classes.js';
+import { ARCHER, ASSASSIN, HEALER, WARLOCK } from './config/classes.js';
 import { cdsOf } from './classes.js';
 import { SLOPE } from './config/vehicles.js';
 import { floorAt, footWall, pushOut } from './map.js';
@@ -46,17 +46,24 @@ import { floorAt, footWall, pushOut } from './map.js';
  * @property {number} dodge  s nothing hurts her (a dash, a spell that carries her)
  * @property {{kind:string, t:number, n:number, hit:number[]} | null} spell  the spell she is in: s into it, blows dealt, the creatures the lunge has cut
  * @property {Record<string, number>} cds  s until each spell of her class can be cast again
- * @property {'blade' | 'archer'} cls  her class (classes.js)
+ * @property {'blade' | 'archer' | 'assassin' | 'healer' | 'warlock'} cls  her class (classes.js)
  * @property {number} hold  the share of her speed a spell leaves her while it holds her (1: she is free)
  * @property {number} quiver  the archer's arrows: the place of their element in ARCHER.quiver.kinds
+ * @property {number} unseen  s the assassin is still unseen (assassin.js): no creature that is not after her notices her; 0: she is seen
+ * @property {number} venom  s the assassin's daggers still poison
  */
 
 /** @param {{x:number, z:number, y:number, yaw:number}} at @returns {Hero} */
 export const newHero = at => ({
   x: at.x, z: at.z, yaw: at.yaw, y: at.y, vy: 0, air: false, vx: 0, vz: 0, moving: false, run: false, slide: false,
   swing: -1, swingCd: 0, jumpCd: 0, again: 1, inCar: false, r: HERO.r, hp: FIGHT.hp, dead: 0, safe: 0, calm: 0, hurt: 0, fast: 1, quick: 1, mend: 0, mendT: 0,
-  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0,
+  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0,
 });
+
+// the blow on the left button of a class that has its own (the archer's bow, the assassin's daggers, the healer's
+// bolt, the warlock's bolt of shadow); null: the blade's chain
+const OWN = { archer: ARCHER.shot, assassin: ASSASSIN.stab, healer: HEALER.bolt, warlock: WARLOCK.shade };
+const ownBlow = h => OWN[h.cls] || null;
 
 /** The shortest turn from angle a to angle b, in -π..π. */
 export const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -66,16 +73,18 @@ const approach = (v, to, step) => (Math.abs(to - v) <= step ? to : v + Math.sign
 /**
  * One step of the blade: the click starts a swing (she turns to where the camera looks), the swing runs its time.
  * Returns true on the step the blow lands. The archer's bow is drawn the same way (no chain: every draw is alike),
- * and the step the blow would land is the step the arrow leaves.
+ * and the step the blow would land is the step the arrow leaves; so are the assassin's daggers, one hand after the
+ * other (`combo` is the hand), the healer's bolt and the warlock's.
  * @param {Hero} h @param {import('./sim.js').Input} inp
  */
 export function stepSwing(h, inp, dt) {
   h.swingCd = Math.max(0, h.swingCd - dt);
   h.chainT += dt;
-  const bow = h.cls === 'archer' ? ARCHER.shot : null;
+  const bow = ownBlow(h);
   if (inp.attack && h.swing < 0 && h.swingCd === 0 && !h.spell) {
     // (soon after the last one: the next of the chain; the third, or a pause, ends it)
-    h.combo = !bow && h.chainT <= SLASH.cd + SLASH.chain && h.combo < 2 ? h.combo + 1 : 0;
+    if (h.cls === 'assassin') h.combo = (h.combo + 1) % ASSASSIN.stab.hands;
+    else h.combo = !bow && h.chainT <= SLASH.cd + SLASH.chain && h.combo < 2 ? h.combo + 1 : 0;
     h.chainT = 0;
     h.cast = (bow ? bow.cast : SLASH.casts[h.combo]) / h.quick;
     h.swing = 0;
@@ -102,7 +111,7 @@ export function stepHero(h, inp, W, dt) {
   const len = Math.hypot(inp.mx, inp.mz);
   h.moving = len > 0;
   h.run = h.moving && inp.run;
-  const slow = h.swing < 0 ? 1 : h.cls === 'archer' ? ARCHER.shot.move : SLASH.move; // (swinging, or drawing her bow)
+  const slow = h.swing < 0 ? 1 : (ownBlow(h) || SLASH).move; // (swinging, drawing her bow, stabbing)
   const top = (h.run ? HERO.run : HERO.walk) * h.fast * slow * h.hold;
   const wx = h.moving ? (inp.mx / len) * top : 0, wz = h.moving ? (inp.mz / len) * top : 0;
   const acc = (h.air ? HERO.airAcc : HERO.acc) * dt;

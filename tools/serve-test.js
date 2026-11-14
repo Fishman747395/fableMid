@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { fileFor, page, answer, markOf, hasAlready } from '../serve.js';
+import crypto from 'node:crypto';
+import { fileFor, page, answer, markOf, hasAlready, gate } from '../serve.js';
+import { b58encode } from '../dev-gate.js';
 
 const served = [
   '/', '/index.html', '/client/main.js?v=2', '/shared/sim.js', '/shared/core/car.js',
@@ -49,3 +51,53 @@ assert.equal((await get('/serve.js', { 'If-None-Match': mark })).status, 404);
 server.close();
 server.closeAllConnections();
 console.log(`  ok  a file the browser has is not sent again: 304 for a model of ${(bytes / 1e6).toFixed(1)} MB`);
+
+// the developer's door (dev-gate.js): a wallet signs the text it is given; the developer's wallet is let in, another
+// is not; a forged signature, a code used twice, another wallet's code are refused; the address is never told
+{
+  const wallet = () => {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+    const raw = publicKey.export({ format: 'der', type: 'spki' }).subarray(12); // (the key's 32 bytes, after its DER head)
+    return { addr: b58encode(raw), sign: text => crypto.sign(null, Buffer.from(text, 'utf8'), privateKey).toString('base64') };
+  };
+  const me = wallet(), stranger = wallet(), told = [];
+  gate.admin = me.addr;
+  process.env.PUBLIC = '1'; // (the public server: nobody is the developer by being on this computer)
+  const door = http.createServer(answer);
+  await new Promise(done => door.listen(0, '127.0.0.1', done));
+  const base = `http://127.0.0.1:${door.address().port}`;
+  const post = async (p, o, raw) => {
+    const r = await fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw ?? JSON.stringify(o) });
+    const text = await r.text();
+    if (p !== '/auth/nonce') told.push(text); // (the code's own text names the wallet that asked for it: that is the asker's own)
+    return { status: r.status, ...JSON.parse(text) };
+  };
+  const signIn = async w => {
+    const n = await post('/auth/nonce', { addr: w.addr });
+    return post('/auth/verify', { addr: w.addr, nonce: n.nonce, sig: w.sign(n.text) });
+  };
+  const mine = await signIn(me), theirs = await signIn(stranger);
+  assert.ok(mine.status === 200 && mine.sid && theirs.status === 200 && theirs.sid, 'a wallet that signed its code got no session');
+  assert.ok((await post('/auth/adm', { sid: mine.sid })).adm === true, 'the developer\'s wallet is not let in');
+  assert.ok((await post('/auth/adm', { sid: theirs.sid })).adm === false && (await post('/auth/adm', { sid: 'local' })).adm === false, 'another wallet, or a word in place of a session, is let in on the public server');
+  const n = await post('/auth/nonce', { addr: me.addr });
+  assert.equal((await post('/auth/verify', { addr: me.addr, nonce: n.nonce, sig: stranger.sign(n.text) })).status, 401, 'a signature of another wallet is taken');
+  assert.equal((await post('/auth/verify', { addr: me.addr, nonce: n.nonce, sig: me.sign(n.text) })).status, 400, 'a code is good twice');
+  const theirsCode = await post('/auth/nonce', { addr: stranger.addr });
+  assert.equal((await post('/auth/verify', { addr: me.addr, nonce: theirsCode.nonce, sig: me.sign(theirsCode.text) })).status, 400, 'a code given to another wallet is taken');
+  assert.equal((await post('/auth/nonce', { addr: 'not-a-wallet' })).status, 400);
+  assert.equal((await post('/auth/adm', null, '{bad')).status, 400);
+  assert.equal((await post('/auth/adm', null, JSON.stringify({ sid: 'x'.repeat(3000) }))).status, 413, 'a big request is read whole');
+  assert.ok(told.every(t => !t.includes(me.addr)), 'an answer of the door tells the developer\'s address');
+  await post('/auth/out', { sid: mine.sid });
+  assert.ok((await post('/auth/adm', { sid: mine.sid })).adm === false, 'the session lives after «out»');
+  delete process.env.PUBLIC;
+  assert.ok((await post('/auth/adm', { sid: 'local' })).adm === true, 'on the developer\'s own computer she is not the developer');
+  let slow = 0;
+  for (let i = 0; i < 31; i++) if ((await post('/auth/adm', { sid: 'local' })).status === 429) slow++;
+  assert.ok(slow > 0, 'the door answers a visitor without end');
+  door.close();
+  door.closeAllConnections();
+  gate.admin = '';
+  console.log('  ok  the developer\'s door: her wallet signs, the developer\'s is let in and no other; forged, used, foreign codes refused; the address never told');
+}

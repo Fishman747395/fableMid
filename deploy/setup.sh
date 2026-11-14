@@ -12,6 +12,8 @@ set -e
 # (STATE and UNITS are other folders only in a dry run of this script with stand-ins for systemctl, ss and curl)
 STATE=${STATE:-/opt/gtamidfable}
 UNITS=${UNITS:-/etc/systemd/system}
+ETC=${ETC:-/etc/gtamidfable} # the developer's wallet, root's alone (dev-gate.js)
+ADMIN_FROM=${ADMIN_FROM:-/root/gtamidfable-admin.env} # where deploy.ps1 put it
 OLD=gtamid
 busy() { ss -ltn 2>/dev/null | grep -q ":$1 "; }
 
@@ -65,6 +67,17 @@ if busy "$PORT" && ! systemctl is-active --quiet gtamidfable; then
   exit 1
 fi
 
+echo "== кошелёк разработчика"
+# (the same wallet as GTA MID's, sent by deploy.ps1; never printed: we stream. Not sent: the one kept before stays)
+if [ -s "$ADMIN_FROM" ]; then
+  mkdir -p "$ETC" && chmod 700 "$ETC"
+  install -m 600 "$ADMIN_FROM" "$ETC/admin.env"
+  rm -f "$ADMIN_FROM"
+  echo "  есть (адрес не показываю)"
+else
+  echo "  не прислан"
+fi
+
 echo "== служба"
 # PUBLIC=1: the visitors are strangers, nobody of them is the developer (serve.js: the F8 replay is not for them)
 cat > "$UNITS/gtamidfable.service" <<UNIT
@@ -78,6 +91,7 @@ User=gtamidfable
 WorkingDirectory=$STATE
 Environment=PORT=$PORT
 Environment=PUBLIC=1
+EnvironmentFile=-$ETC/admin.env
 ExecStart=/usr/bin/node serve.js
 Restart=always
 RestartSec=2

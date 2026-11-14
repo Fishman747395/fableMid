@@ -3,7 +3,7 @@
 // until a step takes it, so it is never lost on a frame that ran no step, and never used twice.
 import { CLASSES } from '../shared/config/classes.js';
 
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyC', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Tab', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyC', 'KeyM', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Tab', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
 // The keys of a class's spells, in the order of its list (config/classes.js CLASSES): which spell a key casts is the
 // class's own matter, the page only knows the key's place.
 const SPELL_KEYS = ['Mouse2', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -78,6 +78,7 @@ export class Input {
     this.locked = false; // the mouse is ours: the game runs
     this.mouse = new MouseFilter();
     this.bag = false; // the list of her things is open (Tab)
+    this.map = false; // the map of the world is open (M)
     addEventListener('keydown', e => {
       if (this.locked && e.ctrlKey) e.preventDefault();
       if (!this.locked && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
@@ -85,6 +86,7 @@ export class Input {
       e.preventDefault(); // (Space would scroll the page, Tab would leave the game)
       if (e.repeat) return;
       if (e.code === 'Tab') this.bag = !this.bag;
+      if (e.code === 'KeyM') this.map = !this.map;
       this.held.add(e.code);
       this.pressed.add(e.code);
     });

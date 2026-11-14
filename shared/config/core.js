@@ -119,3 +119,45 @@ export const POLICE = {
   bustR: 7, bustSpeed: 2, bust: 3,
   doorstep: 4, // m in front of the station's door: where she stands after an arrest
 };
+
+// The forest (forest.js): tall trees over the map's forest land, this game's own layer over the copied map. Its trunks
+// are walls to her and to a car; a creature goes through them, as through every trunk and post.
+export const FOREST = {
+  step: 5, // m: the trees stand about the points of a grid of this step
+  jitter: 1.6, // m: each is moved off its point by at most this, each way: two trunks' middles are never nearer than step - 2·jitter
+  fill: 0.92, thin: 0.12, // the share of the grid's points that carry a tree: deep in the forest, and at its very edge
+  deep: 0.35, // the forest is at its deepest where its share of the land (W.biomeW) is this much over one half
+  r: [0.22, 0.42], // m: a trunk's radius at the ground, the least and the most
+  h: [20, 31], // m: a tree's height
+  road: 3, // m from a road's edge to a trunk's bark: a car's width and a little more
+  room: 1.6, // m from a trunk's middle to anything solid of the map (a house, a pole, the map's own tree or rock): she passes between
+  camp: 14, river: 6, car: 5, pond: 3, // m kept clear: round a camp's fire, from a river's bank, round a car that stands about the map, from a pond's water
+  slope: 0.7, // no tree on ground steeper than this (rise over run)
+  bush: 2, // the map's own short trees give way to bushes under the tall ones: all of them where the forest's depth times this is 1
+  bucket: 16, // m: the squares the trunks are kept in for the collisions (a cell of the map's own plants is 64 m: too many to look through)
+  keep: 3000, // cells of 64 m remembered at most; more, and all are forgotten and made again when asked for
+};
+
+// The trees of the map (trees.js): every tree of every source is one kind of thing, and a tall one. A tree keeps the
+// trunk's wall its source gave it; these numbers are its height and the room its crown may take.
+export const TREES = {
+  // a kind: h: m, its height, the least and the most; crown: m from its trunk to the edge of its crown, at most
+  // (gold: the forest's own autumn trees: forest.js gives them their sizes, FOREST.h)
+  kinds: {
+    gold: { h: [20, 31], crown: 5 },
+    oak: { h: [18, 28], crown: 7 },
+    pine: { h: [20, 30], crown: 4.2 },
+    birch: { h: [16, 25], crown: 4.5 },
+    palm: { h: [13, 19], crown: 4.5 },
+    dead: { h: [12, 18], crown: 3.5 },
+  },
+  least: 12, // m: no tree is lower than this, whatever its place
+  // a crown does not cut into a house: it reaches no nearer than `wall` m to the nearest wall (looked for up to
+  // `room` m away), and is never slimmer than `slim` m; a tree with a crown that slim is `low` of its kind's height;
+  // under: a wall no higher than this over the ground is under every crown
+  room: 9, wall: 0.5, slim: 1.6, low: 0.7, under: 5,
+  kerb: 0.5, // m: a city's street trees stand beside the street where the map put them, their bark at least this far from its edge
+  deck: 8, // m: a tree of the map this near to a bridge's deck (or under it) stays the map's own short tree: a tall one would stand through the road
+  trunk: 0.3, // m: a trunk's radius at the ground, of a tree handed over with no size of its own (times its `s`)
+  keep: 3000, // cells of 64 m remembered at most; more, and all are forgotten and made again when asked for
+};
