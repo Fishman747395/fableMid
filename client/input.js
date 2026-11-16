@@ -2,6 +2,7 @@
 // Two kinds of keys: held ones (W: walk while it is down) and pressed ones (F: once a press). A press is remembered
 // until a step takes it, so it is never lost on a frame that ran no step, and never used twice.
 import { CLASSES } from '../shared/config/classes.js';
+import { MouseTrace } from './mouse-trace.js';
 
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyC', 'KeyM', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Tab', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
 // The keys of a class's spells, in the order of its list (config/classes.js CLASSES): which spell a key casts is the
@@ -77,6 +78,7 @@ export class Input {
     this.dx = this.dy = 0;
     this.locked = false; // the mouse is ours: the game runs
     this.mouse = new MouseFilter();
+    this.trace = new MouseTrace(); // the mouse frame by frame, for the developer's F8 log (client/mouse-trace.js)
     this.bag = false; // the list of her things is open (Tab)
     this.map = false; // the map of the world is open (M)
     addEventListener('keydown', e => {
@@ -104,6 +106,7 @@ export class Input {
     addEventListener('beforeunload', e => this.locked && e.preventDefault());
     document.addEventListener('mousemove', e => {
       if (!this.locked) return;
+      this.trace.move(e.timeStamp); // (the F8 log: when the browser made the move, and when a frame took it)
       if (!this.mouse.real(e.movementX, e.movementY, performance.now())) {
         window.REC?.note('мышь', `скачок ${e.movementX},${e.movementY} пропущен`); // (the F8 log: client/rec.js)
         return;
@@ -130,6 +133,7 @@ export class Input {
   look() {
     const d = { x: this.dx, y: this.dy };
     this.dx = this.dy = 0;
+    this.trace.frame(performance.now(), d.x, d.y);
     return d;
   }
 
@@ -149,7 +153,7 @@ export class Input {
       mx: sn * ahead + cs * left, mz: cs * ahead - sn * left,
       run: on('ShiftLeft') || on('ShiftRight'), jump: once('Space'), attack: once('Mouse0'), aim: camYaw, use: once('KeyF'),
       throttle: ahead, steer: left, handbrake: on('Space'),
-      dash: once('KeyQ'), spell: (slot >= 0 && CLASSES[cls].spells[slot]) || null, swap: once('KeyC'),
+      dash: once('KeyQ'), roll: once('ControlLeft') || once('ControlRight') ? left : 0, spell: (slot >= 0 && CLASSES[cls].spells[slot]) || null, swap: once('KeyC'),
       tame: once('KeyT'), order: once('Order') && ray ? ray() : null,
     };
     this.pressed.clear();

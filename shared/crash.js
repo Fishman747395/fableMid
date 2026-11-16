@@ -38,6 +38,7 @@ export function carsMeet(cars, awake, met) {
   for (const a of awake)
     for (const b of cars) {
       if (a === b || (b.id < a.id && awake.has(b))) continue; // (two that both moved: tried once)
+      if (a.theirs && b.theirs) continue; // (online, two cars of other players: their own games move them, garage.js)
       if (Math.abs(a.x - b.x) > CRASH.reach || Math.abs(a.z - b.z) > CRASH.reach || Math.abs(a.y - b.y) > CRASH.over) continue;
       // (a police car on a chase: where they touch and how they went before the blow is kept for its PIT)
       const hit = a.cop || b.cop ? touch(a, specOf(a), b, specOf(b)) : null;

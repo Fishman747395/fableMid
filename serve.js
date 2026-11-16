@@ -15,8 +15,13 @@ const INDEX = path.join(ROOT, 'index.html');
 // has addresses nobody has seen, and nothing kept from before (a browser's cache, a proxy's) can be served in its place.
 const BUILD = Date.now().toString(36);
 
-/** The page, with its code named by this build. */
-export const page = (build = BUILD) => fs.readFileSync(INDEX, 'utf8').replaceAll('__BUILD__', build);
+/** The page, with its code named by this build, and told whether the game is online only here (onlineOnly). */
+export const page = (build = BUILD, env = process.env) => fs.readFileSync(INDEX, 'utf8').replaceAll('__BUILD__', build).replaceAll('__ONLINE__', onlineOnly(env) ? '1' : '').replaceAll('__MAP__', mapName(env));
+/**
+ * The map the game is played on here: the old world, or the island where the server is started with MAP=island
+ * (start-island.bat). One word for the page and for the room: both build the map of this name (shared/island.js mapOf).
+ */
+export const mapName = (env = process.env) => (env.MAP === 'island' ? 'island' : 'world');
 const PUBLIC = ['/client/', '/shared/', '/vendor/', '/assets/']; // the game's code, three.js, the models and pictures
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary',
@@ -45,7 +50,16 @@ export function fileFor(url) {
  * service: deploy/setup.sh) nobody is: every visitor comes through the tunnel as «this computer», and the F8 replay
  * is not for strangers.
  */
-export const isDeveloper = (env = process.env) => !env.PUBLIC;
+export const isDeveloper = (env = process.env) => !isPublic(env);
+/**
+ * Is this the public server? Its service says PUBLIC=1 (deploy/setup.sh). Windows gives every program a variable of
+ * that very name, the path of a folder (C:\Users\Public): with it the developer's own computer took itself for the
+ * public server (nobody the developer, F8 dead, the game online off). A path is not the service's word; any other
+ * word is taken for it (the safe side: on a server that says anything, strangers are never developers).
+ */
+export function isPublic(env = process.env) {
+  return !!env.PUBLIC && !/[\\/:]/.test(env.PUBLIC);
+}
 
 // The developer's door (dev-gate.js), as in GTA MID: her wallet signs a text, and a session whose wallet is the service's
 // ADMIN_WALLET is the developer's. body: bytes of a request at most; perMin: requests a minute from one visitor at most.
@@ -90,9 +104,43 @@ export function door(req, res) {
       return json(r.err === 'sig' ? 401 : r.err ? 400 : 200, r);
     }
     // (on the developer's own computer whoever plays is the developer, with no wallet: isDeveloper)
-    if (p === '/auth/adm') return json(200, { adm: isDeveloper() || gate.adm(m.sid) });
+    // (rec: this server writes her F8 replay itself: keepRec, on her own computer only)
+    if (p === '/auth/adm') return json(200, { adm: isDeveloper() || gate.adm(m.sid), rec: isDeveloper() });
     gate.out(m.sid);
     return json(200, { ok: 1 });
+  });
+}
+
+// The developer's F8 replay (client/rec.js), written by this server on the developer's own computer:
+// POST /rec/<name>/<file> puts the file into videos10secforcloud\<name>\ of this folder (git never takes it). A page
+// cannot choose a folder of the disk, and the browser's own way needs a folder picked once in every browser and a
+// permission that is asked for again and again. Never on the public server. Only for a page of this very server: a
+// page of another site open in the same browser must not write files here (its request carries its own Origin, or a
+// Host that is not this computer's). Only names of the replay's own form, a video or a log, of REC.most bytes at most.
+const REC = { dir: 'videos10secforcloud', name: /^[a-z]+-rec-\d{8}-\d{6}$/, kinds: ['.webm', '.txt'], most: 120e6 };
+export function keepRec(req, res, env = process.env, root = ROOT) {
+  const say = (code, o) => res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).end(JSON.stringify(o));
+  const host = String(req.headers.host || ''), own = /^(localhost|127\.0\.0\.1):\d+$/.test(host) && req.headers.origin === 'http://' + host;
+  if (!isDeveloper(env) || !own) return say(403, { err: 'no' });
+  const m = /^\/rec\/([^/]+)\/([^/]+)$/.exec(String(req.url).split('?')[0]), name = m ? m[1] : '', file = m ? m[2] : '';
+  if (!REC.name.test(name) || !REC.kinds.some(kind => file === name + kind)) return say(400, { err: 'name' });
+  const parts = [];
+  let size = 0, big = false;
+  req.on('data', d => {
+    if (big || (size += d.length) <= REC.most) return void (big || parts.push(d));
+    big = true;
+    say(413, { err: 'big' });
+  });
+  req.on('end', () => {
+    if (big) return;
+    try {
+      const dir = path.join(root, REC.dir, name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, file), Buffer.concat(parts));
+      say(200, { ok: 1, at: REC.dir + '\\' + name });
+    } catch {
+      say(500, { err: 'write' });
+    }
   });
 }
 
@@ -106,6 +154,7 @@ export function answer(req, res) {
   // below), and whoever plays on this computer is the developer; not so on the public server (isDeveloper). The
   // public server answers by the wallet.
   if (req.method === 'POST' && req.url.startsWith('/auth/')) return door(req, res);
+  if (req.method === 'POST' && req.url.startsWith('/rec/')) return keepRec(req, res); // (her F8 replay, on her own computer)
   const file = req.method === 'GET' ? fileFor(req.url) : null;
   if (!file) return res.writeHead(404).end('not found');
   // (no-cache: the browser may keep a file but asks before every use of it; nosniff: it must take a file for what we
@@ -123,6 +172,39 @@ export function answer(req, res) {
   });
 }
 
+/**
+ * Is the game online here (server/net.js: WebSockets at /ws, the room of the players)? On the developer's own
+ * computer: yes. On the public server only when its service says so (ONLINE=1): that is the owner's word, not a
+ * deploy's (and ws must be installed there).
+ */
+export const isOnline = (env = process.env) => !isPublic(env) || env.ONLINE === '1';
+/**
+ * Is the game here online only (no game alone)? On the public server with the game online: yes (the owner's word:
+ * whoever comes plays with the others). On the developer's computer the game alone stays (its creatures, its cars).
+ */
+export const onlineOnly = (env = process.env) => isPublic(env) && env.ONLINE === '1';
+
+/**
+ * Where the players' progress online is kept (server/players.js): DATA of the service's environment (the public
+ * server's: deploy/setup.sh, a folder no deploy writes or removes), or `data/` of this folder (git never takes it).
+ */
+export const dataDir = (env = process.env) => env.DATA || path.join(ROOT, 'data');
+
 // (started as a program, not imported by a test)
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  http.createServer(answer).listen(PORT, '127.0.0.1', () => console.log(`GtaMidFable: http://localhost:${PORT}  (Ctrl+C stops it)`));
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const server = http.createServer(answer).listen(PORT, '127.0.0.1', () => console.log(`GtaMidFable: http://localhost:${PORT}  (Ctrl+C stops it)${mapName() === 'island' ? '  [the island]' : ''}`));
+  // (the map is built for the room once, in a few seconds; the pages are served meanwhile)
+  // (a player who signed in with her wallet is kept by it; the developer may set her level: on her own computer,
+  // whoever plays, on the public server only her wallet's session)
+  if (isOnline())
+    Promise.all([import('./server/net.js'), import('./shared/island.js')])
+      .then(([{ goOnline }, { mapOf }]) => {
+        const on = goOnline(server, mapOf(mapName()), { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir() });
+        // (stopped, by Ctrl+C or by its service at a deploy: every player's progress is written first)
+        const bye = () => (on.save(), process.exit(0));
+        process.once('SIGINT', bye);
+        process.once('SIGTERM', bye);
+        console.log(`Online: http://localhost:${PORT}/?online  (two windows: two players)`);
+      })
+      .catch(e => console.log('The game online is off:', e.message));
+}

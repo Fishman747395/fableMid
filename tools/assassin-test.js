@@ -305,7 +305,8 @@ test('the mark of death: every blow takes more of the marked; at the end a share
   play(sim, 0.3);
   const end = H.at(-1), e = sim.events.at(-1);
   assert.ok(!sim.assassin.doom && end.kind === 'doom' && near(end.dmg, took * S.share) && near(lost(yeti), took * (1 + S.share)), `at its end the mark took ${end.dmg}, not ${took * S.share}`);
-  assert.ok(e.kind === 'doomEnd' && e.dmg === Math.round(end.dmg) && near(e.x, yeti.x), 'the page is not told of the mark\'s end');
+  // (told where the yeti was struck: its side towards her is the blow's note; thrown up by it, it lies further off)
+  assert.ok(e.kind === 'doomEnd' && e.dmg === Math.round(end.dmg) && near(e.x, end.x + yeti.r) && yeti.x > e.x, 'the page is not told of the mark\'s end');
 
   // the marked falls before the end: the mark is gone with it; nobody in her aim: nothing is cast
   const b = duel('wolf', 8);

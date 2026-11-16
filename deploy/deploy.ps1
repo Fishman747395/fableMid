@@ -57,8 +57,10 @@ if (Test-Path $bk) {
 } else { Write-Host "  Папки ..\GTAMID\backups нет: копию сохранений GTA MID не скачиваю (на сервере они остаются нетронутыми)." -ForegroundColor Yellow }
 
 Write-Host "Собираю файлы игры..."
-# what the page needs and nothing else: the page, its server, its code, three.js, the models and pictures (tools\deploy-test.js checks the list)
-$files = @("index.html", "serve.js", "dev-gate.js", "package.json", "client", "shared", "vendor", "assets", "deploy/setup.sh")
+# what the page needs and nothing else: the page, its server, its code, three.js, the models and pictures; the game
+# online's room (server\) and its one library, ws, as it lies here (no npm on the server) (tools\deploy-test.js checks the list)
+if (-not (Test-Path (Join-Path $here "node_modules\ws\package.json"))) { Fail "Нет node_modules\ws (библиотека онлайна): в папке игры выполните npm install." }
+$files = @("index.html", "serve.js", "dev-gate.js", "package.json", "client", "shared", "server", "node_modules/ws", "vendor", "assets", "deploy/setup.sh")
 $pack = Join-Path $env:TEMP ("gtamidfable-" + (Get-Date -Format "dd.MM.yyyy.HH.mm.ss") + ".tgz")
 & tar -czf $pack -C $here @files
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pack)) { Fail "Не удалось собрать архив." }
@@ -68,12 +70,19 @@ $sent = $LASTEXITCODE
 Remove-Item $pack -Force -ErrorAction SilentlyContinue
 if ($sent -ne 0) { Fail "Не удалось отправить файлы." }
 
-# The developer's wallet: the same as GTA MID's (its ADMIN_WALLET), taken from its env file on this computer and put on
-# the server for this game's service only (setup.sh: /etc/gtamidfable/admin.env, root's alone). The developer signs in
-# with it on the start screen (dev-gate.js). WE STREAM: the line is read and sent, never printed.
+# The developer's wallet: the ADMIN_WALLET line of this game's own env file on this computer (deploy\gtamidfable.env,
+# never in git: its form is deploy\gtamidfable.env.example), put on the server for this game's service only (setup.sh:
+# /etc/gtamidfable/admin.env, root's alone). The developer signs in with it on the start screen (dev-gate.js). Where that
+# file is not made yet, GTA MID's env file gives the line (the wallet is the same), and the deploy says so.
+# WE STREAM: the line is read and sent, never printed.
+function WalletLine($f) { if (Test-Path $f) { Get-Content $f | Where-Object { $_ -match '^\s*ADMIN_WALLET\s*=\s*\S' } | Select-Object -First 1 } }
+$ownEnv = Join-Path $here "deploy\gtamidfable.env"
 $gmEnv = Join-Path $up "GTAMID\deploy\gtamid.env"
-$adm = $null
-if (Test-Path $gmEnv) { $adm = Get-Content $gmEnv | Where-Object { $_ -match '^\s*ADMIN_WALLET\s*=\s*\S' } | Select-Object -First 1 }
+$adm = WalletLine $ownEnv
+if (-not $adm) {
+  $adm = WalletLine $gmEnv
+  if ($adm) { Write-Host "Нет deploy\gtamidfable.env со строкой ADMIN_WALLET: кошелёк разработчика взят из ..\GTAMID\deploy\gtamid.env. Сделайте свой файл: скопируйте deploy\gtamidfable.env.example в deploy\gtamidfable.env и перенесите туда строку ADMIN_WALLET." -ForegroundColor Yellow }
+}
 if ($adm) {
   $admFile = Join-Path $env:TEMP "gtamidfable-admin.env"
   [IO.File]::WriteAllText($admFile, ($adm.Trim() + "`n"))
@@ -81,18 +90,20 @@ if ($adm) {
   $sentAdm = $LASTEXITCODE
   Remove-Item $admFile -Force -ErrorAction SilentlyContinue
   if ($sentAdm -ne 0) { Fail "Не удалось отправить кошелёк разработчика." }
-  Write-Host "Кошелёк разработчика: тот же, что у GTA MID (не показываю: идёт стрим)"
+  Write-Host "Кошелёк разработчика отправлен (не показываю: идёт стрим)"
 } else {
-  Write-Host "В ..\GTAMID\deploy\gtamid.env нет ADMIN_WALLET: режим разработчика на сервере не включится (прежний кошелёк, если был, остаётся)." -ForegroundColor Yellow
+  Write-Host "Ни в deploy\gtamidfable.env, ни в ..\GTAMID\deploy\gtamid.env нет ADMIN_WALLET: режим разработчика на сервере не включится (прежний кошелёк, если был, остаётся)." -ForegroundColor Yellow
 }
 
 Write-Host "Настраиваю и запускаю..."
-# the old files go first (a renamed module must not stay); the game keeps no data on the server, only whose place it took
-$remote = "mkdir -p /opt/gtamidfable && cd /opt/gtamidfable && rm -rf client shared vendor assets deploy index.html serve.js dev-gate.js package.json && tar -xzf /root/gtamidfable-deploy.tgz -C /opt/gtamidfable && rm -f /root/gtamidfable-deploy.tgz && sed -i 's/\r$//' deploy/setup.sh && bash deploy/setup.sh"
+# the old files go first (a renamed module must not stay); the players' progress, /opt/gtamidfable/data (server\players.js),
+# is neither in this list nor in the pack: a deploy never writes or removes it (tools\deploy-test.js checks it)
+$remote = "mkdir -p /opt/gtamidfable && cd /opt/gtamidfable && rm -rf client shared server node_modules vendor assets deploy index.html serve.js dev-gate.js package.json && tar -xzf /root/gtamidfable-deploy.tgz -C /opt/gtamidfable && rm -f /root/gtamidfable-deploy.tgz && sed -i 's/\r$//' deploy/setup.sh && bash deploy/setup.sh"
 & ssh @opts "root@$ip" $remote 2>&1 | Hide
 if ($LASTEXITCODE -ne 0) { Fail "Настройка на сервере завершилась с ошибкой. Пришлите Claude текст выше (адреса в нём уже скрыты)." }
 Write-Host ""
-Write-Host "  ГОТОВО. https://gta.mid.now показывает GtaMidFable (одиночная игра; разработчик входит кошельком Phantom на стартовом экране)." -ForegroundColor Green
+Write-Host "  ГОТОВО. https://gta.mid.now показывает GtaMidFable (разработчик входит кошельком Phantom на стартовом экране)." -ForegroundColor Green
+Write-Host "  Там только онлайн: все, кто заходит, играют вместе (одиночной игры на сервере нет)." -ForegroundColor Green
 Write-Host "  GTA MID остановлена, её файлы, сохранения и настройки на сервере не тронуты. Вернуть её: restore-gtamid.bat." -ForegroundColor Yellow
 Write-Host "  До возврата НЕ запускайте deploy-gtamid.bat в папке GTAMID: две службы не поделят один порт." -ForegroundColor Yellow
 Write-Host "  Обновить игру после правок: запустите этот файл ещё раз."

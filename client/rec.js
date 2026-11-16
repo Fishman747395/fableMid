@@ -45,6 +45,7 @@
       .then(r => (r.ok ? r.json() : null))
       .then(j => {
         if (j && j.adm) R.adm = true;
+        if (j && j.rec) R.local = true; // (the developer's own computer: its server writes F8's files itself, toServer below)
       })
       .catch(() => {});
   }
@@ -314,7 +315,36 @@
       '',
     ];
     const rows = R.log.filter(r => r[0] >= from).map(r => `${((r[0] - now) / 1000).toFixed(2).padStart(7)}  ${r[1].padEnd(13)} ${r[2]}`);
-    return head.concat(rows).join('\n') + '\n';
+    return head.concat(rows, mouseText(from, now)).join('\n') + '\n';
+  }
+  // The mouse frame by frame (the game's client/mouse-trace.js), the last seconds before F8: did the moves come with every
+  // frame, or held back and then in a heap? Age: how long the oldest move of the frame waited between the browser making it
+  // and the frame taking it. A stall: frames with no move between frames with moves, while the mouse was being moved.
+  function mouseText(from, now) {
+    if (typeof R.mouse !== 'function') return [];
+    let f;
+    try {
+      f = R.mouse(Math.max(from, now - 6000)) || [];
+    } catch (e) {
+      return [];
+    }
+    if (!f.length) return [];
+    const moved = f.filter(r => r[4] > 0), ages = moved.map(r => r[5]).sort((a, b) => a - b), med = a => (a.length ? a[a.length >> 1] : 0);
+    let stall = 0, longest = 0, run = 0;
+    for (let i = 0; i < f.length; i++) {
+      if (f[i][4] > 0) {
+        if (run && i - run - 1 >= 0 && f[i - run - 1][4] > 0) (stall += run), (longest = Math.max(longest, f[i][0] - f[i - run - 1][0]));
+        run = 0;
+      } else run++;
+    }
+    const dts = f.map(r => r[1]).filter(v => v > 0).sort((a, b) => a - b);
+    const out = ['', '--- мышь по кадрам (последние ' + ((f[f.length - 1][0] - f[0][0]) / 1000).toFixed(1) + ' с) ---',
+      `кадров ${f.length}, кадр: медиана ${med(dts).toFixed(1)} мс, худший ${dts[dts.length - 1].toFixed(1)} мс; с движением мыши ${moved.length}; ` +
+      `движений за кадр до ${Math.max(...f.map(r => r[4]))}; возраст движения: медиана ${med(ages).toFixed(1)} мс, худший ${(ages[ages.length - 1] || 0).toFixed(1)} мс; ` +
+      `кадров без движения посреди поворота ${stall}, самая долгая такая пауза ${longest.toFixed(0)} мс`,
+      '   время   кадр,мс  движ   dx    dy   возраст,мс'];
+    for (const r of f) out.push(`${((r[0] - now) / 1000).toFixed(3).padStart(8)} ${r[1].toFixed(1).padStart(7)} ${String(r[4]).padStart(5)} ${String(r[2]).padStart(5)} ${String(r[3]).padStart(5)} ${r[5] < 0 ? '      -' : r[5].toFixed(1).padStart(7)}`);
+    return out;
   }
   /* ---------- where F8 writes: one folder, videos10secforcloud ----------
      A page cannot choose a folder for <a download>: the browser drops any path from the file's name (a page must not decide where on
@@ -364,6 +394,15 @@
     }
     return h;
   }
+  // On the developer's own computer the page's server writes the files (serve.js keepRec): into videos10secforcloud\ of
+  // the game's own folder, with no folder to pick and no permission to lose. True if every file was written.
+  async function toServer(sub, files) {
+    for (const [fn, blob] of files) {
+      const r = await fetch(base + 'rec/' + sub + '/' + fn, { method: 'POST', body: blob, cache: 'no-store' });
+      if (!r.ok) return false;
+    }
+    return true;
+  }
   async function writeTo(dir, sub, files) {
     const d = await dir.getDirectoryHandle(sub, { create: true });
     for (const [fn, blob] of files) {
@@ -385,7 +424,9 @@
       add('клав', 'F8 — сохранение записи' + (e.shiftKey ? ' (папка выбирается заново)' : ''));
       const name = GAME.toLowerCase() + '-rec-' + stamp();
       // the folder is asked for at once (the activation), while the video is cut at the press, not after the picker closes
-      const dirP = folder(e.shiftKey).catch(() => null);
+      // (on her own computer the server keeps the files: no folder is asked for, but with Shift, the browser's own way)
+      const local = R.local && !e.shiftKey;
+      const dirP = local ? Promise.resolve(null) : folder(e.shiftKey).catch(() => null);
       try {
         const files = [];
         const live = R.recs.filter(r => r.mr && r.mr.state === 'recording').sort((a, b) => a.at - b.at)[0];
@@ -406,7 +447,8 @@
         files.push([name + '.txt', new Blob([logText(from)], { type: 'text/plain;charset=utf-8' })]);
         let dir = await dirP,
           where = '';
-        if (dir) {
+        if (local && (await toServer(name, files).catch(() => false))) where = ' → ' + DIR_NAME + '\\' + name;
+        if (!where && dir) {
           try {
             await writeTo(dir, name, files);
             where = ' → ' + dir.name + '\\' + name;
@@ -415,7 +457,7 @@
             dir = null;
           }
         }
-        if (!dir) {
+        if (!where) {
           for (const [fn, b] of files) save(b, fn);
           where = ' → «Загрузки»';
         }

@@ -103,18 +103,22 @@ export class Police {
   send() {
     const sim = this.sim, at = roadPlace(sim, this.seen.x, this.seen.z, P.spawnR[0], P.spawnR[1]);
     if (!at) return;
+    // (in a real city, of long blocks and one-way streets, a car that sets off away from her does not find her in
+    // time: there it comes on a street that leads to her, or is looked for again)
+    if (sim.world.roads[at.ri].real && Math.sin(at.yaw) * (this.seen.x - at.x) + Math.cos(at.yaw) * (this.seen.z - at.z) < 0) return;
     const c = sim.addCar({ type: 'police', color: P.color, x: at.x, z: at.z, yaw: at.yaw });
     c.tmp = true;
     c.driver = newDriver(at.ri, at.i, at.dir);
     this.chase(c);
   }
 
-  // arrested: out of her car, to the doorstep of the police station, the stars gone
+  // arrested: out of her car, to the doorstep of the police station, the stars gone. (In a real city, where the game
+  // is played, there is no station yet: she is let go where she came into the world, not carried off to the old world's)
   bust() {
-    const sim = this.sim, h = sim.hero, W = sim.world, at = W.decor.police;
+    const sim = this.sim, h = sim.hero, W = sim.world, home = W.realCityAt(h.x, h.z) && W.home.start, at = home || W.decor.police, off = home ? 0 : P.doorstep;
     h.inCar = false;
-    h.x = at.x + Math.sin(at.yaw) * P.doorstep;
-    h.z = at.z + Math.cos(at.yaw) * P.doorstep;
+    h.x = at.x + Math.sin(at.yaw) * off;
+    h.z = at.z + Math.cos(at.yaw) * off;
     h.y = floorAt(W, h.x, h.z, W.surfaceAt(h.x, h.z));
     h.yaw = at.yaw;
     h.vx = h.vz = h.vy = 0;

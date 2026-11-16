@@ -2,7 +2,7 @@
 // The places it is given are already blended between two steps of the Sim (client/main.js), so it only eases what
 // the Sim does not have: a step up a kerb under her feet, the car's body on its springs.
 import * as THREE from 'three';
-import { DUMMY, HERO, JUMP, SLASH } from '../shared/config/core.js';
+import { DUMMY, HERO, JUMP, ROLL, SLASH } from '../shared/config/core.js';
 import { ARCHER, HEALER } from '../shared/config/classes.js';
 import { CARFLY, OWN_CAR, TRAFFIC } from '../shared/config/vehicles.js';
 import { carLand } from '../shared/map.js';
@@ -31,6 +31,7 @@ const SPIN = 16; // rad/s: how fast she spins in the storm
 // her second jump, in the air, is a somersault: one turn forward in `time` s, round a point `at` of her height up
 // her body (not round her feet: she would swing like a door)
 const FLIP = { time: 0.5, turns: 1, at: 0.5 };
+// her roll aside (the Sim's: ROLL) is drawn as one turn over her side, round the same point, in the roll's own time
 const STEP = 18; // a second: her feet take a kerb this fast (not in one frame)
 const KINK = { rise: 0.1, steep: 1.5 }; // a rise of her feet in one frame of more than `rise` m, steeper than `steep` (rise / run), is a step, not a slope
 const TILT = 18; // a second: a car's body takes a new slope this fast (the foot of a ramp is a kink)
@@ -79,12 +80,15 @@ export class HeroView {
       for (const m of mats) m.transparent = true;
       this.rigs[cls] = { root, mixer, clips, now: '', mats, see: 1, grip: gripOf(root) };
     }
-    this.rig = this.rigs.blade; // the one she wears now
+    this.rig = this.rigs.blade || Object.values(this.rigs)[0]; // the one she wears now (another player online has only her classes' models)
     this.warm = WARM.frames; // frames left in which the models she does not wear are drawn too
     this.last = null; // where she was drawn last
     this.lift = 0; // m: what is left of a step she took (her feet are drawn this much off the Sim's, fading)
     this.again = 1; // the jumps she had left in the air when she was last drawn (the Sim's `again`)
     this.flip = -1; // s into her somersault, -1: none
+    this.roll = -1; // s into her roll aside, -1: none
+    this.side = 0; // the side of the roll she is in, or was last in: 1 her left, -1 her right
+    this.rolled = false; // she was in a roll when she was last drawn
     this.y = 0;
     this.play('idle');
   }
@@ -168,6 +172,18 @@ export class HeroView {
       this.root.rotation.x = a;
       this.root.position.set(at.x + Math.sin(at.yaw) * back, this.y + c - c * Math.cos(a), at.z + Math.cos(at.yaw) * back);
     }
+    // Her roll aside: a turn over her side as the Sim carries her (its own clock from the roll's start: another
+    // player's roll comes in snapshots, and would turn in jerks by them).
+    const rolls = !!h.rush && !!h.rush.roll && !h.dead;
+    if (rolls && !this.rolled) (this.roll = 0), (this.side = h.rush.roll);
+    this.rolled = rolls;
+    if (this.roll >= 0 && (h.dead || (this.roll += dt) >= ROLL.time)) this.roll = -1;
+    if (this.roll >= 0) {
+      // (her head goes the way she rolls; her middle stays where the Sim has it)
+      const p = this.roll / ROLL.time, a = -this.side * p * p * (3 - 2 * p) * Math.PI * 2, c = HERO.h * FLIP.at, off = c * Math.sin(a);
+      this.root.rotation.z = a;
+      this.root.position.set(at.x + Math.cos(at.yaw) * off, this.y + c - c * Math.cos(a), at.z - Math.sin(at.yaw) * off);
+    }
     if (h.spell) {
       // a spell holds the pose of the blade's blow; in the storm she spins with it; aiming, she draws her bow as far
       // as she is into it, and gathering the great heal she lifts her sceptre so
@@ -176,6 +192,11 @@ export class HeroView {
       a.paused = true;
       a.time = drawn * a.getClip().duration;
       if (h.spell.kind === 'storm') this.root.rotation.y = at.yaw + h.spell.t * SPIN;
+    } else if (h.plunge) {
+      // diving from the air (aerial.js): her blow's pose, held
+      const a = this.play('attack');
+      a.paused = true;
+      a.time = SLASH.at * a.getClip().duration;
     } else if (h.swing >= 0) {
       // the cut is not played, it is set: the Sim knows how far into the swing she is, the clip shows exactly that
       const a = this.play('attack');

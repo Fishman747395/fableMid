@@ -12,6 +12,7 @@ import { URB_CH, indexUrb } from '../shared/metro.js';
 import { nearPlants } from './plants.js';
 import { plantShapes } from './terrain.js';
 import { dropPiece } from './drop.js';
+import { paintWater } from './paint.js';
 
 const col = new THREE.Color();
 const lin = hex => col.setHex(hex); // sRGB hex -> linear (THREE does it in setHex)
@@ -294,7 +295,7 @@ export class CityChunks {
     this.groundMat3 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -32 });
     this.streetMat = new THREE.MeshStandardMaterial({ map: streetTex(), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.nodeMat = new THREE.MeshStandardMaterial({ color: 0x3c3f44, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x3fa9d6, roughness: 0.1, metalness: 0.1 });
+    this.waterMat = paintWater(new THREE.MeshStandardMaterial({ color: 0x3fa9d6, roughness: 0.1, metalness: 0.1 })); // (a painted look: it mirrors the sky)
     this.vegMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
     this.shapes = plantShapes();
     // a sign's material by its words and colour: the same few signs stand all over the cities, and a chunk's detail is made

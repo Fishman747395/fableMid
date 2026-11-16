@@ -5,11 +5,13 @@
 // not: how fast the game runs is seen only on the owner's video card.
 //   1. the game's server:   node serve.js            (in the game's folder)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/gl-probe.mjs [seconds] [low|mid|high|ultra]
+// (the graphics setting; the look of the picture and the hour are the address's: URL='http://127.0.0.1:8092/?look=high&time=0')
 // Playwright is not a dependency of the game: the agent's workspace has it (and /usr/bin/google-chrome); CHROME and URL
 // may name another browser and another address.
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';
 const SECS = Number(process.argv[2] || 30), GFX = process.argv[3] || 'ultra';
+const AT = process.env.AT || ''; // (AT=<a road's id>: her car is put on that road in the middle of its longest run deep in the forest: AT=N on the old map, AT=tract or AT=moon on the island)
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 240, height: 135 } });
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('ReadPixels')) console.log('[console]', m.type(), m.text().slice(0, 300)); });
@@ -37,6 +39,22 @@ const t1 = Date.now();
 await page.waitForFunction(() => window.game.firstSight && window.game.firstSight.waiting === 0 && window.game.firstSight.next > 0, null, { timeout: 120000 });
 await page.waitForTimeout(3000);
 console.log('everything made so far is drawn once:', Date.now() - t1, 'ms; geometries', await page.evaluate(() => window.game.renderer.info.memory.geometries), 'programs', await page.evaluate(() => window.game.renderer.info.programs.length));
+if (AT) {
+  const at = await page.evaluate(id => {
+    const sim = window.game.sim, W = sim.world, rd = W.roads.find(r => r.id === id);
+    let best = 0, len = 0, run = 0;
+    rd.pts.forEach((p, i) => { run = W.forest.depth(p[0], p[1]) >= 1 && !(rd.deck && rd.deck[i]) ? run + 1 : 0; if (run > len) (len = run), (best = i - (run >> 1)); });
+    const [x, z] = rd.pts[best], t = rd.tan ? rd.tan[best] : [rd.pts[best + 1][0] - x, rd.pts[best + 1][1] - z], yaw = Math.atan2(t[0], t[1]), y = W.groundAt(x, z);
+    Object.assign(sim.car, { x, z, y, yaw, vx: 0, vz: 0, vy: 0, spin: 0, air: false });
+    Object.assign(sim.hero, { x: x + 2.2, z, y, vx: 0, vz: 0, vy: 0, air: false, inCar: false });
+    window.game.cam.yaw = yaw;
+    return { road: id, point: best, run: len, depth: W.forest.depth(x, z), trees: W.trees.cell(Math.floor(x / W.VC), Math.floor(z / W.VC)).trees.length };
+  }, AT);
+  console.log('placed:', JSON.stringify(at));
+  await page.waitForTimeout(8000);
+  await page.waitForFunction(() => window.game.firstSight.waiting === 0, null, { timeout: 180000 }).catch(() => {});
+  await page.waitForTimeout(4000);
+}
 const out = await page.evaluate(async SECS => {
   const g = window.game, S = window.__gl, sim = g.sim, rows = [];
   g.input.locked = true;
@@ -58,7 +76,7 @@ const out = await page.evaluate(async SECS => {
         compile: n('compileShader'), link: n('linkProgram'), del: n('deleteProgram'), buf: n('bufferData'), bufKB: Math.round((f.bufferData ? f.bufferData[2] : 0) / 1024),
         tex: n('texImage2D') + n('texSubImage2D') + n('texStorage2D') + n('texImage3D'), draws: n('drawElements') + n('drawArrays') + n('drawElementsInstanced') + n('drawArraysInstanced'),
         glms: +(ms('compileShader') + ms('linkProgram') + ms('bufferData') + ms('texImage2D') + ms('texSubImage2D')).toFixed(1),
-        programs: g.renderer.info.programs.length, geos: g.renderer.info.memory.geometries, texs: g.renderer.info.memory.textures, drawn: g.carViews.views.size, wait: g.firstSight.waiting });
+        programs: g.renderer.info.programs.length, geos: g.renderer.info.memory.geometries, tris: g.renderer.info.render.triangles, texs: g.renderer.info.memory.textures, drawn: g.carViews.views.size, wait: g.firstSight.waiting });
       if (t < SECS) requestAnimationFrame(tick); else done();
     };
     requestAnimationFrame(tick);
@@ -70,7 +88,8 @@ const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0);
 for (const [name, rows] of [['straight', out.filter(r => !r.sweep && r.t > 2)], ['sweeping', out.filter(r => r.sweep)]]) {
   const secs = rows.length ? rows[rows.length - 1].t - rows[0].t : 0;
   console.log(name, 'frames', rows.length, 'secs', secs.toFixed(1), 'compile', sum(rows, 'compile'), 'link', sum(rows, 'link'), 'deleteProgram', sum(rows, 'del'), 'bufferData', sum(rows, 'buf'), 'MB', (sum(rows, 'bufKB') / 1024).toFixed(1), 'tex', sum(rows, 'tex'),
-    'programs', rows.length ? rows[0].programs + '→' + rows[rows.length - 1].programs : '', 'geos', rows.length ? rows[0].geos + '→' + rows[rows.length - 1].geos : '', 'kmh', rows.length ? rows[rows.length - 1].kmh : '');
+    'programs', rows.length ? rows[0].programs + '→' + rows[rows.length - 1].programs : '', 'geos', rows.length ? rows[0].geos + '→' + rows[rows.length - 1].geos : '', 'kmh', rows.length ? rows[rows.length - 1].kmh : '',
+    'draws/frame', rows.length ? Math.round(sum(rows, 'draws') / rows.length) : '', 'triangles/frame', rows.length ? Math.round(sum(rows, 'tris') / rows.length) : '');
 }
 console.log('frames with a compile or link:', out.filter(r => r.compile || r.link).map(r => `${r.t}s yaw${r.yaw} c${r.compile} l${r.link} d${r.del} p${r.programs}`).join(' | ').slice(0, 1800));
 console.log('biggest upload frames:', [...out].sort((a, b) => b.bufKB - a.bufKB).slice(0, 12).map(r => `${r.t}s ${r.bufKB}KB buf${r.buf} tex${r.tex} sweep${+r.sweep}`).join(' | '));

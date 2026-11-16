@@ -2,7 +2,7 @@
 # GtaMidFable on the MID server: runs on the server after deploy.ps1 unpacked the site into /opt/gtamidfable.
 # It stands in the place of GTA MID (the owner's decision: gta.mid.now shows this game): the running service `gtamid`
 # is stopped, NOTHING of it is deleted (/opt/gtamid with its saves and its settings stays as it is), and this game's
-# own service `gtamidfable` (its own system user, a static site: serve.js) listens on the port `gtamid` had, so the
+# own service `gtamidfable` (its own system user; serve.js: the site and the game online) listens on the port `gtamid` had, so the
 # address Cloudflare already sends there shows this game. MID itself is not touched.
 # Until `restore`, do not deploy GTA MID (deploy-gtamid.bat): its service would fight this one for the port.
 #
@@ -54,7 +54,16 @@ node -v
 
 echo "== пользователь и права"
 id gtamidfable >/dev/null 2>&1 || useradd --system --home "$STATE" --shell /usr/sbin/nologin gtamidfable
-chmod -R a+rX "$STATE" # (the service reads the files as gtamidfable; it writes nothing)
+# (the service reads the files as gtamidfable; it writes only its players' progress, below, which stays its alone)
+find "$STATE" -path "$STATE/data" -prune -o -exec chmod a+rX {} +
+
+echo "== прогресс игроков"
+# The players' level and experience online (server/players.js): a folder of the service's own, its alone (it holds
+# who they are, as hashes). Made if it is not there; what is in it is never removed or written over by a deploy.
+install -d -o gtamidfable -g gtamidfable -m 700 "$STATE/data"
+chown -R gtamidfable:gtamidfable "$STATE/data"
+chmod -R go-rwx "$STATE/data"
+echo "  игроков с сохранённым прогрессом: $(find "$STATE/data" -maxdepth 1 -name '*.json' | wc -l)"
 
 [ -s "$STATE/instead" ] || take_place
 PORT=$(cat "$STATE/port.taken")
@@ -80,9 +89,12 @@ fi
 
 echo "== служба"
 # PUBLIC=1: the visitors are strangers, nobody of them is the developer (serve.js: the F8 replay is not for them)
+# ONLINE=1: the game online is on here (serve.js isOnline): WebSockets at /ws on the same port, through the same tunnel
+# DATA: where the players' progress is kept (serve.js dataDir), the one folder the service may write (ReadWritePaths)
+# MAP=island: the game is played on the island (shared/island.js; serve.js mapName names it to the page and the room)
 cat > "$UNITS/gtamidfable.service" <<UNIT
 [Unit]
-Description=GtaMidFable (a static site: serve.js)
+Description=GtaMidFable (serve.js: the site and the game online)
 After=network-online.target
 Wants=network-online.target
 
@@ -91,12 +103,16 @@ User=gtamidfable
 WorkingDirectory=$STATE
 Environment=PORT=$PORT
 Environment=PUBLIC=1
+Environment=ONLINE=1
+Environment=DATA=$STATE/data
+Environment=MAP=island
 EnvironmentFile=-$ETC/admin.env
 ExecStart=/usr/bin/node serve.js
 Restart=always
 RestartSec=2
 NoNewPrivileges=true
 ProtectSystem=strict
+ReadWritePaths=$STATE/data
 ProtectHome=true
 PrivateTmp=true
 LimitNOFILE=4096

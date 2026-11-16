@@ -1,0 +1,54 @@
+// The numbers of her progress (shared/progress.js): her level from 1 to 100, the experience a level takes, what a kill
+// gives, what a death costs, what a level gives her, her rank, and from which level each tier of creatures is there
+// for her at all. Units: levels, points of experience (XP), shares of 1.
+// Why these numbers (tools/progress-test.js checks the shape): hunting creatures of her own level, the first levels
+// take a few kills each and level 22 (rank C) ~370 kills (the first evenings); level 60 (rank A, the dragons) ~3000;
+// level 100 ~17 000, each of the last ones ~500-800 kills of the strongest creatures there are (a long goal).
+
+/** The highest level. */
+export const MAX_LEVEL = 100;
+
+/**
+ * The experience from one level to the next: base × level × grow^level (it grows with every level, and faster and
+ * faster: level 1 → 2 takes 32, level 50 → 51 takes ~17 000, level 99 → 100 ~370 000).
+ */
+export const NEED = { base: 30, grow: 1.05 };
+
+/**
+ * A kill (shared/progress.js killXp): (base + per × the creature's level) × its tier's own share (a stronger tier is a
+ * harder fight at the same level), × by the difference of the levels: a creature over her gives `up` more a level of
+ * it, `over` levels at most; under her, `under` less a level (a creature 5 levels under her gives half), and from
+ * `gray` levels under her it gives the share `least` (almost nothing: the weak are no way up).
+ * Her pet's kill is hers. Online every player who struck the creature gets it whole (the room's: server/room.js).
+ */
+export const KILL = { base: 10, per: 2, tier: { D: 1, C: 1.25, B: 1.5, A: 1.8, S: 2.2 }, up: 0.06, over: 5, under: 0.1, gray: 10, least: 0.02 };
+
+/**
+ * Her fall costs the share `share` of the experience of her current level (not of all she has: at level 90 that would
+ * be weeks of play); it never takes a level away, so she never falls under the start of her level. A fall to another
+ * player costs nothing: a strong player must not be able to farm the weak.
+ */
+export const DEATH = { share: 0.1 };
+
+/** A level gives her this share more, for each level over the first: her whole health, her blow (every class's), her mana. */
+export const GROW = { hp: 0.04, dmg: 0.03, mp: 0.015 };
+
+/** Her rank by her level (shown on the screen): the level each begins at. */
+export const RANKS = /** @type {const} */ ({ D: 1, C: 22, B: 45, A: 60, S: 90 });
+
+/**
+ * The creatures' tiers by level: [the level a tier is there for her from, the highest level a creature of it has].
+ * Under a tier's first level its creatures do not exist for her in any form: not drawn, not sent online, they never
+ * go for her, never strike her, never stand in her way (a dragon is nobody's under 60). A creature's own level is
+ * in its tier's band: a pack's by how far out it stands (monsters.js), an invasion's by hers.
+ */
+export const BANDS = /** @type {const} */ ({ D: [1, 20], C: [15, 40], B: [30, 55], A: [45, 75], S: [60, 100] });
+
+/** A creature has this share more health and blow for each level over the first of its tier's band. */
+export const MON_GROW = { hp: 0.04, dmg: 0.03 };
+
+/** The developer's keys for her level (client/progress-hud.js): one level, or `jump` with Shift. */
+export const DEV_LEVEL = { jump: 10 };
+
+/** Online (server/room.js): a player's changed level and experience are written to the server's disk at most this often, s (and as she leaves). */
+export const KEEP = { every: 5 };

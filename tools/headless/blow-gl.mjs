@@ -2,12 +2,12 @@
 // the game has begun: shaders built, pictures and shapes sent up. A line of noughts: that blow is the first sight of
 // nothing, it cannot hang the picture (CLAUDE.md, «A hitch»). (texSubImage2D is never nought: the bones of the models
 // drawn go up every frame. A few bufferData now and then are the map built round her, not the blow.)
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   node serve.js            (in the game's folder; PORT=… for another port, then URL=…)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/blow-gl.mjs [low|mid|high|ultra] [a class: only its acts]
 // On `low` there is no glow, and nothing builds the shaders of what glows ahead but the things themselves: try both.
 // It takes about eight minutes.
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
-const GFX = process.argv[2] || 'high', ONLY = process.argv[3] || '';
+const GFX = process.argv[2] || 'high', ONLY = process.argv[3] || '', URL = process.env.URL || 'http://127.0.0.1:8092/';
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 400)));
@@ -23,7 +23,7 @@ await page.addInitScript(gfx => {
   window.SLOW = 0;
   window.requestAnimationFrame = cb => raf(real => { if (real !== lastReal) { fake += window.SLOW ? (window.SLOW * 1000) / 60 + 0.01 : Math.min(100, real - Math.max(0, lastReal)); lastReal = real; } cb(fake); });
 }, GFX);
-await page.goto('http://127.0.0.1:8092/', { waitUntil: 'load' });
+await page.goto(URL, { waitUntil: 'load' });
 await page.waitForFunction(() => window.game, null, { timeout: 180000 });
 await page.evaluate(async () => {
   const g = window.game, s = g.sim, W = s.world, F = W.decor.airfield;
@@ -45,7 +45,7 @@ await page.evaluate(async () => {
   window.SLOW = 3;
 });
 // the start: the heat of the pictures, the creatures' models and everything else first seen
-await page.waitForFunction(() => window.game.sim.tick > 400 && window.game.firstSight.waiting === 0, null, { timeout: 300000 });
+await page.waitForFunction(() => window.game.sim.tick > 400 && window.game.firstSight.waiting === 0, null, { timeout: +(process.env.WAIT || 300000) });
 const acts = [
   ['(nothing)', `fresh('blade')`], ['cut', `fresh('blade'); foes([[0, 2.5]]); game.input.pressed.add('Mouse0')`], ['heavy cut', `fresh('blade'); foes([[0, 2.5]]); H.combo = 1; H.chainT = 0.3; game.input.pressed.add('Mouse0')`],
   ['storm', `fresh('blade'); foes([[0, 2.5]]); game.input.pressed.add('KeyE')`], ['lunge', `fresh('blade'); foes([[0, 4]]); game.input.pressed.add('Mouse2')`],
@@ -59,6 +59,11 @@ const acts = [
   ['healer (the class)', `fresh('healer')`], ['bolt', `fresh('healer'); foes([[0, 12]])`, 'Mouse0'], ['quick heal', `fresh('healer'); H.hp = 100`, 'Mouse2'], ['great heal', `fresh('healer'); H.hp = 100`, 'KeyE'],
   ['renewal', `fresh('healer'); H.hp = 100`, 'KeyR'], ['shield', `fresh('healer')`, 'Digit1'], ['cleansing', `fresh('healer'); foes([[0, 3]])`, 'Digit2'],
   ['raising', `fresh('healer'); game.sim.pet.grow((game.sim.pet.it = game.sim.pet.make('wolf', { x: H.x - 3, y: H.y, z: H.z, yaw: 0 }))); game.sim.pet.hurt(1e9)`, 'Digit3'], ['sanctuary', `fresh('healer')`, 'Digit4'],
+  // the juice of a blow (client/juice-fx.js): her plunge (a jump, her blow as she falls: the dive, the ring, the creatures
+  // thrown), a fall (the count of kills), the assassin's dagger (her ribbon), a critical cut (its star; last: it stays)
+  ['plunge', `fresh('blade'); foes([[0, 2], [1.5, -1]]); window.dive = setInterval(() => { if (H.air && H.vy <= 0 && !H.plunge) { game.input.pressed.add('Mouse0'); clearInterval(window.dive); } }, 5)`, 'Space'],
+  ['a fall (kills)', `fresh('blade'); foes([[0, 2.5]])[0].hp = 1`, 'Mouse0'], ['dagger (assassin)', `fresh('assassin'); foes([[0, 2]])`, 'Mouse0'],
+  ['critical cut', `fresh('blade'); game.sim.loot.bonus.crit = 100; foes([[0, 2.5]])`, 'Mouse0'],
 ];
 for (const [name, act, key] of acts) {
   if (ONLY && !act.includes(`fresh('${ONLY}')`)) continue;

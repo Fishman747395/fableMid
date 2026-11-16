@@ -1,0 +1,6 @@
+game built
+everything made so far is drawn once: 4212 ms; geometries 1761 programs 118
+straight frames 3 secs 1.6 compile 0 link 0 deleteProgram 0 bufferData 8 MB 0.0 tex 0 programs 118→118 geos 1765→1765 kmh 32 draws/frame 333 triangles/frame 853614
+sweeping frames 19 secs 15.4 compile 0 link 0 deleteProgram 0 bufferData 44 MB 0.3 tex 0 programs 118→118 geos 1765→1776 kmh 106 draws/frame 300 triangles/frame 814246
+frames with a compile or link: 0s yaw-1.57 c236 l118 d0 p118
+biggest upload frames: 0s 30964KB buf7351 tex460 sweep0 | 19.83s 149KB buf3 tex0 sweep1 | 8.78s 96KB buf28 tex0 sweep1 | 1.76s 36KB buf12 tex0 sweep0 | 7.81s 31KB buf8 tex0 sweep1 | 3.48s 13KB buf4 tex0 sweep0 | 2.61s 2KB buf4 tex0 sweep0 | 18.18s 2KB buf5 tex0 sweep1 | 0.88s 0KB buf0 tex0 sweep0 | 4.25s 0KB buf0 tex0 sweep0 | 5.21s 0KB buf0 tex0 sweep1 | 6.06s 0KB buf0 tex0 sweep1

@@ -8,6 +8,7 @@ import { startOf } from '../shared/map.js';
 import { setClass } from '../shared/classes.js';
 import { CLASSES, CLASS_KEYS } from '../shared/config/classes.js';
 import { Saver } from '../client/save.js';
+import { setLevel, need } from '../shared/progress.js';
 import { W, test, play, flat, alone, stand, petOf, X0, Z0, run } from './lib/creatures.js';
 
 const KEY = 'gtamidfable.save';
@@ -148,6 +149,27 @@ test('every class comes back from its record, with its own spells; the assassin 
     assert.ok(!b.healer.wards.length && !b.healer.renews.length && !b.healer.haven, `«${cls}» comes back with a healer's shield`);
   }
   assert.ok(CLASS_KEYS.includes('assassin') && CLASS_KEYS.includes('healer'), 'the assassin or the healer is not among the classes');
+});
+
+test('her level and experience come back, whole at her level; a record written before there were levels is of the first; a level the game could not have written spoils the record', () => {
+  const a = rich();
+  setLevel(a, 37);
+  a.hero.xp = 1234;
+  const record = copy(saveOf(a)), b = alone();
+  assert.ok(record.lvl === 37 && record.xp === 1234 && loadSave(b, record), 'her level is not kept');
+  assert.ok(b.hero.lvl === 37 && b.hero.xp === 1234 && b.loot.hpMax === a.loot.hpMax && b.hero.hp === b.loot.hpMax && b.hero.mp === b.loot.mpMax, 'she does not come back of her level, whole');
+  assert.deepEqual(copy(saveOf(b)), record, 'written again, the record is another');
+  // (a record of before the levels: SAVE_V is the same, the two words are not there)
+  const old = copy(record);
+  delete old.lvl;
+  delete old.xp;
+  const c = alone();
+  setLevel(c, 9);
+  assert.ok(loadSave(c, old) && c.hero.lvl === 1 && c.hero.xp === 0 && c.loot.worn.filter(Boolean).length >= 5, 'a record of before the levels does not load, of the first level, with her things');
+  for (const bad of [{ lvl: 0 }, { lvl: 101 }, { lvl: 3.5 }, { lvl: '9' }, { xp: -1 }, { xp: need(37) + 1 }, { xp: 'a' }, { lvl: 37, xp: undefined }]) {
+    const d = alone();
+    assert.ok(!loadSave(d, { ...record, ...bad }) && d.hero.lvl === 1, `a record with ${JSON.stringify(bad)} was taken`);
+  }
 });
 
 run();

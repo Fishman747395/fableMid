@@ -1,0 +1,101 @@
+// The wire of the game online: WebSockets at /ws on the page's own server (serve.js), the room's steps by the clock.
+// The room (room.js) is the game; this is only how the players' pages reach it, and when it steps.
+// ws (npm, the one dependency of the server): a WebSocket server with no server of its own (`noServer`), so it shares
+// the page's port and its tunnel; a message is JSON, compressed on the way (permessage-deflate: a snapshot is much
+// like the one before it).
+// A page's first word is who she is ({t:'in'}: shared/protocol.js): her wallet's session, or her browser's own key;
+// by it her level and experience are kept (server/players.js). Only then is she let into the room.
+import { WebSocketServer } from 'ws';
+import { TICK, NET } from '../shared/config/core.js';
+import { Room } from './room.js';
+import { Players, recordOf } from './players.js';
+
+// who connects: behind the Cloudflare tunnel every connection comes from this computer, and then (only then) its header names the visitor
+const visitor = req => {
+  const a = (req.socket.remoteAddress || '').replace(/^::ffff:/, ''), cf = req.headers['cf-connecting-ip'];
+  return (a === '127.0.0.1' || a === '::1') && typeof cf === 'string' && cf.length < 64 ? cf : a;
+};
+
+/**
+ * The game online on an HTTP server: its WebSockets, its room and the room's clock. Returns the room, a stop, and a
+ * way to write every player's progress at once (the server is being stopped).
+ * @param {import('node:http').Server} server @param world  the map (map.js buildMap)
+ * @param {{gate?:import('../dev-gate.js').DevGate, dev?:(sid:unknown) => boolean, data?:string}} [o]  gate: the
+ *   wallets' sessions (a player who signed in is kept by her wallet); dev: is a session the developer's; data: the
+ *   folder the players' progress is kept in (none: nowhere)
+ */
+export function goOnline(server, world, o = {}) {
+  const room = new Room(world, o.data ? new Players(o.data) : null), wss = new WebSocketServer({ noServer: true, maxPayload: NET.size, perMessageDeflate: { threshold: 256 } });
+  room.dev = o.dev || (() => false);
+  const from = new Map(); // a visitor → her pages open now
+
+  server.on('upgrade', (req, socket, head) => {
+    const who = visitor(req), n = from.get(who) || 0;
+    if (new URL(req.url || '/', 'http://localhost').pathname !== '/ws' || n >= NET.perIp) return void socket.destroy();
+    wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req, who));
+  });
+
+  wss.on('connection', (ws, req, who) => {
+    from.set(who, (from.get(who) || 0) + 1);
+    // (a page that does not take what is sent piles it up in the server's memory: it is shut out)
+    const send = msg => ws.readyState === ws.OPEN && (ws.bufferedAmount > NET.backlog ? ws.terminate() : ws.send(JSON.stringify(msg)));
+    /** @type {import('./room.js').Player | null} */
+    let p = null, asked = false;
+    let heard = Date.now(), second = 0, said = 0;
+    const quiet = setInterval(() => Date.now() - heard > NET.quiet * 1000 && ws.terminate(), 1000);
+    ws.on('message', (data, binary) => {
+      heard = Date.now();
+      // (more messages a second than a page sends is no page: it is shut out before it costs the room its steps)
+      if (Math.floor(heard / 1000) !== second) (second = Math.floor(heard / 1000)), (said = 0);
+      if (++said > NET.rate) return void ws.terminate();
+      if (binary) return;
+      let m = null;
+      try {
+        m = JSON.parse(String(data));
+      } catch {}
+      if (!m || typeof m !== 'object') return;
+      if (!p) {
+        // (her first word says who she is; a page that says anything else first speaks another tongue)
+        if (asked) return;
+        asked = true;
+        if (m.t !== 'in') return void (send({ t: 'no', why: 'protocol' }), ws.close(1008, 'protocol'));
+        const wallet = o.gate ? o.gate.session(m.sid) : null, mine = recordOf({ key: m.key });
+        p = room.join(send, () => ws.close(4000, 'out'), recordOf({ wallet, key: m.key }), { from: wallet ? mine : null, by: wallet ? 'wallet' : 'browser' });
+        if (!p) ws.close(1013, 'full');
+        return;
+      }
+      if (m.t === 'i') room.input(p, m.k, m.at, m.c);
+      else if (m.t === 'lv' && Number.isFinite(m.by)) room.levelTo(p, p.sim.hero.lvl + m.by, m.sid);
+      else if (m.t === 'p' && Number.isFinite(m.c)) send({ t: 'p', c: m.c });
+    });
+    ws.on('error', () => {}); // (a page that went away mid-word: its close follows)
+    ws.on('close', () => {
+      clearInterval(quiet);
+      from.set(who, from.get(who) - 1);
+      if (!from.get(who)) from.delete(who);
+      if (p) room.leave(p.id);
+    });
+  });
+
+  // The room's clock: a step every TICK of real time. A timer of Node is late by a millisecond or more, and never
+  // early: so the steps owed are counted from the start, and as many are taken as are owed (after a long stall, a
+  // few at most: the rest is let go, as the page does after a hidden tab). A step that fails is told (once a minute
+  // at most) and the room goes on: one broken step must not take the site down with it.
+  const ms = TICK * 1000, start = performance.now();
+  let done = 0, timer = null, told = -Infinity;
+  const loop = () => {
+    const owed = Math.floor((performance.now() - start) / ms);
+    if (owed - done > 5) done = owed - 5;
+    for (; done < owed; done++) {
+      if (!room.players.size) continue;
+      try {
+        room.step();
+      } catch (e) {
+        if (performance.now() - told > 60e3) (told = performance.now()), console.error('A step of the room failed:', e && e.stack);
+      }
+    }
+    timer = setTimeout(loop, Math.max(1, start + (done + 1) * ms - performance.now()));
+  };
+  loop();
+  return { room, stop: () => (clearTimeout(timer), wss.close()), save: () => room.players.forEach(p => room.keep(p)) };
+}

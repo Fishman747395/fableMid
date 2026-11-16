@@ -14,10 +14,10 @@
 //                            it stays the map's short tree); W.vegCell goes on giving the bushes, the reeds,
 //                            the rocks and the cacti, which is all the copied terrain.js draws of it now
 //   the cities' trees        W.urb's trees (metro.js, roadside.js, world/city.js), the port's palms, the dead
-//                            trees round a pool: taken out of those lists (the copied drawers draw none), their
+//                            trees round a pool: taken out of those lists (their old drawers draw none), their
 //                            walls stay in W.solids as the map made them
-// The copied files stay as they are: the trees are taken out of their data when the map is built, and after that
-// the map is only read, as ever. Trunks are walls to her and to a car and nothing to a creature (`small`).
+// The map's builders are left as they are: the trees are taken out of their data when the map is built, and after
+// that the map is only read, as ever. Trunks are walls to her and to a car and nothing to a creature (`small`).
 // Plain functions of the world: no DOM, no three.js, no Math.random, no clock.
 import { hash2 } from './noise.js';
 import { TREES } from './config/core.js';

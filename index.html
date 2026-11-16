@@ -15,6 +15,12 @@
   #speed { right: 28px; bottom: 22px; font-size: 16px; }
   #speed b { font-size: 44px; font-variant-numeric: tabular-nums; }
   #fps { right: 12px; top: 8px; opacity: .7; font-variant-numeric: tabular-nums; }
+  #players { left: 12px; top: 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; } /* (online: how many play, her ping) */
+  #net { right: 12px; top: 28px; max-width: 60%; font-size: 12px; opacity: .75; text-align: right; font-variant-numeric: tabular-nums; } /* (online, the developer's: the wire's numbers) */
+  /* online: another player's name and health over her head (client/online.js) */
+  .tag { left: 0; top: 0; font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; will-change: transform; }
+  .tag i { display: block; width: 70px; height: 6px; margin: 3px auto 0; border-radius: 3px; background: #0009; overflow: hidden; }
+  .tag b { display: block; width: 100%; height: 100%; background: linear-gradient(#e5484d, #b3262b); }
   #keys { left: 12px; top: 34px; right: 110px; opacity: .8; } /* (under the graphics' own FPS line, clear of the counter on the right) */
   #stars { right: 26px; top: 34px; font-size: 28px; letter-spacing: 4px; color: #ffd76a; }
   #news { left: 50%; top: 14%; transform: translateX(-50%); padding: 6px 18px; border-radius: 8px; background: #0008; font-size: 20px; }
@@ -23,9 +29,18 @@
   #mpFill { height: 100%; width: 100%; background: linear-gradient(#5aa6ff, #2a62c4); }
   #spells { left: 50%; bottom: 18px; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: #0008; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #hpFill { height: 100%; width: 100%; background: linear-gradient(#e5484d, #b3262b); }
+  /* her level (client/progress-hud.js): her rank in its tier's colour, her level, the experience to the next */
+  #lvl { left: 16px; bottom: 56px; width: 260px; display: flex; align-items: center; gap: 6px; }
+  #lvlRank { flex: none; width: 20px; height: 20px; border: 2px solid; border-radius: 5px; background: #000a; text-align: center; font: 800 15px/20px system-ui, sans-serif; }
+  #lvlText { flex: none; min-width: 50px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #xp { position: relative; flex: 1; height: 14px; border-radius: 7px; background: #0009; overflow: hidden; }
+  #xpFill { height: 100%; width: 0; background: linear-gradient(#ffe08a, #c9971c); }
+  #xpText { position: absolute; inset: 0; text-align: center; line-height: 14px; font-size: 11px; font-variant-numeric: tabular-nums; }
+  #xpGain { position: absolute; left: 100%; margin-left: 8px; font-style: normal; font-weight: 700; color: #ffd76a; white-space: nowrap; }
+  #keep { margin-top: 8px; font-size: 13px; opacity: .8; }
   #hpText { position: absolute; inset: 0; text-align: center; line-height: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  #pet { left: 16px; bottom: 58px; padding: 3px 10px; border-radius: 6px; background: #0008; color: #9ff0b6; }
-  #feed { left: 16px; bottom: 90px; max-width: 46%; font-size: 15px; line-height: 1.5; }
+  #pet { left: 16px; bottom: 86px; padding: 3px 10px; border-radius: 6px; background: #0008; color: #9ff0b6; }
+  #feed { left: 16px; bottom: 118px; max-width: 46%; font-size: 15px; line-height: 1.5; }
   #boss { left: 50%; top: 128px; transform: translateX(-50%); width: min(560px, 70%); height: 24px; border-radius: 6px; background: #0009; overflow: hidden; }
   #bossFill { height: 100%; width: 100%; background: linear-gradient(#ffb347, #e07b00); }
   #bossText { position: absolute; inset: 0; text-align: center; line-height: 24px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -33,11 +48,8 @@
   #dead { left: 50%; top: 42%; transform: translateX(-50%); padding: 10px 22px; border-radius: 10px; background: #400a; font-size: 22px; white-space: nowrap; }
   #hurt { inset: 0; background: radial-gradient(transparent 55%, #c00a 100%); opacity: 0; }
   #bag { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(900px, 86%); max-height: 88%; overflow: hidden; padding: 12px 18px; border-radius: 10px; background: #0b1622f2; white-space: pre-wrap; font-size: 13px; line-height: 1.35; }
-  #dmg { inset: 0; overflow: hidden; }
-  #dmg .n { position: absolute; left: 0; top: 0; font: 700 22px/1 system-ui, sans-serif; color: #ffe2b0; text-shadow: 0 0 4px #000, 0 2px 2px #000c; white-space: nowrap; will-change: transform, opacity; }
-  #dmg .crit { font-size: 34px; color: #ffe066; }
-  #dmg .pet { font-size: 17px; color: #9ff0b6; }
-  #dmg .heal { font-size: 26px; color: #7dffa0; }
+  #kills { right: 28px; bottom: 100px; font-size: 14px; font-weight: 700; } /* (client/kills.js: the creatures she has felled since the page was opened) */
+  #kills b { display: inline-block; margin-left: 6px; font-size: 26px; color: #ffd76a; font-variant-numeric: tabular-nums; transform-origin: 50% 60%; }
   #flash { inset: 0; background: #fff; opacity: 0; }
   [hidden] { display: none !important; }
   #start { position: fixed; inset: 0; box-sizing: border-box; padding-top: 16vh; display: grid; place-items: start center; background: #0b1622b0; text-align: center; cursor: pointer; } /* (its words over her head, the cards under her feet) */
@@ -53,6 +65,7 @@
   #classes button.soon { opacity: .45; cursor: default; } /* (a class open to the developer only: «coming soon») */
   #classes button.soon i { display: block; }
   #dev { position: fixed; right: 16px; bottom: 14px; font-size: 13px; opacity: .8; }
+  #mode { display: inline-block; margin-top: 14px; padding: 7px 16px; border: 1px solid #ffd76a90; border-radius: 8px; background: #ffd76a1f; color: #ffd76a; font-size: 16px; text-decoration: none; } /* (the way to the other game: alone or online) */
   #dev button { padding: 5px 12px; border: 1px solid #ffffff40; border-radius: 8px; background: #ffffff14; color: #fff; font: inherit; cursor: pointer; }
   [data-cls][hidden] { display: none; }
   #classNote { min-height: 20px; margin-top: 8px; font-size: 14px; color: #ffb347; }
@@ -60,9 +73,15 @@
   #gfx button { margin: 0 3px; padding: 4px 10px; border: 0; border-radius: 6px; background: #ffffff26; color: #fff; font: inherit; cursor: pointer; }
   #gfx button.on { background: #ffd76a; color: #222; }
   #gfx label { margin-left: 10px; }
+  /* the look of the picture (client/look.js): a row like the graphics' one; a choice loads the page anew */
+  #look { margin-top: 10px; font-size: 14px; cursor: default; }
+  #look button { margin: 0 3px; padding: 4px 10px; border: 0; border-radius: 6px; background: #ffffff26; color: #fff; font: inherit; cursor: pointer; }
+  #look button.on { background: #ffd76a; color: #222; }
+  #look small { margin-left: 8px; opacity: .7; }
+  #jolt { margin-top: 8px; font-size: 14px; cursor: default; } /* (client/juice-fx.js: the picture held and shaken at a heavy blow, or not) */
 </style>
 </head>
-<body>
+<body data-online="__ONLINE__" data-map="__MAP__"><!-- (serve.js: online "1" where the game is online only: the public server; map: the map the game is played on here, the page's and the room's) -->
 <canvas id="view"></canvas>
 <div id="hud">
   <canvas id="map" hidden></canvas>
@@ -70,32 +89,37 @@
   <div id="hint" hidden></div>
   <div id="speed" hidden><b>0</b> км/ч</div>
   <div id="fps"></div>
+  <div id="net" hidden></div>
+  <div id="players" hidden></div>
   <div id="stars" hidden></div>
   <div id="news" hidden></div>
   <div id="hurt"></div>
   <div id="flash"></div>
-  <div id="dmg"></div>
+  <div id="kills" hidden>Убито<b>0</b></div>
   <div id="boss" hidden><div id="bossFill"></div><div id="bossText"></div></div>
   <div id="foe" hidden></div>
   <div id="dead" hidden></div>
   <div id="feed"></div>
   <div id="pet" hidden></div>
+  <div id="lvl"><b id="lvlRank">D</b><span id="lvlText"></span><div id="xp"><div id="xpFill"></div><div id="xpText"></div></div><i id="xpGain" hidden></i></div>
   <div id="hp"><div id="hpFill"></div><div id="hpText"></div></div>
   <div id="mp"><div id="mpFill"></div></div>
   <div id="spells" hidden></div>
   <div id="bag" hidden></div>
   <div id="keys">
-    Пешком: WASD — идти · Shift — бег · Пробел — прыжок (в воздухе ещё раз) · Q — рывок · F — сесть в машину<br>
+    Пешком: WASD — идти · Shift — бег · Пробел — прыжок (в воздухе ещё раз) · Q — рывок · Ctrl с A или D — кувырок вбок (уклонение: в нём ничто не ранит) · F — сесть в машину<br>
+    В прыжке: ЛКМ на взлёте — удар в воздухе · ЛКМ в падении — удар с неба: бьёт всех вокруг, где приземлишься<br>
     <span data-cls="blade">Клинок: ЛКМ — удар клинком (три подряд — серия, третий тяжёлый) · ПКМ — выпад · E — вихрь · R — призрачный натиск<br></span>
     <span data-cls="archer">Лучник (героя выбирают на старте и на паузе по Esc; C — сменить вне боя): ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд<br></span>
     <span data-cls="assassin">Ассасин: ЛКМ — кинжалы (каждый удар ставит метку, до 5; в спину бьёт сильнее) · ПКМ — шаг в тень за спину врагу · E — расправа (тратит метки) · R — дымовая шашка · 1 — невидимость (первый удар из неё — крит) · 2 — яд на кинжалы · 3 — метка смерти<br></span>
     <span data-cls="healer">Хил: ЛКМ — молния света (летит во врага в прицеле) · ПКМ — лечение · E — великое исцеление (1,4 с подготовки) · R — обновление (лечит 10 с) · 1 — щит · 2 — очищение (сбивает врагам удар и ярость) · 3 — поднять павшего питомца · 4 — святилище (в круге никто не падёт). Лечит того, кому хуже: тебя или питомца<br></span>
     <span data-cls="warlock">Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)<br></span>
     В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта · N — звук<br>
-    Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (простые фигуры, low-poly, детальные)
+    Онлайн: C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · F — сесть за руль · машины игроков сталкиваются, сбитый машиной получает урон<br>
+    Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)
   </div>
 </div>
-<div id="start"><div><h1>GTA MID Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><div id="dev"></div><div id="gfx"></div></div></div>
+<div id="start"><div><h1>GTA MID Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="dev"></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div></div></div>
 
 <!-- __BUILD__ is put in by serve.js: every start of the server names the code by a new address, so no browser and no
      cache on the way (Cloudflare keeps .js for 4 hours) can hand out the code of the last deploy. This page itself is

@@ -3,6 +3,8 @@ node_modules/
 backups/
 _to_delete/
 *.log
+# the players' progress online, as the page's server keeps it on this computer (server/players.js): players' data
+/data/
 # F8 replays (client/rec.js), when the folder picked for them is this one
 /videos10secforcloud/
 # secrets: every env file, only the examples go to git

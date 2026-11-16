@@ -9,10 +9,13 @@ export { forwardSpeed } from './core/car.js';
 /** @typedef {import('./core/car.js').Pedals} Pedals */
 /**
  * @typedef {import('./core/car.js').Car & {id:number, type:string, color:number, hers?:boolean, tmp?:boolean,
- *   patrol?:boolean, cop?:boolean, offRoad?:boolean, driver:import('./traffic.js').Driver | null}} Car
+ *   patrol?:boolean, cop?:boolean, offRoad?:boolean, driver:import('./traffic.js').Driver | null,
+ *   theirs?:number, loose?:number, pedals?:Pedals | null, lot?:number}} Car
  *   type: a key of CARS; color: its paint, 0xRRGGBB; hers: the car she starts with; tmp: a car of the street (it goes
  *   when she is far from it); patrol: a police car on its round; cop: a police car after her, offRoad: one that has left the road to go straight at her (police.js); driver: who
- *   drives it by itself, or null
+ *   drives it by itself, or null; lot: a car parked in the city the game is played in, its number in W.home.cars (traffic.js parkedLife)
+ *   online (garage.js): theirs: another player's car in her game, its owner's number; loose: steps her game still
+ *   moves it itself after a blow; pedals: what its owner presses, null: nobody is in it
  */
 
 /**

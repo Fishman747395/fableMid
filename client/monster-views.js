@@ -19,6 +19,7 @@ const LOOK = {
   hit: 0.1, stagger: 0.3, // struck, it swells by this share and rocks back this many rad
   slump: 0.45, // rad a stunned leader hangs forward
   fall: 6, // a second: how fast it falls over
+  tumble: 11, // rad/s it turns over backwards, thrown up by her blow (knock.js); landed, it is upright again at twice `fall`
   wing: 0.35, wingRate: 3, // its wings beat this many rad, this many times in 2π s
   // a model in one piece has no legs to swing: walking, its whole body rocks this many rad from side to side and
   // rises this many m at each step (times its size); going: a second, how fast that comes and goes; slow: m/s, under this it stands
@@ -92,6 +93,7 @@ class BeastView {
     this.walked = 0; // m it has walked (its legs go by it)
     this.fallen = 0; // 0: it stands, 1: it lies
     this.struck = 0; // s since its last blow landed
+    this.tumble = 0; // rad it has turned over, thrown up
   }
 
   /** Out of the picture (its shapes and paints are its kind's, shared: nothing of its own is on the video card). */
@@ -148,8 +150,12 @@ class BeastView {
     const went = Math.hypot(A.x - was.x, A.z - was.z);
     this.walked += went;
     this.going += ((dt > 0 && went / dt > LOOK.slow && !lies ? 1 : 0) - this.going) * ease(LOOK.going, dt);
-    this.root.position.set(A.x, A.y + (m.lift || 0), A.z); // (a leap: over the ground)
-    this.root.rotation.y = A.yaw;
+    // (thrown up, it turns over backwards about its middle as it flies: its feet go round it)
+    const flies = !!(m.knock && m.knock.air), turned = Math.round(this.tumble / (2 * Math.PI)) * 2 * Math.PI;
+    this.tumble = flies ? this.tumble - LOOK.tumble * dt : this.tumble + (turned - this.tumble) * ease(LOOK.fall * 2, dt);
+    const mid = m.h * 0.5, back = mid * Math.sin(this.tumble);
+    this.root.position.set(A.x - Math.sin(A.yaw) * back, A.y + (m.lift || 0) + mid - mid * Math.cos(this.tumble), A.z - Math.cos(A.yaw) * back); // (a leap, a throw: over the ground)
+    this.root.rotation.set(this.tumble, A.yaw, 0, 'YXZ');
 
     // its body: hovering, leaning into its blow, swelling when struck, lying when fallen
     this.fallen += ((lies ? 1 : 0) - this.fallen) * ease(LOOK.fall, dt);
@@ -175,7 +181,7 @@ class BeastView {
     if (this.spin) this.spin.rotation.y = t * 2.4;
 
     // its health over its head, when it is not whole or in a fight, from near
-    const show = !lies && (m.hp < m.max || m.foe || this.mark) && Math.hypot(eye.x - A.x, eye.z - A.z) < BAR.near * Math.max(1, (m.k || 1) / 2);
+    const show = !lies && !flies && (m.hp < m.max || m.foe || this.mark) && Math.hypot(eye.x - A.x, eye.z - A.z) < BAR.near * Math.max(1, (m.k || 1) / 2);
     this.back.visible = this.bar.visible = !!show;
     if (show) {
       const w = BAR.w * Math.max(1, m.r * 1.4), y = (m.h + (S.float || 0) * (m.k || 1)) + BAR.over, part = Math.max(0, m.hp / m.max);
@@ -235,7 +241,8 @@ export class MonsterViews {
       v.update(m, lies, eye, dt, t, sim.world);
       drawn.add(key);
     };
-    for (const m of sim.monsters.near) if (!m.gone && near(m)) show(m.id, m, m.boss ? 'boss' : 'foe', m.dead > 0);
+    // (online another player is a body among them, drawn as herself: client/online.js)
+    for (const m of sim.monsters.near) if (!m.gone && !m.player && near(m)) show(m.id, m, m.boss ? 'boss' : 'foe', m.dead > 0 || m.down > 0); // (thrown, it lies a moment where it landed)
     const p = sim.pet.it;
     if (p && !p.riding && near(p)) show('pet', p, 'pet', p.down > 0);
     for (const [key, v] of this.views) if (!drawn.has(key)) (v.drop(), this.views.delete(key));

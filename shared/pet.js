@@ -100,7 +100,7 @@ export class Pet {
     let best = null, bd = PET.tameR;
     if (h.dead || h.inCar) return null;
     for (const m of this.sim.monsters.near) {
-      if (m.dead || m.gone || m.boss || m.tried || m.hp > m.max * PET.tameAt) continue;
+      if (m.dead || m.gone || m.boss || m.tried || m.shared || m.hp > m.max * PET.tameAt) continue; // (shared: the room's creature online, nobody's to tame yet)
       const d = flat(m, h) - m.r;
       if (d < bd) (bd = d), (best = m);
     }

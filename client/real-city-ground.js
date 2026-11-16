@@ -11,6 +11,7 @@
 // That is the look with no pictures. With them (GROUND_PICS below) a layer wears a picture drawn for it instead.
 import * as THREE from 'three';
 import { flat, NO_FLAT } from './real-city-tex.js';
+import { painted, waterShader } from './paint.js';
 
 // autumn: 0 a green summer … 1 the leaves down (the parks are an autumn wood: TREES in client/real-city-scene.js)
 export const groundUniforms = { uAutumn: { value: 1 } };
@@ -74,7 +75,7 @@ export function groundMaterial(layer, pic = GROUND_PICS[layer] || '') {
     polygonOffset: layer > 0, polygonOffsetFactor: -2 * layer, polygonOffsetUnits: -4 * layer });
   const body = BODY[layer];
   if (!body) return m;
-  const f = pic ? flat(pic) : NO_FLAT;
+  const f = pic ? flat(pic) : NO_FLAT, wet = layer === 2 && !!painted();
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, groundUniforms, { uPic: f.tex, uPicOn: f.on, uPicMean: f.mean, uPicM: f.metres, uPicOwn: { value: OWN[pic] || 0 } });
     sh.vertexShader = sh.vertexShader
@@ -83,7 +84,8 @@ export function groundMaterial(layer, pic = GROUND_PICS[layer] || '') {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + HEAD)
       .replace('#include <color_fragment>', '#include <color_fragment>\n{' + PRE + 'if (uPicOn > 0.5) {' + PIC + '\n} else {\n' + body + '\n}\ndiffuseColor.rgb = c;\n}');
+    if (wet) waterShader(sh); // (a painted look: the water mirrors the sky: client/paint.js)
   };
-  m.customProgramCacheKey = () => 'realground3' + layer;
+  m.customProgramCacheKey = () => 'realground3' + layer + (wet ? 'paint' : '');
   return m;
 }

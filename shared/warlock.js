@@ -11,7 +11,7 @@
 // rune are the state the page draws; what she does is told (`shade`, `agony`, `plague`, `plagueOn`, `leech`,
 // `drain`, `rune`, `runeBurst`, `sleep`, `tap`, `reap`), and the page makes its sounds, its flashes and, for some,
 // its words by them.
-import { HERO, DUMMY, MANA } from './config/core.js';
+import { HERO, DUMMY } from './config/core.js';
 import { MON, FIGHT, SPECIES } from './config/bestiary.js';
 import { WARLOCK } from './config/classes.js';
 import { floorAt } from './map.js';
@@ -261,7 +261,7 @@ const START = {
   },
   // the blood toll: her health for mana (not her last health, and not with her mana full)
   tap(sim, h) {
-    const T = WARLOCK.tap, hp = sim.loot.hpMax * T.hp, max = MANA.max + sim.loot.bonus.mp;
+    const T = WARLOCK.tap, hp = sim.loot.hpMax * T.hp, max = sim.loot.mpMax;
     if (h.hp < hp + T.least) return sim.tell('noBlood'), false;
     if (h.mp >= max) return sim.tell('fullMana'), false;
     h.hp -= hp;

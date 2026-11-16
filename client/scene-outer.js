@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { glowTex } from './fx.js';
 import { nearPlants } from './plants.js';
 import { plantShapes } from './terrain.js';
+import { paintWater } from './paint.js';
 
 const mat = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const PAL = [0xb5651d, 0x8c8c8c, 0xd9c7a3, 0x7a8fa6, 0xa34a3a, 0xc9b27c, 0x6b7b6e, 0xe0dcd2, 0x6d7b84, 0x8a5a3a, 0x1a1a22, 0xdedede, 0xf2e6c8, 0xe6c89a, 0xd9b38c, 0xf0d8c0];
@@ -362,7 +363,7 @@ export function buildOuter(scene, W) {
   }
 
   // ================= water: the rivers, the sea =================
-  const river = new THREE.MeshStandardMaterial({ color: 0x3a7a96, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.86 });
+  const river = paintWater(new THREE.MeshStandardMaterial({ color: 0x3a7a96, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.86 })); // (a painted look: it mirrors the sky)
   for (const r of W.rivers) {
     const pos = [], idx = [];
     let n = 0;
@@ -382,7 +383,7 @@ export function buildOuter(scene, W) {
     scene.add(m);
   }
   {
-    const e = W.edge + 400, z0 = W.inner + 500, sea = new THREE.Mesh(new THREE.PlaneGeometry(2 * e, e - z0 + 400, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2a6688, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.92 }));
+    const e = W.edge + 400, z0 = W.inner + 500, sea = new THREE.Mesh(new THREE.PlaneGeometry(2 * e, e - z0 + 400, 1, 1), paintWater(new THREE.MeshStandardMaterial({ color: 0x2a6688, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.92 })));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(0, W.sea, (z0 + e + 400) / 2);
     sea.receiveShadow = true;

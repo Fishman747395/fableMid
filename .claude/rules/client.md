@@ -6,7 +6,7 @@ paths:
 # client/: draws what the Sim has worked out
 
 - **Decides nothing.** A view reads the Sim's state; the frame loop (`game.js`) steps the Sim in fixed steps and draws between two of them.
-- **This game's own files:** `main.js`, `game.js`, `views.js`, `camera.js`, `input.js`, `hud.js`, `first-sight.js`. Every other file is the map's drawing, **copied from GTAMID and kept the same**: fix it there, copy it here.
+- **Every file here is this game's own.** The map's drawing (the city, the land, the roads, `rec.js`...) came from GTA MID, and it is fixed and improved here like the rest; never copy a file from GTAMID over one here (GTAMID is a read-only archive).
 - **three.js is r160** (`vendor/three.module.js`). Check docs for r160, not the latest: APIs moved since.
 - **UI text is Russian** in the code.
 - **What leaves the picture is given back** to the video card (`CarView.drop()`): three.js frees nothing by itself.

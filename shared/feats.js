@@ -8,6 +8,7 @@ import { SPECIES, FEATS, MON } from './config/bestiary.js';
 import { HERO } from './config/core.js';
 import { floorAt, freeSpot } from './map.js';
 import { turnTo } from './hero.js';
+import { opens } from './progress.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -22,28 +23,20 @@ export function stopFeat(m) {
   m.lift = 0;
 }
 
-// the bodies a trick can strike: her and her pet, standing
-function bodies(sim) {
-  const h = sim.hero, p = sim.pet.it;
-  const out = [];
-  if (!h.dead && !h.inCar) out.push({ who: /** @type {const} */ ('hero'), b: h });
-  if (p && !p.down && !p.riding) out.push({ who: /** @type {const} */ ('pet'), b: p });
-  return out;
-}
-
-// a blow of a trick: struck, and her thrown away from (fx, fz) at `v` m/s (her pet stands its ground)
+// a blow of a trick: struck, and she thrown away from (fx, fz) at `v` m/s (her pet stands its ground)
 function hit(M, m, who, b, k, fx, fz, v = 0) {
-  const h = M.sim.hero, before = h.hp;
+  const before = b.hp;
   M.strike(who, m.dmg * k);
-  if (who !== 'hero' || !v || h.hp >= before) return;
+  if (who === 'pet' || !v || b.hp >= before) return;
   const dx = b.x - fx, dz = b.z - fz, d = Math.hypot(dx, dz) || 1;
-  h.vx += (dx / d) * v;
-  h.vz += (dz / d) * v;
+  b.vx += (dx / d) * v;
+  b.vz += (dz / d) * v;
 }
 
-// who is within r m of (x, z) on the level of y, and not in the air over it
-function within(M, x, y, z, r) {
-  return bodies(M.sim).filter(({ b }) => Math.hypot(b.x - x, b.z - z) < r + (b.r || 0) && b.y - y < FEATS.jump && y - b.y < MON.level);
+// who is within r m of (x, z) on the level of y, and not in the air over it (online: and whose level has opened the
+// tier of the creature `m`: one under it is not there for it)
+function within(M, x, y, z, r, m) {
+  return M.bodies().filter(({ b, lvl }) => !b.inCar && Math.hypot(b.x - x, b.z - z) < r + (b.r || 0) && b.y - y < FEATS.jump && y - b.y < MON.level && (lvl === undefined || opens(lvl, m.tier)));
 }
 
 // what each trick does when its wind-up is over
@@ -58,7 +51,7 @@ const BEGIN = {
     m.dash = { vx: ((to.x - m.x) / d) * v, vz: ((to.z - m.z) / d) * v, t: 0, left: (d + F.over) / v };
   },
   slam(M, m, F) {
-    for (const { who, b } of within(M, m.x, m.y, m.z, F.r + m.r)) hit(M, m, who, b, F.dmg, m.x, m.z, F.throw);
+    for (const { who, b } of within(M, m.x, m.y, m.z, F.r + m.r, m)) hit(M, m, who, b, F.dmg, m.x, m.z, F.throw);
   },
   blink(M, m, F, foe) {
     const W = M.sim.world, yaw = foe.yaw || 0;
@@ -95,7 +88,7 @@ function stepDash(M, m, F, sort, dt) {
     m.z += D.vz * dt;
     m.y = floorAt(W, m.x, m.z, m.y + HERO.step);
     m.moving = true;
-    const struck = within(M, m.x, m.y, m.z, m.r + 0.3)[0];
+    const struck = within(M, m.x, m.y, m.z, m.r + 0.3, m)[0];
     if (struck) return hit(M, m, struck.who, struck.b, F.dmg, m.x - dx, m.z - dz, F.throw), stopFeat(m), void (m.cd = SPECIES[m.kind].bat);
     if (D.left <= 0) stopFeat(m);
     return;
@@ -110,7 +103,7 @@ function stepDash(M, m, F, sort, dt) {
   W.col.resolve(m, m.r, m.y + HERO.step, true); // (out of the walls, as when it walks: monsters.js)
   W.clampEdge(m);
   m.y = floorAt(W, m.x, m.z, m.y);
-  for (const { who, b } of within(M, m.x, m.y, m.z, F.r)) hit(M, m, who, b, F.dmg, m.x, m.z, F.r * 3);
+  for (const { who, b } of within(M, m.x, m.y, m.z, F.r, m)) hit(M, m, who, b, F.dmg, m.x, m.z, F.r * 3);
   stopFeat(m);
   m.cd = SPECIES[m.kind].bat; // (it gathers itself before its plain blow)
 }

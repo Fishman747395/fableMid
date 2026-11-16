@@ -41,8 +41,9 @@ import { floorAt, footWall, pushOut } from './map.js';
  * @property {number} chainT  s since her last swing began
  * @property {number} cast  s the swing she is in takes
  * @property {number} mp  her mana (spells.js)
- * @property {{vx:number, vz:number, left:number} | null} rush  she is carried: a dash, the lunge (m/s, s left)
+ * @property {{vx:number, vz:number, left:number, roll?:number} | null} rush  she is carried: a dash, the lunge, a roll (m/s, s left; roll: 1 to her left, -1 to her right)
  * @property {number} dashCd  s until the next dash
+ * @property {number} rollCd  s until the next roll
  * @property {number} dodge  s nothing hurts her (a dash, a spell that carries her)
  * @property {{kind:string, t:number, n:number, hit:number[]} | null} spell  the spell she is in: s into it, blows dealt, the creatures the lunge has cut
  * @property {Record<string, number>} cds  s until each spell of her class can be cast again
@@ -51,13 +52,16 @@ import { floorAt, footWall, pushOut } from './map.js';
  * @property {number} quiver  the archer's arrows: the place of their element in ARCHER.quiver.kinds
  * @property {number} unseen  s the assassin is still unseen (assassin.js): no creature that is not after her notices her; 0: she is seen
  * @property {number} venom  s the assassin's daggers still poison
+ * @property {number} lvl  her level, 1..100 (progress.js; what it gives her: loot.js)
+ * @property {number} xp  her experience towards the next level
+ * @property {boolean} plunge  she dives from the air, her blow to land with her (aerial.js)
  */
 
 /** @param {{x:number, z:number, y:number, yaw:number}} at @returns {Hero} */
 export const newHero = at => ({
   x: at.x, z: at.z, yaw: at.yaw, y: at.y, vy: 0, air: false, vx: 0, vz: 0, moving: false, run: false, slide: false,
   swing: -1, swingCd: 0, jumpCd: 0, again: 1, inCar: false, r: HERO.r, hp: FIGHT.hp, dead: 0, safe: 0, calm: 0, hurt: 0, fast: 1, quick: 1, mend: 0, mendT: 0,
-  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0,
+  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, rollCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0, lvl: 1, xp: 0, plunge: false,
 });
 
 // the blow on the left button of a class that has its own (the archer's bow, the assassin's daggers, the healer's

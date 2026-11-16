@@ -89,3 +89,47 @@ if (!fs.existsSync(path.join(DIR, 'index.json'))) {
   }
   console.log(files.length ? `  ok  ${files.length} models of the heroes (${files.map(f => f.slice(0, -4)).join(', ')}): bones, the five clips, on 0, as high as the hero` : '  ok  no models of the heroes');
 }
+
+// The landmarks (shared/config/landmarks.js; client/landmarks.js): each that is shown has its model, one piece with one
+// paint and no picture, standing on 0 over its own middle, the size it has in the city; and it stands where it should:
+// inside its city, a building over the map's houses of it (which it takes the drawing of), a statue on open ground.
+{
+  const { LANDMARKS, LANDMARK_SIZES, under } = await import('../shared/config/landmarks.js');
+  const { WARSAW_MAP } = await import('../shared/world/warsaw-data.js');
+  const MAPS = { warsaw: WARSAW_MAP }, MARKS = path.join(DIR, '..', 'landmark'), MARK = { tris: 8000, kb: 600 };
+  // is a point (m) inside a house's outline (decimetres)?
+  const inside = (r, x, y) => {
+    let n = false;
+    for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) {
+      const ax = r[i] / 10, ay = r[i + 1] / 10, bx = r[k] / 10, by = r[k + 1] / 10;
+      if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) n = !n;
+    }
+    return n;
+  };
+  const shown = Object.entries(LANDMARKS).filter(([, L]) => L.show), fitted = [...shown, ...Object.entries(LANDMARK_SIZES)];
+  for (const [name, L] of fitted) {
+    const file = path.join(MARKS, name + '.glb');
+    assert.ok(fs.existsSync(file), `${name}: no model (the map's houses under a landmark that is shown are not drawn: it must be there)`);
+    const { json: g, kb } = glb(file), prims = g.meshes.flatMap(m => m.primitives);
+    assert.ok(g.meshes.length === 1 && prims.length === 1 && g.materials.length === 1 && !(g.images || []).length, `${name}: not one piece with one paint and no picture`);
+    assert.ok(!g.skins && !g.animations && !(g.extensionsRequired || []).length && g.nodes.every(nd => !nd.scale && !nd.rotation && !nd.translation), `${name}: bones, clips, a packing, or a size not made its own`);
+    assert.ok('COLOR_0' in prims[0].attributes, `${name}: no colours in its corners`);
+    const pos = g.accessors[prims[0].attributes.POSITION], size = [0, 1, 2].map(i => pos.max[i] - pos.min[i]);
+    assert.ok(g.accessors[prims[0].indices].count / 3 <= MARK.tris && kb <= MARK.kb, `${name}: too heavy`);
+    assert.ok(Math.abs(pos.min[1]) < 0.01 && Math.abs(pos.max[0] + pos.min[0]) < 0.02 && Math.abs(pos.max[2] + pos.min[2]) < 0.02, `${name}: not on 0 over its own middle`);
+    for (const [want, has, what] of [[L.w, size[0], 'wide'], [L.d, size[2], 'deep'], [L.h, size[1], 'high']])
+      if (want) assert.ok(Math.abs(has / want - 1) < HIGH, `${name}: ${has.toFixed(1)} m ${what}, ${want} m in the city`);
+  }
+  for (const [name, L] of shown) {
+    const D = MAPS[L.city];
+    assert.ok(D && Math.abs(L.x) < D.half && Math.abs(L.y) < D.half, `${name}: it stands outside its city`);
+    const houses = D.b.filter(b => under(L, b[3])), over = D.b.some(b => inside(b[3], L.x, L.y));
+    if (L.clear) assert.ok(houses.length > 0, `${name}: no house of the map under it: it stands in the wrong place`); // (its middle may be its yard)
+    else assert.ok(!over && !houses.length, `${name}: a statue stands inside a house`);
+    // (what it clears is its own building: nothing higher than itself, nothing of another kind than the most of them)
+    const kinds = houses.map(b => D.buildingKinds[D.bk[D.b.indexOf(b)]]);
+    assert.ok(houses.every(b => b[0] / 10 <= L.h + L.up + 1) && new Set(kinds).size <= 1, `${name}: it clears houses that are not its own (${[...new Set(kinds)]})`);
+  }
+  for (const [name, L] of Object.entries(LANDMARKS)) if (!L.show) assert.ok(!MAPS[L.city].b.some(b => under(L, b[3])), `${name}: not shown, yet it clears houses`);
+  console.log(`  ok  the landmarks: ${shown.map(([n]) => n).join(', ')} stand in their places, each its true size; fitted and not placed: ${Object.keys(LANDMARK_SIZES).join(', ')}`);
+}

@@ -6,6 +6,7 @@ import { buildOuter, motorwayTexture } from './scene-outer.js';
 import { glowTex } from './fx.js';
 import { addStill } from './still.js';
 import { LIGHT, TONES } from './daynight.js';
+import { paintWater } from './paint.js';
 
 const mat = (c, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 
@@ -43,7 +44,7 @@ export function makeRenderer(canvas) {
 }
 
 // asphalt with white edge lines and a dashed yellow centre line; v runs along the road (one repeat = 8 m)
-function roadTexture() {
+export function roadTexture() {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 128;
@@ -285,7 +286,7 @@ export function buildScene(scene, W) {
   }
 
   // ================= water =================
-  const water = new THREE.MeshStandardMaterial({ color: 0x3d6f86, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.88 });
+  const water = paintWater(new THREE.MeshStandardMaterial({ color: 0x3d6f86, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.88 })); // (a painted look: it mirrors the sky)
   const swampWater = new THREE.MeshStandardMaterial({ color: 0x3b4a32, roughness: 0.2, metalness: 0.05, transparent: true, opacity: 0.9 });
   for (const p of W.ponds) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(p.wr, p.lake ? 96 : 40), p.lake ? water : swampWater);

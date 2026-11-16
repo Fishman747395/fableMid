@@ -14,13 +14,14 @@ const col = hex => new THREE.Color().setHex(hex); // sRGB hex -> linear
 // patches (m); broad: how much lighter or darker a patch is (a share); warm: how much warmer or cooler (red up, blue down)
 const GROUND = { fine: 0.035, patch: 150, broad: 0.12, warm: 0.06 };
 const TAU = Math.PI * 2;
-const LAND = {
+export const LAND = {
   fields: col(0x6f9a52), hills: col(0x83a057), forest: col(0x3f5c33), swamp: col(0x4d5a39), steppe: col(0xb5a46a), mountains: col(0x7d8a55),
   taiga: col(0x35553a), canyon: col(0xb5653c), desert: col(0xd9c38a), coast: col(0x98b062), // the new lands
 };
 const BEACH = col(0xe3d3a0), SEABED = col(0xb8a678), BANK = col(0x7b6a4a), RED = col(0x9c4a2c);
 const CLIFF = col(0x7a7062), SNOW = col(0xeef2f7);
 const DIRT = col(0x8f8259), MUD = col(0x4d4234), SAND = col(0xcbb88a), ROCKY = col(0x8a8270), CITY = col(0x3a3d42);
+export const GROUND_COLOURS = { BEACH, SEABED, CLIFF, SNOW, ROCKY, RED }; // (the land seen from afar wears the same: client/island.js)
 // The farmland: patches of crops, ploughed earth, hay and meadow over the fields and the steppe
 const PATCH = [col(0x7fa64e), col(0x5e8a3e), col(0xc9b25a), col(0x8a6e48), col(0xa3b45a), col(0x6f9a52)];
 const patchHash = (a, b) => {
@@ -257,7 +258,7 @@ export class Terrain {
   }
   // The grass: tufts round the camera only (the graphics settings say how far and how thick), no collisions
   addGrass(c) {
-    const W = this.W, n = Math.round(1400 * (this.grassK ?? 1)), x0 = c.i * CH, z0 = c.j * CH;
+    const W = this.W, n = Math.round(1400 * (this.grassK ?? 1)), x0 = c.i * CH, z0 = c.j * CH, A = W.decor && W.decor.airfield;
     if (!this.grassGeo) {
       const g = [];
       for (let k = 0; k < 4; k++) {
@@ -282,14 +283,16 @@ export class Terrain {
     const im = new THREE.InstancedMesh(this.grassGeo, this.grassMat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
     let k = 0, seed = (c.i * 73856093) ^ (c.j * 19349663);
     const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+    im.setColorAt(0, tint.setRGB(1, 1, 1)); // (a square where no tuft grows, the sea's, a beach's, has its colours all the same: without them it is another kind of thing to the video card, and a shader is built in the frame it comes)
     for (let t = 0; t < n; t++) {
       const x = x0 + rnd() * CH, z = z0 + rnd() * CH, r1 = rnd(), r2 = rnd(), r3 = rnd();
       const land = W.biomeAt(x, z);
       if (land === 'sea' || r1 < (SKIP[land] || 0)) continue;
       if ((W.cityR && Math.abs(x) < W.cityR + 10 && Math.abs(z) < W.cityR + 10 && W.inCity(x, z, 4)) || !W.roadClear(x, z, 1.5)) continue;
       if (W.cities && W.cities.slice(1).some(C => C.inside(x, z, 6))) continue;
+      if (A && Math.abs(x - A.x) < A.len / 2 + 1.5 && Math.abs(z - A.z) < A.w / 2 + 1.5) continue; // (the runway's tarmac: no tuft grows through it)
       const y = W.groundAt(x, z);
-      if (W.rivers && W.riverAt(x, z, 1)) continue;
+      if ((W.rivers && W.riverAt(x, z, 1)) || (W.waterAt && W.waterAt(x, z) > y)) continue; // (a river; the island's water: a lake's, a river's bed)
       const tn = TINT[land] || TINT.fields, f = 0.8 + r2 * 0.4;
       m4.compose(v.set(x, y - 0.02, z), q.setFromAxisAngle(up, r3 * 6.28), s.set(1, 0.7 + r2 * 0.9, 1));
       im.setMatrixAt(k, m4);

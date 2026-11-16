@@ -211,17 +211,20 @@ test('a bridge: she walks onto its deck from the road; under it she stays on the
 });
 
 test('the blade hurts the dummy in front of her, not the one behind; three cuts fell it; it stands up again', () => {
-  const sim = quiet(), [a, b] = sim.dummies, h = stand(sim, a.x, a.z + 1.2, Math.PI);
+  // (she stands 1.2 m from the first dummy, across the row they stand in, looking at it)
+  const sim = quiet(), [a, b] = sim.dummies, row = Math.hypot(b.x - a.x, b.z - a.z), nx = (b.z - a.z) / row, nz = -(b.x - a.x) / row;
+  const at = Math.atan2(-nx, -nz), h = stand(sim, a.x + nx * 1.2, a.z + nz * 1.2, at);
   const cutOnce = aim => play(sim, SLASH.cd + 0.05, i => input({ attack: i === 0, aim }));
-  cutOnce(Math.PI);
+  cutOnce(at);
   assert.equal(a.hp, DUMMY.hp - SLASH.dmg);
   assert.equal(b.hp, DUMMY.hp, 'the blade reached a dummy 2.5 m aside');
-  cutOnce(0);
+  cutOnce(at + Math.PI);
   assert.equal(a.hp, DUMMY.hp - SLASH.dmg, 'a cut away from the dummy hurt it');
-  cutOnce(Math.PI);
-  cutOnce(Math.PI);
+  cutOnce(at);
+  cutOnce(at);
   assert.ok(a.down > 0, 'three cuts did not fell it');
-  h.z += 3;
+  h.x += nx * 3;
+  h.z += nz * 3;
   play(sim, DUMMY.respawn + 0.1, NO_INPUT);
   assert.ok(a.down === 0 && a.hp === DUMMY.hp, 'it did not stand up whole');
 });

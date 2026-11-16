@@ -64,3 +64,22 @@ const back = (yaw, pitch = 0) => ({ x: -Math.cos(yaw) * Math.cos(pitch), y: Math
   assert.equal(asks.splice(0).length, 1, 'a refusal is asked again by itself');
   console.log('  ok  the mouse is taken with its raw moves, or the usual way where there are none');
 }
+
+// The mouse frame by frame for the F8 log (client/mouse-trace.js): each frame's moves, how far, how old the oldest was;
+// a frame with none says so; only the frames asked for come back, oldest first, and no more than it keeps
+{
+  const { MouseTrace } = await import('../client/mouse-trace.js');
+  const t = new MouseTrace();
+  t.frame(100, 0, 0);
+  t.move(101), t.move(103);
+  t.frame(106, 12, -3);
+  t.frame(112, 0, 0);
+  t.move(90);
+  t.frame(118, 40, 1);
+  const f = t.since(105);
+  assert.deepEqual(f, [[106, 6, 12, -3, 2, 5], [112, 6, 0, 0, 0, -1], [118, 6, 40, 1, 1, 28]]);
+  for (let k = 0; k < 5000; k++) t.frame(200 + k, 1, 0);
+  const all = t.since(0);
+  assert.ok(all.length === 1200 && all[0][0] === 200 + 5000 - 1200 && all[1199][0] === 200 + 4999, 'the trace keeps another number of frames, or not the last ones');
+  console.log('  ok  the mouse frame by frame for the F8 log: moves, how far, how old; the last 1200 frames');
+}

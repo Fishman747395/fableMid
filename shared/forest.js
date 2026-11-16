@@ -1,7 +1,6 @@
 // The forest: tall trees over the forest land of the map, so thick that one drives along a road as along a corridor
-// of trunks. This game's own layer: the copied map (world/vegetation.js) has a short pine every fifteen metres there,
-// and its files stay as they are; these trees are added when the map is built (map.js buildMap), and after that the
-// map is only read, as ever.
+// of trunks. A layer of its own over the map's plants (world/vegetation.js has a short pine every fifteen metres
+// there): these trees are added when the map is built (map.js buildMap), and after that the map is only read, as ever.
 //   W.vegCell(ix, iz)       the map's own plants of a cell, as before, but under the tall trees its short pines and
 //                           oaks are bushes (no trunk to hit), the deeper in the forest the more of them: a green
 //                           cone among golden trunks is another forest. Its rocks stay

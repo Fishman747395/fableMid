@@ -1,5 +1,5 @@
 // Pictures of the creatures for an agent with no browser of the owner's (see shots.mjs for how a headless Chrome draws
-// the game): all eighteen kinds in three rows on the airfield's runway, a fight with a pack, the look of a blow, her pet and the list of
+// the game): all eighteen kinds in three rows on the old world's runway (flat tarmac, nothing in the way), a fight with a pack, the look of a blow, her pet and the list of
 // her things, her chain and her three spells, an invasion with its leader (stunned too), her fall.  shot-<name>.jpg in the folder given (or the current one).
 //   1. the game's server:   node serve.js            (in the game's folder)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/monster-shots.mjs [folder] [a part of the pictures' names: only those]
@@ -11,7 +11,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errs = [];
 page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ReadPixels')) errs.push(m.text().slice(0, 200)); });
 page.on('pageerror', e => errs.push('PAGEERROR ' + String(e).slice(0, 300)));
-// (LOOK=box | low | fine: the creatures' look, client/monster-looks.js; none: the look of a first visit)
+// (LOOK=low | fine: the creatures' look, client/monster-looks.js; none: the look of a first visit)
 await page.addInitScript(look => { try { localStorage.setItem('gtamid.gfx', 'high'); localStorage.setItem('gtamid.lang', 'ru'); if (look) localStorage.setItem('gtamidfable.look', look); } catch {} }, process.env.LOOK || '');
 await page.goto(URL, { waitUntil: 'load' });
 await page.waitForFunction(() => window.game, null, { timeout: 180000 });
@@ -34,8 +34,8 @@ await page.evaluate(() => {
   window.fresh = (x, z, pitch) => { g.input.locked = true; s.loot.worn.fill(null); s.loot.sum(); s.monsters.loose = []; window.put(x, z, 0, pitch); Object.assign(s.hero, { safe: 0, mp: 100, dashCd: 0, combo: 0, chainT: 99, swing: -1, spell: null, rush: null }); Object.assign(s.hero.cds, { lunge: 0, storm: 0, phantom: 0 }); };
 });
 const shots = [
-  // where she comes into the world: the airfield, the portals before her, the yetis among them
-  ['start', () => { const g = window.game, h = g.sim.hero, p = g.sim.monsters.packs.find(q => q.city === 'portals'); g.cam.yaw = Math.atan2(p.x - h.x, p.z - h.z); g.cam.pitch = 0.12; }, 5],
+  // where she comes into the world: the square in Warsaw, the tower before her, the show on her left (more of Warsaw: warsaw-shots.mjs)
+  ['start', () => { const g = window.game; g.cam.yaw = g.sim.hero.yaw; g.cam.pitch = 0.12; }, 5],
   ['zoo-D', () => { const x = window.F.x + 30, z = window.F.z; window.put(x, z - 4); window.row(['wolf', 'orc', 'yeti', 'skeleton', 'wispBlue', 'wispRed', 'kraken'], x, z + 4, 2.4); }, 6],
   ['zoo-CB', () => { const g = window.game; g.sim.monsters.loose = []; const x = window.F.x + 60, z = window.F.z; window.put(x, z - 5); window.row(['salamander', 'predator', 'nightmare', 'unicorn', 'centaur', 'naga'], x, z + 4, 3); }, 6],
   ['zoo-AS', () => { const g = window.game; g.sim.monsters.loose = []; const x = window.F.x + 95, z = window.F.z; window.put(x, z - 9, 0, 0.1); window.row(['cerberus', 'djinn', 'angel', 'dragon', 'deathTyrant'], x, z + 4, 4.6); }, 6],
@@ -46,7 +46,7 @@ const shots = [
   // landed; a critical blow that fells (the ring, the flash). The creature stands a little to her side: seen past her
   ['blow-trail', () => { const g = window.game, s = g.sim; s.monsters.loose = []; const x = window.F.x + 30, z = window.F.z; window.put(x, z, 0, 0.22); s.hero.safe = 0;
       const m = s.monsters.add('yeti', x - 1.7, z + 2.3, { home: { x: x - 1.7, z: z + 2.3 }, hp: 50 }); m.dmg = 0; m.yaw = Math.PI; window.foe = m; window.cut = setInterval(() => g.input.locked && g.input.pressed.add('Mouse0'), 50); }, 0.2,
-    () => { const g = window.game, h = g.sim.hero; return g.fightFx.trail.visible && h.swing > 0.2 && !(g.input.locked = false); }],
+    () => { const g = window.game, h = g.sim.hero; return g.bladeFx.trail.visible && h.swing > 0.2 && !(g.input.locked = false); }],
   ['blow-hit', () => { const g = window.game; window.from = g.sim.monsters.struck; g.input.locked = true; }, 0.2,
     () => { const g = window.game, H = g.sim.monsters.hits; return g.sim.monsters.struck > window.from && g.sim.tick - H.at(-1).tick >= 7 && !(g.input.locked = false); }],
   ['blow-crit-fell', () => { const g = window.game, s = g.sim; s.loot.take({ slot: 4, tier: 3, lv: 10, v: 100, af: [] }); window.foe.hp = 20; window.from = s.monsters.struck; g.input.locked = true; }, 0.2,
@@ -54,7 +54,7 @@ const shots = [
   // the third cut of a chain (the wide trail, the creature shoved back), then her spells, each stopped in its middle
   ['chain-heavy', () => { const x = window.F.x + 30, z = window.F.z; window.fresh(x, z, 0.22); window.foes('yeti', x, z, [[-1.7, 2.3]])[0].yaw = Math.PI;
       clearInterval(window.cut); window.cut = setInterval(() => window.game.input.locked && window.game.input.pressed.add('Mouse0'), 50); }, 0.2,
-    () => { const g = window.game, h = g.sim.hero; return h.combo === 2 && g.fightFx.trail.visible && h.swing > 0.34 && !(g.input.locked = false); }],
+    () => { const g = window.game, h = g.sim.hero; return h.combo === 2 && g.bladeFx.trail.visible && h.swing > 0.34 && !(g.input.locked = false); }],
   ['spell-storm', () => { clearInterval(window.cut); const x = window.F.x + 30, z = window.F.z; window.fresh(x, z, 0.3); window.foes('wolf', x, z, [[2.5, 0], [-2.5, 0.5], [0, 3], [0.5, -2.8], [2, 2.4]]); window.press('KeyE', () => window.game.sim.monsters.near.length >= 5); }, 0.2,
     () => { const g = window.game, h = g.sim.hero; return h.spell && h.spell.kind === 'storm' && h.spell.t > 0.65 && !(g.input.locked = false); }],
   ['spell-lunge', () => { const x = window.F.x + 30, z = window.F.z; window.fresh(x, z, 0.28); window.foes('orc', x, z, [[-0.6, 3], [0.5, 5.5], [0, 8]]); window.press('Mouse2', () => window.game.sim.monsters.near.length >= 3); }, 0.2,
@@ -80,7 +80,7 @@ for (const [name, set, secs, when] of shots) {
   if (when) await page.waitForFunction(when, null, { timeout: 60000 }).catch(() => console.log(name, ': the moment did not come'));
   await page.waitForTimeout(secs * 1000);
   await page.screenshot({ path: `${OUT}/shot-${name}.jpg`, type: 'jpeg', quality: 80 });
-  const st = await page.evaluate(() => { const g = window.game, s = g.sim, h = s.hero; return { tick: s.tick, hero: [h.x, h.y, h.z].map(v => +v.toFixed(1)), hp: Math.round(h.hp), dead: +h.dead.toFixed(1), near: s.monsters.near.length, drawn: g.monsterViews.views.size, shots: s.monsters.shots.length, raid: s.raid.on ? `${s.raid.on.boss.kind} ${Math.round(s.raid.on.boss.hp)}/${s.raid.on.boss.max} k=${s.raid.on.boss.k.toFixed(2)} mob ${s.raid.on.mob.length}` : '', pet: s.pet.it ? `${s.pet.it.kind} ${s.pet.it.lvl}` : '', events: s.events.slice(-4).map(e => e.kind).join(','), fx: `${g.fightFx.sparks.length} sparks, ${g.fightFx.numbers.length} numbers, ${g.fightFx.rings.filter(r => r.mesh.visible).length} rings, trail ${g.fightFx.trail.visible}, flash ${g.fightFx.flash.toFixed(2)}, shake ${g.fightFx.trauma.toFixed(2)}` }; });
+  const st = await page.evaluate(() => { const g = window.game, s = g.sim, h = s.hero; return { tick: s.tick, hero: [h.x, h.y, h.z].map(v => +v.toFixed(1)), hp: Math.round(h.hp), dead: +h.dead.toFixed(1), near: s.monsters.near.length, drawn: g.monsterViews.views.size, shots: s.monsters.shots.length, raid: s.raid.on ? `${s.raid.on.boss.kind} ${Math.round(s.raid.on.boss.hp)}/${s.raid.on.boss.max} k=${s.raid.on.boss.k.toFixed(2)} mob ${s.raid.on.mob.length}` : '', pet: s.pet.it ? `${s.pet.it.kind} ${s.pet.it.lvl}` : '', events: s.events.slice(-4).map(e => e.kind).join(','), fx: `${g.fightFx.sparks.length} sparks, ${g.fightFx.numbers.length} numbers, ${g.fightFx.rings.filter(r => r.mesh.visible).length} rings, trail ${g.bladeFx.trail.visible}, flash ${g.fightFx.flash.toFixed(2)}, shake ${g.fightFx.trauma.toFixed(2)}` }; });
   console.log(name, JSON.stringify(st));
 }
 console.log('errors:', errs.length, errs.slice(0, 5));

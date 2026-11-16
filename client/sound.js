@@ -12,7 +12,8 @@
 // played from where its sound really begins, and as loud at its loudest as every other.
 
 export const SOUND = {
-  vol: 0.5, // how loud everything is, 0..1
+  vol: 0.1, // how loud everything is, 0..1 (quiet: the clips are loud, and a fight plays many at once)
+  limit: { at: -24, ratio: 12 }, // dB, x: a limiter after it, so that many sounds at once never sum into a blast
   far: 45, // m: a blow this far from her is not heard; the nearer, the louder
   gap: 0.05, // s: a sound is not begun again sooner than this (the five blows of one volley of a rain are one sound)
   bend: 0.06, // each time a sound is played this share higher or lower at most: twenty arrows are not one recording
@@ -28,7 +29,7 @@ export const SOUND = {
 // what the Sim told (sim.events) → its sound (a function where the event itself says which)
 const TOLD = {
   loose: e => ({ aimed: 'aimed', pierce: 'pierce' })[e.arrow] || 'bow',
-  aim: 'aim', rain: 'rain', trapSet: 'trapSet', leap: 'leap', quiver: e => QUIVER[e.el],
+  aim: 'aim', rain: 'rain', trapSet: 'trapSet', leap: 'leap', quiver: e => QUIVER[e.el], roll: 'dash',
   // the assassin's (assassin.js)
   stealth: 'stealth', shadow: 'shadowStep', smoke: 'smoke', finisher: 'finisher', venom: 'poison', doom: 'deathMark', doomEnd: 'deathBlow', noAim: 'click', noMarks: 'click', noCalm: 'click',
   // the healer's (healer.js)
@@ -37,6 +38,7 @@ const TOLD = {
   noMana: 'click', noFoe: 'click', noSwap: 'click', class: 'click',
   card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl',
   raid: 'raid', raidOpen: 'guardBreak', died: 'fall',
+  dive: 'dash', slam: 'featSlam', // her plunge (aerial.js): the dive, the ground struck as she lands
   // a creature's trick (feats.js), heard from where it is: a growl as it is wound up (a howl is its own), then the trick
   feat: e => (e.sort === 'howl' ? FEAT.howl : 'featWarn'),
   featGo: e => (e.sort === 'howl' ? '' : FEAT[e.sort]),
@@ -50,7 +52,7 @@ const LOUD = { bolt: 0.55, boltHit: 0.7, renew: 0.6, graceCast: 0.6, swing: 0.45
 const LONG = { bolt: 0.5, boltHit: 0.45, leap: 0.45, jump: 0.3, swing: 0.35, swingHeavy: 0.5, dash: 0.45, quiverFire: 0.7, quiverVenom: 0.7 };
 // a blow that landed (sim.monsters.hits), by its kind → its sound; no line: no sound (a burn's bite)
 const BLOW = {
-  slash: 'cut', heavy: 'heavy', lunge: 'cut', storm: 'cut', phantom: 'cut', pet: 'cut',
+  slash: 'cut', heavy: 'heavy', lunge: 'cut', storm: 'cut', phantom: 'cut', pet: 'cut', plunge: 'heavy',
   arrow: 'arrowHit', aimed: 'arrowHit', pierce: 'arrowHit', rain: 'arrowHit', trap: 'trapSnap',
   stab: 'dagger', // (her finisher and the end of her mark of death are told: their sounds are the events')
   bolt: 'boltHit',
@@ -116,7 +118,10 @@ export class Sound {
     this.ctx = new Ctx();
     this.out = this.ctx.createGain();
     this.out.gain.value = this.mute ? 0 : SOUND.vol;
-    this.out.connect(this.ctx.destination);
+    const limit = this.ctx.createDynamicsCompressor();
+    limit.threshold.value = SOUND.limit.at;
+    limit.ratio.value = SOUND.limit.ratio;
+    this.out.connect(limit).connect(this.ctx.destination);
     for (const name of FILES)
       fetch(`${SOUND.dir}${name}.mp3`)
         .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('none'))))
@@ -196,24 +201,45 @@ export class Sound {
     }
   }
 
-  /** Once a frame: what has happened in the Sim since the last one is heard. */
-  update(sim) {
-    const h = sim.hero;
-    for (const e of sim.events) {
-      if (e.n <= this.told) continue;
+  // what was told after the event number `told`; one that says where it was is the quieter the further from her
+  hear(events, told, h) {
+    for (const e of events) {
+      if (e.n <= told) continue;
       const s = TOLD[e.kind];
       const name = typeof s === 'function' ? s(e) : s;
       if (name) this.play(name, e.x === undefined ? 1 : 1 - Math.hypot(e.x - h.x, e.z - h.z) / SOUND.far);
     }
-    this.told = sim.told;
-    // the blows: the further from her, the quieter
-    for (const b of sim.monsters.hits) {
-      if (b.n <= this.seen) continue;
+  }
+
+  // the blows that landed after the number `seen`: the further from her, the quieter
+  blows(hits, seen, h) {
+    for (const b of hits) {
+      if (b.n <= seen) continue;
       const near = 1 - Math.hypot(b.x - h.x, b.z - h.z) / SOUND.far;
       if (BLOW[b.kind]) this.play(BLOW[b.kind], near);
       if (b.crit) this.play('crit', near);
       if (b.fell) this.play('die', near);
     }
+  }
+
+  /**
+   * What another player did and the blows she dealt (online: client/online.js), heard from where she is.
+   * @param view  her game's face (link.js Other) @param {{told:number, struck:number}} heard  what of hers was heard already
+   * @param {{x:number, z:number}} me  where she who hears is
+   */
+  other(view, heard, me) {
+    this.hear(view.events, heard.told, me);
+    heard.told = view.told;
+    this.blows(view.monsters.hits, heard.struck, me);
+    heard.struck = view.monsters.struck;
+  }
+
+  /** Once a frame: what has happened in the Sim since the last one is heard. */
+  update(sim) {
+    const h = sim.hero;
+    this.hear(sim.events, this.told, h);
+    this.told = sim.told;
+    this.blows(sim.monsters.hits, this.seen, h);
     this.seen = sim.monsters.struck;
     // what she has just begun, and what has just befallen her
     const was = this.was, now = (this.was = this.state(sim));

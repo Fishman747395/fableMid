@@ -1,13 +1,15 @@
 // The words over the picture: the hint for F, the speed, the frame counter, the start screen; her health, her pet,
 // the news of the creatures, the invasion's leader, what she wears and her cards (Tab).
 // The page is touched only when a text really changes: writing the same text every frame makes the browser lay it out again.
-import { MANA } from '../shared/config/core.js';
+import { TICK } from '../shared/config/core.js';
 import { CLASSES, ARCHER, ASSASSIN, HEALER, WARLOCK, spellOf } from '../shared/config/classes.js';
 import { SPECIES, FIGHT, PET, LOOT, SLOTS, AFFIX, TIER, RAID } from '../shared/config/bestiary.js';
 import { xpFor } from '../shared/pet.js';
 import { KITS, PETS } from '../shared/config/pets.js';
 import { bondOf } from '../shared/pet-skills.js';
 import { itemName } from '../shared/loot.js';
+import { spellAt } from '../shared/progress.js';
+import { titleOf } from '../shared/dungeons.js';
 
 const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти' };
 // what the police's news says (shared/police.js Police.news), and for how long, s
@@ -55,6 +57,30 @@ function skillText(s) {
 // what happened (Sim.events) in words; a thing of a tier worth telling is shown in its colour
 const SAY = {
   died: () => 'Ты пала в бою',
+  // her level (shared/progress.js; its bar: client/progress-hud.js)
+  lvlUp: e => [`Новый уровень: ${e.lvl}`, e.rank && `ранг ${e.rank}`, e.tier && `появились монстры тира ${e.tier}`, e.spells.length && `открыто: ${e.spells.map(k => SPELL_NAMES[k]).join(', ')}`].filter(Boolean).join(' · '),
+  lvlSet: e => `Уровень задан: ${e.lvl}`,
+  xpLost: e => `Потеряно опыта: ${e.xp}`,
+  spellLocked: e => `«${SPELL_NAMES[e.spell]}» откроется на уровне ${e.lvl}`,
+  // the game online (shared/rivals.js, server/room.js)
+  joined: e => `${e.name} в игре`,
+  left: e => `${e.name} вышел(а) из игры`,
+  slew: e => `Ты сразила: ${e.name}`,
+  felled: e => `Повержен: ${e.name}`, // (online: a creature of the room fell to her blow)
+  slainBy: e => `Тебя сразил(а): ${e.name}`,
+  // the dungeons: their portals and seals (shared/dungeons.js)
+  dunIn: e => `Подземелье «${e.name}» (${e.sub}): портал наверх — у входа`,
+  dunOut: e => `Ты вышла из подземелья «${e.name}»`,
+  dunPad: e => `Портал: ${e.name}`,
+  dunLocked: e => `«${e.name}» — с ${e.lv} ур.`,
+  wayShut: e => `${e.name}: путь пока закрыт`,
+  sealShut: () => 'Путь к хозяину подземелья запечатан: сначала одолей стражей',
+  sealOpen: e => `Стражи пали: путь к хозяину открыт («${e.name}»)`,
+  sealBack: e => `Страж снова на посту: путь к хозяину закрыт («${e.name}»)`,
+  // her car online (shared/garage.js)
+  ride: () => 'Машина рядом: F — сесть за руль',
+  rideWait: e => `Машину можно призвать снова через ${e.s} с`,
+  rideNoRoom: () => 'Здесь машине нет места: отойди от стен и машин и нажми C ещё раз',
   loaded: e => `Сохранение загружено: вещей ${e.things}, видов карт ${e.cards}${e.pet ? `, питомец ${e.pet} ур. ${e.lvl}` : ''}`,
   rose: e => `Возродилась: ${e.place}`,
   tameNone: () => `Некого приручать: ослабь монстра до ${Math.round(PET.tameAt * 100)}% здоровья и подойди ближе`,
@@ -167,7 +193,7 @@ export class Hud {
     for (const e of sim.events) {
       if (e.n <= this.seen || !SAY[e.kind] || (e.kind === 'item' && !e.worn && e.tier < LOOT.told)) continue; // (a common thing she left lying is no news)
       window.REC?.note('монстры', SAY[e.kind](e)); // (the F8 log: client/rec.js)
-      this.lines.push({ text: SAY[e.kind](e), color: e.kind === 'item' && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind.startsWith('raid') ? '#ffb347' : '', left: FEED.each });
+      this.lines.push({ text: SAY[e.kind](e), color: e.kind === 'item' && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind.startsWith('raid') ? '#ffb347' : e.kind === 'lvlUp' ? '#ffd76a' : '', left: FEED.each });
     }
     this.seen = sim.told;
     for (const l of this.lines) l.left -= dt;
@@ -219,13 +245,14 @@ export class Hud {
     const max = sim.loot.hpMax;
     this.fill(el.hpFill, h.hp / max);
     this.show(el.hpText, `${Math.ceil(h.hp)} / ${Math.round(max)}`);
-    this.show(el.dead, h.dead ? `Ты пала. Возрождение у порталов через ${Math.ceil(h.dead)} с` : '');
+    this.show(el.dead, h.dead ? `Ты пала. Возрождение на площади через ${Math.ceil(h.dead)} с` : '');
     // her mana; her spells and her dash: the s until each is ready again, or that the mana is short
-    this.fill(el.mpFill, h.mp / (MANA.max + sim.loot.bonus.mp));
-    const ready = (key, name, cd, mp) => `${key} ${name}${cd > 0 ? ' ' + cd.toFixed(cd < 10 ? 1 : 0) : mp > h.mp ? ' (мана)' : ''}`;
-    // (her class's spells by their keys, then the dash, then her class: C changes it)
+    this.fill(el.mpFill, h.mp / sim.loot.mpMax);
+    // (a spell her level has not opened yet: from which level it is hers; shared/progress.js)
+    const ready = (key, name, cd, mp, at = 1) => `${key} ${name}${at > h.lvl ? ` (ур. ${at})` : cd > 0 ? ' ' + cd.toFixed(cd < 10 ? 1 : 0) : mp > h.mp ? ' (мана)' : ''}`;
+    // (her class's spells by their keys, then the dash, then her class: C changes it; online C calls her car)
     const name = k => (k === 'quiver' ? `${SPELL_NAMES[k]}: ${QUIVER[ARCHER.quiver.kinds[h.quiver]]}` : SPELL_NAMES[k]);
-    const spells = CLASSES[h.cls].spells.map((k, i) => ready(KEY_NAMES[i], name(k), h.cds[k], spellOf(k).mp || 0));
+    const spells = CLASSES[h.cls].spells.map((k, i) => ready(KEY_NAMES[i], name(k), h.cds[k], spellOf(k).mp || 0, sim.levels ? spellAt(h.cls, k) : 1));
     // (and what holds on her for a while: the assassin unseen, her daggers poisoned; the healer's shield, renewal and
     // sanctuary; the warlock's curses, thread and rune)
     const K = sim.warlock;
@@ -235,7 +262,7 @@ export class Hud {
       ward && `ЩИТ ${Math.ceil(ward.hp)} · ${Math.ceil(ward.left)} с`, renew && `обновление ${Math.ceil(renew.left)} с`, L.haven && `святилище ${Math.ceil(HEALER.haven.life - L.haven.t)} с`,
       K.curses.length && `проклятий ${K.curses.length}`, K.leech && `нить ${Math.ceil(K.leech.bites * WARLOCK.leech.every)} с`, K.rune && `руна ${Math.ceil(WARLOCK.rune.life - K.rune.t)} с`,
     ].filter(Boolean);
-    this.show(el.spells, inCar || h.dead ? '' : [...spells, ready('Q', 'Рывок', h.dashCd, 0), `C ${CLASSES[h.cls].name}`, ...on].join('  ·  '));
+    this.show(el.spells, inCar || h.dead ? '' : [...spells, ready('Q', 'Рывок', h.dashCd, 0), ready('Ctrl+A/D', 'Кувырок', h.rollCd, 0), sim.garage ? ready('C', 'Машина', (sim.garage.ready - sim.tick) * TICK, 0) : `C ${CLASSES[h.cls].name}`, ...on].join('  ·  '));
     const red = (h.hurt / FIGHT.flash).toFixed(1);
     if (this.shown.get(el.hurt) !== red) (this.shown.set(el.hurt, red), (el.hurt.style.opacity = red));
     // her pet
@@ -248,14 +275,16 @@ export class Hud {
       this.fill(el.bossFill, R.boss.hp / R.boss.max);
       this.show(el.bossText, `Главарь: ${SPECIES[R.boss.kind].name} [${R.boss.tier}] · ${Math.ceil(R.boss.hp)} / ${R.boss.max} · ${R.boss.open > 0 ? `ОГЛУШЁН ${Math.ceil(R.boss.open)} с` : `защита ${Math.ceil(R.boss.guard)}/${RAID.guard.max}`} · уйдёт через ${Math.ceil(R.left)} с`);
     }
-    // the creature nearest to her (with what is laid on it: the assassin's marks and her mark of death too)
+    // the creature nearest to her (with what is laid on it: the assassin's marks and her mark of death too); online,
+    // the player nearest to her (shared/rivals.js: another player is a body in her game, where a creature would be)
     const doom = sim.assassin.doom;
     let foe = null, fd = FOE_NEAR;
     for (const m of sim.monsters.near) {
       const d = Math.hypot(m.x - h.x, m.z - h.z) - m.r;
       if (!m.dead && !m.gone && d < fd) (fd = d), (foe = m);
     }
-    this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${SPECIES[foe.kind].name} [${foe.tier}] · ${Math.ceil(foe.hp)}/${foe.max}${!foe.boss && foe.hp <= foe.max * PET.tameAt ? (foe.tried ? ' · приручить не вышло' : ' · можно приручить') : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
+    if (foe && foe.player) this.show(el.foe, `${foe.name} · ур. ${foe.lvl || 1} · ${Math.ceil(foe.hp)}/${Math.round(foe.max)}`);
+    else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || SPECIES[foe.kind].name} [${foe.tier}]${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${!foe.boss && !foe.shared && foe.hp <= foe.max * PET.tameAt ? (foe.tried ? ' · приручить не вышло' : ' · можно приручить') : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
     this.feed(sim, dt);
     this.show(el.bag, bag ? this.bag(sim) : '');
 

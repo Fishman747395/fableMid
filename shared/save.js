@@ -1,5 +1,5 @@
-// What of her game is kept from one visit to the next: the things she wears, her cards, her pet (its kind, its level,
-// its learning), her class. Not kept: where she is, her health, her stars, the creatures: she comes into the world at the
+// What of her game is kept from one visit to the next: her level and experience, the things she wears, her cards, her
+// pet (its kind, its level, its learning), her class. Not kept: where she is, her health, her stars, the creatures: she comes into the world at the
 // airfield, whole. The page keeps the record in the browser (client/save.js); a server will keep the same by the
 // player. A record is checked whole before a word of it is taken, and only what is known is copied out of it: a
 // broken one must never break the game. (No guard against a player who writes her own: until a server keeps the
@@ -9,13 +9,17 @@ import { SPECIES, SLOTS, AFFIX, LOOT, PET } from './config/bestiary.js';
 import { CLASSES } from './config/classes.js';
 import { setClass } from './classes.js';
 import { freeSpot, floorAt } from './map.js';
+import { readProgress } from './progress.js';
 
-/** The record's form. A change an older reader cannot take is a new number (and a way from the old one here). */
+/**
+ * The record's form. A change an older reader cannot take is a new number (and a way from the old one here). (Her
+ * level came later as two words more, `lvl` and `xp`: a record without them is of level 1, so the number stayed.)
+ */
 export const SAVE_V = 1;
 
 /**
  * @typedef {import('./loot.js').Item} Item
- * @typedef {{v:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES}} Save
+ * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES}} Save
  */
 
 /** The record of her game as it is now. @param {import('./sim.js').Sim} sim @returns {Save} */
@@ -23,6 +27,8 @@ export function saveOf(sim) {
   const L = sim.loot, p = sim.pet.it;
   return {
     v: SAVE_V,
+    lvl: sim.hero.lvl,
+    xp: sim.hero.xp,
     cards: { ...L.cards },
     worn: L.worn.map(it => it && { slot: it.slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })) }),
     pity: L.pity,
@@ -56,12 +62,15 @@ export function readSave(data) {
   const { cards, worn, pity, pet } = data;
   const cls = data.cls === undefined ? 'blade' : data.cls; // (a record kept before there were classes: she was the blade)
   if (!has(CLASSES, cls)) return null;
+  // (a record kept before there were levels: she was of the first, with nothing towards the next)
+  const level = data.lvl === undefined && data.xp === undefined ? { lvl: 1, xp: 0 } : readProgress(data);
+  if (!level) return null;
   if (!cards || typeof cards !== 'object' || Array.isArray(cards) || !Object.keys(cards).every(k => has(SPECIES, k) && int(cards[k], 1, 1e9))) return null;
   if (!Array.isArray(worn) || worn.length !== SLOTS.length || !num(pity, 0, 1)) return null;
   const things = Array.from(worn, (it, slot) => (it === null ? null : readItem(it, slot))); // (Array.from: a hole in the list is looked at too)
   if (things.some((it, slot) => !it && worn[slot] !== null)) return null;
   if (pet !== null && !(pet && typeof pet === 'object' && has(SPECIES, pet.kind) && int(pet.lvl, 1, PET.maxLvl) && num(pet.xp, 0, 1e9))) return null;
-  return { v: SAVE_V, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls };
+  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls };
 }
 
 /**
@@ -73,11 +82,14 @@ export function loadSave(sim, data) {
   const s = readSave(data);
   if (!s) return false;
   const L = sim.loot, P = sim.pet;
+  sim.hero.lvl = s.lvl;
+  sim.hero.xp = s.xp;
   L.cards = s.cards;
   L.worn = s.worn;
   L.pity = s.pity;
   L.sum();
   sim.hero.hp = L.hpMax;
+  sim.hero.mp = L.mpMax;
   setClass(sim, s.cls);
   P.it = null;
   if (s.pet) {

@@ -2,7 +2,6 @@
 // Sim and the pet's body, called by shared/pet.js: the pet uses its skills by itself, of those it could use now
 // the one that has waited the longest (so that none is starved by the others), no two of them nearer than PETS.gap s
 // to each other; its plain blows fall in between.
-import { MANA } from './config/core.js';
 import { PET, MON } from './config/bestiary.js';
 import { KITS, PETS } from './config/pets.js';
 import { healHero } from './life.js';
@@ -99,7 +98,7 @@ export function cast(sim, p, i, foe) {
     if (s.both) mend(p, p.max * s.share);
   }
   if (s.leech) mend(p, took * s.leech);
-  if (s.mana) h.mp = Math.min(MANA.max + sim.loot.bonus.mp, h.mp + s.mana);
+  if (s.mana) h.mp = Math.min(sim.loot.mpMax, h.mp + s.mana);
   if (s.cost) p.hp = Math.max(1, p.hp - p.max * s.cost);
 }
 

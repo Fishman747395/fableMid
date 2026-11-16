@@ -81,6 +81,25 @@ export const MON = {
   far: 70, // m from her: a pack whose time has come is back only when she is further than this
 };
 
+// The creatures of the city the game is played in (shared/home.js; HOME in config/core.js): packs in its parks, on its
+// lawns and its squares, the weak round where she starts and the strong far from it.
+export const WILDS = {
+  green: 800, // m²: a park, a lawn or a square at least this big may hold a pack
+  grid: 80, // m: a big park holds a pack every this far, and no two packs are nearer than this
+  clear: 8, // m round a pack's place with no wall, no water and no street's asphalt (a pack's spread and stroll, and a little)
+  keep: 70, // m from where she starts: no pack of the city stands nearer
+  tiers: { D: 0, C: 1200, B: 2000, A: 2700, S: 3400 }, // m from where she starts: a pack this far or further is of this tier
+  // one pack more near where she comes into the world: a fight from the first minute, not on top of her (it sees her
+  // from 12 m); off: m from every creature of the show at least (who looks at the show is not in a fight)
+  starter: { kind: 'yeti', size: 4, far: 45, off: 30 },
+  // the show by where she starts: one creature of every kind in a row, as by the old world's runway (MON.show: the
+  // same gap, the same rules), the row nearest to the square's hub that has the room. far: m from the hub to the
+  // row's middle: from, to, and the step it is looked for by; ways: the row may lie this many ways (and its middle
+  // twice as many ways from the hub); before: m from the row's middle to where she comes into the world, the row
+  // in plain sight on her left as she looks at the tower
+  show: { far: [10, 150, 5], ways: 16, before: 14 },
+};
+
 // A creature's own trick, one a kind (SPECIES feat; feats.js). Each is wound up where it is seen, `wind` s, so that
 // she can get out of it; then it waits `cd` s before the next (the first time in a fight, a share of that, its own).
 // It is tried when its foe is between `near` and `far` m from it, on its level. dmg: × its plain blow.
@@ -97,6 +116,23 @@ export const FEATS = {
   blink: { cd: 8, wind: 0.45, near: 4, far: 16, behind: 1.8 },
   howl: { cd: 25, wind: 0.8, near: 0, far: 30, r: 22, fast: 1.4, secs: 6 },
   jump: 0.9,
+};
+
+// Her blow throws a creature (knock.js): pushes it back by the blow's strength over its weight, or launches it. Its
+// weight: its body (r × h, m², over `body`; never under `least`), times its tier's and its grade's (config/dungeon.js
+// GRADES: the open world's, a dungeon's, seasoned, a warden, a dungeon's boss), a leader's `boss` times more: a wolf
+// ~0.6, a yeti ~1.9, a cerberus ~7, a dragon ~39. push: m a blow of each kind pushes a creature of weight 1 back
+// (none listed: it stands; her pet's blows: none), sliding at `slide` m/s; under `still` m it stands. launch: the kinds
+// that launch it: up to `top` m over the floor and down `far` m away (a weight of 1; by weight, never higher than `top`
+// nor further than `most`); a critical blow of a kind that pushes pops it up where it is: the share `crit` as high,
+// `pop` times its push away (a dagger's critical stab must not throw it out of her reach). A launch lower than `low` m
+// is a push as far; g: m/s² it falls by; down: s it lies where it landed. One in the air is kept there by a blow that
+// pushes (a juggle): carried `carry` of a slide and given `hold` m/s up.
+export const KNOCK = {
+  body: 1, least: 0.6, tier: { D: 1, C: 1.2, B: 1.6, A: 3, S: 6 }, grade: [1, 1.5, 2, 8, 20], boss: 20,
+  push: { slash: 0.35, stab: 0.15, arrow: 0.25, bolt: 0.25, shade: 0.25 },
+  launch: ['heavy', 'lunge', 'phantom', 'aimed', 'pierce', 'finisher', 'doom', 'reap', 'plunge', 'car'],
+  crit: 0.6, pop: 3, far: 3.5, most: 6, top: 2.4, low: 0.4, g: 25, slide: 8, still: 0.05, carry: 0.3, hold: 3, down: 0.6,
 };
 
 // What a pet's skill can lay on a creature for a while (monsters.js afflict): stun: it stands and does nothing; fear: it
@@ -153,7 +189,7 @@ export const RAID = {
   // then the guard is whole again.
   guard: {
     max: 6, shut: 0.5, open: 4, openK: 2,
-    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, rain: 0.5, pierce: 3, trap: 2, stab: 0.5, finisher: 3, doom: 3, bolt: 0.7, shade: 0.7, curse: 0, leech: 0.5, rune: 2, reap: 3 },
+    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, rain: 0.5, pierce: 3, trap: 2, stab: 0.5, finisher: 3, doom: 3, bolt: 0.7, shade: 0.7, curse: 0, leech: 0.5, rune: 2, reap: 3, plunge: 3 },
   },
   // its rage: under each of these shares of its health it strikes and winds up its circle `rage` times as often
   stages: [0.66, 0.33], rage: 0.8,

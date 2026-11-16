@@ -115,13 +115,18 @@ assert.ok(camera.position.distanceTo(view.root.position) < 14 && camera.fov > 62
 console.log(`  ok  she drives: ${Math.round(v * 3.6)} km/h, the car's picture and the camera go with it`);
 
 // wanted: the stars and the news are on the screen, a police car comes with its lamps flashing
+// (she lets the gas go and holds the handbrake: the car that comes for her is then near enough to be drawn, whichever
+// street it came on; МИД's avenues are long and straight, and a car let roll goes on far)
+input.held.clear();
+input.held.add('Space');
 sim.police.crime('ram');
 t = await runFrames(360, 16, t);
+input.held.clear();
 const stars = document.getElementById('stars'), news = document.getElementById('news');
 assert.ok(stars.textContent === '★☆☆☆☆' && !stars.hidden, `with one star the screen shows «${stars.textContent}»`);
 assert.ok(sim.police.cars.length === 1 && news.hidden, 'no police car came, or the news stays on the screen for ever');
 const copView = carViews.of(sim.police.cars[0]);
-assert.ok(copView && copView.sirens.length === 2 && copView.flash > 0, 'the police car\'s lamps do not flash');
+assert.ok(copView && copView.sirens.length === 2 && copView.flash > 0, `the police car's lamps do not flash (it is ${Math.hypot(sim.police.cars[0].x - sim.hero.x, sim.police.cars[0].z - sim.hero.z).toFixed(0)} m from her, drawn: ${!!copView})`);
 sim.police.clear('lost');
 t = await runFrames(3, 16, t);
 assert.ok(stars.hidden && news.textContent === 'Ушла от погони' && !news.hidden, 'the stars stay, or losing the police is not told');
@@ -167,7 +172,8 @@ input.bag = false;
 console.log(`  ok  the creatures: drawn, named, tamed with T, ordered with the middle button; the screen shows her health and her pet`);
 
 // the creatures' looks (client/monster-looks.js): a kind that has a model is drawn from it once it has come, in one
-// piece; one that has none stays in plain shapes; the look is changed in turn (V) and a creature is never missing
+// piece; one that has none stays in plain shapes; the look is changed in turn (V), between the models only, and a
+// creature is never missing
 {
   const { nextLook, lookNow, LOOKS } = await import('../client/monster-looks.js');
   const fs = await import('node:fs'), list = 'assets/models/mon/index.json';
@@ -177,7 +183,8 @@ console.log(`  ok  the creatures: drawn, named, tamed with T, ordered with the m
   t = await runFrames(40, 16, t);
   const view = m => monsterViews.views.get(m.id);
   assert.equal(lookNow(), 'low', 'a first visit does not begin with the low-poly look');
-  assert.ok(view(wisp) && !view(wisp).whole && view(wisp).look === 'box', 'a kind with no model is not drawn from plain shapes');
+  // (the wisps were the last kinds with no model: until theirs have come they are plain shapes, then they are drawn from them)
+  assert.ok(view(wisp) && (low.includes('wispBlue') ? view(wisp).whole && view(wisp).look === 'low' : !view(wisp).whole && view(wisp).look === 'box'), 'a kind with no model is not drawn from plain shapes, or one with a model not from it');
   if (low.includes('yeti')) {
     assert.ok(view(yeti).whole && view(yeti).look === 'low' && view(yeti).legs.length === 0, 'a kind with a model is not drawn from it');
     const tris = view(yeti).lean.children[0].getObjectByProperty('isMesh', true).geometry;
@@ -188,12 +195,12 @@ console.log(`  ok  the creatures: drawn, named, tamed with T, ordered with the m
     t = await runFrames(20, 16, t);
     assert.ok(view(yeti) && view(wisp) && view(yeti).lean.children.length === 1, `in the look «${lookNow()}» a creature is missing`);
   }
-  assert.ok(lookNow() === 'box' && !view(yeti).whole && view(yeti).legs.length === 2, 'the plain shapes are not the last look in turn');
+  assert.ok(lookNow() === 'fine' && !LOOKS.includes(/** @type {any} */ ('box')), 'V leads to the plain shapes');
   nextLook();
   t = await runFrames(5, 16, t);
   assert.ok(lookNow() === 'low' && view(yeti).whole === low.includes('yeti'), 'the looks do not come round to the first');
   sim.monsters.loose = sim.monsters.loose.filter(m => m !== yeti && m !== wisp);
-  console.log(`  ok  the creatures' looks: plain shapes, low-poly models (${low.length} kinds), detailed ones; changed in turn, nobody missing`);
+  console.log(`  ok  the creatures' looks: low-poly models (${low.length} kinds), detailed ones, plain shapes only for a kind with none; changed in turn, nobody missing`);
 }
 
 // the look of a blow: her blade at a creature leaves a trail, throws sparks, shows the number, shakes the camera,
@@ -211,7 +218,7 @@ assert.ok(sim.monsters.struck === 1 && sawTrail, 'her blade did not land on the 
 const still = camera.position.clone();
 for (let i = 0; i < 6; i++) (t = await runFrames(1, 16, t)), (sawStop = sawStop || fightFx.stop > 0), (shook = Math.max(shook, fightFx.trauma));
 assert.ok(fightFx.sparks.length >= 5 && fightFx.cloud.geometry.drawRange.count === fightFx.sparks.length, `${fightFx.sparks.length} sparks fly`);
-assert.ok(fightFx.numbers.length === 1 && fightFx.numbers[0].el.textContent === '64' && !fightFx.numbers[0].el.hidden, 'the number of the blow is not on the screen');
+assert.ok(fightFx.numbers.length === 1 && fightFx.numbers[0].text === '64' && fightFx.nums.mesh.visible && fightFx.nums.mesh.geometry.instanceCount === 2, 'the number of the blow is not on the screen');
 assert.ok(sawStop && shook > 0 && camera.position.distanceTo(still) > 0, 'the blow did not still the creatures or shake the camera');
 // (its sounds: asked for, though a page with nothing to play them with is silent; the sparks are of what glows)
 assert.ok(game.sound.played.includes('swing') && game.sound.played.includes('cut'), `her swing and its blow are not heard: ${game.sound.played}`);
@@ -224,10 +231,71 @@ t = await runFrames(2, 16, t);
 assert.ok(fightFx.rings.some(r => r.mesh.visible) && fightFx.sparks.length > 20, 'a creature fell and no ring widens where it stood');
 console.log('  ok  the look of a blow: the trail, the sparks, the number, the shake and the stillness; a ring where a creature falls');
 
+// the juice of a blow (client/juice-fx.js, kills.js): a star where her blow lands; the count of her kills; a heavy
+// blow holds the whole picture a moment (the Sim steps on), throws the creature up (a ring where it leaves the ground
+// and where it comes down); her plunge; the arrows' streaks; the player's choice turns the holding and the shaking off
+{
+  const { juice, kills, heroView } = game, killsEl = document.getElementById('kills');
+  assert.ok(kills.n === 1 && !killsEl.hidden && kills.num.textContent === '1' && juice.stars.some(o => o.left > 0 || o.mesh.visible), `the kill is not counted (${kills.n}), or her blow left no star`);
+  t = await runFrames(40, 16, t);
+  const wolf = sim.monsters.add('wolf', h.x, h.z + 3, { home: { x: h.x, z: h.z + 3 }, hp: 50 });
+  wolf.dmg = 0;
+  sim.monsters.afflict(wolf, 'stun', 600); // (it does not come at her: her calm is the assassin's below)
+  t = await runFrames(2, 16, t);
+  sim.monsters.damage(wolf, 5, 'hero', false, 'heavy');
+  const tick = sim.tick, drawn = heroView.root.position.clone();
+  input.held.add('KeyW');
+  t = await runFrames(2, 16, t);
+  assert.ok(juice.holding && sim.tick > tick && heroView.root.position.equals(drawn) && wolf.knock && wolf.knock.air && juice.rings.some(r => r.left > 0), 'a heavy blow did not hold the picture while the Sim stepped on, or did not throw the creature up');
+  t = await runFrames(12, 16, t);
+  assert.ok(!juice.holding && !heroView.root.position.equals(drawn), 'the picture is still held');
+  input.held.delete('KeyW');
+  let turned = 0;
+  for (let i = 0; i < 90 && wolf.knock; i++) (t = await runFrames(1, 16, t)), (turned = Math.max(turned, -game.monsterViews.views.get(wolf.id).tumble));
+  t = await runFrames(1, 16, t);
+  assert.ok(!wolf.knock && wolf.down > 0 && juice.rings.some(r => r.left > 0) && turned > 2, `no ring where the creature came down, or it did not turn over as it flew (${turned.toFixed(2)} rad)`);
+  juice.choose(false);
+  const shook = fightFx.trauma;
+  sim.monsters.damage(wolf, 5, 'hero', true, 'heavy');
+  t = await runFrames(2, 16, t);
+  assert.ok(!juice.holding && fightFx.trauma <= shook && fightFx.stop === 0 && localStorage.getItem('gtamidfable.jolt') === '0', 'turned off, the picture still holds or shakes');
+  juice.choose(true);
+  // her plunge: she jumps, strikes as she falls, and the ground round her is struck where she lands
+  t = await runFrames(60, 16, t);
+  input.pressed.add('Space');
+  for (let i = 0; i < 60 && !(h.air && h.vy <= 0); i++) t = await runFrames(1, 16, t);
+  input.pressed.add('Mouse0');
+  let ribbon = false;
+  for (let i = 0; i < 30 && !sim.events.some(e => e.kind === 'slam'); i++) (t = await runFrames(1, 16, t)), (ribbon = ribbon || juice.ribbon.mesh.visible);
+  t = await runFrames(1, 16, t);
+  assert.ok(sim.events.some(e => e.kind === 'slam') && ribbon && juice.rings.some(r => r.left > 0) && game.sound.played.includes('featSlam'), 'her plunge did not land, or left no ribbon, no ring, no sound');
+  sim.monsters.loose = sim.monsters.loose.filter(m => m !== wolf);
+  t = await runFrames(60, 16, t);
+  console.log('  ok  the juice of a blow: a star, the count of her kills, the picture held at a heavy blow, the creature thrown and turning over, rings, her plunge; turned off, nothing holds or shakes');
+}
+
+// her level (client/progress-hud.js): her rank, her level and the bar of her experience; a spell her level has not
+// opened shows the level it opens at and is not cast, she is told so; the developer's level (the Sim's own door here:
+// nobody answers «is she the developer?»), every spell hers from then on (the scenes below cast them all)
+{
+  const { setLevel } = await import('../shared/progress.js'), { MAX_LEVEL } = await import('../shared/config/progress.js');
+  setLevel(sim, 1);
+  t = await runFrames(1, 16, t);
+  assert.ok(sim.levels && text('lvlRank') === 'D' && text('lvlText') === 'Ур. 1' && /^0 \/ \d+$/.test(text('xpText')) && text('spells').includes('E Вихрь (ур. 3)'), `her level is not on the screen: «${text('lvlRank')} ${text('lvlText')} ${text('xpText')}», «${text('spells')}»`);
+  input.pressed.add('KeyE');
+  t = await runFrames(2, 16, t);
+  assert.ok(!h.spell && hud.lines.some(l => l.text === '«Вихрь» откроется на уровне 3'), 'a spell her level has not opened was cast, or she was not told why not');
+  setLevel(sim, MAX_LEVEL);
+  t = await runFrames(1, 16, t);
+  assert.ok(text('lvlRank') === 'S' && text('lvlText') === 'Ур. 100' && text('xpText') === 'макс.' && h.hp === sim.loot.hpMax && sim.loot.hpMax > 4 * 500, 'the developer\'s level 100 is not hers, or not on the screen');
+  console.log('  ok  her level on the screen: rank, level, experience; a spell not opened yet is not cast; the developer\'s level');
+}
+
 // her spells and her dash: the keys reach the Sim; the screen shows her mana and what is not ready yet; the storm's
 // trail goes round her; with no mana she is told so
 const troll = sim.monsters.add('yeti', h.x, h.z + 5, { home: { x: h.x, z: h.z + 5 }, hp: 100 }), mpBar = document.getElementById('mpFill');
 troll.dmg = 0;
+sim.monsters.afflict(troll, 'stun', 600); // (thrown by the lunge, it would come back at her late: her calm is the assassin's below)
 t = await runFrames(2, 16, t);
 assert.ok(text('spells').startsWith('ПКМ Выпад  ·  E Вихрь  ·  R Натиск  ·  Q Рывок') && mpBar.style.width === '100.0%', `ready, her spells' line says «${text('spells')}»`);
 input.pressed.add('Mouse2');
@@ -320,6 +388,7 @@ console.log('  ok  the archer: C changes her class and her model; her arrow, tra
   assert.ok(h.unseen > 0 && mats.length && mats.every(m => m.transparent && m.opacity < 0.5) && text('spells').includes('НЕВИДИМА') && hud.lines.some(l => l.text.startsWith('Ты невидима')), 'the key 1 did not hide her, or she is drawn as ever');
   t = await runFrames(25, 16, t); // (her daggers are ready again)
   assert.ok((await stab()) && sim.monsters.hits.at(-1).crit && prey.marks === 2, 'her blow out of the shadow is not a critical one');
+  for (let i = 0; i < 10 && game.juice.holding; i++) t = await runFrames(1, 16, t); // (a critical blow: the picture holds a moment, juice-fx.js)
   t = await runFrames(2, 16, t);
   assert.ok(h.unseen === 0 && mats.every(m => m.opacity === 1) && !text('spells').includes('НЕВИДИМА') && shown(assassinFx.bursts.map(b => b.s)), 'seen again, she is still drawn seen-through, or the blow out of the shadow has no burst');
   // the mark of death, then the finisher
@@ -393,7 +462,7 @@ console.log('  ok  the archer: C changes her class and her model; her arrow, tra
   Object.assign(h, { hp: 100, calm: -600 });
   await key('Mouse2');
   const pillar = healerFx.pillars.find(p => p.s.visible);
-  assert.ok(h.hp > 150 && pillar && by(pillar.s, h, 0.5) && fightFx.numbers.some(n => n.el.textContent.startsWith('+') && n.el.className.includes('heal')) && heard('heal'), 'the right button did not heal her, or the heal has no pillar, no number or no sound');
+  assert.ok(h.hp > 150 && pillar && by(pillar.s, h, 0.5) && fightFx.numbers.some(n => n.text.startsWith('+') && n.kind === 'heal') && heard('heal'), 'the right button did not heal her, or the heal has no pillar, no number or no sound');
   // the renewal's circle under her, the shield's bubble about her
   await key('KeyR');
   assert.ok(L.renews.length === 1 && healerFx.renews[0].g.visible && by(healerFx.renews[0].g, h, 0.5) && text('spells').includes('обновление') && hud.lines.some(l => l.text.startsWith('Обновление на тебе')), 'R laid no renewal, or its circle is not under her');
@@ -737,5 +806,31 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   t = await runFrames(2, 16, t);
   assert.ok(!h.air && V.flip < 0 && V.root.rotation.x === 0 && h.again === 1, 'landed, she is still turned over');
   console.log('  ok  her second jump in the air is drawn as a somersault about her middle; landed, she stands upright');
+}
+
+// Ctrl with A: she rolls to her left, drawn as one turn over her side about her middle (her head goes the way she
+// rolls); the roll over, she stands upright; Ctrl alone rolls her nowhere
+{
+  const { HERO, ROLL } = await import('../shared/config/core.js'), h = sim.hero, V = game.heroView;
+  input.held.clear();
+  t = await runFrames(40, 16, t);
+  input.pressed.add('ControlLeft');
+  t = await runFrames(3, 16, t);
+  assert.ok(!h.rush && V.roll < 0, 'Ctrl with no side rolled her');
+  const from = { x: h.x, z: h.z };
+  input.held.add('KeyA');
+  input.pressed.add('ControlLeft');
+  let most = 0;
+  for (let i = 0; i < 40; i++) {
+    t = await runFrames(1, 16, t);
+    if (i === 2) input.held.delete('KeyA');
+    most = Math.max(most, -V.root.rotation.z);
+    if (V.roll >= 0) assert.ok(Math.abs(V.root.position.y + (HERO.h / 2) * Math.cos(V.root.rotation.z) - (V.y + HERO.h / 2)) < 1e-6, 'in the roll her middle leaves the place the Sim has it');
+  }
+  const left = { x: Math.cos(cam.yaw), z: -Math.sin(cam.yaw) }, went = (h.x - from.x) * left.x + (h.z - from.z) * left.z;
+  assert.ok(most > Math.PI * 1.7 && most <= Math.PI * 2, `her roll turned her ${(most / Math.PI * 180).toFixed(0)} degrees, not once round to her left`);
+  assert.ok(went > ROLL.far * 0.8 && V.roll < 0 && V.root.rotation.z === 0, `the roll took her ${went.toFixed(1)} m to the camera's left, or she is still turned over`);
+  assert.ok(game.sound.played.includes('dash'), 'the roll is not heard');
+  console.log('  ok  Ctrl with A rolls her to her left, drawn as one turn over her side about her middle; over, she stands upright');
 }
 process.exit(0);

@@ -192,17 +192,23 @@ def build(look, kind, h):
     print(f'  built  {look}/{kind}: {len(ob.data.loop_triangles)} triangles, {hi.x - lo.x:.2f} × {hi.y - lo.y:.2f} × {hi.z - lo.z:.2f} m, {os.path.getsize(dst) / 1024:.0f} KB')
 
 
-H = heights()
-for look in LOOKS:
-    folder = os.path.join(RAW, look)
-    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        kind = name[:-4]
-        if not name.endswith('.glb') or ONLY not in look + '/' + name:
-            continue
-        if kind not in H:
-            print(f'  skipped  {look}/{name}: no such kind in SPECIES')
-            continue
-        build(look, kind, H[kind])
-index = {look: sorted(f[:-4] for f in os.listdir(os.path.join(OUT, look)) if f.endswith('.glb')) if os.path.isdir(os.path.join(OUT, look)) else [] for look in LOOKS}
-json.dump(index, open(os.path.join(OUT, 'index.json'), 'w'), indent=1)
-print('index.json:', {k: len(v) for k, v in index.items()})
+def main():
+    H = heights()
+    for look in LOOKS:
+        folder = os.path.join(RAW, look)
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            kind = name[:-4]
+            if not name.endswith('.glb') or ONLY not in look + '/' + name:
+                continue
+            if kind not in H:
+                print(f'  skipped  {look}/{name}: no such kind in SPECIES')
+                continue
+            build(look, kind, H[kind])
+    index = {look: sorted(f[:-4] for f in os.listdir(os.path.join(OUT, look)) if f.endswith('.glb')) if os.path.isdir(os.path.join(OUT, look)) else [] for look in LOOKS}
+    json.dump(index, open(os.path.join(OUT, 'index.json'), 'w'), indent=1)
+    print('index.json:', {k: len(v) for k, v in index.items()})
+
+
+# (tools/hf/landmarks.py takes this file's tools: it must not build the creatures by being read)
+if __name__ == '__main__':
+    main()

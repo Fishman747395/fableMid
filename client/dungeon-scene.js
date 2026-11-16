@@ -1,6 +1,7 @@
 // The dungeons and the portals as they look (shared/world/dungeon.js has where they are): walls of rock, a floor with pools of water,
-// a ceiling, torches on timber, glowing mushrooms and crystals, the props of an old mine; and the portal — a ring of stone with a
-// turning teal vortex (as in Alerith). The light of the torches, the mushrooms and the crystals is baked into the colours of the rock
+// a ceiling, torches on timber, glowing mushrooms and crystals, the props of an old mine; the seals — an iron grate across a gate
+// while its wardens stand (shared/dungeons.js says which are shut); and the portal — a ring of stone with a turning teal vortex
+// (as in Alerith), the name of where it leads over it and, over one in the world, the levels it is for. The light of the torches, the mushrooms and the crystals is baked into the colours of the rock
 // and the floor when they are built (no real lights: eight point lights would weigh on every material of the game and build their
 // shaders at the door — the freeze of the parachute again). Inside, update() turns the sky off: dark fog, a dim warm light.
 import * as THREE from 'three';
@@ -11,13 +12,22 @@ import { LIGHT } from './daynight.js';
 const ROCK = new THREE.Color(0x6a5a4c), ROCK_TOP = new THREE.Color(0x4a4036), FLOOR = new THREE.Color(0x6c6152), WATER = 0x1d6f7a;
 const TORCH = new THREE.Color(1.0, 0.62, 0.3), SHROOM = new THREE.Color(0.25, 1.0, 0.55), CRYSTAL = new THREE.Color(0.3, 0.75, 1.0);
 
-export function buildDungeons(scene, W) {
+/** @param scene @param W  the map @param {() => number} [shut]  the seals shut now (shared/dungeons.js sealBit): the Sim's word */
+export function buildDungeons(scene, W, shut = () => 0) {
   const parts = [];
-  for (const d of W.dungeons || []) parts.push(dungeon(scene, d));
+  for (const d of W.dungeons || []) parts.push(dungeon(scene, d, shut));
   const portals = (W.portals || []).map(p => portal(scene, p));
-  let inside = null;
+  let inside = null, warmed = false;
   const fogWas = { near: 0, far: 0 };
   return {
+    // The shaders of the portals and of the dungeons' rock, built once as the game begins: each of them is hidden while the camera
+    // is far (update below), so neither prewarm.js nor first-sight.js ever sees it, and its shaders would be built in the frame she
+    // first comes to a door (on the island the doors stand kilometres from the start) or into a dungeon. Built in the background.
+    warm(renderer, camera) {
+      if (warmed || !renderer.compileAsync) return;
+      warmed = true;
+      for (const P of [...portals, ...parts]) renderer.compileAsync(P.group, camera, scene).catch(() => {});
+    },
     // t: seconds; cam: the camera's position. Returns the dungeon the camera is in (or null), after setting the light for it
     update(t, cam, sky) {
       for (const p of portals) p.update(t, cam);
@@ -50,7 +60,7 @@ export function buildDungeons(scene, W) {
 }
 
 // ---------- one dungeon ----------
-function dungeon(scene, d) {
+function dungeon(scene, d, shut) {
   const R = rng(d.x0 * 7 + d.z0), g = new THREE.Group();
   const cell = d.cell, isF = (i, j) => i >= 0 && j >= 0 && i < d.w && j < d.h && d.floor[j * d.w + i] === 1;
   const cx = i => d.x0 + (i + 0.5) * cell, cz = j => d.z0 + (j + 0.5) * cell;
@@ -229,12 +239,25 @@ function dungeon(scene, d) {
   const glows = new THREE.Points(new THREE.BufferGeometry().setFromPoints([...shrooms.map(s => new THREE.Vector3(s.x, d.y + 0.5, s.z)), ...crystals.map(c => new THREE.Vector3(c.x, d.y + 0.8, c.z))]),
     new THREE.PointsMaterial({ color: 0x6fe0c8, size: 2.6, map: glowTex(), transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
   g.add(glows);
+  // the seals: an iron grate over every cell of a gate, as high as the walls, there while the gate is shut (made with the rest,
+  // shown from the first frame: no shader is built when one shuts again)
+  const grates = [];
+  for (let k = 0; k < (d.gates || 0); k++) {
+    const cells = [];
+    for (let c = 0; c < d.w * d.h; c++) if (d.seal[c] === 2 * k + 1 && d.floor[c]) cells.push(c);
+    if (!cells.length) continue;
+    const bars = inst(new THREE.BoxGeometry(cell, d.wall, cell), new THREE.MeshBasicMaterial({ map: grateTex(), alphaTest: 0.5, side: THREE.DoubleSide, color: 0xd8b8a0 }), cells.length);
+    cells.forEach((c, n) => set(bars, n, cx(c % d.w), d.y + d.wall / 2, cz(Math.floor(c / d.w))));
+    grates.push({ g: k, bars });
+  }
   scene.add(g);
   return {
+    group: g,
     update(t, cam) {
       const near = cam.x > d.x0 - 200 && cam.x < d.x1 + 200 && cam.z > d.z0 - 200 && cam.z < d.z1 + 200;
       g.visible = near;
       if (!near) return;
+      for (const G of grates) G.bars.visible = (shut() & (1 << (d.i * 4 + G.g))) !== 0;
       halo.material.size = 3.0 + Math.sin(t * 9) * 0.25 + Math.sin(t * 23) * 0.15;
       glows.material.opacity = 0.6 + Math.sin(t * 1.3) * 0.12;
     },
@@ -285,7 +308,7 @@ function portal(scene, p) {
   const sparks = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)),
     new THREE.PointsMaterial({ color: 0x7ff3e6, size: 0.35, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   g.add(sparks);
-  const inWorld = p.id.endsWith('_in');
+  const inWorld = p.id.endsWith('_in') && !p.inner;
   let beam = null;
   if (inWorld) {
     beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 120, 12, 1, true),
@@ -293,14 +316,15 @@ function portal(scene, p) {
     beam.position.y = 62;
     g.add(beam);
   }
-  const label = nameSprite(p.name); // (where it leads: shared/world/dungeon.js)
-  label.position.y = 6.2;
+  const label = nameSprite(p.name, inWorld && p.lv ? p.lv : null); // (where it leads, and for which levels: shared/world/dungeon.js)
+  label.position.y = inWorld && p.lv ? 6.6 : 6.2;
   g.add(label);
   g.position.set(p.x, p.y, p.z);
-  // facing the way one comes to it: in the world the airfield (north of it), in the dungeon the entrance (south of it)
-  g.rotation.y = inWorld ? Math.PI : 0;
+  // facing the way one comes to it (the map says: by МИД the road); a real city's, the airfield (north of it), in the dungeon the entrance (south of it)
+  g.rotation.y = p.yaw !== undefined ? p.yaw : inWorld ? Math.PI : 0;
   scene.add(g);
   return {
+    group: g,
     update(t, cam) {
       const near = Math.abs(cam.x - p.x) < 900 && Math.abs(cam.z - p.z) < 900;
       g.visible = near;
@@ -332,23 +356,46 @@ function glowTex() {
   x.fillRect(0, 0, 64, 64);
   return (glow = new THREE.CanvasTexture(c));
 }
-function nameSprite(text) {
-  const c = document.createElement('canvas');
+// the name over a portal; lv: [from, to], the levels it is for, a line under it in gold
+function nameSprite(text, lv = null) {
+  const c = document.createElement('canvas'), tall = lv ? 160 : 96;
   c.width = 512;
-  c.height = 96;
+  c.height = tall;
   const x = c.getContext('2d');
-  x.font = '700 44px Georgia, serif';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.lineWidth = 8;
   x.strokeStyle = 'rgba(0,0,0,0.75)';
-  const word = tr(text).toUpperCase(); // (in the page's language: client/i18n.js)
-  x.strokeText(word, 256, 48);
-  x.fillStyle = '#bff8ee';
-  x.fillText(word, 256, 48);
+  const line = (word, y, px, color) => {
+    x.font = `700 ${px}px Georgia, serif`;
+    while (x.measureText(word).width > 496 && px > 20) x.font = `700 ${--px}px Georgia, serif`; // (a long name made to fit)
+    x.strokeText(word, 256, y);
+    x.fillStyle = color;
+    x.fillText(word, 256, y);
+  };
+  line(tr(text).toUpperCase(), 48, 44, '#bff8ee'); // (in the page's language: client/i18n.js)
+  if (lv) line(`${tr('ур.')} ${lv[0]}–${lv[1]}`, 118, 40, '#ffd76a');
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  s.scale.set(9, 1.7, 1);
+  s.scale.set(9, (1.7 * tall) / 96, 1);
   return s;
+}
+
+// a seal's iron grate: thick bars and two crossbars, rivets, the gaps cut out (alphaTest: no sorting of see-through things)
+let grate = null;
+function grateTex() {
+  if (grate) return grate;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#3a2f2a';
+  for (let k = 0; k < 4; k++) x.fillRect(k * 16 + 4, 0, 8, 64);
+  x.fillRect(0, 10, 64, 6);
+  x.fillRect(0, 46, 64, 6);
+  x.fillStyle = '#c0703a'; // (a glint of the seal's fire on the iron)
+  for (let k = 0; k < 4; k++) x.fillRect(k * 16 + 6, 12, 4, 2), x.fillRect(k * 16 + 6, 48, 4, 2);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (grate = t);
 }
 
 // the rock and the floor: a grey-brown stone drawn once on a canvas (blotches, layers, cracks; the floor: worn flags), repeated

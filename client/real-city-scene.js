@@ -14,7 +14,9 @@
 // The trees are only drawn (no trunk to bump into): the server knows nothing of them.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
-import { facadeMaterial, facadeUniforms, FRONT_KINDS } from './real-city-facade.js';
+import { facadeMaterial, facadeUniforms, FRONT_KINDS, ALONG_SEED } from './real-city-facade.js';
+import { wallRuns } from './real-city-walls.js';
+import { LANDMARKS, under } from '../shared/config/landmarks.js';
 import { groundMaterial, groundUniforms } from './real-city-ground.js';
 import { crownMaterial, barkMaterial, fallingLeaves } from './real-city-wood.js';
 import { signs, SIGNS } from './real-city-signs.js';
@@ -165,6 +167,7 @@ function city(scene, W, m, look) {
   // A piece (a tile, or the wide one) built and put into the scene
   const kinds = D.roadKinds, levels = D.waterLevel || [], col = new THREE.Color(), roof = new THREE.Color();
   const storey = (D.storey || 32) / 10; // m: a storey of the map's houses (the windows' rows)
+  const marks = Object.values(LANDMARKS).filter(L => L.city === m.key);
   const make = t => {
     const g = new THREE.Group(), I = t.items;
     g.position.set(m.x, m.y, m.z);
@@ -236,13 +239,15 @@ function city(scene, W, m, look) {
     add(lines, mats[7]);
     add(decks, sideMat);
 
-    // the houses: walls tinted per house, roofs grey; aWin tells the window shader the style, the storey's height, a seed, the base.
+    // the houses: walls tinted per house, roofs grey; aWin tells the window shader the style, the storey's height, a seed, the base;
+    // aWall, which wall of the house a point is on (where it starts, how long it is: real-city-walls.js) for its entrances.
     // On a slope a house stands on the mean ground under its corners (its height counts from there); its walls reach down under the lowest.
     // Where the map knows a house's look (D.bc, D.roofs: OpenStreetMap's colours, glass, the roof's shape), it is drawn by it: its own
     // colours, glass only where it is glass (a stone tower is not), the walls up to the eaves and a pitched roof or a dome over them.
     const houses = [];
     for (const bi of I.houses) {
       const [h, base, , ...rings] = D.b[bi], r0 = rings[0];
+      if (marks.some(L => under(L, r0))) continue; // (a landmark's model stands in its place: client/landmarks.js)
       let lo = Infinity, sum = 0;
       for (let i = 0; i < r0.length; i += 2) {
         const gh = hAt(r0[i] / 10, r0[i + 1] / 10);
@@ -274,6 +279,9 @@ function city(scene, W, m, look) {
         }
         flat2.setAttribute('color', new THREE.BufferAttribute(c, 3));
         flat2.setAttribute('aWin', new THREE.BufferAttribute(win, 4));
+        // (the shader counts along a wall from the house's seed × ALONG_SEED: real-city-facade.js `along`)
+        const runs = walls ? wallRuns(flat2.attributes.position.array, ny, m.x, m.z, (seed % 97) * ALONG_SEED) : new Float32Array(cnt * 2).fill(-1);
+        flat2.setAttribute('aWall', new THREE.BufferAttribute(runs, 2));
         houses.push(flat2);
       };
       if (!rf || eaves - bottom > 0.05) {
@@ -285,7 +293,7 @@ function city(scene, W, m, look) {
       const top2 = rf && pitched(r0, rf, Math.max(eaves, bottom));
       if (top2) piece(top2, false);
     }
-    const hm = add(houses, winMat, ['aWin']);
+    const hm = add(houses, winMat, ['aWin', 'aWall']);
     if (hm) hm.castShadow = true;
 
     if (t !== wide) trees(g, t);

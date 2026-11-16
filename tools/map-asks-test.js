@@ -1,0 +1,201 @@
+// «A map answers what the game asks», on BOTH maps:  node tools/map-asks-test.js ["a part of a test's name"]
+// The game has two maps: the old world (shared/map.js buildMap) and the island (shared/island.js buildIsland). The Sim,
+// the room and the page ask a map by the names of its members (`W.groundAt`, `W.roads`, ...). This holds both maps to
+// the same answers:
+//   1. every member the game's code reads of a map is there on both, of one kind (a function, a list, a number), or
+//      is listed below with the reason one map has it and the other has not (and then the code asks behind a guard);
+//      a new `W.something` in the game's code fails here until it is on both maps or in a list;
+//   2. the same questions asked of each map get answers of the same form, and the game is played on each: the Sim
+//      alone, and a room with a player.
+// Nothing here uses luck.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TICK, HERO } from '../shared/config/core.js';
+import { buildMap, startOf, carStartOf, carLand, floorAt, footWall, pushOut, isFree, freeSpot } from '../shared/map.js';
+import { buildIsland, mapOf, MAPS } from '../shared/island.js';
+import { Sim, NO_INPUT } from '../shared/sim.js';
+import { Room } from '../server/room.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MAP = { world: buildMap(), island: buildIsland() };
+const tests = [], test = (name, fn) => tests.push({ name, fn });
+const input = over => ({ ...NO_INPUT, ...over });
+
+// What only the old world has: the game asks for it only where it has made sure it is there (the reason says where).
+const OLD_ONLY = {
+  decor: 'the airfield, the pier, the police station: monsters.js place() and map.js startOf ask behind `W.decor` / `W.start`; police.js bust() only with stars, which need drivers; the page draws it only on the old map (game.js)',
+  home: 'Warsaw: traffic.js parkedLife and monsters.js place() return before it on a map without; the page asks `W.home &&`',
+  hq: 'the Defenders\' HQ in МИД: map.js startOf asks it only of a map with no `W.start`; hq-view.js is built only on the old map (game.js)',
+  stadium: 'the old city\'s stadium: built only on the old map (game.js)',
+  kiosk: 'the old world\'s kiosk: scene.js, built only on the old map',
+  lighthouse: 'the port\'s lighthouse: scene-outer.js, built only on the old map', CELL: 'the old city\'s grid: scene-outer.js', BLOCK: 'the old city\'s grid: scene-outer.js',
+  rampAt: 'the stunt ramps: gta-scene/stunts.js, built only on the old map',
+  coastZ: 'the old world\'s builder (roadside.js)', lots: 'the old world\'s builder (roadside.js)', mesas: 'the old world\'s builder (roadside.js)',
+};
+// What only the island has.
+const ISLE_ONLY = {
+  island: 'the generated world: the page draws its far land and its water from it (client/island.js), built only there (game.js)',
+  start: 'a map that says where the game begins: map.js startOf asks `W.start ||`', carStart: 'as `start`: map.js carStartOf',
+  waterAt: 'the island\'s water over a place (island-water.js: its edge, its zones); the page\'s grass asks `W.waterAt &&` (terrain.js, grass.js)',
+  riverCut: 'the rivers\' beds in the island\'s land: island-rivers.js gives it, island-land.js asks it (the old map cuts its rivers in its own heightAt)',
+  wall: 'the west wall\'s line (island-land.js), for the tests and the map',
+  bedAt: 'the roads\' beds in the island\'s land: island-land.js heightAt asks `W.bedAt ?` (the old map cuts its roads\' beds in its own heightAt)',
+  tunnels: 'the fallen-in tunnels\' mouths: island-roads.js shuts them, client/island-roads.js draws them, built only there (game.js)',
+  roadNotes: 'what of the generator\'s ways could not be made a road as it should: island-roads.js writes it for the tests',
+  lotCut: 'the places\' lots levelled into the island\'s land: island-places.js gives it, island-land.js asks `W.lotCut ?`',
+  sites: 'the island\'s places as they are built (island-places.js): the page draws them only there (client/island-places.js, game.js); the old map\'s are its villages and cities',
+  riseAt: 'where one who fell rises, on a map with safe places of its own: map.js riseOf asks `W.riseAt ?` (the old map: where the game begins)',
+  packs: 'a map that says where its packs stand (island-packs.js): monsters.js place() asks `W.packs` first (the old map lays them round its cities)',
+  packsLeft: 'how many of the generator\'s packs found no free place: island-packs.js writes it for the tests',
+  street: 'false on the island: no traffic lives on its roads yet; traffic.js streetLife asks `=== false` (the old map says nothing: its street lives)',
+};
+// Names read of another thing a file calls W (the warlock's state, a look's table, the car's Land), not of the map.
+const NOT_THE_MAP = ['js', 'aimed', 'on', 'lay', 'plain', 'leech', 'curses', 'landAt', 'landWall', 'pushOut', 'sun', 'moon', 'texture', 'wider', 'outer', 'deep', 'size', 'speed', 'ripple', 'mirror', 'glint'];
+
+/** Every member of a map the game's code reads: its name → the files that read it. */
+function asked() {
+  const dirs = ['shared', 'shared/core', 'server', 'client', 'client/gta-scene'], by = {};
+  for (const dir of dirs)
+    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter(f => f.endsWith('.js'))) {
+      const text = fs.readFileSync(path.join(ROOT, dir, f), 'utf8');
+      for (const m of text.matchAll(/\b(?:W|world|this\.world|sim\.world|this\.W)\.([a-zA-Z_]\w*)/g)) (by[m[1]] ||= []).includes(`${dir}/${f}`) || by[m[1]].push(`${dir}/${f}`);
+    }
+  return by;
+}
+const kindOf = v => (Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v);
+
+test('every member the game reads of a map is on both maps, of one kind; or it is listed with its reason', () => {
+  const by = asked(), names = Object.keys(by);
+  assert.ok(names.length > 80, `only ${names.length} members found: the search is broken`);
+  for (const name of names) {
+    if (NOT_THE_MAP.includes(name)) continue;
+    const a = kindOf(MAP.world[name]), b = kindOf(MAP.island[name]), where = by[name].slice(0, 3).join(', ');
+    if (name in OLD_ONLY) assert.ok(a !== 'undefined' && b === 'undefined', `W.${name} is listed as the old world's only, and is ${a} there, ${b} on the island`);
+    else if (name in ISLE_ONLY) assert.ok(a === 'undefined' && b !== 'undefined', `W.${name} is listed as the island's only, and is ${a} on the old world, ${b} on the island`);
+    else assert.ok(a === b && a !== 'undefined', `W.${name} (read in ${where}) is ${a} on the old world and ${b} on the island: give it to both, or list it with its reason`);
+  }
+  // (a list that names what nobody reads any more is a list that lies)
+  for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
+});
+
+test('the maps have their names: the first is the default, and each is built by its name', () => {
+  assert.deepEqual(MAPS, ['world', 'island']);
+  assert.ok(!mapOf('island').start === false && mapOf('island').island && !mapOf('world').island && !mapOf(undefined).island && !mapOf('nonsense').island);
+});
+
+for (const name of MAPS) {
+  const W = MAP[name], at = startOf(W);
+  // places to ask at: round the start, a point every 37 m of a square of 1.5 km, and the start itself
+  const places = [{ x: at.x, z: at.z }];
+  for (let k = 0; k < 300; k++) places.push({ x: at.x + ((k * 7919) % 1500) - 750 + 0.31, z: at.z + ((k * 104729) % 1500) - 750 + 0.77 });
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+
+  test(`${name}: the ground answers: a height, a slope, a floor, a surface, everywhere asked; they agree with each other`, () => {
+    for (const p of places) {
+      const g = W.groundAt(p.x, p.z), s = W.slopeAt(p.x, p.z), top = W.surfaceAt(p.x, p.z);
+      assert.ok(num(g) && num(top) && num(s.sx) && num(s.sz) && num(s.s) && s.s >= 0, `at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}: ground ${g}, surface ${top}, slope ${JSON.stringify(s)}`);
+      assert.ok(top >= g - 1e-6 && top - g < 1, 'the surface is under the ground, or far over it');
+      assert.ok(num(W.floorAt(p.x, p.z, g + 1)) && num(W.standAt(p.x, p.z, g + 1)) && num(floorAt(W, p.x, p.z, g)) && W.floorAt(p.x, p.z) === g);
+      assert.ok(num(W.meshHeightAt(Math.round(p.x / 4) * 4, Math.round(p.z / 4) * 4)) && num(W.heightAt(p.x, p.z)));
+      const d = W.deckAt(p.x, p.z, g + 1);
+      assert.ok(d === null || num(d.h));
+      assert.equal(typeof footWall(W, p.x, p.z, p.x + 0.1, p.z, g, false), 'boolean');
+    }
+  });
+
+  test(`${name}: the land answers: what a place is, its shares of the kinds of ground (the forest's among them), the sea, a river, a city, a dungeon`, () => {
+    for (const p of places) {
+      const zone = W.zoneAt(p.x, p.z), land = W.biomeAt(p.x, p.z), w = W.biomeW(p.x, p.z);
+      assert.ok(typeof zone === 'string' && zone && typeof land === 'string' && land);
+      let sum = 0;
+      for (const k in w) (assert.ok(num(w[k]) && w[k] >= 0), (sum += w[k]));
+      assert.ok(num(w.forest) && Math.abs(sum - 1) < 1e-6, `the shares at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}: ${JSON.stringify(w)}`);
+      assert.equal(typeof W.seaAt(p.x, p.z), 'boolean');
+      const r = W.riverAt(p.x, p.z, 6);
+      assert.ok(r === null || (num(r.d) && num(r.wl) && num(r.r.w)));
+      for (const ask of ['cityAt', 'realCityAt', 'dunAt']) assert.ok(W[ask](p.x, p.z) === null || typeof W[ask](p.x, p.z) === 'object');
+      assert.equal(typeof W.inCity(p.x, p.z, 3), 'boolean');
+      assert.equal(typeof W.roadClear(p.x, p.z, 1.5), 'boolean');
+      assert.ok(num(W.forest.depth(p.x, p.z)));
+    }
+    assert.ok(num(W.seed) && num(W.edge) && W.edge > 1000 && num(W.sea) && num(W.VC) && num(W.mountain.snow));
+  });
+
+  test(`${name}: the walls answer: a cell's own plants and boxes, the forest's and the trees' cells, a circle out of the walls, a free place`, () => {
+    const VC = W.VC;
+    for (const p of places.slice(0, 60)) {
+      const ix = Math.floor(p.x / VC), iz = Math.floor(p.z / VC), c = W.vegCell(ix, iz);
+      assert.ok(Array.isArray(c.objs) && Array.isArray(c.boxes) && Array.isArray(W.forest.cell(ix, iz).trees) && Array.isArray(W.trees.cell(ix, iz).trees));
+      assert.equal(typeof W.col.blocked(p.x, p.z), 'boolean');
+      assert.ok(num(W.col.ray(p.x, p.z, 1, 0, 10)) && num(W.col.floor(p.x, p.z, 1e9, W.groundAt(p.x, p.z))));
+      const q = { x: p.x, z: p.z };
+      assert.equal(typeof pushOut(W, q, HERO.r, W.groundAt(p.x, p.z)), 'boolean');
+      assert.ok(num(q.x) && num(q.z));
+      assert.equal(typeof isFree(W, p.x, p.z, HERO.r, W.groundAt(p.x, p.z)), 'boolean');
+    }
+    assert.ok(freeSpot(W, at.x, at.z, HERO.r, W.surfaceAt(at.x, at.z)), 'no free place at the start');
+  });
+
+  test(`${name}: the world has an edge: a body far outside is put back inside it`, () => {
+    for (const [x, z] of [[1e6, 0], [-1e6, 0], [0, 1e6], [0, -1e6], [1e6, -1e6]]) {
+      const p = { x, z };
+      W.clampEdge(p);
+      assert.ok(Math.abs(p.x) <= W.edge + 1e4 && Math.abs(p.z) <= W.edge + 1e4 && num(p.x) && num(p.z), `a body at ${x}, ${z} stays at ${p.x}, ${p.z}`);
+    }
+  });
+
+  test(`${name}: the lists the game goes through are lists; her car waits on the map; the game begins at a free place on the ground`, () => {
+    for (const list of ['roads', 'cities', 'villages', 'camps', 'ponds', 'arenas', 'cars', 'urb', 'lamps', 'portals', 'dungeons', 'realCities', 'safeSpots', 'rivers', 'houses', 'stations', 'wrecks', 'tires', 'stones', 'deadTrees', 'fires', 'noVeg'])
+      assert.ok(Array.isArray(W[list]), `W.${list} is no list`);
+    assert.equal(W.cars.filter(c => c.starter).length, 1, 'not one car of hers on the map');
+    const car = carStartOf(W);
+    assert.ok(num(at.x) && num(at.z) && num(at.yaw) && typeof at.name === 'string' && at.name && num(car.x) && num(car.z) && num(car.yaw));
+    assert.ok(isFree(W, at.x, at.z, HERO.r, W.surfaceAt(at.x, at.z)) && !W.seaAt(at.x, at.z) && Math.hypot(car.x - at.x, car.z - at.z) < 40);
+  });
+
+  test(`${name}: a car asks its land: the ground under its wheels, a wall of the land, a circle out of the walls`, () => {
+    const L = carLand(W), g = W.groundAt(at.x, at.z);
+    assert.ok(num(L.landAt(at.x, at.z, g)));
+    assert.equal(typeof L.landWall(at.x, at.z, at.x + 0.3, at.z, g), 'boolean');
+    const p = { x: at.x, z: at.z };
+    L.pushOut(p, 1, g);
+    assert.ok(num(p.x) && num(p.z));
+  });
+
+  test(`${name}: the game is played on it: she walks and jumps, takes her car, drives; its state is plain data`, () => {
+    const sim = new Sim(W), h = sim.hero, c = sim.car;
+    assert.ok(c && c.hers && Math.hypot(h.x - at.x, h.z - at.z) < 1e-9);
+    for (let i = 0; i < 3 / TICK; i++) sim.step(input({ mx: Math.sin(at.yaw), mz: Math.cos(at.yaw), run: true, aim: at.yaw, jump: i === 60, attack: i === 90 }));
+    assert.ok(num(h.x) && num(h.y) && num(h.z) && Math.hypot(h.x - at.x, h.z - at.z) > 5, 'she did not walk');
+    Object.assign(h, { x: c.x + 1.6, z: c.z, y: c.y, air: false, vy: 0 });
+    sim.step(input({ use: true }));
+    assert.ok(h.inCar, 'F did not take her into her car');
+    for (let i = 0; i < 3 / TICK; i++) sim.step(input({ throttle: 1, steer: i > 90 ? 0.4 : 0 }));
+    assert.ok(num(c.x) && num(c.y) && num(c.z) && Math.hypot(c.vx, c.vz) > 3, 'her car does not drive');
+    for (const part of [sim.hero, sim.cars, sim.events, sim.monsters.near, sim.dummies]) assert.doesNotThrow(() => JSON.parse(JSON.stringify(part)));
+  });
+
+  test(`${name}: a room is played on it: a player comes in where the game begins and is stepped by her keys`, () => {
+    const room = new Room(W), got = [], p = room.join(m => got.push(m)), h = p.sim.hero;
+    assert.ok(p.sim.world === W && Math.hypot(h.x - at.x, h.z - at.z) < 30 && num(h.y));
+    for (let i = 0; i < 2 / TICK; i++) room.step();
+    assert.ok(got.some(m => m.t === 'hi') && got.some(m => m.t === 's') && num(h.x) && num(h.y));
+  });
+}
+
+let failed = 0;
+const only = process.argv[2];
+for (const { name, fn } of tests) {
+  if (only && !name.includes(only)) continue;
+  try {
+    fn();
+    console.log('  ok  ' + name);
+  } catch (e) {
+    failed++;
+    console.log('FAIL  ' + name + '\n      ' + String(e.message).split('\n')[0]);
+  }
+}
+console.log(failed ? `\n${failed} of ${tests.length} failed` : `\nall ${only ? 'chosen' : tests.length} passed`);
+process.exit(failed ? 1 : 0);

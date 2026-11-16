@@ -98,7 +98,8 @@ const KEYS = ['ax', 'ay', 'az', 'bx', 'by', 'bz'];
 
 // The katana's ribbon: a strip through the places its blade was in the last frames, the newest first. Its picture is
 // the streak's upper half: the streak's bright middle runs along the blade's tip, its head is where the blade is now.
-class Ribbon {
+// (juice-fx.js lays one behind the other classes' weapons and her plunge)
+export class Ribbon {
   constructor(root, map) {
     const T = LOOK.trail, points = (T.n - 1) * T.cuts + 1, index = [];
     /** Where the blade was: its inner end (a), its outer end (b), s ago. @type {{ax:number, ay:number, az:number, bx:number, by:number, bz:number, age:number}[]} */

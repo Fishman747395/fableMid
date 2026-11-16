@@ -7,8 +7,387 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 |---|---|---|
 | 0 | The folder: the core as it stood, `CLAUDE.md`, lint, typecheck, the tests green | built 12 Nov (its code is kept in `backups/milestone-0/`: the core's own 5×5 city, 40 tests) |
 | 1 | The core on the real map, single player: she walks its hills, decks and kerbs; cars by type, crashes by weight, the camera; the drivers on the road graph | built 12 Nov; the owner drove it the same night (the camera hitched on turning: fixed, see below; **the fix is not yet seen by the owner**) |
-| 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | not started (ask first) |
-| 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; the rest not started |
+| 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
+| 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
+
+## A blow that is felt (15 Nov): thrown creatures, air blows and the plunge, stars, rings, ribbons, the held picture, numbers, the count of kills
+
+The owner's reference video; NOT constant hordes: the packs and raids stay as they are. Built by two agents (the first
+was stopped half-way); checked whole by the second.
+
+- **Where a creature flies is the Sim's** (`shared/knock.js`, `KNOCK` in `config/bestiary.js`, called by
+  `monsters.js damage`): a plain blow pushes it back by the blow's push over its weight (its body × its tier × its
+  grade; a leader × 20: bosses, wardens and S-tier barely move); a heavy blow, a critical one, a class's ultimate, a
+  car and her plunge launch it: an arc (up to 2.4 m high, 3.5 m far for a wolf), it turns over, lands, lies 0.6 s. No
+  luck is taken (no stream at all). It goes as it walks: in pieces no longer than its radius, stopped by walls, its
+  feet never under a floor. Online the room's herd does it; a snapshot carries two more bits and the lift
+  (`protocol.js THROWN`): **`PROTOCOL` 7**.
+- **Her blows from the air** (`shared/aerial.js`, `PLUNGE` in `config/core.js`), every class's: rising, her plain blow
+  reaches what flies level with her; falling from 1.2 m or more, it is a plunge: she dives at 24 m/s and all within
+  3.2 m take her blow × 1.8 and are thrown up.
+- **The page only draws** (`client/juice-fx.js`, numbers in `JUICE` there): star bursts (gold: plain and heavy steel;
+  cyan: critical and spells), shock rings on the ground (a creature leaving it and landing, her plunge) through
+  `glow.js`, a ribbon from `heroView.held()` for the classes with none of their own and in her plunge, a streak behind
+  arrows; a hit-stop of the PICTURE of 50-90 ms with a camera tremble (the Sim never pauses: `game.js` draws what it
+  kept); the start screen's box «Стоп-кадр и тряска при ударах» turns it off (kept in the browser). Damage numbers are
+  one instanced thing of the scene, one draw call (`client/numbers.js`: crits bigger and gold with «!», heals green
+  with «+»). The count of kills with a pop: `client/kills.js`, `#kills`.
+- **Checked** (15 Nov): lint 0, typecheck, all 31 files of `test:fast` one by one. `fight-test`: the throw is the same
+  for the same cuts, never into a wall nor under the floor, a leader stands; the air blow; the plunge of every class.
+  `online-test`: both pages are sent the flight and the same landing place. `blow-gl.mjs high blade`: 0 shaders, 0
+  programs, 0 pictures in every act (cut, heavy cut, storm, lunge, rush, dash, plunge, a fall, a critical cut).
+  `juice-probe.mjs high` (six orcs, 6 s): draw calls a frame 188 (max 198) before, 203 (max 251) after; programs 81
+  before, 86 after (the «before» tree is also older in the painted look), none built in the fight. The Sim's step in a
+  fight of twelve (`backups/juice/bench.mjs`): 0.020 ms before, 0.020 ms after. Pictures: `tools/headless/juice-shots.mjs`
+  → `tools/headless/out/night/juice/*.jpg` (sixteen, looked at; the plunge's rings were one white disc: made smaller).
+- **Not done:** the owner has not played it; nothing lays a throw on a PLAYER online (creatures only); real clips of a
+  creature falling (a model is one piece: it turns over whole); a sound of its own for a landing.
+
+## The painted look (15 Nov, evening): the owner's art direction, «anime-urban», a GTA city painted like a Ghibli film
+
+Built by one agent, stopped half-way, checked and finished by a second (its notes: `tools/headless/out/night/paint/PROGRESS.md`).
+
+- **In the looks Средняя, Высокая, Ультра** (`paint` in `client/look.js`; `client/paint.js`, `clouds.js`, `grass.js`).
+  «Как было» (`low`) has none of it: its picture at the start before and after is identical pixel for pixel
+  (`paint-shots.mjs` with `LOOK=low` + `pixel-diff.py`: 0 of 518400 pixels differ at МИД's start and in open country; the one change in `low` is asked for: the old tufts no longer stand on the runway's tarmac, `terrain.js`); look-test checks no line of it runs there.
+- **Clouds** (`clouds.js`): 22 big cumulus round the horizon (16 medium, 30 ultra), each a card standing 2.4–5.2 km
+  off, turned to the camera, its heap painted by its own shader: a row of round puffs and a crown, each the dome of a
+  ball, so it has a slope to be lit by: the side to the sun and the top white, the far side and the flat bottom a light
+  blue, golden under a low sun, silver edges with the sun behind, lost in the haze low over the horizon, dim blue at
+  night, drifting 7 m/s round. One draw call (2 triangles a cloud), one shader. Why cards: the flat sky's noise (kept,
+  thinner: cover 0.16) seen low is a streak, never a tower; a volume marched by rays costs many times the picture.
+- **Grass in the wind** (`grass.js`): tufts of blades in two bands round the camera, each a square of tiles sliding
+  with it into fixed slots of its buffers (nothing made or freed in the game; 3 tiles filled a frame, the nearest
+  first): near 20 m dense (8 tufts a m², 4 blades of 3 triangles; full to 12 m), far to 75 m sparse (1.6 tufts, 3 wide
+  blades of one triangle), fading into each other and out by the distance in the shader. Where: asked of the map by
+  cells of 1 m: the open land (off roads, rivers, ponds, villages, the airfield, walls, dungeons; thinner on steppe,
+  forest, desert), МИД's lawns (`W.urb` grass, inside the plate's edge), Warsaw's greens and pitches but never its
+  ways, the pavements beside its streets, its tracks, streams, water or squares (look-test walks every way within
+  150 m of a park). A blade's root is the land's own colour under it, its tip lighter. The wind: a wave running across
+  the field leans and lightens the blades, each flutters; the same waves are painted on the green land past the blades
+  (`dressLand`). Lit as the ground (shadows, the hour; dark blue-green at night). The old static tufts are off in a
+  painted look. Budget at high: 2 draw calls, 370 K triangles (medium 150 K; the graphics setting's `grass` scales it).
+- **Light** (written once into three.js's lights chunks, `paintShaders`): the sun's diffuse light wrapped round a
+  thing (`wrap` 0.45: soft forms); where a thing is shadowed from the sun, 35% of the sky's light added (a shadow is the
+  sky's colour: blue by day, rose-violet at dusk, never a grey hole); the light from behind takes the sun's colour
+  under a low sun. Her figure (`dressFigure`): a rim of the sky's light and a fill that grows at night (`night` 0.75:
+  readable in the dark, never a black cut-out).
+- **The three faults the owner named**: the golden hour's ground was lavender: the sky's light at 18.5 and 19.3 h is
+  now warm (peach, rose) and the light from behind golden, so a square in a tower's shadow is warm brown; the violet
+  starts at dusk (19.8 h on). Noon was washed out: the high sun's exposure is 0.88 (0.94 at 8 h, 0.92 at 15.3 h) and
+  the grade's saturation 1.14 → 1.24, so a pale pavement keeps its colour and the sky is a deeper blue. Her figure at
+  night: the rim and the fill above.
+- **Haze**: the power 1.6 of the distance (near clear, far stronger), density 0.0021/m, thinning over the camera
+  every 260 m, up to 0.92; the middle distance bluer than the horizon (×[0.74, 0.88, 1.12]) before it melts into it.
+- **Water**: the map draws water, so it is painted (`paintWater`, `waterShader`): the old world's lakes, rivers and
+  sea, МИД's water and the real cities' water layer mirror the sky by a Fresnel mirror (the horizon at a grazing look,
+  the deep sky straight down), two trains of slow ripples, the sun's sparkle. No shore tint (no mesh knows its
+  distance to the shore).
+- **No shader built as the day turns** (everything is made with the game and drawn in its first frames; the hour
+  moves uniforms only). `daynight-probe.mjs` at the start, 12 → 18.5 → 20.5 → 0 → 6 → 12 h: 0 shaders compiled, 0 programs linked at every hour, 86 programs throughout (before: 77 throughout), 278–308 draw calls, 1.14 M triangles (before: 278–304, 0.77 M).
+  Measured by `paint-shots.mjs` (headless, software: counts true, timings not), before → after, at noon (the same at
+  18.5 h but for the lamps' and the cars' lights); «compiled» is while the hour went 12 → 18.5:
+  | place | draw calls | triangles | programs | compiled 12 → 18.5 h |
+  |---|---|---|---|---|
+  | МИД's start (HQ) | 286 → 292 | 774 K → 1138 K | 77 → 86 | 0 → 0 |
+  | a МИД street | 261 → 262 | 771 K → 1147 K | 77 → 86 | 0 → 0 |
+  | Warsaw's square | 317 → 282 | 732 K → 1000 K | 90 → 100 | 0 → 0 |
+  | a Warsaw park | 250 → 241 | 709 K → 1064 K | 92 → 101 | 0 → 0 |
+  | open country | 156 → 169 | 303 K → 658 K | 81 → 89 | 0 → 0 |
+  | the lake | 170 → 181 | 261 K → 604 K | 83 → 91 | 0 → 0 |
+  (the triangles added are the grass; the 8–10 programs are the look's own: clouds, grass, land, water, her figure)
+- Pictures: `tools/headless/out/night/paint/` (`sheet-12.jpg`, `sheet-18_5.jpg`: before | after, a row a place: МИД's
+  start by the HQ, a МИД street, Warsaw's square, a Warsaw park, open country, Warsaw's water; `paint-shots.mjs` →
+  `paint-sheet.py`).
+- Not done: the clouds are not in the cars' mirror; the creatures have no rim; grass does not bend under her or a
+  car; no grass in Minsk's or the new lands' cities' yards; the shore tint; МИД's and the land's trees are not
+  repainted; the owner has not seen it on a real video card (the grass's cost there is not measured: if it is felt,
+  `per` in `PAINT.grass` or the graphics setting's `grass`).
+
+## The day goes round (15 Nov, night): a golden sunset and a lit night city; the owner's art direction, «anime-urban»
+
+- **The clock is a step's** (`shared/daytime.js`, `DAYTIME` in `config/core.js`): the hour comes from a count of
+  steps, the room's online (every snapshot carries it: `k`), the Sim's own alone; never from a clock, so every player
+  of a room sees the same hour (`tools/daytime-test.js`: two players who came at different moments). No change of the
+  wire: `PROTOCOL` stays. A day is 24 min: from dawn to dusk (5.5 to 21 h) 72% of it, ~17 min; the night ~7 min.
+  Step 0 is 15.3 h, the hour the looks stood at: alone the sun goes down some 5 min after the start.
+- **Only in the looks Средняя, Высокая, Ультра** (their `cycle` and `lights`, `client/look.js`). «Как было» (`low`)
+  is untouched: its day stands at noon, nothing of the night is added (look-test; its picture at the start before and
+  after the change: identical pixel for pixel, `look-shots.mjs` + `pixel-diff.py`; the same 348 draw calls, 83 programs).
+- `?time=21.5` in the address stands the day at that hour (a test's, a picture's); the developer's key `]` moves her
+  own picture on by an hour (`client/day-clock.js`; the game's hour stays the room's). The F8 log's line has `hour`.
+- **The light by the hour**: a table of 18 rows (the horizon and the haze, a low sun's band, the zenith, the sun's
+  colour and strength, the sky's light and its colour, the exposure, which picture the mirror shows), eased between
+  rows. The sun goes its own way (rises 5.95 h in the east, 57° at noon, sets 20.05 h; its light never comes from
+  under 3.4°, so the shadows of the golden hour are long but not stripes); at night the light is the moon's, cool.
+  The colours are the owner's art direction (painted, anime-urban, one light for the city and the wilds): a blue haze
+  by day, a warm saturated gold at 18-19.5 h, a pink and violet dusk, a deep blue night (never black); the shade is
+  always a colour (lavender, blue), never grey (the test checks the night is blue and no shade is grey).
+- **The sky** (`atmosphere.js`): a low sun's band (orange → pink/violet → the deep blue overhead), its glow coming down
+  to the horizon, clouds in its colour, the moon's disc; the stars (`daynight.js`) at night.
+- **The mirror** (high, ultra): three pictures of the sky made at load (the day's, a low sun's, the night's); the one
+  mirrored is their mix by the hour, drawn into a picture of its own (one small pass when the weights move by a step
+  of colour). The cars mirror the sunset, and nothing mirrors a day sky at night (ultra's world did).
+- **The night's lights, without a light each** (`client/night-lights.js`): 48759 lamps along Warsaw's
+  streets (every 34 m, both sides of a street 9 m wide or more, the head leaning over the road) and along its footways
+  and pedestrian streets (every 30 m: the squares and parks are crossed by them): a glow at each head (one `Points`)
+  and a pool of warm light on the ground (one `InstancedMesh`, each laid on the slope under it), the nearest chosen
+  twice a second (the glows to the haze's edge, the pools within 260 m); 5334 traffic lights at the
+  crossings (red or green by the crossing's number; they do not change); every car's head and tail lamps (four glows,
+  a shape a kind of car, one material); her headlights, the one real light (a spot light, no shadows) before the car
+  she drives, in high and ultra, in the scene from the first frame (its cost is in every shader from the start, the
+  same by day and by night). The windows and the shops' signs light up by the houses' own shaders (`uNight`), as before.
+- **No shader is built as the day turns**: day and night change numbers and what is seen; the night's things are drawn
+  in the first frames (`HEAT`). Measured (headless, high, by software: counts true, timings not):
+  `daynight-probe.mjs`, the start, the hour set 12 → 18.5 → 20.5 → 0 → 6 → 12: **0 shaders compiled**, 86 programs
+  all along; draw calls a frame 351 at noon, 370 at night (each car's lamps are one), triangles ~0.78 M either way.
+  `gl-probe.mjs` (driving, then sweeping the camera): before the change (the day standing at 15.3 h) 135 programs
+  when all is drawn once, 338 draws and 761 K triangles a frame driving; after, 137 at noon (the pools' and the cars'
+  lamps' shaders) and 136 at midnight (one less came into sight in that run), 338 / 377 draws, 761 K / 762 K
+  triangles; the 2 shaders built while sweeping are the same before and after (new streets coming into sight).
+- Pictures: `tools/headless/out/night/daynight/` (`daynight-shots.mjs`: the start, a street, an avenue, her car; at 12,
+  18.5, 20.5 and 0 h).
+- **Not done**: rain on the room's step (the day's clock never rains: the old rule's three windows of a day are dry);
+  the traffic lights do not change; no posts under the lamps (a glow hangs at 7.5 m, 4.5 m on a footway); no new
+  lamps in the old world or Minsk; her figure at night is lit only by the sky and the moon (a lamp's glow lights
+  nothing); the owner has not seen it on a real video card.
+
+## МИД, the Defenders' HQ and six dungeons by MID's plans, alone and online (15 Nov, night): the owner's decisions, built by an agent
+
+- **The game starts in МИД** (Mid-City, the old world's first city), alone and online, and she rises there: by the
+  **Defenders' HQ** (`shared/hq.js`, `W.hq`): the tallest tower of the old middle that one of its parks looks at across a
+  street; she stands in that park facing it, her car at the kerb on her right; the page writes «ШТАБ DEFENDERS» on its face
+  with a blue banner (`client/hq-view.js`). Warsaw stays on the map as it was (`W.home`: its square, show, packs, parked
+  cars); its tests put her on its square as the game began there (`tools/warsaw-test.js inWarsaw`, `onSquare`).
+- **Six dungeons** laid past the world's east edge (x 7600–15000) from MID's plans (`tools/dungeons/import-mid.mjs` →
+  `shared/world/dungeon-data.js`, 132 KB; `shared/world/dungeon.js`; numbers `shared/config/dungeon.js`): Казематы крепости
+  1–22 (bobr), Затопленные копи 22–45 (minsk), Янтарный лабиринт 45–60 (wars), Хрустальные пещеры 60–75 (msk), Пепельные
+  курганы 75–90 (kiev), Трон тирана 90–100 (kiev mirrored). Their **portals stand in a row** of six, 13 m apart, beside the
+  road out of МИД that its kiosk stands at (the northern exit), each with its name and levels over it. On foot one steps
+  into a ring; from the first level of its range (`sim.levels`; online the server's game decides, the page foresees), else
+  «… — с N ур.» (`sim.tell('dunLocked')`); the portal «Наверх» by the entrance takes her back beside the one she went in by.
+- **MID's rules on our creatures** (`shared/dungeons.js`, `monsters.js` dens): MID's families → our 18 kinds by look and
+  by the tiers a hero of the dungeon's first level has opened (D only in the first; C in the second; B/A in the third; A/S
+  from the fourth: `DUNGEONS[].fams`); levels by how deep from the entrance, inside the range and the kind's band. They
+  stand alone (half of MID's singles, `keep`), stroll, stand (MID's flag) or patrol (MID's ways), notice her from 10 m
+  (`DEN.aggro`), are led 70 m (wardens and boss 35). Strength by `GRADES`: ×3.6 health ×2 blow, one in ten seasoned
+  (×7.2/×2.5, a third bigger: the mean ×4), a warden ×14, the boss ×45; the experience as the health (`killXp`).
+  **Wardens are seals**: MID's gate cells shut while a warden of that gate lives (Kyiv's three rings each by its own two/two/one
+  wardens; the Labyrinth's last pad); she does not step from before a gate into it or past it; drawn as an iron grate
+  (`client/dungeon-scene.js`). Respawn: 60 s, a warden 600 s, the boss 1800 s (`DEN.respawn`).
+- **Asleep while nobody is in**: a dungeon's packs are not even made until somebody first comes in (`openDen`, its own
+  seeded stream), and are stepped only while somebody is inside (`Monsters.awake`; the herd: any player); asleep it only
+  counts the seconds, and its fallen are back as if it had been stepped. Measured (`tools/dungeons-test.js`): a step in МИД
+  0.20 ms with the six dungeons, 0.19 ms without them (noise); inside by an entrance 0.03 ms with 10 creatures living.
+- **Online (PROTOCOL 6)**: the room's herd holds the dungeons' creatures (one world for all, sent within NET.sight as any
+  creature); a creature's grade rides in its bits (the page knows its health and size); the snapshot carries the seals
+  shut (`sh`), put into her game before every step on both ends; a seal that opens is told to those inside.
+- Not done: MID's boss phases and adds, the shelters, gold and drops of the dungeons (they drop as any creature), the
+  wardens' and bosses' own models (our kinds made bigger), the real-city portals by the airfield still lead nowhere one
+  walks (only the dungeons' rings are walked), the night lamps are Warsaw's only (МИД is dark at night: client/night-lights.js),
+  not played by the owner, online not seen in two real windows.
+
+## Progress: levels 1-100, ranks, tiers and spells by level, alone and online (15 Nov, night): the owner's decisions, built by an agent
+
+- **Her level and XP are on her** (`hero.lvl`, `hero.xp`); the rules `shared/progress.js`, the numbers
+  `shared/config/progress.js`. A level costs `30 × L × 1.05^L` (32 for 1→2, ~17 000 at 50, ~370 000 at 99). A kill gives
+  `(10 + 2 × its level) × its tier's share` (D 1, C 1.25, B 1.5, A 1.8, S 2.2), +6% a level over her (5 at most), −10%
+  a level under, 2% from 10 under («almost nothing»). Hunting her own level: rank C (22) after ~340 kills (the first
+  evenings), 60 after ~2 900, 100 after ~17 000 (the last levels ~500-800 kills each). Her pet's kill is hers.
+- **A fall costs 10% of her current level's XP and never a level** (she never goes under the start of her level: losing
+  a level would also take spells and tiers away). A fall to another player costs nothing: the strong must not farm the weak.
+- A level gives +4% health, +3% blow (every class: `loot.blow`), +1.5% mana (`GROW`; `loot.hpMax`, `loot.mpMax`); a
+  new level refills her. **Rank** by level: D 1-21, C 22-44, B 45-59, A 60-89, S 90-100.
+- **Tiers by level** (`BANDS`): D 1-20, C 15-40, B 30-55, A 45-75, S 60-100: a tier is there for her from its first
+  level; a creature's level is in its band (a pack's by how far out it stands among its tier's packs round its city: in
+  Warsaw, further from the start is higher; the show and the starter at the band's first), health +4% and blow +3% a
+  level over the band's first. Under a tier's level its creatures do not exist for her: alone their packs are not
+  stepped (so not drawn, not on the map M, never after her, never in her way); an invasion brings only open tiers,
+  each creature of her level as far as its band allows.
+- **Spells by level** (`config/classes.js SPELL_AT`, by the key's place: RMB 1, E 3, R 6, 1: 10, 2: 14, 3: 18, 4: 22);
+  LMB always, and each class's `ult` from level 1 (the blade's phantom, the archer's pierce, the assassin's doom, the
+  healer's sanctuary, the warlock's reaping). Locked: «(ур. N)» on the spells line; pressed: «… откроется на уровне N».
+- `sim.levels` switches the rules on: the page's game (`client/game.js`) and every arena game (`rivals.js arena`). A
+  bare Sim (the older tests) has every spell and tier and earns nothing: their numbers stay as they were. Weighed: on
+  by default with the old tests opting out would have touched ~15 test files and their tuned numbers.
+- **The HUD** (`client/progress-hud.js`, `index.html #lvl`): the rank in its tier's colour, «Ур. N», the XP bar, «+N
+  опыта» for a while; the level-up news in gold; the creature by her and the other players show their level.
+- **Online (PROTOCOL 5).** The room gives the XP: every player who struck a creature that falls gets it by her own level
+  (`Herd.strikers`, cleared when it is whole at home again). A page only sends keys: her level is never taken from it
+  (her page's own copy is put back by the next snapshot). A creature of a tier her level has not opened: its pack lives
+  only for players who see it, it is never her foe, it is not a body in her game (`Herd.seen`), it is not sent, nor its
+  shots, blows or tricks (`snapshot`, `afterHerd`), what it shoots or slams passes through her (`bodies()` carry
+  `lvl`). A creature on the wire carries its level (its whole health comes from it).
+- **Who she is online:** her page's first word is `{t:'in', key, sid}`: the session of her wallet (the Phantom sign-in of
+  the developer's door, now offered to every player as «Войти кошельком (Phantom)»; only `ADMIN_WALLET` is the
+  developer) or else the browser's own random key (`localStorage gtamidfable.key`). The server keeps `{lvl, xp}` per
+  player in `DATA/<sha256 of who>.json` (`server/players.js`): read as she comes in, written whole (tmp + rename) every
+  5 s when changed, as she leaves and on SIGTERM (a deploy's restart loses nothing); a broken record is put aside, never
+  written over. Her wallet's first record begins with her browser's. The same player from a second page: the first is
+  let go (`'elsewhere'`, and it does not reload: two pages would push each other out for ever).
+- **The deploy keeps it:** `setup.sh` makes `/opt/gtamidfable/data` (the service's own, 700), the one folder the
+  service may write (`ReadWritePaths`, `DATA`); it is never packed and never in the deploy's `rm` (`deploy-test.js`).
+  On the developer's computer: `data/`, git-ignored.
+- **The developer:** PageUp/PageDown ±1 level, Shift ±10 (alone the Sim's `setLevel`; online `{t:'lv'}`, which the room
+  takes only from the developer's session). Alone her level is kept in the save (`SAVE_V` stays 1: a record without
+  `lvl` is of level 1).
+- Tests: `tools/progress-test.js` (10: the curve, a kill, rising, what a level gives, a fall, spells, tiers alone, an
+  invasion, the creatures' levels, the server's records), `online-test.js` (+3: XP by the room, tiers online, records
+  kept), `save-test.js` (+1), `page-test.js` (the HUD), `deploy-test.js`, `serve-test.js`. Pictures:
+  `tools/headless/progress-shots.mjs` → `tools/headless/out/night/progress/`.
+- Not done: XP from calls (jobs) and dungeon bosses; a thing's level is still its tier's (`TIER.lv`), not its
+  creature's; no XP for PvP; the wallet's sessions live in the server's memory (dev-gate.js): after a restart a player
+  who signed in plays on her browser's record until she signs in again (her wallet's record waits, nothing is lost);
+  no copy of `data/` is taken before a deploy; not played by the owner, online not seen in two real windows.
+
+## The fork from GTAMID (15 Nov): the owner's decision
+
+- No file here is kept the same as GTA MID's any more. What was «copied, kept the same» (the map: `shared/world.js`,
+  `world/*`, `grid.js`, `noise.js`, `metro.js`, `mountain.js`, `roadside.js`, `gta/decor.js`; the numbers of
+  `shared/config/*`; the map's drawing in `client/`; `rec.js`; `tools/world-same-test.js`, `tools/imports-test.js`) is
+  this game's own: fixed and improved here like the rest. What had waited on it: Warsaw's trees («needs a change to a
+  copied file», `TODO.md`), and every fix of the map went the round trip through GTAMID.
+- GTA MID (`Downloads\GTAMID`) is a read-only archive: the rules of the systems not rebuilt yet (the shop, jobs, races,
+  aircraft, the dungeons' play, the duels) are read there and written here on the Sim. Nothing is synced from it;
+  its code is still never imported.
+- `tools/world-same-test.js` guards OUR map: it builds it as the game does (`buildMap`: the world, the decor, the
+  forest, the trees, Warsaw) and compares 16 parts with its own print, `tools/lib/world-print.json`: the old ten (the
+  ground, roads, buildings, camps, villages, cities, bridges, cars, hubs, `urb`) and the real cities' data and decks,
+  every tree, the dungeons' portals, where the game is played (start, tower, her car), the packs, the parked cars. A
+  change meant: `--save`, and say so. Before the print was saved, nine of the old ten came out exactly as in GTA MID's
+  print (`urb` differs by the trees `trees.js` takes out of it), so the first print is the map as it stood; moving one
+  number (`FOREST.step`) makes it fail on `trees`.
+- The cars' Blender scripts are here, `tools/blender/` (README «Машины из Blender»): `traffic.py` builds the nine
+  `car-<type>.glb`, `hypercar.py` her car `hypercar.glb`, with `kit.py`; `preview.py` draws a sheet of a model. Run in a
+  sandbox (`bpy` 5.3) into a scratch folder, they gave the game's very models (the same shapes, materials and bytes of
+  geometry; only the exporter's version line differs). Nothing was rebuilt.
+- The deploy takes the developer's wallet from this game's own `deploy\gtamidfable.env` (the owner makes it from
+  `deploy\gtamidfable.env.example`; git never takes it); while it is missing, from GTA MID's env file, with a note.
+  `tools/deploy-test.js` checks the order, and that the example holds no value.
+- Not done: the old game's other models (people, its monsters, plants) are still built only by GTAMID's
+  `tools/models/*.py`; comments in the code still call the map «the copied map» here and there (a word, not a rule:
+  the rules that kept files the same were taken out of `CLAUDE.md`, `.claude/rules/`, `trees.js`, `forest.js`,
+  `i18n-fable.js`).
+
+## The looks of the picture (15 Nov): «make it look more like GTA» by presets
+
+- A second axis beside the graphics setting (`client/gfx.js`, copied: how much is drawn): the LOOK, how it is lit and
+  coloured. `client/look.js` holds four (`low`, `medium`, `high`, `ultra`), `client/atmosphere.js` applies one.
+- `low` is the default and is the game as it was: pictures before and after the change are identical pixel for pixel
+  (`tools/headless/look-shots.mjs` + `pixel-diff.py`; the notes: `tools/headless/out/presets/PROGRESS.md`).
+- No pass over the picture. The colour grade is written into the end of the ACES tone curve and a height haze into
+  the fog, in three.js's shader text, once, before the first material is built: as many shaders as before. Its own
+  sky (blue zenith, sun, lit clouds); the sun warmer and standing at 15.3 h, the sky's light cooler; from `high` the
+  cars mirror one picture of the sky made at load (PMREM); in `ultra` the whole world does, dimly.
+- A look is chosen on the start screen and reloads the page; `?look=high` in the address is for a test or a picture.
+- Not built: cascaded shadows (every material would need shader variants and N shadow passes), lights at night (the
+  day's clock stands), the owner's look at it on a real video card.
+
+## Online, stage B: the players' cars and their crashes (14 Nov): the owner's words, «на клавишу C призови машину»
+
+- **C calls her car** (`shared/garage.js`, `RIDE` in `config/core.js`): online the class is fixed, so C (the key's
+  bit `swap`) calls her car to her side, its nose where she looks: by her right, by her left if a wall, a car or
+  somebody is there, nowhere if neither has room (told); once in `RIDE.wait` s; called again, the same car is
+  brought. F as alone. Alone C is still the next class.
+- **Her car is a car of her own game** (`sim.car`, `sim.cars[0]`): the server steps it by her keys (the keys on the
+  wire carry the pedals now: PROTOCOL 4), the page foresees it by the same code, a snapshot carries it whole
+  (`me.ride`). Driving over a fair network: 0 corrections in 20 s (test).
+- **The others' cars are cars of her game too** (`theirs`; she cannot take them, cannot walk through them). Weighed:
+  (1) one world of cars in the room: one true crash, but her own car is then foreseen only roughly and every crash
+  is a correction of metres for both; (2) the others' cars hard-set every step: a light car's ghost throws a truck
+  back like a train; (3) the room carries one game's push into the other: a blow twice when both drive. Chosen:
+  **each game moves its own car** by the game alone's crash (`crash.js`, by weight), nothing goes between games;
+  another's car that took a blow is `loose` for `RIDE.hold` steps (her game rolls it itself, with its owner's pedals).
+- **Where another's car is put: now, not in the past.** First built as the players on foot are (where her page
+  drew them, `NET.behind` back): two cars closing at 50 m/s, each 0.2 s in the other's past, went through each other.
+  Now it is the newest snapshot's car rolled on by its speed and its wheels' bend to the room's step her keys are
+  stepped at (`protocol.js rideAt`, `RIDE.lead` steps at most); the page sends those two numbers with her keys (`c`)
+  and the server uses them: the same cars at both ends, a crash foreseen exactly. A driver's body (for arrows) is
+  where her car is.
+- **Run over:** `Rivals.step`, the game alone's rule (`FIGHT.runOver`): a blow noted and dealt by the room, to a
+  player (`PVP.dmg` of it) or to a creature of the herd. The one on foot is pushed out of the car in her own game.
+- **Measured (tests, `tools/online-cars-test.js`, 12):** a head-on crash truck against sport car: the changes of
+  speed as the weights (2.3); over 40 ms 0 corrections on both pages, over 120 ms with stalls 10, 0.65 m at most;
+  another's car on a page is 0.22 m on the mean (0.78 m at worst, turning and braking) from where the room has it
+  at that step; a step of 16 players all driving and crashing ~2.7 ms; the cars are ~1.4 KB of a 12 KB snapshot.
+- **Not built, not seen:** not driven by the owner in two windows (headless: both pages have the car, it goes, she
+  is at its wheel); no street's cars and no police online; a car has no health; a player's own choice of a car
+  (`Garage.type` is ready for it, the test drives a truck); another's car pops a little when it stops being loose.
+
+## Online, stage A: the creatures shared by all players (14 Nov, night): the owner's wish, «чтобы крипов били одновременно»
+
+- **One world of creatures, the room's** (`shared/herd.js`, `Herd extends Monsters`): the packs of the game alone
+  from the same seed (the show and the portals' pack too), stepped once a room's step; only the packs near some
+  player live, a fallen pack is back out of every player's sight. `Herd` answers for many what `Monsters` asked of
+  «her» (`wakes`, `watched`, `bodies`, `foeOf`, `strike`): a foe is a player's number, the nearest seen; struck, it
+  goes for the striker (a burn's bite does not take it off its foe: two archers' burns pulled it to and fro). Their
+  shots and their tricks (`feats.js`, through `M.bodies()`) work as alone. The game alone is untouched but for that
+  small refactor (its 266 checks pass).
+- **In a player's game** the creatures within `NET.sight` (100 m) are bodies beside the other players (`Rivals.near`),
+  with a number under 0 and `shared` (not to be tamed), put where her page drew them (the herd keeps trails:
+  `NET.rewind`). Her blow, and what it lays on a creature, is a note the room deals to the herd (`Herd.take`); a
+  creature's blow is dealt in the struck one's game (`hurtHero`). Who fells one is told `felled`.
+- **The wire, PROTOCOL 3:** a snapshot carries `mons` (a creature as a short array, only if changed since her last
+  snapshot or new in her sight), `gone`, `shots`; the blows near her only. Measured in the test (16 players, each
+  before one of the show): 43 bytes of creatures a snapshot calm, 491 in a fight, 911 at worst (before deflate).
+  The rest of a snapshot is the fifteen others, whole heroes: ~14 KB in a full room. That is the next thing to pack.
+- **The page** predicts nothing of them: `link.js` keeps each snapshot's table of creatures and draws them between
+  two, `NET.behind` in the past; their shots flown on to the server's now. `MonsterViews`, the health bars, the
+  sparks and the sounds are the game alone's, reading the bodies in `sim.monsters.near`.
+- **Measured:** a step of a full room among the packs, all shooting: ~1.5 ms with 57 living creatures (bare: 0.23).
+  Over 60 ms of network a wolf is drawn within centimetres of where the room had it; of the arrows her page saw
+  strike a running wolf the server dealt nearly all; a creature biting her costs her page a correction or two in 20 s.
+- **Found on the way:** two players at one place to a hair (both just come in, idle) were pushed out of each other
+  the same way every step, across the map, together. Each now has the other a hair aside (`room.js APART`).
+- Not yet: invasions, pets and taming, drops and cards (they need the server's saves), cars; the packs on the map
+  (M) online; the other players packed as the creatures are.
+
+## Online, the first slice (14 Nov, evening): the owner's wish, «сделаем онлайн и посмотрим, как будут два героя PvP»
+
+Agreed with the owner: Opus builds it all, Fable polishes it from the owner's F8 logs; PvP everywhere on the map; `ws`
+8.21.3 the one new dependency. Built while the owner was away (his decisions taken: the archer only, the only class
+open to players; a blow between players deals damage only).
+
+- **Not the copied server.** GTA MID's server ran the old game's physics; this game's Sim is the game. The room
+  (`server/room.js`) runs one Sim per player, the arena's (`shared/rivals.js arena`: no street, no creatures, no pets,
+  no invasions), on the one map. Her Sim is the game alone, so online changes none of its code and none of its tests.
+- **The others are bodies in her game** (`Rivals`, in the place of `sim.monsters`, with a creature's face to her blows:
+  `x y z r h k id dead gone boss hp max`). Her blow is noted (`out`) and dealt by the room in the struck one's game
+  (`deal` → `hurtHero`): her armour, the peace after rising and her fall work as against a creature. `PVP.dmg` 0.6.
+- **The wire** (`shared/protocol.js`, PROTOCOL 1): her keys of a step as a short array, numbered; a snapshot 20 a
+  second with her game after her last keys taken (`a`), the others now, the blows landed, the news (what was done to
+  her). JSON, compressed by permessage-deflate; ~37 KB/s down before it for two players, 2.4 KB/s up.
+- **Prediction and reconciliation** (`client/link.js`): her game steps at once by her keys; at a snapshot it takes the
+  server's state and plays the keys sent since over it again, with its tells muted. Over a fair network (40 ms, 10 ms
+  of jitter) not one correction in 20 s of a fight (the test).
+- **The server never steps her by keys she did not press**: late, her game waits (`NET.hold` 6 steps) and catches up
+  one step more a step. The first version walked her on by her last keys: 85 corrections in 20 s over a bad network
+  (120 ms, 60 ms jitter, 2% stalls), up to 4.8 m; waiting: 25, up to 0.9 m.
+- **Lag compensation** (`NET.rewind` 20 steps): her keys carry the room's step her page drew the others at; the room
+  keeps a trail of places and puts the others back there for her steps. In the test (both running across each other's
+  aim): without it 0 of the 14 hits her page saw were hits on the server; with it all of them.
+- **The others drawn 100 ms in the past** (`NET.behind`), between the two snapshots round that moment; their arrows
+  flown on from the older; what they did and their blows shown when that moment is drawn.
+- **On the page** (`client/online.js`): the others in the hero's models (copies), their arrows and sparks
+  (`ArcherFx` on a game's face of theirs), name and health over the head (and «неуязвим(а)» while safe), heard
+  (`Sound.other`), on the world map; the developer's line of the wire's numbers (top right) and in the F8 log.
+- **On the public server** by the owner's word: the service has `ONLINE=1` (`deploy/setup.sh`; `serve.js isOnline`),
+  the deploy packs `server/` and `node_modules/ws` as they lie on the owner's computer (no npm on the server). For
+  strangers: 16 places (`NET.players`; a full room of fighters steps in 0.23 ms), a player who pressed nothing for 5 min
+  gives her place up (`NET.idle`), a page that sends more than `NET.rate` messages a second or does not take what is
+  sent (`NET.backlog`) is shut out, a step of the room that fails is logged and the room goes on. A start-screen
+  button leads to the other game (alone ↔ online).
+- **The same evening, the owner playing on the server:** it is online only there (`serve.js onlineOnly`: the page is
+  told by `<body data-online>`, no way to the game alone); top left for everyone «Онлайн: N игроков · пинг»; and a
+  roll aside, Ctrl with A or D (`ROLL`: 4.5 m across the aim in 0.35 s, unhurt 0.4 s, every 1.5 s; `spells.js`, drawn
+  as a turn over her side in `views.js`), his way out of another player's shot. PROTOCOL 2 (the roll's side in the keys).
+  Its sound is the dash's for now (a sound of its own: Higgsfield). Asked why no creatures stand before him online:
+  each player's game is her own, so its creatures would be hers alone; creatures all players fight are one shared
+  world of them on the server, the next big step.
+- Not yet: the other classes against players (each must ask a body's words only), what is laid on a creature laid on
+  a player (a slowing, a stun, a burn), cars, creatures and pets online, the wallet's name instead of «Игрок N», a
+  reconnect without a reload, a limit of messages a second from a page. Then the Fable polish: corrections smoothed
+  over a few frames instead of at once, the others' arrows from their own bow, the look of the tags.
 
 ## The classes, and the archer (13 Nov, late evening): the owner's wish
 
@@ -660,9 +1039,10 @@ Before the game goes to the server: a visitor who tames a pet and loads the page
 The owner connected Higgsfield (3000 credits) and asked for all of: models of the creatures, pictures for the cards,
 sound and music, icons; both a low-poly and a detailed style, changed with a key.
 - **Built: three looks of the creatures, V in turn** (`client/monster-looks.js`): low-poly models (the first visit's),
-  detailed models, plain shapes (what there was). 16 kinds have both models (`assets/models/mon/`, 5.8 MB low,
-  18 MB fine, loaded a look at a time); the two spirits stay shining shapes in every look. The choice is kept in the
+  detailed models, plain shapes (what there was). All 18 kinds have both models (`assets/models/mon/`, 6.5 MB low, 19 MB fine, loaded a look at a time); the two spirits' models give out their own light (`monster-looks.js GLOW`) and cast no shadow. The choice is kept in the
   browser. Until a model has come the creature is drawn from plain shapes.
+- **The wisps (15 Nov)**: pictures of a solid flame body (a haze cannot be lifted into a mesh); low/wispBlue came
+  with dark hollows for its white eyes and core (white on white): a picture's light parts must not be pure white.
 - **How a model is made**: a picture (GPT Image, 0.5 credit) → a mesh (Tripo P2 for low, 34 credits; Meshy 7 for fine,
   38) → `tools/hf/build.py` (Blender): the kind's height, feet on 0, looking ahead, one piece, one paint; low: the
   picture's colours go into the faces' corners and the picture is dropped. Checked by `tools/looks-test.js` and seen

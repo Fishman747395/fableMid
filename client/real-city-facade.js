@@ -8,7 +8,8 @@
 // Mid-City keeps its own, simpler one (client/city-chunks.js windowMaterial): its boxes stand square to the map; here a wall
 // runs any way, so the windows are counted along the wall itself, in metres.
 // A vertex carries, as there: aWin = [style (+ the picture's kind, + whether the piece starts in the air: FRAG_COLOR), a storey's
-// height, a seed, the height of the house's foot], its colour, its normal.
+// height, a seed, the height of the house's foot], its colour, its normal; and aWall = [where its wall starts along itself (as
+// the shader counts `along`), how long the wall is, m — negative if the wall takes no entrance] (client/real-city-scene.js).
 // Styles: 0 none (a roof, a shed), 1 flats, 2 a glass tower, 3 narrow windows (offices of stone), 4 shops below and flats over
 // them, 5 small windows, 6 a factory's strip of glass.
 import * as THREE from 'three';
@@ -16,29 +17,43 @@ import { texInfo, picture, meanOf, flat } from './real-city-tex.js';
 import { ask } from './real-city-pics.js';
 import { cityUniforms } from './city-chunks.js';
 
-// The pictures of fronts (assets/tex/facades.jpg: fronts drawn like photographs, on one sheet; client/real-city-tex.js). A house
+// The pictures of fronts (assets/tex/facades.jpg: fronts drawn for the game, on one sheet; client/real-city-tex.js). A house
 // of a kind that has pictures wears one of them instead of the painted front: the picture is repeated along the wall (mirrored
 // every other time: it meets itself without a seam whatever the picture) and up it (as it is: a window stays the right way up),
-// over a plinth, and tinted towards the house's own colour. A house with shops gets a picture of a shop for each along its
-// ground floor. Its light at night stays the shader's, by where the picture's windows are. The roofs get theirs too: roofing
-// felt on a flat one, tiles on a pitched one, in the roof's own colour. Until the pictures have come — or with none — every
-// front and roof is painted. What a picture is (its windows, its bay's width, its plinth) is told beside it: tools/textures/pack.py.
+// over a plinth, and tinted towards the house's own colour. Along its ground storey a house wears pictures of ONE cell — as
+// wide as the storey is high, standing on the ground, never repeated up — so that a door is a door's size beside the one
+// walking by, and only where a door can be: a shop for each cell of a house with shops, and every stretch of a wall an
+// entrance of the house's kind (a door, a gateway, a gate), its wall in the colour of the house's. The cells are counted from
+// the wall's own corner (aWall), so none is cut by it. The light at night stays the shader's, by where the picture's windows
+// are. The roofs get theirs too: roofing felt on a flat one, tiles on a pitched one, in the roof's own colour. Until the
+// pictures have come — or with none — every front and roof is painted. What a picture is (its windows, its bay's width, its
+// plinth, its wall's colour, the kind an entrance is of) is told beside it: tools/textures/pack.py.
 //   FRONT_KINDS: the kinds of pictures; a house's is in its aWin (client/real-city-scene.js frontOf); the last is the shops'
 //   FRONT_FAR: px of the sheet under one pixel of the screen from which a front fades into its mean colour (beyond the cell's
 //     border on the sheet a shrunken picture would take on its neighbour's colour)
+//   ENTRY.every: m of a wall to one entrance (a shorter wall has one, if one fits; a wall of 1.5 times that, two);
+//   ENTRY.edge: m an entrance keeps from its wall's corner; ENTRY.wall: how far a pixel's colour may be from its picture's
+//     wall colour (the spread of its three channels' shares of it) to be wall for sure, and from where it is not wall at all; ENTRY.rim: the share of the way from an entrance's middle
+//     to its side, and from the ground to its top, from which its wall turns into the house's own
 export const FRONT_KINDS = ['plaster', 'panel', 'brick', 'glass', 'office', 'house', 'hall', 'shop'];
-const FRONTS = 24, SHOP = FRONT_KINDS.indexOf('shop'), FRONT_FAR = 12;
+const FRONTS = 32, SHOP = FRONT_KINDS.indexOf('shop'), FRONT_FAR = 12;
+const ENTRY = { every: 18, edge: 0.3, wall: [0.12, 0.3], rim: 0.7 };
+// m a house's seed moves its windows along its walls (so that two houses in a row do not keep one grid); the scene counts
+// a wall's start the same way (aWall)
+export const ALONG_SEED = 3.7;
 // uSky: the sky's colour at the horizon this frame (the scene's background), for the glass to mirror; uNight: 0 day … 1 night;
 // uSheet, uSheetOn: the sheet and whether it has come; uSheetGrid: its cells across, down, a cell's side and its border in px;
 // of the i-th picture — uLay[i]: its windows across, its storeys, its cell on the sheet, m a bay is wide (0: a storey's height);
 // uBox[i]: its window's box in a bay and a storey (from, to across; from, to up); uFoot[i]: m of plinth under it, how far it
-// goes towards the house's colour; uMean[i]: its mean colour. uKinds[k]: the first picture of kind k, how many there are.
+// goes towards the house's colour; uMean[i]: its mean colour; uWallC[i]: its plain wall's. uKinds[k]: the first picture of
+// kind k, how many there are; uEntry[k]: the same of the entrances of kind k.
 // The roofs' pictures (uFelt…, uTile…: client/real-city-tex.js flat) are added where the material is made.
 export const facadeUniforms = { uNight: cityUniforms.uNight, uSky: { value: new THREE.Color(0x9cc3e6) },
   uSheet: { value: /** @type {THREE.Texture | null} */ (null) }, uSheetOn: { value: 0 }, uSheetGrid: { value: new THREE.Vector4(1, 1, 640, 16) },
   uLay: { value: Array.from({ length: FRONTS }, () => new THREE.Vector4(4, 3, 0, 3)) }, uBox: { value: Array.from({ length: FRONTS }, () => new THREE.Vector4(0.2, 0.8, 0.1, 0.7)) },
   uFoot: { value: Array.from({ length: FRONTS }, () => new THREE.Vector2(0, 0)) }, uMean: { value: Array.from({ length: FRONTS }, () => new THREE.Color(0.5, 0.5, 0.5)) },
-  uKinds: { value: FRONT_KINDS.map(() => new THREE.Vector2(0, 0)) } };
+  uWallC: { value: Array.from({ length: FRONTS }, () => new THREE.Color(0.5, 0.5, 0.5)) },
+  uKinds: { value: FRONT_KINDS.map(() => new THREE.Vector2(0, 0)) }, uEntry: { value: FRONT_KINDS.map(() => new THREE.Vector2(0, 0)) } };
 
 // Ask for the sheet (once: the first wall material made does; it comes and goes with the graphics settings: real-city-pics.js)
 let asked = false;
@@ -47,8 +62,10 @@ function loadFronts() {
   asked = true;
   const U = facadeUniforms;
   ask(still => texInfo().then(info => {
-    // (in the order of their kinds, as the shader counts them)
-    const fronts = FRONT_KINDS.flatMap(k => ((info && info.fronts) || []).map((f, i) => ({ ...f, i })).filter(f => f.kind === k)).slice(0, FRONTS);
+    // (in the order of their kinds, as the shader counts them: the fronts and the shops, then the entrances — a picture whose
+    // kind is 'entry', `of` the kind of front it belongs to)
+    const all = ((info && info.fronts) || []).map((f, i) => ({ ...f, i }));
+    const fronts = [...FRONT_KINDS.flatMap(k => all.filter(f => f.kind === k)), ...FRONT_KINDS.flatMap(k => all.filter(f => f.kind === 'entry' && f.of === k))].slice(0, FRONTS);
     if (fronts.length && still()) picture('facades.jpg', tex => {
       if (!still()) {
         tex.dispose();
@@ -60,8 +77,13 @@ function loadFronts() {
         U.uBox.value[n].set(f.box[0], f.box[1], f.box[2], f.box[3]);
         U.uFoot.value[n].set(f.foot, f.tint);
         meanOf(U.uMean.value[n], f.mean);
+        meanOf(U.uWallC.value[n], f.wall || f.mean);
       });
-      FRONT_KINDS.forEach((k, g) => U.uKinds.value[g].set(Math.max(0, fronts.findIndex(f => f.kind === k)), fronts.filter(f => f.kind === k).length));
+      const count = (to, is) => to.set(Math.max(0, fronts.findIndex(is)), fronts.filter(is).length);
+      FRONT_KINDS.forEach((k, g) => {
+        count(U.uKinds.value[g], f => f.kind === k);
+        count(U.uEntry.value[g], f => f.kind === 'entry' && f.of === k);
+      });
       U.uSheet.value = tex;
       U.uSheetOn.value = 1;
     });
@@ -81,9 +103,12 @@ uniform vec4 uLay[${FRONTS}];
 uniform vec4 uBox[${FRONTS}];
 uniform vec2 uFoot[${FRONTS}];
 uniform vec3 uMean[${FRONTS}];
+uniform vec3 uWallC[${FRONTS}];
 uniform vec2 uKinds[${FRONT_KINDS.length}];
+uniform vec2 uEntry[${FRONT_KINDS.length}];
 varying vec3 vLP;
 varying vec4 vWin;
+varying vec2 vWall;
 varying vec3 vWP;
 varying vec3 vWN;
 // (no sin(): one window, one value, on every graphics card — as client/city-chunks.js's)
@@ -118,7 +143,7 @@ vec3 fGlow = vec3(0.0);
     else diffuseColor.rgb = wall * (0.92 + 0.16 * fNoise(vWP.xz * 0.35) + 0.06 * fNoise(vWP.xz * 2.3));
   } else {
     vec2 tan2 = normalize(vec2(-N.z, N.x));
-    float along = dot(vWP.xz, tan2) + sd * 3.7;
+    float along = dot(vWP.xz, tan2) + sd * ${ALONG_SEED.toFixed(1)};
     // the wall: weather over the whole of it, darker at the foot
     float weather = 0.88 + 0.24 * fNoise(vec2(along * 0.11, hy * 0.07) + sd) + 0.06 * fNoise(vec2(along, hy) * 1.7);
     wall *= weather * mix(0.7, 1.0, smoothstep(0.15, 0.75, hy)) * (1.0 - 0.1 * smoothstep(0.0, 0.6, fNoise(vec2(along * 0.9, sd)) - 0.45) * fNoise(vec2(along * 3.0, hy * 0.2))); // (and streaks down it)
@@ -138,27 +163,59 @@ vec3 fGlow = vec3(0.0);
       vec2 slopeX = vec2(dFdx(along), dFdx(hy)), slopeY = vec2(dFdy(along), dFdy(hy));
       float h1 = fHash(id + vec2(sd * 7.31, sd * 1.97)), h2 = fHash(id.yx + sd + 11.0), hb = fHash(vec2(sd, 3.0));
       bool ground = storey < 0.5;
-      // a picture instead of the painted front: the house's kind of them, or — along the ground floor of a house with shops — a shop's
-      bool shopPic = ground && shops && uKinds[${SHOP}].y > 0.5;
-      float kind = shopPic ? ${SHOP.toFixed(1)} : grp;
-      bool pic = uSheetOn > 0.5 && kind > -0.5 && (shopPic || !(ground && shops));
+      // a picture instead of the painted front: the house's kind of them; along the ground storey pictures of one cell —
+      // a shop's for each cell of a house with shops, and each stretch of the wall an entrance of the house's kind
       // (the pictures need WebGL 2 — a slope given by hand to the texture, an array read by a number worked out here; on the
       // rare browser with WebGL 1 only, the front stays painted rather than the shader failing and the houses with it)
-      vec2 kd = vec2(0.0);
+      vec2 kd = vec2(0.0), ks = vec2(0.0), ke = vec2(0.0);
 #if __VERSION__ >= 300
-      if (pic) kd = uKinds[int(kind)];
+      if (uSheetOn > 0.5 && grp > -0.5) { kd = uKinds[int(grp)]; ks = uKinds[${SHOP}]; ke = uEntry[int(grp)]; }
 #endif
-      if (pic && kd.y > 0.5) {
+      bool row = ground && shops && ks.y > 0.5;
+      if (row || (!(ground && shops) && kd.y > 0.5)) {
 #if __VERSION__ >= 300
-        // which of its kind's: a house's by its seed, a shop's by the shop (each as wide as the storey is high)
-        float which = shopPic ? floor(fHash(vec2(floor(along / fl), sd)) * kd.y) : mod(sd, kd.y);
-        int n = int(kd.x + min(which, kd.y - 1.0));
+        // which of its kind's the house wears: by its seed (nw: that one, whatever this pixel shows)
+        int nw = int(kd.x + mod(sd, max(kd.y, 1.0))), n = nw;
+        // the wall's own run: u from its corner, wl long; ne: the entrances it takes
+        float u = along - vWall.x, wl = abs(vWall.y), edge = ${ENTRY.edge.toFixed(2)};
+        float ne = vWall.y > 0.0 && ke.y > 0.5 && raised < 0.5 && wl >= fl + 2.0 * edge ? max(1.0, floor(wl / ${ENTRY.every.toFixed(1)} + 0.5)) : 0.0;
+        // one: a picture of one cell, cx across it; door: an entrance; plain: no picture's windows here, its bare wall
+        float one = 0.0, cx = 0.0, door = 0.0, plain = 0.0;
+        if (row) {
+          // the cells of the row, whole ones only, in the middle of the wall; the i-th of ne entrances stands in the
+          // middle cell of the i-th stretch of them; the others are shops, each wall's in its own order
+          float ns = floor(wl / fl + 0.001), si = clamp(floor((u - 0.5 * (wl - ns * fl)) / fl), 0.0, max(ns - 1.0, 0.0));
+          one = 1.0;
+          cx = (u - 0.5 * (wl - ns * fl)) / fl - si;
+          ne = min(ne, ns);
+          if (ne > 0.5 && floor((floor(si * ne / ns) + 0.5) * ns / ne) == si) {
+            door = 1.0;
+            n = int(ke.x + floor(fHash(vec2(si + 3.0, sd)) * ke.y));
+          } else n = int(ks.x + mod(floor(fHash(vec2(floor(wl * 4.0), sd)) * ks.y) + si, ks.y));
+          // (past the last cell, and on a wall shorter than one: the cell's pier goes on)
+          if (cx < 0.0 || cx > 1.0 || ns < 0.5) { plain = 1.0; cx = 0.012; }
+        } else if (ne > 0.5 && hy < fl + uFoot[nw].x) {
+          // the i-th entrance: in the middle of the i-th stretch of the wall, moved to the middle of the picture's bay there
+          // (so that no window beside it is cut) and kept off the corners
+          float bw = uLay[nw].w > 0.0 ? uLay[nw].w : fl, i = clamp(floor(u * ne / wl), 0.0, ne - 1.0);
+          float c = (floor((vWall.x + wl * (i + 0.5) / ne) / bw) + 0.5) * bw - vWall.x;
+          float d = (u - clamp(c, 0.5 * fl + edge, wl - 0.5 * fl - edge)) / fl + 0.5;
+          if (d > 0.0 && d < 1.0) {
+            if (ground) {
+              one = 1.0;
+              door = 1.0;
+              cx = d;
+              n = int(ke.x + floor(fHash(vec2(i + 3.0, sd + floor(wl))) * ke.y));
+            } else plain = 1.0; // (over it, up to the front's next storey: no top of a window that is not there)
+          }
+        }
         vec4 lay = uLay[n];
         float bays = lay.x, floors = lay.y, bayW = lay.w > 0.0 ? lay.w : fl;
-        // (it starts over the plinth; over a shop, at the first storey)
-        float foot = shopPic || raised > 0.5 ? 0.0 : (shops ? fl : uFoot[n].x);
-        vec2 t = vec2(along / (bays * bayW), (hy - foot) / (floors * fl));
-        vec2 mm = vec2(1.0 - abs(mod(t.x, 2.0) - 1.0), fract(t.y));
+        // (a front starts over the plinth; over a row of shops, at the first storey; a picture of one cell stands on the ground)
+        float foot = one > 0.5 || raised > 0.5 ? 0.0 : (shops ? fl : uFoot[n].x);
+        vec2 t = one > 0.5 ? vec2(cx, hy / fl) : vec2(along / (bays * bayW), (hy - foot) / (floors * fl));
+        vec2 mm = one > 0.5 ? clamp(t, 0.0, 1.0) : vec2(1.0 - abs(mod(t.x, 2.0) - 1.0), fract(t.y));
+        if (plain > 0.5 && one < 0.5) mm.x = (floor(mm.x * bays) + 0.045) / bays; // (the pier between two bays, at this height)
         float inner = uSheetGrid.z - 2.0 * uSheetGrid.w;
         vec2 sheet = uSheetGrid.xy * uSheetGrid.z, org = vec2(mod(lay.z, uSheetGrid.x), uSheetGrid.y - 1.0 - floor(lay.z / uSheetGrid.x));
         // (the sheet's px under a pixel: by the wall's own slope, not the jump where the picture starts again. A wall seen
@@ -169,23 +226,37 @@ vec3 fGlow = vec3(0.0);
         float la = length(dx), lb = length(dy), span = max(min(la, lb), max(la, lb) / 8.0), fit = min(1.0, uSheetGrid.w / max(span, 0.0001));
         vec3 px = textureGrad(uSheet, (org * uSheetGrid.z + uSheetGrid.w + mm * inner) / sheet, dx * fit / sheet, dy * fit / sheet).rgb;
         float away = smoothstep(${FRONT_FAR.toFixed(1)}, ${(FRONT_FAR * 2.5).toFixed(1)}, span);
-        px = mix(px, uMean[n], away);
-        // towards the house's own colour (as far as the picture's mean is from it), under the same weather as a painted wall
-        vec3 own = clamp(diffuseColor.rgb / max(uMean[n], vec3(0.04)), 0.4, 2.2);
-        vec3 front = px * mix(vec3(1.0), own, uFoot[n].y) * (wall / max(diffuseColor.rgb, vec3(0.02)));
+        px = mix(px, door > 0.5 ? uWallC[n] : uMean[n], away); // (far off an entrance is its wall)
+        // towards the house's own colour (as far as the picture's mean is from it), under the same weather as a painted wall;
+        // an entrance: its wall becomes the house's — the plain wall of the house's front, tinted as that front is
+        vec3 own = mix(vec3(1.0), clamp(diffuseColor.rgb / max(uMean[n], vec3(0.04)), 0.4, 2.2), uFoot[n].y);
+        // (its wall only: what is the wall's colour, lit or in shade — the three channels in one proportion to it; a door, a
+        // stone arch, a step keep their own)
+        vec3 tone = px * own;
+        if (door > 0.5 && kd.y > 0.5) {
+          vec3 rel = px / max(uWallC[n], vec3(0.04));
+          float isWall = 1.0 - smoothstep(${ENTRY.wall[0].toFixed(2)}, ${ENTRY.wall[1].toFixed(2)}, (max(rel.r, max(rel.g, rel.b)) - min(rel.r, min(rel.g, rel.b))) / max(dot(rel, vec3(0.333)), 0.1));
+          vec3 house = uWallC[nw] * mix(vec3(1.0), clamp(diffuseColor.rgb / max(uMean[nw], vec3(0.04)), 0.4, 2.2), uFoot[nw].y);
+          tone = px * mix(vec3(1.0), clamp(house / max(uWallC[n], vec3(0.04)), 0.2, 6.0), isWall);
+          // (and towards its sides and its top, where it meets the front, the house's wall itself: a picture is lighter in
+          // its middle than at its edges, and a square of another shade would show; among shops it meets their piers)
+          float rim = max(smoothstep(${ENTRY.rim.toFixed(2)}, 1.0, abs(cx - 0.5) * 2.0), smoothstep(${ENTRY.rim.toFixed(2)}, 1.0, hy / fl));
+          if (!row) tone = mix(tone, house, rim * isWall);
+        }
+        vec3 front = tone * (wall / max(diffuseColor.rgb, vec3(0.02)));
         if (hy < foot && !shops) front = wall * (0.5 + 0.12 * fNoise(vec2(along * 2.3, hy * 5.0))); // (the plinth: dark stone)
         // the windows: the picture's box in each bay and storey; glass is what is dark in it (a curtain is not)
         vec2 wq = fract(vec2(mm.x * bays, mm.y * floors)), wid = floor(t * vec2(bays, floors));
         vec4 bx = uBox[n];
-        float box = fBand(wq.x, bx.x, bx.y, 0.01) * fBand(wq.y, bx.z, bx.w, 0.01) * step(foot, hy);
+        float box = fBand(wq.x, bx.x, bx.y, 0.01) * fBand(wq.y, bx.z, bx.w, 0.01) * step(foot, hy) * (1.0 - plain);
         float lum = dot(px, vec3(0.3, 0.5, 0.2)), dark = 1.0 - smoothstep(0.02, 0.09, lum);
-        fGlass = (tower ? 0.75 : box * dark * 0.8) * (1.0 - away);
-        // light at night: one window in four, each its own warmth, the picture showing through; a shop is lit, as it is;
-        // far off, the front's share of them
+        fGlass = (tower && one < 0.5 ? 0.75 : box * dark * 0.8) * (1.0 - away);
+        // light at night: one window in four, each its own warmth, the picture showing through; a shop is lit, as it is,
+        // an entrance's lamp and panes dimmer; far off, the front's share of them
         float w1 = fHash(wid + vec2(sd * 7.31, sd * 1.97)), w2 = fHash(wid.yx + sd + 11.0);
         vec3 lamp2 = mix(vec3(1.0, 0.72, 0.42), mix(vec3(1.0, 0.92, 0.78), vec3(0.62, 0.78, 1.0), step(0.85, w2)), step(0.45, w2));
         float lit = box * step(tower ? 0.82 : 0.72, w1) * (0.4 + 0.6 * w2) * (0.45 + 0.9 * lum);
-        fGlow = shopPic ? px * box * 1.2 * (1.0 - away) : mix(lamp2 * lit, vec3(1.0, 0.8, 0.55) * 0.06, max(away, far));
+        fGlow = one > 0.5 ? px * box * (door > 0.5 ? 0.7 : 1.2) * (1.0 - away) : mix(lamp2 * lit, vec3(1.0, 0.8, 0.55) * 0.06, max(away, far));
         diffuseColor.rgb = front;
 #endif
       } else {
@@ -261,14 +332,14 @@ export function facadeMaterial() {
     Object.assign(sh.uniforms, facadeUniforms, { uFelt: felt.tex, uFeltOn: felt.on, uFeltM: felt.metres, uFeltMean: felt.mean,
       uTile: tile.tex, uTileOn: tile.on, uTileM: tile.metres, uTileMean: tile.mean });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aWin;\nvarying vec4 vWin;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vLP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWin = aWin;\nvLP = transformed;\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aWin;\nattribute vec2 aWall;\nvarying vec4 vWin;\nvarying vec2 vWall;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vLP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWin = aWin;\nvWall = aWall;\nvLP = transformed;\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + FRAG_HEAD)
       .replace('#include <color_fragment>', '#include <color_fragment>' + FRAG_COLOR)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, fGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fGlow * uNight * 0.9;');
   };
-  m.customProgramCacheKey = () => 'realfacade7';
+  m.customProgramCacheKey = () => 'realfacade12';
   return m;
 }

@@ -1,11 +1,14 @@
 // The checks of her fight, run in Node with no browser:  node tools/fight-test.js
-// The chain of three cuts, the dash, the mana and the three spells, a leader's guard and its rage. Played like
-// tools/monsters-test.js, with the same helpers (tools/lib/creatures.js).
+// The chain of three cuts, a creature thrown by her blows, her blows in the air, the dash, the mana and the three
+// spells, a leader's guard and its rage. Played like tools/monsters-test.js, with the same helpers
+// (tools/lib/creatures.js).
 import assert from 'node:assert/strict';
-import { TICK, HERO, SLASH, DASH, MANA, SPELLS } from '../shared/config/core.js';
-import { SPECIES, RAID } from '../shared/config/bestiary.js';
+import { TICK, HERO, SLASH, DASH, ROLL, MANA, SPELLS, PLUNGE } from '../shared/config/core.js';
+import { SPECIES, RAID, KNOCK } from '../shared/config/bestiary.js';
 import { NO_INPUT } from '../shared/sim.js';
-import { isFree } from '../shared/map.js';
+import { isFree, floorAt } from '../shared/map.js';
+import { weightOf } from '../shared/knock.js';
+import { setClass } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
 import { W, test, input, play, until, flat, alone, stand, beast, go, cutAt, X0, Z0, HOUSE, run } from './lib/creatures.js';
 
@@ -44,30 +47,93 @@ test('three cuts in a row are a chain: the second harder, the third a heavy one;
   }
 });
 
-test('the third cut shoves a creature back and keeps it from striking a while; a leader stands; no creature is shoved into a wall', () => {
+test('the third cut throws a creature up: it flies back in an arc away from her, as high and as far as its weight lets it, strikes nothing the while, lands and lies a moment; a leader stands; never into a wall nor under the floor; the same cuts throw it the same way', () => {
   // (the place a creature was a step before the third cut landed, and the game when it has)
   const third = (sim, m) => {
     let was = { x: m.x, z: m.z };
     assert.ok(until(sim, 6, () => (sim.monsters.hits.length < 3 && (was = { x: m.x, z: m.z }), sim.monsters.hits.length >= 3), cutAt(sim, m)), 'three cuts did not land');
     return was;
   };
-  const { sim, h, them: [wolf] } = field('wolf', 2.5);
-  wolf.dmg = SPECIES.wolf.dmg;
-  const was = third(sim, wolf), hp = h.hp;
-  assert.ok(flat(wolf, was) > SLASH.shove[2] - 0.5 && wolf.x > was.x, `the heavy cut shoved the wolf ${flat(wolf, was).toFixed(2)} m`);
-  assert.ok(wolf.cd > SLASH.stun[2] - 2 * TICK && wolf.swing < 0, 'the shoved wolf is not kept from striking');
-  play(sim, SLASH.stun[2] - 0.1);
-  assert.equal(h.hp, hp, 'the wolf bit her before its time');
+  // (its flight to where it lands, step by step: never in a wall, never under the floor)
+  const fly = (sim, m) => {
+    let top = 0, steps = 0;
+    for (; m.knock && steps < 300; steps++) {
+      sim.step(NO_INPUT);
+      top = Math.max(top, m.lift);
+      assert.ok(m.lift >= 0 && !W.col.blocked(m.x, m.z, true, m.y + HERO.step), `thrown, the ${m.kind} is in a wall or under the floor`);
+    }
+    return { top, steps };
+  };
+  const throwOf = () => {
+    const { sim, h, them: [wolf] } = field('wolf', 2.5);
+    wolf.dmg = SPECIES.wolf.dmg;
+    const was = third(sim, wolf), hp = h.hp, w = weightOf(wolf);
+    assert.ok(wolf.knock && wolf.knock.air && wolf.swing < 0 && wolf.cd > SLASH.stun[2] - 2 * TICK, 'the heavy cut did not throw the wolf up, or it may strike');
+    const { top, steps } = fly(sim, wolf);
+    assert.ok(near(top, Math.min(KNOCK.top, KNOCK.top / w), 0.15) && near(flat(wolf, was), Math.min(KNOCK.most, KNOCK.far / w), 0.4) && wolf.x > was.x, `the heavy cut threw the wolf ${top.toFixed(2)} m high and ${flat(wolf, was).toFixed(2)} m away`);
+    assert.ok(near(steps * TICK, (2 * Math.sqrt(2 * KNOCK.g * Math.min(KNOCK.top, KNOCK.top / w))) / KNOCK.g, 0.05) && near(wolf.down, KNOCK.down, TICK + 1e-9) && wolf.lift === 0, `it flew ${(steps * TICK).toFixed(2)} s and lies ${wolf.down} s`);
+    play(sim, KNOCK.down - 0.1);
+    assert.equal(h.hp, hp, 'the wolf bit her as it flew or lay');
+    return JSON.stringify(wolf);
+  };
+  assert.equal(throwOf(), throwOf(), 'the same cuts threw the wolf another way');
 
   const town = alone(), boss = (stand(town, X0, Z0, EAST), tame(leader(town, 4)));
   town.step(NO_INPUT);
   const stood = third(town, boss);
-  assert.ok(flat(boss, stood) < 0.5 && town.monsters.hits[2].kind === 'heavy', 'a leader was shoved');
+  assert.ok(flat(boss, stood) < 0.5 && !boss.knock && town.monsters.hits[2].kind === 'heavy', 'a leader was thrown');
 
+  // (thrown at the wall of a house of Mid-City: it comes down before it)
   const city = alone(), hc = stand(city, HOUSE.x, WALL + 4, NORTH), pinned = tame(beast(city, 'wolf', HOUSE.x, WALL + 1.2, { hp: 100 }));
   city.step(NO_INPUT);
   third(city, pinned);
-  assert.ok(!W.col.blocked(pinned.x, pinned.z, true, pinned.y + HERO.step) && pinned.z > WALL && isFree(W, hc.x, hc.z, 0.1, hc.y), 'the wolf was shoved into the house');
+  assert.ok(pinned.knock, 'the wolf at the wall was not thrown');
+  fly(city, pinned);
+  assert.ok(!W.col.blocked(pinned.x, pinned.z, true, pinned.y + HERO.step) && pinned.z > WALL && isFree(W, hc.x, hc.z, 0.1, hc.y), 'the wolf was thrown into the house');
+});
+
+test('a blow pushes a creature by its strength over its weight: a plain cut moves a wolf further than a yeti; the strong (of the last tier, a warden, a leader) barely move; her pet\'s blows and the storm push none; a critical cut pops it up where it is', () => {
+  const pushed = (kind, o = {}, blow = 'slash', crit = false, by = 'hero') => {
+    const sim = alone(), m = (stand(sim, X0, Z0, EAST), tame(beast(sim, kind, X0 + 3, Z0, { hp: 100, ...o })));
+    sim.step(NO_INPUT);
+    const was = { x: m.x, z: m.z }, w = weightOf(m);
+    sim.monsters.damage(m, 1, by, crit, blow);
+    const thrown = !!m.knock;
+    let top = 0;
+    for (let i = 0; i < 120 && m.knock; i++) sim.step(NO_INPUT), (top = Math.max(top, m.lift));
+    return { d: flat(m, was), top, w, thrown };
+  };
+  const wolf = pushed('wolf'), yeti = pushed('yeti');
+  assert.ok(near(wolf.d, KNOCK.push.slash / wolf.w, 0.15) && near(yeti.d, KNOCK.push.slash / yeti.w, 0.15) && wolf.d > yeti.d * 2 && !wolf.top, `a cut pushed a wolf ${wolf.d.toFixed(2)} m, a yeti ${yeti.d.toFixed(2)} m`);
+  const strong = [pushed('dragon', {}, 'heavy'), pushed('cerberus', {}, 'heavy'), pushed('orc', { grade: 3 }, 'heavy'), pushed('orc', { boss: true, raid: true, k: 3 }, 'heavy')];
+  assert.ok(strong.every(o => o.d < 0.7 && o.top < KNOCK.low) && strong[0].d < 0.2 && !strong[3].thrown, `the heavy cut moved the strong ${strong.map(o => o.d.toFixed(2))} m`);
+  const pet = pushed('wolf', {}, 'slash', false, 'pet'), storm = pushed('wolf', {}, 'storm');
+  assert.ok(!pet.thrown && pet.d === 0 && !storm.thrown && storm.d === 0, 'her pet\'s blow or the storm\'s pushed a creature');
+  const crit = pushed('wolf', {}, 'slash', true);
+  assert.ok(near(crit.top, Math.min(KNOCK.top, (KNOCK.top * KNOCK.crit) / crit.w), 0.15) && near(crit.d, (KNOCK.push.slash * KNOCK.pop) / crit.w, 0.3), `a critical cut threw a wolf ${crit.top.toFixed(2)} m high, ${crit.d.toFixed(2)} m away`);
+});
+
+// ---- the roll ----
+test('the roll carries her to her left or her right across her aim, whichever way she walks; nothing hurts her the while; it is ready again after its time, and is not the dash\'s wait', () => {
+  const sim = alone(), h = stand(sim, X0, Z0, EAST);
+  once(sim, { roll: 1, aim: EAST, mx: 1 }); // (looking east, her left is north: −z)
+  assert.ok(h.rush && h.rush.roll === 1 && h.dodge > 0 && h.rollCd === ROLL.cd && sim.events.at(-1).kind === 'roll', 'Ctrl with A did not begin a roll to her left');
+  assert.equal(hurtHero(sim, 50), 0, 'she was hurt in a roll');
+  play(sim, ROLL.time + 0.05);
+  assert.ok(!h.rush && near(Z0 - h.z, ROLL.far, 0.3) && near(h.x, X0, 0.3), `the roll carried her ${(Z0 - h.z).toFixed(2)} m to her left and ${(h.x - X0).toFixed(2)} m on, not ${ROLL.far} and 0`);
+  play(sim, ROLL.safe);
+  assert.equal(hurtHero(sim, 50), 50, 'after the roll she is still not hurt');
+  once(sim, { roll: -1, aim: EAST });
+  assert.ok(!h.rush, 'a second roll before its time');
+  once(sim, { dash: true });
+  assert.ok(h.rush && !h.rush.roll, 'the roll\'s wait kept her from a dash');
+  play(sim, ROLL.cd);
+  const z = h.z;
+  once(sim, { roll: -1, aim: EAST });
+  play(sim, ROLL.time + 0.05);
+  assert.ok(near(h.z - z, ROLL.far, 0.3), 'the roll to her right did not go to her right');
+  once(sim, { roll: 0, aim: EAST });
+  assert.ok(!h.rush, 'she rolled with no side asked');
 });
 
 // ---- the dash ----
@@ -174,6 +240,50 @@ test('the phantom rush: six blows, she by a creature at each, unhurt; one creatu
   once(weak, { spell: 'phantom' });
   play(weak, 3 * S.every);
   assert.ok(wolf.dead && !hw.spell && weak.monsters.hits.length === 2, 'the wolf fallen, the rush goes on');
+});
+
+// ---- in the air ----
+test('in the air her blow finds what is level with her: a creature thrown high is out of reach from the ground and struck from her jump', () => {
+  const hang = jump => {
+    const sim = alone(), h = stand(sim, X0, Z0, EAST), wolf = tame(beast(sim, 'wolf', X0 + 2.2, Z0, { hp: 100 }));
+    sim.step(NO_INPUT);
+    if (jump) once(sim, { jump: true, aim: EAST }), play(sim, 2 * TICK);
+    // (thrown up: at the top of its arc, 4.2 m over the floor)
+    Object.assign(wolf, { knock: { air: true, vx: 0, vz: 0, vy: 0, y: wolf.y + 4.2, left: 1 }, lift: 4.2 });
+    once(sim, { attack: true, aim: EAST });
+    assert.ok(h.swing >= 0 && !h.plunge, 'her blow as she rises is not her plain one');
+    play(sim, SLASH.cast);
+    return { H: sim.monsters.hits, floor: wolf.y };
+  };
+  assert.equal(hang(false).H.length, 0, 'her cut from the ground struck a creature 4 m over her');
+  const { H, floor } = hang(true);
+  assert.ok(H.length === 1 && H[0].kind === 'slash' && H[0].y > floor + 3, 'her cut from her jump did not strike the creature in the air');
+});
+
+test('her plunge: her blow as she falls dives her straight down; landing, every creature round her is struck and thrown up; too low, or rising, it is her plain blow; every class has it', () => {
+  const S = PLUNGE;
+  for (const cls of ['blade', 'archer']) {
+    const { sim, h, them: [a, b, far], H } = field('wolf', 2, -2.5, 25);
+    setClass(sim, cls);
+    once(sim, { jump: true, aim: EAST });
+    assert.ok(until(sim, 1, () => h.vy <= 0) && h.y - floorAt(W, h.x, h.z, h.y) > S.high, 'she did not rise high enough');
+    once(sim, { attack: true, aim: EAST });
+    assert.ok(h.plunge && h.swing < 0 && h.vy < -S.v + 1 && sim.events.some(e => e.kind === 'dive') && !sim.archer.arrows.length, `${cls}: her blow as she falls is no plunge`);
+    assert.ok(until(sim, 1, () => !h.air), 'she did not come down');
+    const slam = sim.events.find(e => e.kind === 'slam');
+    assert.ok(!h.plunge && slam && near(slam.r, S.r) && H.length === 2 && H.every(x => x.kind === 'plunge' && near(x.dmg, SLASH.dmg * S.dmg)), `${cls}: landing, her plunge struck ${H.length} (${H.map(x => x.kind)})`);
+    assert.ok(a.knock && a.knock.air && b.knock && b.knock.air && lost(far) === 0 && !far.knock, 'the plunge did not throw up those round her, or struck the far one');
+  }
+  // (too low over the floor as she falls, or still rising: her plain blow, in the air)
+  const low = field('wolf', 2);
+  once(low.sim, { jump: true, aim: EAST });
+  until(low.sim, 2, () => low.h.vy < 0 && low.h.y - floorAt(W, low.h.x, low.h.z, low.h.y) < S.high * 0.7);
+  once(low.sim, { attack: true, aim: EAST });
+  assert.ok(!low.h.plunge && low.h.swing >= 0, 'from too low her blow is a plunge');
+  const up = field('wolf', 2);
+  once(up.sim, { jump: true, aim: EAST });
+  once(up.sim, { attack: true, aim: EAST });
+  assert.ok(!up.h.plunge && up.h.swing >= 0 && up.h.vy > 0, 'rising, her blow is a plunge');
 });
 
 // ---- a leader ----

@@ -148,6 +148,10 @@ export class DayNight {
     scene.add(this.back, this.back.target);
     this.night = 0;
     this.hour = 9;
+    // a look of the picture may lead the sun its own way and light the city by its own hours (client/atmosphere.js):
+    // path(h): [x, y, z] from what is lit to the light, m; nightAt(h): 0 by day … 1 deep in the night
+    this.path = null;
+    this.nightAt = null;
     // the lit windows of the city's buildings at night (each building keeps its own window repeat)
     const tex = nightWindows();
     this.mats = buildingMats;
@@ -230,23 +234,23 @@ export class DayNight {
     }
     // the sun goes round: east in the morning, high at noon, west in the evening; at night the moon stands opposite
     const day = h >= 5.5 && h <= 20.3, a = day ? ((h - 6) / 12) * Math.PI : ((h + 6) / 12) * Math.PI;
-    const el = Math.max(0.25, Math.sin(a)), dx = Math.cos(a) * 150, dy = 60 + el * 120;
+    const el = Math.max(0.25, Math.sin(a)), [dx, dy, dz] = this.path ? this.path(h) : [Math.cos(a) * 150, 60 + el * 120, 50];
     // The shadow map moves with the camera in whole texels of its own (across the light): the shadows' edges stood still
     // instead of crawling and rippling on the walls at every step
     const sc = this.sun.shadow.camera, tx = (sc.right - sc.left) / (this.sun.shadow.mapSize.x || 2048);
-    const lz = _lz.set(dx, dy, 50).normalize(), lx = _lx.set(0, 1, 0).cross(lz).normalize(), ly = _ly.copy(lz).cross(lx);
+    const lz = _lz.set(dx, dy, dz).normalize(), lx = _lx.set(0, 1, 0).cross(lz).normalize(), ly = _ly.copy(lz).cross(lx);
     const fa = focus.x * lx.x + focus.z * lx.z, fb = focus.x * ly.x + focus.y * ly.y + focus.z * ly.z;
     const sa = Math.round(fa / tx) * tx - fa, sb = Math.round(fb / tx) * tx - fb;
     const fx = focus.x + lx.x * sa + ly.x * sb, fy = focus.y + ly.y * sb, fz = focus.z + lx.z * sa + ly.z * sb;
-    this.sun.position.set(fx + dx, fy + dy, fz + 50);
+    this.sun.position.set(fx + dx, fy + dy, fz + dz);
     this.sun.target.position.set(fx, fy, fz);
     // the light from behind: opposite the sun across the focus, low over the horizon
-    this.back.position.set(fx - dx, fy + Math.hypot(dx, 50) * Math.tan((LIGHT.back.el * Math.PI) / 180), fz - 50);
+    this.back.position.set(fx - dx, fy + Math.hypot(dx, dz) * Math.tan((LIGHT.back.el * Math.PI) / 180), fz - dz);
     this.back.target.position.set(fx, fy, fz);
     this.back.color.setHex(LIGHT.back.color);
     this.back.intensity = sunI * LIGHT.back.k;
     // the night: 0 by day, 1 deep in the night
-    const n = h < 4.5 ? 1 : h < 6.5 ? 1 - (h - 4.5) / 2 : h < 18.8 ? 0 : h < 21 ? (h - 18.8) / 2.2 : 1;
+    const n = this.nightAt ? this.nightAt(h) : h < 4.5 ? 1 : h < 6.5 ? 1 - (h - 4.5) / 2 : h < 18.8 ? 0 : h < 21 ? (h - 18.8) / 2.2 : 1;
     this.night = n;
     for (const m of this.mats) m.emissiveIntensity = n * 0.95;
     this.lamps.material.opacity = Math.min(1, n * 1.3);

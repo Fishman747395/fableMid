@@ -5,9 +5,10 @@
 // properties as its tier. She wears the better of two at once (the other is left). What is done differently here, and
 // why: config/bestiary.js LOOT.
 import { rng } from './noise.js';
-import { SLASH } from './config/core.js';
+import { SLASH, MANA } from './config/core.js';
 import { FIGHT, LOOT, SLOTS, AFFIX, TIER, SPECIES } from './config/bestiary.js';
 import { tierIndex } from './monsters.js';
+import { grow } from './progress.js';
 
 /**
  * @typedef {{slot:number, tier:number, lv:number, v:number, af:{k:string, v:number}[]}} Item
@@ -42,15 +43,20 @@ export class Loot {
     this.bonus = noBonus(); // what the things she wears give her, summed
   }
 
-  /** Her whole health. */
+  /** Her whole health (her level's, and what she wears). */
   get hpMax() {
-    return (FIGHT.hp + this.bonus.hp) * (1 + this.bonus.hpK);
+    return (FIGHT.hp * grow(this.sim.hero.lvl, 'hp') + this.bonus.hp) * (1 + this.bonus.hpK);
   }
 
-  /** One blow of her blade: its own and her blade's, at times a critical one. @returns {{dmg:number, crit:boolean}} */
+  /** Her whole mana (her level's, and what her pet gives her). */
+  get mpMax() {
+    return MANA.max * grow(this.sim.hero.lvl, 'mp') + this.bonus.mp;
+  }
+
+  /** One blow of her blade (her level's), and her blade's, at times a critical one. @returns {{dmg:number, crit:boolean}} */
   blow() {
     const B = this.bonus, crit = this.random() < B.crit / 100;
-    return { dmg: (SLASH.dmg + B.dmg) * (1 + B.dmK) * (crit ? FIGHT.crit : 1), crit };
+    return { dmg: (SLASH.dmg * grow(this.sim.hero.lvl, 'dmg') + B.dmg) * (1 + B.dmK) * (crit ? FIGHT.crit : 1), crit };
   }
 
   /** A creature fell to her or to her pet: its card, a thing. @param {import('./monsters.js').Mon} m */

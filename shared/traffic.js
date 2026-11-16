@@ -13,11 +13,13 @@
 //     stands with its driver in it: a long while, then round it too);
 //   * not moving with nothing in its way (its nose in a wall after a blow): it backs up and tries again.
 // The drivers live round her: new ones appear on a road out of sight, those left far behind are gone (streetLife).
+// So do the cars parked along the streets of the city the game is played in (parkedLife).
 // Everything random (which way at a junction, where a new one appears) comes from the Sim's own seeded numbers.
-import { DRIVERS as T, POLICE } from './config/core.js';
+import { DRIVERS as T, POLICE, HOME, CRASH } from './config/core.js';
 import { forwardSpeed, specOf } from './car.js';
 import { turnTo } from './hero.js';
 import { roadsOf } from './roads.js';
+import { lotKey } from './home.js';
 
 /**
  * @typedef {Object} Driver
@@ -291,6 +293,29 @@ function arrive(sim) {
 }
 
 /**
+ * The cars parked along the streets of the city the game is played in (home.js) are cars of the game only round her,
+ * as the drivers are: thousands stand about Warsaw, and every car of the game is looked at by every driver every
+ * step. One she has left far behind is gone (never the one she drives or drove last), and stands at its place again
+ * when she is back, whatever she did with it.
+ * @param {import('./sim.js').Sim} sim
+ */
+export function parkedLife(sim) {
+  if (!sim.world.home) return; // (a map with no city the game is played in, the island: nothing is parked)
+  const { cars, lots } = sim.world.home, P = HOME.parked, h = sim.hero, here = new Set();
+  const by = (c, d) => Math.abs(c.x - h.x) < d && Math.abs(c.z - h.z) < d;
+  if (sim.cars.some(c => c.lot !== undefined && c !== sim.car && !by(c, P.far))) sim.cars = sim.cars.filter(c => c.lot === undefined || c === sim.car || by(c, P.far));
+  for (const c of sim.cars) if (c.lot !== undefined) here.add(c.lot);
+  for (let x = h.x - P.near; x < h.x + P.near + P.cell; x += P.cell)
+    for (let z = h.z - P.near; z < h.z + P.near + P.cell; z += P.cell)
+      for (const i of lots.get(lotKey(x, z)) || []) {
+        const p = cars[i];
+        // (not onto a car that stands at its place now: hers left there, a driver waiting)
+        if (here.has(i) || !by(p, P.near) || sim.cars.some(c => Math.hypot(c.x - p.x, c.z - p.z) < CRASH.reach)) continue;
+        sim.addCar(p).lot = i;
+      }
+}
+
+/**
  * The street lives round her: now and then the cars of the street left far behind are gone (never the one she drives
  * or drove last), and a new one comes if too few drive near her.
  * @param {import('./sim.js').Sim} sim
@@ -299,6 +324,8 @@ export function streetLife(sim, dt) {
   sim.life -= dt;
   if (sim.life > 0) return;
   sim.life = T.every;
+  if (sim.world.street === false) return; // (a map whose roads no traffic lives on yet: the island)
+  parkedLife(sim);
   const W = sim.world, h = sim.hero, from = c => Math.hypot(c.x - h.x, c.z - h.z);
   const stay = sim.cars.filter(c => !c.tmp || c === sim.car || from(c) < T.far);
   if (stay.length < sim.cars.length) {

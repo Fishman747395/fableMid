@@ -24,7 +24,9 @@ for (const url of refused) assert.equal(fileFor(url), null, `must be refused: ${
 
 // the page names its code by the build, and every file it names is there
 const html = page('k3x9a');
-assert.ok(!html.includes('__BUILD__'), 'the page still carries the placeholder of the build');
+assert.ok(!html.includes('__BUILD__') && !html.includes('__ONLINE__'), 'the page still carries a placeholder (the build, online only)');
+// (on the public server with the game online the page is told it is online only; on the developer's computer it is not)
+assert.ok(page('k', { PUBLIC: '1', ONLINE: '1' }).includes('data-online="1"') && page('k', {}).includes('data-online=""') && page('k', { PUBLIC: '1' }).includes('data-online=""'), 'the page is told wrong whether the game is online only');
 const urls = [...html.matchAll(/"(\.\/v\/[^"]+)"/g)].map(m => m[1]);
 assert.ok(urls.length >= 3 && urls.every(u => u.includes('/v/k3x9a/')), 'the page names code without the build');
 for (const u of urls.filter(u => u.endsWith('.js'))) assert.ok(fs.existsSync(fileFor(new URL(u, 'http://x/').pathname) ?? ''), `the page names a file the server has not got: ${u}`);
@@ -100,4 +102,46 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
   door.closeAllConnections();
   gate.admin = '';
   console.log('  ok  the developer\'s door: her wallet signs, the developer\'s is let in and no other; forged, used, foreign codes refused; the address never told');
+}
+
+// The game online on the wire (server/net.js): a page says who she is and comes in at /ws and is told her number (a
+// page that says anything else first speaks another tongue and is turned away); her keys move her game,
+// and the snapshots say which of them were taken; another path is refused, and no more pages than NET.perIp come
+// from one address; a page that closes is out of the room. (Real sockets: each check waits until it is so.)
+{
+  const { WebSocket } = await import('ws'), { goOnline } = await import('../server/net.js'), { buildMap } = await import('../shared/map.js');
+  const { packInput } = await import('../shared/protocol.js'), { NO_INPUT } = await import('../shared/sim.js'), { NET } = await import('../shared/config/core.js');
+  const web = http.createServer(answer);
+  await new Promise(done => web.listen(0, '127.0.0.1', done));
+  const on = goOnline(web, buildMap()), url = `ws://127.0.0.1:${web.address().port}`;
+  const open = (path = '/ws') => new Promise((done, fail) => {
+    const ws = new WebSocket(url + path), got = [];
+    ws.on('message', d => got.push(JSON.parse(String(d))));
+    ws.on('open', () => done({ ws, got }));
+    ws.on('error', fail);
+  });
+  const until = async (ok, ms = 8000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 20))) if (ok()) return true;
+    return false;
+  };
+  const old = await open();
+  old.ws.send(JSON.stringify({ t: 'i', k: [], at: 0 }));
+  assert.ok(await until(() => old.got.some(m => m.t === 'no' && m.why === 'protocol') && old.ws.readyState === old.ws.CLOSED), 'a page that did not say who she is was not turned away');
+  const a = await open();
+  a.ws.send(JSON.stringify({ t: 'in', key: 'k'.repeat(30), sid: 'local' }));
+  assert.ok(await until(() => a.got.some(m => m.t === 'hi')), 'a page at /ws was not let in');
+  const p = on.room.players.get(a.got.find(m => m.t === 'hi').id), x0 = p.sim.hero.x;
+  for (let i = 1; i <= 20; i++) a.ws.send(JSON.stringify({ t: 'i', k: [packInput(i, { ...NO_INPUT, mx: 1, run: true })], at: 0 }));
+  assert.ok(await until(() => a.got.some(m => m.t === 's' && m.a === 20)), 'her keys were not all taken');
+  assert.ok(p.sim.hero.x > x0 + 1, 'her keys did not move her');
+  await assert.rejects(open('/elsewhere'), 'a page at another path was let in');
+  const more = [];
+  for (let i = 1; i < NET.perIp; i++) more.push(await open());
+  await assert.rejects(open(), 'more pages than NET.perIp from one address were let in');
+  for (const c of [a, ...more]) c.ws.close();
+  assert.ok(await until(() => on.room.players.size === 0), 'the pages that closed are still in the room');
+  on.stop();
+  web.close();
+  web.closeAllConnections();
+  console.log('  ok  the game online on the wire: a page comes in at /ws, her keys move her, the snapshots say which were taken; another path refused, no more than NET.perIp pages from one address; out when closed');
 }

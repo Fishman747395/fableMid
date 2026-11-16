@@ -1,6 +1,8 @@
 // The look of a blow, whatever dealt it: sparks where it lands, the number it took flying up, a shake of the camera,
 // a moment's stillness of the creatures, a ring where one fell, a flash of the screen at a critical blow. (What is
-// seen of a class's own weapon and spells is that class's module: blade-fx.js, archer-fx.js, assassin-fx.js.)
+// seen of a class's own weapon and spells is that class's module: blade-fx.js, archer-fx.js, assassin-fx.js; the
+// bursts, the shock rings and the stillness of the whole picture at a heavy blow are juice-fx.js's; the numbers are
+// drawn by numbers.js.)
 // It decides nothing: it reads the blows the Sim has noted (sim.monsters.hits), her rush and her own hurt, and shows
 // them. The stillness is of the picture only (the creatures' views stand for a few frames): the Sim never stops, so
 // a server can run it as it is.
@@ -20,8 +22,6 @@ export const FX = {
   heavy: { shake: 0.6, stop: 0.09, sparks: 44 }, // the third cut of a chain, the lunge, the phantom rush: a harder shake, a longer stillness, more sparks
   rush: 4, // sparks a frame she leaves behind, carried by a dash or the lunge
   blink: 0.14, // how white the screen goes at each blow of the phantom rush
-  // the numbers: s one is seen, m it rises, px it is shown from this near at most
-  numbers: { max: 24, life: 0.8, rise: 1.3, far: 60 },
   // the camera's shake: what a blow adds (1 is the most; it shakes by the square of the sum), how much of it dies a
   // second, m of the most, how fast it trembles
   shake: { hit: 0.35, crit: 0.6, fell: 0.55, boss: 0.2, hurt: 0.6, fade: 2.2, m: 0.22, rate: 37 },
@@ -38,12 +38,13 @@ const ringShape = new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2);
 export class FightFx {
   /**
    * @param scene  the three.js scene
-   * @param {HTMLElement} layer  where the numbers go (over the picture)
+   * @param {import('./numbers.js').Numbers} numbers  what draws the numbers
    * @param {HTMLElement} flash  the white sheet over the picture
    */
-  constructor(scene, layer, flash) {
-    this.layer = layer;
+  constructor(scene, numbers, flash) {
+    this.nums = numbers;
     this.flashEl = flash;
+    this.jolt = true; // the camera shakes and the creatures' picture stands at a blow (the player's setting: juice-fx.js)
     this.seen = 0; // the number of the last blow shown
     this.stop = 0; // s the creatures' picture still stands
     this.trauma = 0; // the camera's shake, 0..1
@@ -74,11 +75,11 @@ export class FightFx {
       scene.add(m);
       return { mesh: m, left: 0, r: 1 };
     });
+  }
 
-    /** The numbers on the screen. @type {{el:HTMLElement, x:number, y:number, z:number, left:number}[]} */
-    this.numbers = [];
-    this.spare = []; // their elements, to be used again
-    this.point = new THREE.Vector3();
+  /** The numbers on the screen (numbers.js). */
+  get numbers() {
+    return this.nums.list;
   }
 
   /** The graphics setting: on the lowest one, fewer sparks. */
@@ -97,17 +98,7 @@ export class FightFx {
 
   // a number over a place
   number(x, y, z, text, kind) {
-    if (this.numbers.length >= FX.numbers.max) this.drop(this.numbers.shift());
-    const el = this.spare.pop() || this.layer.appendChild(document.createElement('div'));
-    el.className = 'n ' + kind;
-    el.textContent = text;
-    el.hidden = false;
-    this.numbers.push({ el, x: x + (Math.random() - 0.5) * 0.6, y, z: z + (Math.random() - 0.5) * 0.6, left: FX.numbers.life });
-  }
-
-  drop(n) {
-    n.el.hidden = true;
-    this.spare.push(n.el);
+    this.nums.add(x, y, z, text, kind);
   }
 
   /**
@@ -116,7 +107,7 @@ export class FightFx {
    * @param {import('../shared/sim.js').Sim} sim
    */
   take(sim) {
-    const h = sim.hero, K = FX.shake, add = v => (this.trauma = Math.min(1, this.trauma + v));
+    const h = sim.hero, K = FX.shake, add = v => (this.trauma = Math.min(1, this.trauma + v * (this.jolt ? 1 : 0)));
     for (const b of sim.monsters.hits) {
       if (b.n <= this.seen) continue;
       // (sparks fly back from where the blow landed at whoever struck: her, or her pet)
@@ -133,7 +124,7 @@ export class FightFx {
       // (her own blows are felt the most; her pet's, and her light ones, only a little)
       const k = mine && !LIGHT.has(b.kind) ? 1 : 0.35;
       add((b.fell ? K.fell : b.crit ? K.crit : heavy ? FX.heavy.shake : K.hit) * k + (b.boss ? K.boss * k : 0));
-      this.stop = Math.min(FX.stop.most, Math.max(this.stop, (b.fell ? FX.stop.fell : b.crit ? FX.stop.crit : heavy ? FX.heavy.stop : FX.stop.hit) * k));
+      if (this.jolt) this.stop = Math.min(FX.stop.most, Math.max(this.stop, (b.fell ? FX.stop.fell : b.crit ? FX.stop.crit : heavy ? FX.heavy.stop : FX.stop.hit) * k));
       if (b.crit) this.flash = FX.flash.crit;
     }
     this.seen = sim.monsters.struck;
@@ -178,15 +169,7 @@ export class FightFx {
     this.pos.needsUpdate = this.col.needsUpdate = true;
 
     // the numbers rise and fade, each over its place of the world
-    const N = FX.numbers, w = innerWidth, hgt = innerHeight;
-    this.numbers = this.numbers.filter(q => {
-      if ((q.left -= dt) <= 0) return this.drop(q), false;
-      const age = 1 - q.left / N.life, v = this.point.set(q.x, q.y + age * N.rise, q.z).project(camera);
-      const off = v.z > 1 || Math.hypot(q.x - camera.position.x, q.z - camera.position.z) > N.far;
-      q.el.style.opacity = off ? '0' : String(Math.min(1, q.left / (N.life * 0.4)));
-      q.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * hgt}px) translate(-50%, -50%) scale(${1 + Math.max(0, 0.25 - age) * 2.4})`;
-      return true;
-    });
+    this.nums.update(dt, camera.position);
 
     // the rings widen and go
     for (const r of this.rings) {

@@ -5,13 +5,14 @@
 // The dash and the mana are every class's; the three spells are the blade's. The archer's are archer.js, the
 // assassin's assassin.js, the healer's healer.js and the warlock's warlock.js: a key of hers begins one there, and the one that lasts is
 // stepped from here.
-import { HERO, DASH, MANA, SPELLS } from './config/core.js';
+import { HERO, DASH, ROLL, MANA, SPELLS } from './config/core.js';
 import { MON } from './config/bestiary.js';
 import { floorAt, isFree } from './map.js';
 import { castArcher, ARCHER_STEP } from './archer.js';
 import { castAssassin } from './assassin.js';
 import { castHealer, HEALER_STEP } from './healer.js';
 import { castWarlock } from './warlock.js';
+import { spellOpen, spellAt } from './progress.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // the creatures she can strike within r m of her (of their edge), on her level
@@ -77,10 +78,11 @@ const STEP = {
  */
 export function stepSpells(sim, inp, dt) {
   const h = sim.hero;
-  const B = sim.loot.bonus; // (her pet may give her more mana, and more of it a second)
+  const B = sim.loot.bonus; // (her level and her pet give her more mana; her pet more of it a second)
   h.hold = 1; // (a spell that holds her says so anew every step)
-  h.mp = Math.min(MANA.max + B.mp, h.mp + (MANA.regen + B.mpRegen) * dt);
+  h.mp = Math.min(sim.loot.mpMax, h.mp + (MANA.regen + B.mpRegen) * dt);
   h.dashCd = Math.max(0, h.dashCd - dt);
+  h.rollCd = Math.max(0, h.rollCd - dt);
   h.dodge = Math.max(0, h.dodge - dt);
   for (const k in h.cds) h.cds[k] = Math.max(0, h.cds[k] - dt);
   if (h.dead || h.inCar) return void (h.spell = h.rush = null);
@@ -92,6 +94,19 @@ export function stepSpells(sim, inp, dt) {
     h.dodge = DASH.safe;
     h.swing = -1;
   }
-  if (inp.spell && !h.spell && !h.rush) CAST[h.cls](sim, inp.spell, inp.aim);
+  // the roll: to her left or her right, across where the camera looks (her left of an aim: +x of it, as the keys' A)
+  if (inp.roll && h.rollCd === 0 && !h.spell && !h.rush) {
+    const side = Math.sign(inp.roll), v = (side * ROLL.far) / ROLL.time;
+    h.rush = { vx: Math.cos(inp.aim) * v, vz: -Math.sin(inp.aim) * v, left: ROLL.time, roll: side };
+    h.rollCd = ROLL.cd;
+    h.dodge = ROLL.safe;
+    h.swing = -1;
+    sim.tell('roll', { side });
+  }
+  if (inp.spell && !h.spell && !h.rush) {
+    // (a spell of hers her level has not opened yet: she is told from which level it is hers; progress.js)
+    if (spellOpen(sim, inp.spell)) CAST[h.cls](sim, inp.spell, inp.aim);
+    else if (spellAt(h.cls, inp.spell) < Infinity) sim.tell('spellLocked', { spell: inp.spell, lvl: spellAt(h.cls, inp.spell) });
+  }
   if (h.spell) (h.spell.t += dt), (STEP[h.spell.kind] || ARCHER_STEP[h.spell.kind] || HEALER_STEP[h.spell.kind])(sim, h, h.spell, inp);
 }

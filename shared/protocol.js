@@ -1,0 +1,199 @@
+// What goes between the page and the server online (server/room.js, server/net.js; client/link.js, client/online.js):
+// the number of this tongue, her keys of a step, what a snapshot carries. One file for both ends: a change here is a
+// change of the protocol (PROTOCOL grows, and a page of another protocol is turned away).
+// Messages are JSON objects; `t` says which:
+//   page → server   {t:'in', key, sid}           first, who she is: her browser's own key (a random word it keeps:
+//                                        client/dev.js playerKey), and the session of her wallet if she signed in
+//                                        with it (dev-gate.js); the server keeps her level and experience by the
+//                                        wallet if there is one, else by the key (server/players.js), and lets her in
+//                   {t:'lv', by, sid}             the developer's level up or down by `by` (refused unless the session is hers)
+//                   {t:'i', k: Keys[], at, c}   her keys of the steps of one frame; the room's step her page drew the
+//                                        others at as she pressed them (the server puts them back there for her
+//                                        blows); c: [the step of the newest snapshot she has, the room's step she
+//                                        counts the first of these keys to be stepped at]: what the others' cars
+//                                        were put into her game by (rideAt)
+//                   {t:'p', c}           a ping: c is the page's own clock, sent back as it came
+//   server → page   {t:'hi', v, id, name, kept}   she is in: the protocol, her number, her name, what her progress is
+//                                           kept by ('wallet', 'browser'; '': nowhere)
+//                   {t:'s', ...Snapshot}    20 a second
+//                   {t:'p', c}              the ping back
+//                   {t:'no', why}           she is not let in ('full', 'protocol'), or is out ('idle'; 'elsewhere': the
+//                                           same player came in from another page); the server closes
+import { NO_INPUT } from './sim.js';
+import { CLASSES } from './config/classes.js';
+import { SPECIES } from './config/bestiary.js';
+import { GRADES } from './config/dungeon.js';
+import { TICK, RIDE } from './config/core.js';
+import { monGrow } from './progress.js';
+import { CARS } from './config/vehicles.js';
+import { specOf } from './car.js';
+
+export const PROTOCOL = 7;
+
+/**
+ * Her keys of one step on the wire: [their number, mx, mz, aim, the pressed ones as bits (BITS), the spell or 0].
+ * @typedef {[number, number, number, number, number, string | 0]} Keys
+ *
+ * What the server sends a player 20 times a second.
+ * @typedef {Object} Snapshot
+ * @property {number} k  the room's step
+ * @property {number} a  the number of her last keys the server has stepped her game by (`ack`)
+ * @property {number} q  how many of her keys wait on the server (the page keeps a few there: NET.queue.aim)
+ * @property {Mine} me  her own game, as the server has it after those keys
+ * @property {Theirs[]} them  the other players, as they are now
+ * @property {MonWire[]} mons  the room's creatures in her sight (NET.sight) that have changed since her last snapshot
+ *   (or have come into her sight): one she was sent and is not sent again is as it was
+ * @property {number[]} gone  the creatures she was sent that are in her sight no more (gone, or far)
+ * @property {ShotWire[]} shots  what the creatures in her sight have shot, as it flies now
+ * @property {(Hit & {who:number})[]} hits  the blows that landed near her since the last snapshot: `who` the striker's number
+ * @property {{kind:string, [more:string]:any}[]} news  what was done to her since the last snapshot (told in her game,
+ *   but not by her own keys: a blow, a fall, a player come or gone): the page cannot foresee it
+ * @property {number} sh  the dungeons' seals that are shut now, a bit each (shared/dungeons.js sealBit): the room's
+ *   creatures hold them, so her game is told (her page's foresees her held back by them)
+ *
+ * @typedef {{tick:number, hero:import('./hero.js').Hero, archer:Shots, ride:import('./garage.js').Parked}} Mine
+ *   ride: the cars of her game (her own, whole: the page foresees it)
+ * @typedef {{id:number, name:string, max:number, hero:import('./hero.js').Hero, archer:Shots, car:RideWire | null, ev:{kind:string, [more:string]:any}[]}} Theirs
+ *   max: her whole health; car: her car, or null: she has called none; ev: what she did that is seen and heard
+ *   (PUBLIC), since the last snapshot
+ * @typedef {{arrows:import('./archer.js').Arrow[], traps:import('./archer.js').Trap[], rains:import('./archer.js').Rain[]}} Shots
+ * @typedef {import('./rivals.js').Rivals['hits'][number]} Hit
+ *
+ * A creature on the wire: [its body's number (under 0: herd.js), its kind's place in SPECIES, its level, x, y, z, yaw, health,
+ * bits (MON_BITS, then what is laid on it: AILS, then its grade: config/dungeon.js GRADES, then THROWN)], and while it winds a blow or a trick up, or leaps,
+ * or flies thrown: [..., swing, feat, the trick's aim x, z, its lift]. Short on purpose: twenty a second to every player.
+ * @typedef {number[]} MonWire
+ * What a creature shot: [x, y, z, vx, vy, vz, s left, its kind's place in SPECIES]
+ * @typedef {number[]} ShotWire
+ * A player's car on the wire: [its kind's place in CARS, its paint, x, y, z, yaw], and when it moves or somebody is
+ * in it: [..., vx, vy, vz, spin, its wheels' angle, bits (RIDE_BITS: in the air, somebody at the wheel and her pedals)]
+ * @typedef {number[]} RideWire
+ */
+
+// the keys that are pressed or held, in the order of their bits
+const BITS = /** @type {const} */ (['run', 'jump', 'attack', 'use', 'handbrake', 'dash', 'swap', 'tame']);
+const ROLL = { left: 1 << BITS.length, right: 2 << BITS.length }; // (her roll's side: the two bits after the keys')
+// (at the wheel: the gas or the brake, the wheel to the left or to the right: the four bits after those; a key is
+// down or not, so a pedal is -1, 0 or 1)
+const PEDAL = { gas: 4 << BITS.length, back: 8 << BITS.length, left: 16 << BITS.length, right: 32 << BITS.length };
+const ALL = 64 << BITS.length; // (over every bit there is)
+const SPELLS = new Set(Object.values(CLASSES).flatMap(c => c.spells));
+const MOST = 1.5; // a walk's way is a unit's length (√2 for two keys at once): longer is no way of keys
+const round = v => Math.round(v * 1e4) / 1e4; // (the same number at both ends: the page steps by what it sent)
+
+/** What a player does that the others see and hear (the flash at her bow, the sound of her leap). */
+export const PUBLIC = new Set(['loose', 'aim', 'rain', 'trapSet', 'leap', 'quiver', 'roll']);
+
+/** Her keys of a step, for the wire. @param {number} seq @param {import('./sim.js').Input} inp @returns {Keys} */
+export function packInput(seq, inp) {
+  let bits = 0;
+  BITS.forEach((k, i) => inp[k] && (bits |= 1 << i));
+  if (inp.roll) bits |= inp.roll > 0 ? ROLL.left : ROLL.right;
+  if (inp.throttle) bits |= inp.throttle > 0 ? PEDAL.gas : PEDAL.back;
+  if (inp.steer) bits |= inp.steer > 0 ? PEDAL.left : PEDAL.right;
+  return [seq, round(inp.mx), round(inp.mz), round(Math.atan2(Math.sin(inp.aim), Math.cos(inp.aim))), bits, inp.spell || 0];
+}
+
+/**
+ * Her keys as the Sim takes them, from the wire; null: these are not keys. The server takes nothing on trust: a page
+ * may send anything, and what is not as it should be is refused (a number that is no number would make her walk to
+ * NaN, and the room's game with her).
+ * @param {unknown} a @returns {{seq:number, inp:import('./sim.js').Input} | null}
+ */
+export function readInput(a) {
+  if (!Array.isArray(a) || a.length !== 6) return null;
+  const [seq, mx, mz, aim, bits, spell] = a;
+  if (!Number.isSafeInteger(seq) || seq < 1 || ![mx, mz, aim].every(Number.isFinite) || !Number.isInteger(bits) || bits < 0 || bits >= ALL) return null;
+  if (spell !== 0 && !SPELLS.has(spell)) return null;
+  if (Math.abs(mx) > MOST || Math.abs(mz) > MOST || Math.abs(aim) > Math.PI + 1e-3) return null;
+  /** @type {import('./sim.js').Input} */
+  const inp = { ...NO_INPUT, mx, mz, aim, spell: spell || null, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
+    throttle: bits & PEDAL.gas ? 1 : bits & PEDAL.back ? -1 : 0, steer: bits & PEDAL.left ? 1 : bits & PEDAL.right ? -1 : 0 };
+  BITS.forEach((k, i) => (inp[k] = (bits & (1 << i)) !== 0));
+  return { seq, inp };
+}
+
+/** What of a game's archer is sent: what flies, lies and falls. @param {import('./sim.js').Sim} sim @returns {Shots} */
+export const shotsOf = sim => ({ arrows: sim.archer.arrows, traps: sim.archer.traps, rains: sim.archer.rains });
+
+// ---- the room's creatures ----
+const KINDS = Object.keys(SPECIES);
+const MON_BITS = { foe: 1, hit: 2, dash: 4, dead: 8 };
+const AILS = /** @type {const} */ (['stun', 'fear', 'blind', 'soft', 'weak', 'burn', 'seed', 'slow', 'sleep']); // (their bits follow MON_BITS')
+const GRADE_AT = 16 << AILS.length; // (a creature's grade, times this, after them: three bits)
+const THROWN = { fly: GRADE_AT << 3, down: GRADE_AT << 4 }; // (thrown by her blow: in the air, lying where it landed; knock.js)
+const cm = v => Math.round(v * 100) / 100;
+
+/** A creature for the wire. @param {import('./monsters.js').Mon} m @returns {MonWire} */
+export function packMon(m) {
+  let bits = (m.foe ? MON_BITS.foe : 0) | (m.hit > 0 ? MON_BITS.hit : 0) | (m.dash ? MON_BITS.dash : 0) | (m.dead > 0 ? MON_BITS.dead : 0);
+  AILS.forEach((k, i) => m.ail[k] > 0 && (bits |= 16 << i));
+  bits += (m.grade || 0) * GRADE_AT + (m.knock && m.knock.air ? THROWN.fly : 0) + (m.down > 0 ? THROWN.down : 0);
+  const a = [-m.id, KINDS.indexOf(m.kind), m.lv, cm(m.x), cm(m.y), cm(m.z), cm(m.yaw), Math.round(m.hp * 10) / 10, bits];
+  if (m.swing >= 0 || m.feat >= 0 || m.dash || m.lift > 0) a.push(cm(m.swing), cm(m.feat), cm(m.featAt ? m.featAt.x : 0), cm(m.featAt ? m.featAt.z : 0), cm(m.lift));
+  return a;
+}
+
+/**
+ * A creature from the wire, as a body in her game and for the page's pictures of a creature (monster-views.js, hud.js):
+ * what is not sent is its kind's (its size and whole health, by its level and grade), or what a creature of the room never is (a leader).
+ * @param {MonWire} a
+ */
+export function readMon(a) {
+  const [id, kind, lv, x, y, z, yaw, hp, bits, swing = -1, feat = -1, ax = 0, az = 0, lift = 0] = a, name = KINDS[kind], S = SPECIES[name];
+  const grade = Math.floor(bits / GRADE_AT) & 7, Q = GRADES[grade] || GRADES[0];
+  const ail = /** @type {import('./monsters.js').Mon['ail']} */ (Object.fromEntries(AILS.map((k, i) => [k, bits & (16 << i) ? 1 : 0])));
+  return {
+    id, shared: /** @type {true} */ (true), kind: name, tier: S.tier, lv, x, y, z, yaw, k: Q.k, r: S.r * Q.k, h: S.h * Q.k, hp, max: Math.round(S.hp * monGrow(S.tier, lv).hp * Q.hp), grade, dead: bits & MON_BITS.dead ? 1 : 0, gone: false, boss: /** @type {false} */ (false),
+    foe: bits & MON_BITS.foe ? 1 : null, hit: bits & MON_BITS.hit ? 1 : 0, swing, feat, featAt: feat >= 0 || bits & MON_BITS.dash ? { x: ax, z: az } : null, dash: bits & MON_BITS.dash ? {} : null, lift,
+    slam: -1, open: 0, ail, tried: false, marks: 0, knock: bits & THROWN.fly ? { air: true } : null, down: bits & THROWN.down ? 1 : 0,
+  };
+}
+
+/** A creature's shot for the wire, and from it. @param {import('./monsters.js').Shot} s @returns {ShotWire} */
+export const packShot = s => [cm(s.x), cm(s.y), cm(s.z), cm(s.vx), cm(s.vy), cm(s.vz), cm(s.left), KINDS.indexOf(s.kind)];
+/** @param {ShotWire} a @returns {import('./monsters.js').Shot} */
+export const readShot = ([x, y, z, vx, vy, vz, left, kind]) => ({ x, y, z, vx, vy, vz, left, dmg: 0, kind: KINDS[kind] });
+
+// ---- the players' cars ----
+const CAR_KINDS = Object.keys(CARS);
+const RIDE_BITS = { air: 1, driven: 2, gas: 4, back: 8, left: 16, right: 32, handbrake: 64 };
+const mm = v => Math.round(v * 1000) / 1000;
+
+/**
+ * A player's car for the wire. @param {import('./car.js').Car} c
+ * @param {import('./sim.js').Input | null} keys  what its owner presses at the wheel; null: nobody is in it
+ * @returns {RideWire}
+ */
+export function packRide(c, keys) {
+  const a = [CAR_KINDS.indexOf(c.type), c.color, cm(c.x), cm(c.y), cm(c.z), mm(c.yaw)];
+  if (!keys && !c.vx && !c.vz && !c.vy && !c.spin && !c.air) return a;
+  let bits = c.air ? RIDE_BITS.air : 0;
+  if (keys) bits |= RIDE_BITS.driven | (keys.throttle > 0 ? RIDE_BITS.gas : keys.throttle < 0 ? RIDE_BITS.back : 0) | (keys.steer > 0 ? RIDE_BITS.left : keys.steer < 0 ? RIDE_BITS.right : 0) | (keys.handbrake ? RIDE_BITS.handbrake : 0);
+  a.push(cm(c.vx), cm(c.vy), cm(c.vz), cm(c.spin), mm(c.steer), bits);
+  return a;
+}
+
+/**
+ * A player's car from the wire, as her game is given it (garage.js meet): as it was in that snapshot, rolled on by
+ * its speed for `steps` steps (RIDE.lead at most), round the bend its wheels are turned to, to where it should be
+ * when her keys are stepped. The same numbers at both ends: the server gives her game the car by this very rule, so a crash comes out the same on her page and
+ * in the room.
+ * @param {number} id  its owner's number @param {RideWire} a @param {number} steps @returns {import('./garage.js').Ride}
+ */
+export function rideAt(id, a, steps) {
+  const [kind, color, x0, y, z0, yaw0, vx0 = 0, vy = 0, vz0 = 0, spin = 0, steer = 0, bits = 0] = a, type = CAR_KINDS[kind];
+  let x = x0, z = z0, yaw = yaw0, vx = vx0, vz = vz0;
+  if (vx || vz) {
+    // (it turns as the engine turns it: core/car.js stepCar, 2)
+    const turn = (((vx * Math.sin(yaw) + vz * Math.cos(yaw)) / specOf({ type }).wheelbase) * Math.tan(steer) + spin) * TICK, sn = Math.sin(turn), cs = Math.cos(turn);
+    for (let n = Math.max(0, Math.min(RIDE.lead, steps)); n > 0; n--) {
+      [vx, vz] = [vx * cs + vz * sn, vz * cs - vx * sn];
+      yaw += turn;
+      x += vx * TICK;
+      z += vz * TICK;
+    }
+  }
+  const pedals = bits & RIDE_BITS.driven ? { throttle: bits & RIDE_BITS.gas ? 1 : bits & RIDE_BITS.back ? -1 : 0, steer: bits & RIDE_BITS.left ? 1 : bits & RIDE_BITS.right ? -1 : 0, handbrake: (bits & RIDE_BITS.handbrake) !== 0 } : null;
+  return { id, type, color, x, y, z, yaw, vx, vy, vz, spin, steer, air: (bits & RIDE_BITS.air) !== 0, pedals };
+}

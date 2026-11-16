@@ -1,0 +1,283 @@
+// The look of the picture: four of them, and which one this browser has chosen.
+//
+// The graphics setting (client/gfx.js: Low … Ultra) says HOW MUCH of the world is drawn and how finely. This says HOW
+// it is lit and coloured: the day going round (a golden sunset, the night with the city's lights), the haze in the air,
+// the sky itself, the picture's colours, what the cars' paint mirrors. The shapes of the world are the same in every look.
+//
+// `low` is the game as it was before the looks: nothing here touches the picture, not a shader, not a light, and its
+// day stands at noon. It is the look of a browser that has not chosen.
+//
+// A look is taken ONCE, as the page loads (client/atmosphere.js: it changes the shaders every material is built from,
+// before the first one is built). So choosing another reloads the page; a look is never changed in the game: every
+// material of the world would need a new shader in the frame after, and the picture would hang.
+//
+// No three.js here: the numbers and the choice (a test reads them: tools/look-test.js).
+
+// The parts of a look; a part that is null is not there (its code never runs).
+//
+// light: what of the light stands all day (the light itself goes with the hour: `cycle`).
+//   shadowBox: m: the side of the square round the camera the sun's shadows are drawn in (the game as it was: 160).
+//     Wider: the shadows reach further and end less in sight (a low sun's are long); their edge is as much softer
+//     (the shadow map's size is the graphics setting's: client/gfx.js).
+//   ground: the colour of the light the ground throws back up at the walls (sRGB).
+//   exposure: what the light is multiplied by before the picture's tone curve (the game as it was: client/light.js),
+//     times the hour's own (`cycle` exp).
+// grade: the picture's colours, done in the tone curve itself (no pass over the picture: that is forbidden here).
+//   contrast: 1 none; over 1 the dark is darker and the bright brighter, round `pivot` (0..1 of the screen's light).
+//   saturation: 1 none; over 1 colours are fuller.
+//   shadows, lights: the colour the dark and the bright parts of the picture are multiplied by ([r, g, b]): cool
+//     shadows and warm lights are the film look of GTA.
+// air: the haze.
+//   density: 1/m: how fast a thing fades into the haze with the distance, at the camera's own height.
+//   height: m: over the camera's height the haze thins out, e times for every `height` m up (a tower rises out of it).
+//   max: 0..1: no thing is hidden by the haze more than this (the fog of the map's own hides the rest further off).
+// sky: this look's own sky in the place of the map's.
+//   (its colours are the hour's, `cycle`: they darken with the horizon in a dungeon or the forest)
+//   from, to: the sine of the height over the horizon where the deepening starts and where it is full; under `from`
+//     the sky is the fog's very colour, so the land fading into the fog melts into it.
+//   glow, glowP: the warm light of the sky round the sun: how strong, and how narrow (a power of the cosine); a low
+//     sun's is `low` times as strong and `wide` times as wide, and comes down to the horizon.
+//   disc: rad: the sun's own radius in the sky; discGain: how many times brighter than white it is.
+//   clouds: cover: how much of the sky they take (0..1); size: smaller is bigger clouds; wind: how fast they drift,
+//     the sky's own units a second; low: the sine of the height under which they thin out into the haze.
+// shine: what mirrors the sky: three small pictures of the sky all round (the day's, a low sun's, the night's: `cycle`
+//   mirror), made once as the page loads, and the one mirrored is mixed of them by the hour (one small pass now and
+//   then: never a shader built, never a picture made in the game).
+//   cars: how strongly a car mirrors the sky (0 none, 1 as a mirror would).
+//   paint: a car's paint: roughness (0 a mirror … 1 chalk) and metalness (0..1) in the place of its model's own.
+//   world: how strongly everything else of the world mirrors it (the glass, the asphalt, the walls), or 0: only cars.
+//     Everything then also takes a little more of its shade's light from that picture.
+//   floor: the colour (sRGB) of the ground in the mirror, under the horizon.
+const LIGHT = { shadowBox: 160, ground: 0x6f6252, exposure: 1.0 };
+
+// cycle: the day goes round (shared/daytime.js: the hour from the room's steps, the same for everybody): the light, the
+// sky and the haze are this table's by the hour, in the place of the day's own (client/daynight.js KEYS); the city's
+// lights come on at night (`lights`). null: the day stands at noon (the look `low`). The colours are the game's
+// painted, anime look (one light for the city and the wilds): a blue haze by day, a warm saturated gold as the sun
+// goes down, a pink and violet dusk, a deep blue night (never black) for the warm lights of the city; the shade is
+// always a colour (blue, violet), never grey.
+//   keys: the day, a row a moment, each colour (sRGB) and number eased straight to the next row's:
+//     h: the hour; fog: the sky at the horizon and the haze's colour (a thing far off fades into it);
+//     band: the colour of a low sun's band over the horizon (orange → purple → the deep blue overhead), or none;
+//     zenith: the sky straight up; sun: the colour of the sun's light (by night the moon's); sunI: its strength;
+//     sky: the strength of the sky's light (all the shade gets), skyC: its colour (cool against a warm sun);
+//     exp: what the light is multiplied by before the tone curve (the night a little brighter, as an eye gets used to it;
+//       the high sun a little darker: a pale pavement in it keeps its colour, the noon is not washed out);
+//     glass: which picture of the sky the mirror (shine) shows: 0 the day's, 1 a low sun's, 2 the night's, or between.
+//   way: the sun's and the moon's way over the sky (x east, z south). rise, set: h the sun stands on the horizon;
+//     top: rad, how high it climbs at noon (57°); south: how far to the south it rises and sets (0 due east and west,
+//     1 as far south as at noon); low: rad, the light never comes from lower than this (a sun lower still draws its
+//     shadows in long stripes; it is all but out by then); moon, moonLow: rad, how high the moon climbs at midnight
+//     and where it rises; dist: m, how far the light stands from what it lights (its shadows' box: scene.js).
+//   night: the city's lights by the hour: on, full: h they start to come on and are all on; off, out: h they start to
+//     go out and are out (the windows, the street lamps, the stars, the cars' lights).
+//   mirror: the hours of the three pictures of the sky the mirror is made of (glass 0, 1, 2).
+//   disc: rad, the moon's radius in the sky; moonGain: how bright it is; moonC: its colour (sRGB).
+//   band: the band's height: where it is fullest and where it is gone (the sine of the height over the horizon).
+//   back: what the light from behind (client/light.js LIGHT.back) is of this table's sun.
+const CYCLE = {
+  keys: [
+    { h: 0, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
+    { h: 4.9, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
+    { h: 5.5, fog: 0x5a4c8c, band: 0x6a4c90, zenith: 0x1a2466, sun: 0x9cb8ff, sunI: 0.05, sky: 0.62, skyC: 0x6a68b8, exp: 1.22, glass: 2 },
+    { h: 5.95, fog: 0xe08aa0, band: 0x9a6ab0, zenith: 0x2a3c8a, sun: 0xff8a50, sunI: 0, sky: 0.75, skyC: 0x9a88cc, exp: 1.12, glass: 1.4 },
+    { h: 6.3, fog: 0xffaa84, band: 0xe88aa0, zenith: 0x3450a8, sun: 0xff9a52, sunI: 0.8, sky: 0.85, skyC: 0x9e9ad8, exp: 1.05, glass: 1 },
+    { h: 6.8, fog: 0xffd4b0, zenith: 0x3a70d0, sun: 0xffb070, sunI: 1.9, sky: 1.0, skyC: 0x9cb4f0, exp: 1, glass: 0.4 },
+    { h: 8, fog: 0xa8cbf0, zenith: 0x2f6fd8, sun: 0xffd8a0, sunI: 2.5, sky: 1.18, skyC: 0xa4c4ff, exp: 0.94, glass: 0 },
+    { h: 12, fog: 0xa8cbf0, zenith: 0x2f6fd8, sun: 0xffdcaa, sunI: 2.88, sky: 1.22, skyC: 0xa4c4ff, exp: 0.88, glass: 0 },
+    { h: 15.3, fog: 0xa8cbf0, zenith: 0x2f6fd8, sun: 0xffd5a0, sunI: 2.66, sky: 1.18, skyC: 0xa4c4ff, exp: 0.92, glass: 0 },
+    { h: 17.3, fog: 0xbcd0ec, zenith: 0x3068d0, sun: 0xffc888, sunI: 2.6, sky: 1.08, skyC: 0xb0b8ec, exp: 1, glass: 0.2 },
+    { h: 18.5, fog: 0xffcf8c, band: 0xffb894, zenith: 0x4a7ad4, sun: 0xffa848, sunI: 2.9, sky: 0.95, skyC: 0xecc8a8, exp: 1, glass: 1 },
+    { h: 19.3, fog: 0xffaa6c, band: 0xf48c9a, zenith: 0x3a58b0, sun: 0xff8c3c, sunI: 2.3, sky: 0.92, skyC: 0xdcb0b8, exp: 1, glass: 1 },
+    { h: 19.8, fog: 0xff8c64, band: 0xd8649c, zenith: 0x2e3e96, sun: 0xff6e34, sunI: 0.8, sky: 0.92, skyC: 0xbca0dc, exp: 1.04, glass: 1 },
+    { h: 20.05, fog: 0xf07c84, band: 0xa85ab0, zenith: 0x26307e, sun: 0xff5c3a, sunI: 0, sky: 0.9, skyC: 0xb4a0dc, exp: 1.08, glass: 1.1 },
+    { h: 20.4, fog: 0xc06aa0, band: 0x7650a8, zenith: 0x1e2870, sun: 0x9cb8ff, sunI: 0, sky: 0.85, skyC: 0x9c94d8, exp: 1.15, glass: 1.5 },
+    { h: 20.9, fog: 0x5a4c98, band: 0x403c8c, zenith: 0x141f5a, sun: 0x9cb8ff, sunI: 0.2, sky: 0.78, skyC: 0x7884d0, exp: 1.25, glass: 2 },
+    { h: 21.6, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
+    { h: 24, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
+  ],
+  way: { rise: 5.95, set: 20.05, top: 1.0, south: 0.3, low: 0.06, moon: 0.75, moonLow: 0.25, dist: 250 },
+  night: { on: 19.4, full: 21.2, off: 5.2, out: 6.5 },
+  mirror: [13, 19.4, 0],
+  disc: 0.022, moonGain: 2.2, moonC: 0xdfe8ff,
+  band: { mid: 0.16, top: 0.5 },
+  back: 0.5,
+};
+
+// lights: the city's lights at night (client/night-lights.js), pictures of light where the lamps are, never a lamp of
+// three.js each: every real light makes every shader of the world dearer. null: none (the look `low`).
+//   lamps: the street lamps of the city she plays in, along its streets. every: m between two along a side; wide: a
+//     street at least this wide (m) has them on both sides, a narrower one on one; from: m from a street's ends to the
+//     first; high: m, the lamp's head over the street; out: m the head leans in over the road from the kerb; size: m,
+//     the glow round a head; color (sRGB); pool: m, the radius of the light it throws on the ground; poolK: how bright
+//     that is (0..1); poolC: its colour (sRGB); far: m from the camera past which no pool is drawn (the glows: as far
+//     as the haze lets one see); every2: s between two choices of the lamps round the camera; most, mostPools: at most
+//     so many glows and pools drawn (what the video card is given room for, once).
+//     walk: the lamps along the city's footways (its squares and parks are crossed by them): kinds: the map's kinds of
+//     ways that have them; every, from: m as a street's; high: m; pool: m. One lamp stands on a way's right, upright.
+//   cars: the cars' lamps. size: m, the glow of one; head, tail: their colours (sRGB); front, back: the share of the
+//     car's half-width the two stand apart at; up: m over its wheels' middle.
+//   signals: the traffic lights at the city's crossings (glows of the cars' lamps' size): high: m over the ground;
+//     red, green: their colours (sRGB), one or the other at each crossing.
+//   beam: her headlights on the road: the one real light (a spot light, no shadows), before the car she drives; null:
+//     none (the look `medium`, the cheapest). power: its strength at night; reach: m it lights to; angle: rad, the
+//     cone's half; soft: the share of the cone's edge that fades (0..1); ahead: m before the car it points at; down: m
+//     under the lamps; color (sRGB).
+const LIGHTS = {
+  lamps: { every: 34, wide: 9, from: 8, high: 7.5, out: 1.2, size: 5, color: 0xffc27a, pool: 7, poolK: 0.85, poolC: 0xffa850, far: 260, every2: 0.5, most: 12000, mostPools: 3000,
+    walk: { kinds: ['footway', 'pedestrian'], every: 30, from: 6, high: 4.5, pool: 5 } },
+  cars: { size: 1.3, head: 0xfff2d8, tail: 0xff2a1a, front: 0.7, back: 0.75, up: 0.15 },
+  signals: { high: 2.8, red: 0xff3a24, green: 0x3cff8a },
+  beam: null,
+};
+const BEAM = { power: 60, reach: 55, angle: 0.55, soft: 0.6, ahead: 20, down: 1.2, color: 0xfff0d8 };
+const GRADE = { contrast: 1.12, pivot: 0.3, saturation: 1.14, shadows: [0.93, 0.98, 1.08], lights: [1.05, 1.0, 0.93] };
+const AIR = { density: 0.0016, height: 110, max: 0.8 }; // (its colour is the hour's: `cycle` fog)
+const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 0.03, discGain: 30, clouds: { cover: 0.3, size: 0.9, wind: 0.004, low: 0.2 } };
+
+// paint: the painted, anime-urban look of the owner's art direction (a Ghibli-like meadow made in a browser: big soft
+// cumulus lit by the sun, lush grass in waves of wind, soft coloured light, the far land melting into blue, water that
+// mirrors the sky), one palette and one light for the city and the wilds (client/paint.js puts it on the stage).
+// null: none (`low`). Every part is built as the page loads and drawn in its first frames: the day changes numbers only.
+//   light: written into the shaders every lit material is built from (client/paint.js paintShaders):
+//     wrap: 0..1, how far round its side a thing is lit by the sun (0: as physics has it, the shade's edge hard; 0.5: the
+//       sun reaches a quarter turn past the edge): painted, soft forms, the low sun warms more of the ground.
+//     shade: 0..1, the share of the sky's light added where a thing would be in the sun but is in a shadow: the shadow
+//       is the sky's colour (blue by day, violet at dusk), never a grey hole.
+//     bounce: 0..1, how far the light from behind (client/light.js LIGHT.back: the light the lit world throws back into
+//       the shade) takes the sun's colour under a low sun: the golden hour's shade warm, not lavender; bounceUp: and
+//       how much stronger it is then (0: as by day; 1: twice).
+//     rim, rimP: her figure's edge lit by the sky: how strong (a share of the sky's light) and how narrow (a power).
+//     rimSun: and by the sun from behind her (a share of the sun's light).
+//     fill: the sky's light on her own figure, a share, all day; night: more of it at night (her figure readable in the
+//       dark: the moon's and the city's light on her, no lamp of three.js).
+//   haze: the blue distance, over `air` (whose density and height it takes the place of): density: 1/m; curve: the
+//     power of the distance (over 1: the near stays clear and the far is hazed the more); height: m, over the camera's
+//     height the haze thins e times every `height` m; max: 0..1 at most; blue: the haze of the middle distance is the
+//     hour's haze times this ([r, g, b], linear): the far land and the towers go blue before they melt into the horizon.
+//   grade: the picture's colours (as `grade` above, in its place): fuller at noon so the day is not washed out.
+//   sky: the sky's own heaps (as SKY.clouds above, in its place): fewer and higher, the big ones are `clouds`.
+//   clouds: big cumulus round the horizon (client/clouds.js): painted cards turned to the camera, as far as the sky.
+//     count: how many; far: [from, to] m from the camera; base: [from, to] the height of a cloud's flat bottom over the
+//     camera, a share of its distance; tall: [from, to] its height, a share of its distance; wide: [from, to] its width,
+//     times its height; wind: m/s they drift round the camera; puffs: the heaps a cloud is made of (its shape);
+//     belly: how dark its underside is (0 as its top … 1 black); rim: the sun's light on a cloud's edges when the sun is
+//     behind it; haze: how much a cloud near the horizon is lost in the haze (0..1).
+//   grass: blades in the wind on the lawns, the parks and the meadows (client/grass.js), round the camera only:
+//     near: m, the dense grass round the camera (its tiles: tile m, `per` tufts a square metre); far: m, the sparse grass
+//     out to there (tile, per), fading out over its last `fade` m; ring: m, the last of `near` over which the dense
+//     grass gives way to the sparse; blades: blades a tuft (near, far: a far blade is one triangle); high: [from, to] m a
+//     blade's height; wide: m a blade's width at its root (near, far: wider, fewer cover the ground); tip: the colour (sRGB) a blade's tip goes towards from the
+//     ground's under it, and how far (0..1); root: how dark a blade is at its root (0..1); wind: the wind's way (rad,
+//     0 along +z), speed m/s its waves travel, wave m between two, lean rad the tip leans in a wave, sway rad its own
+//     flutter; land: how much lighter and darker the waves make the green land under the blades and past them (0..1:
+//     the far meadows move too); tiles: how many tiles are filled in a frame at most; lawn: the colours (sRGB) of the city's lawns (МИД's,
+//     Warsaw's) and of a wood's floor.
+//   water: the ponds, the rivers, the sea and the cities' water (client/paint.js paintWater): mirror: how much of the
+//     sky it shows straight down (0..1), all of it at a grazing look; ripple: how strongly the waves bend what it
+//     mirrors; size: m, the length of its waves; speed: m/s; glint: how bright the sun's sparkle on it is; deep: the
+//     colour (sRGB) of the water itself.
+const PAINT = {
+  light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, fill: 0.12, night: 0.75 },
+  haze: { density: 0.0021, curve: 1.6, height: 260, max: 0.92, blue: [0.74, 0.88, 1.12] },
+  grade: { contrast: 1.1, pivot: 0.3, saturation: 1.24, shadows: [0.92, 0.97, 1.1], lights: [1.06, 1.0, 0.92] },
+  sky: { ...SKY.clouds, cover: 0.16, size: 0.6 },
+  clouds: { count: 22, far: [2400, 5200], base: [0.05, 0.13], tall: [0.24, 0.42], wide: [1.3, 2.2], wind: 7, puffs: 9, belly: 0.45, rim: 1.6, haze: 0.4 },
+  grass: {
+    near: 20, far: 75, fade: 18, ring: 8, tile: [8, 16], per: [8, 1.6], blades: [4, 3], high: [0.28, 0.58], wide: [0.06, 0.15],
+    tip: [0x9ccf5e, 0.45], root: 0.4, wind: { way: 0.6, speed: 5, wave: 22, lean: 0.38, sway: 0.08 }, land: 0.14, tiles: 3,
+    lawn: { city: 0x5a9048, park: 0x64984c, wood: 0x4f7a3a },
+  },
+  water: { mirror: 0.3, ripple: 0.07, size: 3.2, speed: 0.6, glint: 6, deep: 0x1f4e66 },
+};
+
+export const LOOKS = {
+  low: { name: 'Как было', light: null, grade: null, air: null, sky: null, shine: null, cycle: null, lights: null, paint: null },
+  medium: { name: 'Средняя', light: LIGHT, grade: GRADE, air: AIR, sky: SKY, shine: null, cycle: CYCLE, lights: LIGHTS,
+    paint: { ...PAINT, clouds: { ...PAINT.clouds, count: 16 }, grass: { ...PAINT.grass, near: 14, far: 50, ring: 6, per: [5, 1.1] } } },
+  high: { name: 'Высокая', light: { ...LIGHT, shadowBox: 200 }, grade: GRADE, air: AIR, sky: SKY, shine: { cars: 1, paint: { roughness: 0.2, metalness: 0.35 }, world: 0, floor: 0x6a6258 }, cycle: CYCLE, lights: { ...LIGHTS, beam: BEAM }, paint: PAINT },
+  ultra: { name: 'Ультра', light: { ...LIGHT, shadowBox: 240 }, grade: GRADE, air: AIR, sky: SKY, shine: { cars: 1, paint: { roughness: 0.16, metalness: 0.4 }, world: 0.25, floor: 0x6a6258 }, cycle: CYCLE, lights: { ...LIGHTS, beam: BEAM },
+    paint: { ...PAINT, clouds: { ...PAINT.clouds, count: 30 }, grass: { ...PAINT.grass, near: 24, far: 90, per: [8, 1.5] } } },
+};
+export const LOOK_ORDER = ['low', 'medium', 'high', 'ultra'];
+export const LOOK_DEFAULT = 'low';
+
+const KEY = 'gtamidfable.look';
+
+/**
+ * The look this page is drawn in: the address's `?look=` (a test's, a headless picture's: not kept), else what this
+ * browser chose, else `low`.
+ * @param {string} [search]  the address's query @param {{getItem(k:string):string|null}} [store]
+ */
+export function chosenLook(search = location.search, store = safeStore()) {
+  const asked = new URLSearchParams(search).get('look'), kept = store.getItem(KEY);
+  const is = k => LOOK_ORDER.includes(k); // (not LOOKS[k]: «toString» is a word of every object)
+  return is(asked) ? asked : is(kept) ? kept : LOOK_DEFAULT;
+}
+
+// (a browser may refuse the page its storage: then nothing is kept, and the look is `low`)
+function safeStore() {
+  return {
+    getItem: k => {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (k, v) => {
+      try {
+        localStorage.setItem(k, v);
+      } catch {}
+    },
+  };
+}
+
+/** The game's second from which its day's clock shows `hour` (client/daynight.js hourOf: second 0 is nine in the morning). @param {number} hour @param {number} day  s of a game day */
+export const clockAt = (hour, day) => ((((hour - 9) % 24) + 24) % 24) / 24 * day;
+
+const ease = (a, b, x) => {
+  const q = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return q * q * (3 - 2 * q);
+};
+
+/**
+ * Where the sun and the moon stand at an hour, as unit vectors from the ground to them (x east, y up, z south): `sun`
+ * the true sun (under the horizon at night: y below 0), `moon`, and `light`: where the light of the stage comes from,
+ * the sun while it is up (never lower than `low`), else the moon.
+ * @param {typeof CYCLE.way} w @param {number} hour
+ */
+export function skyWay(w, hour) {
+  const dir = (p, el, south) => {
+    const hx = Math.cos(Math.PI * p), hz = south + (1 - south) * Math.sin(Math.PI * p), k = Math.hypot(hx, hz);
+    return [(hx / k) * Math.cos(el), Math.sin(el), (hz / k) * Math.cos(el)];
+  };
+  const p = (hour - w.rise) / (w.set - w.rise), sunEl = w.top * Math.sin(Math.PI * Math.max(-0.5, Math.min(1.5, p)));
+  const q = ((((hour - w.set) % 24) + 24) % 24) / (24 - (w.set - w.rise)); // (the night's way, 0..1 from sunset to sunrise)
+  const moon = dir(Math.min(1, q), w.moonLow + (w.moon - w.moonLow) * Math.sin(Math.PI * Math.min(1, q)), w.south);
+  const sun = dir(p, sunEl, w.south);
+  return { sun, moon, light: sunEl > 0 ? dir(p, Math.max(w.low, sunEl), w.south) : moon };
+}
+
+/** How much of the night it is at an hour (0 the day … 1 all the city's lights on). @param {typeof CYCLE.night} n @param {number} hour */
+export const nightAt = (n, hour) => (hour < 12 ? 1 - ease(n.off, n.out, hour) : ease(n.on, n.full, hour));
+
+/**
+ * The row of the looks on the start screen. A click keeps the choice and loads the page anew: the look is taken as
+ * the page loads, never in the game.
+ * @param el  the row's element @param {string} key  the look of this page
+ */
+export function mountLooks(el, key, store = safeStore()) {
+  if (!el) return;
+  el.innerHTML = '<span>🎬 Картинка:</span>' + LOOK_ORDER.map(k => `<button data-k="${k}" class="${k === key ? 'on' : ''}">${LOOKS[k].name}</button>`).join('') + '<small>(выбор перезагрузит страницу)</small>';
+  el.onclick = e => e.stopPropagation(); // (a click on the row is no click into the game)
+  for (const b of el.querySelectorAll('button'))
+    b.onclick = e => {
+      e.stopPropagation();
+      if (b.dataset.k === key) return;
+      store.setItem(KEY, b.dataset.k);
+      const u = new URL(location.href);
+      u.searchParams.delete('look'); // (the address's word would win over the choice)
+      location.replace(u.toString());
+    };
+}

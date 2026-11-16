@@ -8,7 +8,7 @@ import { buildMap, floorAt, footWall, isFree, outOfCircle, pushOut, startOf, car
 import { newHero, stepHero, turnTo } from './hero.js';
 import { newCar, stepCar, carCircles, hitWalls, specOf } from './car.js';
 import { carsMeet } from './crash.js';
-import { driverPedals, letGo, streetLife } from './traffic.js';
+import { driverPedals, letGo, streetLife, parkedLife } from './traffic.js';
 import { roadsOf } from './roads.js';
 import { Police } from './police.js';
 import { Monsters } from './monsters.js';
@@ -17,10 +17,12 @@ import { Raid } from './raid.js';
 import { Loot } from './loot.js';
 import { stepLife } from './life.js';
 import { stepSpells } from './spells.js';
+import { dive, landed } from './aerial.js';
 import { Archer } from './archer.js';
 import { Assassin } from './assassin.js';
 import { Healer } from './healer.js';
 import { Warlock } from './warlock.js';
+import { Dungeons } from './dungeons.js';
 import { swapClass } from './classes.js';
 
 /**
@@ -38,8 +40,9 @@ import { swapClass } from './classes.js';
  * @property {number} steer  -1..1, left is +
  * @property {boolean} handbrake
  * @property {boolean} dash  Q: a dash the way she goes (spells.js)
+ * @property {number} roll  Ctrl with A or D: a roll to her left (1) or her right (-1), across her aim; 0: none (spells.js)
  * @property {string | null} spell  the spell of her class she casts in this step (config/classes.js CLASSES: the right button, E, R, 1 to 4)
- * @property {boolean} swap  C: she is the next class (classes.js)
+ * @property {boolean} swap  C: she is the next class (classes.js); online: her car is called to her side (garage.js)
  * @property {boolean} tame  T: a try to tame the beaten creature by her (pet.js)
  * @property {{x:number, y:number, z:number, dx:number, dy:number, dz:number} | null} order  Ctrl + click: her order to the pet, as the ray from the camera through the middle of the screen (from where, and its way, a unit)
  *
@@ -48,7 +51,7 @@ import { swapClass } from './classes.js';
  */
 
 /** @type {Input} */
-export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, spell: null, swap: false, tame: false, order: null });
+export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, roll: 0, spell: null, swap: false, tame: false, order: null });
 const PARKED = Object.freeze({ throttle: 0, steer: 0, handbrake: true }); // nobody at the wheel: the handbrake is on
 
 export class Sim {
@@ -79,10 +82,15 @@ export class Sim {
     this.raid = new Raid(this); // the invasions of the cities
     /** The classes she may be (classes.js openClasses); null: every one. @type {(keyof typeof import('./config/classes.js').CLASSES)[] | null} */
     this.classes = null;
+    /** Her level counts (progress.js): kills give experience, a fall costs some, her level opens spells and tiers of creatures. The page's game and every game online; off: every spell and tier, nothing earned (the older tests). */
+    this.levels = false;
+    /** Her car online, and the other players' cars in her game (garage.js; made by the arena: rivals.js); null: the game alone. @type {import('./garage.js').Garage | null} */
+    this.garage = null;
     this.archer = new Archer(this); // what the archer's bow and spells put into the world: arrows, traps, rains
     this.assassin = new Assassin(this); // the assassin's daggers, and what her spells put into the world: smoke, the mark of death
     this.healer = new Healer(this); // the healer's bolts, and what she lays on her friends: renewals, shields, the sanctuary
     this.warlock = new Warlock(this); // the warlock's bolts, her curses on the creatures, the thread of her leech, her rune
+    this.dungeons = new Dungeons(this); // their portals and their seals (their creatures are the monsters')
     this.seed = (W.seed ^ 0x9e3779b9) >>> 0; // where the game's own random numbers are (random())
     // the dummies: by the start, on her right
     const right = { x: -Math.cos(at.yaw), z: Math.sin(at.yaw) }, ahead = { x: Math.sin(at.yaw), z: Math.cos(at.yaw) };
@@ -92,6 +100,7 @@ export class Sim {
       return { x, y: W.surfaceAt(x, z), z, hp: DUMMY.hp, hit: 0, down: 0, dir: 0 };
     });
     roadsOf(W); // (the roads' junctions are found now, once for a map, not in the first step: that was a quarter of a second of a frozen picture as she set off)
+    parkedLife(this); // (the cars parked round where she starts: there before the first step, not made in it)
     this.tick = 0;
   }
 
@@ -119,10 +128,10 @@ export class Sim {
 
   /** One step of dt seconds (the game always steps by TICK). @param {Input} inp */
   step(inp, dt = TICK) {
-    const h = this.hero;
+    const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead) inp = NO_INPUT; // (she lies, fallen: nothing she asks for is done)
     if (inp.use) this.useCar();
-    if (inp.swap) swapClass(this);
+    if (inp.swap) this.garage ? this.garage.call(inp.aim) : swapClass(this); // (C: the next class; online, her car)
     stepSpells(this, inp, dt);
     streetLife(this, dt);
     this.moveCars(h.inCar ? inp : null, dt);
@@ -134,9 +143,12 @@ export class Sim {
       h.yaw = c.yaw;
     } else {
       // (the blade has landed, or the arrow leaves the bow, or a dagger has landed, or a bolt leaves her hand: of light, of shadow)
-      if (stepHero(h, inp, this.world, dt)) h.cls === 'archer' ? this.archer.loose('arrow') : h.cls === 'assassin' ? this.assassin.stab() : h.cls === 'healer' ? this.healer.bolt() : h.cls === 'warlock' ? this.warlock.shade() : this.cut();
+      // (her blow begun as she falls is a plunge, every class's: it lands with her; aerial.js)
+      if (stepHero(h, dive(this, inp) ? { ...inp, attack: false } : inp, this.world, dt)) h.cls === 'archer' ? this.archer.loose('arrow') : h.cls === 'assassin' ? this.assassin.stab() : h.cls === 'healer' ? this.healer.bolt() : h.cls === 'warlock' ? this.warlock.shade() : this.cut();
+      landed(this);
       this.keepOff(h);
     }
+    this.dungeons.step(was); // (a seal holds her back; a portal she stepped into takes her through)
     this.police.step(dt);
     stepLife(this, dt);
     this.monsters.step(dt);
@@ -154,13 +166,13 @@ export class Sim {
   moveCars(hers, dt) {
     this.awake.clear();
     for (const c of this.cars) {
-      const pedals = c === this.car && hers ? hers : !c.driver ? null : c.cop ? this.police.pedals(c, dt) : driverPedals(this, c, dt);
+      const pedals = c === this.car && hers ? hers : c.theirs ? c.pedals : !c.driver ? null : c.cop ? this.police.pedals(c, dt) : driverPedals(this, c, dt);
       // (a car at rest with nobody in it stays as it is: nothing to work out. Most of the map's cars are such)
       if (!pedals && !c.vx && !c.vz && !c.spin && !c.air) continue;
       stepCar(c, pedals || PARKED, this.world, dt);
       this.awake.add(c);
     }
-    for (const c of carsMeet(this.cars, this.awake, (a, b, v, va, vb) => this.police.met(a, b, v, va, vb))) hitWalls(c, this.world);
+    for (const c of carsMeet(this.cars, this.awake, (a, b, v, va, vb) => (this.garage ? this.garage.met(a, b) : this.police.met(a, b, v, va, vb)))) hitWalls(c, this.world);
   }
 
   // Is a car's body where she is, by height? (On the bridge over it, or under the bridge it is on, she does not touch it.)
@@ -190,8 +202,8 @@ export class Sim {
     let best = null, bd = SEAT.enterR;
     for (const c of this.cars) {
       const d = Math.hypot(h.x - c.x, h.z - c.z);
-      // (not a police car that is after her: its crew is in it)
-      if (d < bd && !c.cop && Math.abs(c.y - h.y) < SEAT.level && Math.hypot(c.vx, c.vz) < SEAT.exitSpeed) (bd = d), (best = c);
+      // (not a police car that is after her: its crew is in it; not another player's)
+      if (d < bd && !c.cop && !c.theirs && Math.abs(c.y - h.y) < SEAT.level && Math.hypot(c.vx, c.vz) < SEAT.exitSpeed) (bd = d), (best = c);
     }
     return best;
   }

@@ -4,7 +4,10 @@
 // the F8 replay (client/rec.js asks the same question with the same session).
 // On the developer's own computer (node serve.js) she is the developer with no wallet: the session is a word, `local`.
 // A signature moves nothing and costs nothing: no transaction is made. The wallet's address is not kept by the page.
+// Every player may sign in so (her progress online is then kept by her wallet: server/players.js); the server says
+// yes to the developer's wallet only. Without a wallet she is this browser's own random key (playerKey).
 export const SID = 'gtamidfable.sid'; // where this browser keeps its session (index.html gives it to rec.js too)
+const KEY = 'gtamidfable.key'; // this browser's own key: who she is online with no wallet
 
 const store = {
   get: () => {
@@ -20,6 +23,26 @@ const store = {
     } catch {} // (a browser that keeps nothing: she signs again next time)
   },
 };
+/** This browser's session (of her wallet, or the word `local`), for the server's questions. */
+export const session = () => store.get();
+
+/**
+ * This browser's own key: a random word made once and kept, by which the server knows her online when she has not
+ * signed in with a wallet (a secret of hers, as a session is: whoever has it plays as her). '' if nothing is kept.
+ */
+export function playerKey() {
+  try {
+    let k = localStorage.getItem(KEY) || '';
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(k)) {
+      k = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      localStorage.setItem(KEY, k);
+    }
+    return k;
+  } catch {
+    return '';
+  }
+}
+
 const post = (path, body) =>
   fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }).then(r => r.json());
 
@@ -55,23 +78,20 @@ export async function signIn() {
 }
 
 /**
- * The start screen's line of the developer: a button to sign in; signed in, the page is loaded again (the game and the
- * F8 replay ask anew). @param {HTMLElement} el  the line @param {boolean} dev  she is the developer already
+ * The start screen's line of the wallet: a button to sign in (a player: her progress online is kept by her wallet; the
+ * developer: her mode); signed in, the page is loaded again (the game, the game online and the F8 replay ask anew).
+ * @param {HTMLElement} el  the line @param {boolean} dev  she is the developer already
  */
 export function devLine(el, dev) {
-  if (dev) return void (el.textContent = 'Режим разработчика: открыты все герои и F8');
+  if (dev) return void (el.textContent = 'Режим разработчика: открыты все герои и F8; PageUp/PageDown — уровень (Shift — по 10)');
   const b = document.createElement('button');
-  b.textContent = 'Я разработчик (Phantom)';
+  b.textContent = 'Войти кошельком (Phantom)';
   b.onclick = e => {
     e.stopPropagation(); // (a click on the start screen takes the mouse and plays)
     b.disabled = true;
     b.textContent = 'Подпиши текст в кошельке…';
     signIn()
-      .then(() => isDeveloper())
-      .then(yes => {
-        if (yes) return location.reload();
-        b.textContent = 'Этот кошелёк не разработчика';
-      })
+      .then(() => location.reload())
       .catch(err => {
         b.disabled = false;
         b.textContent = String((err && err.message) || err).slice(0, 120);

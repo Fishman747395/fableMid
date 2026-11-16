@@ -31,13 +31,22 @@ export const SLASH = {
   dmg: 64,
   move: 0.3, // she moves at this share of her speed while swinging
   // the chain: a swing begun within `chain` s of when the last one could be followed is the next of three, the third
-  // a heavy one. By its place in the chain: its blow ×, its whole swing s, its reach ×, m it shoves the struck back
-  // and s it keeps them from striking (a leader stands and strikes on)
-  chain: 0.55, dmgK: [1, 1.15, 1.9], casts: [0.42, 0.42, 0.56], reach: [1, 1, 1.25], shove: [0, 0, 3.5], stun: [0, 0, 0.8],
+  // a heavy one. By its place in the chain: its blow ×, its whole swing s, its reach ×, s it keeps the struck from
+  // striking (a leader stands and strikes on). The heavy one throws them up (KNOCK, config/bestiary.js)
+  chain: 0.55, dmgK: [1, 1.15, 1.9], casts: [0.42, 0.42, 0.56], reach: [1, 1, 1.25], stun: [0, 0, 0.8],
 };
+
+// her plunge (aerial.js), every class's: her blow begun in the air as she falls (no faster up than `rise` m/s), `high`
+// m or more over the floor, is a dive at `v` m/s down, keeping `keep` of her speed across; as she lands, all within
+// `r` m (of their edge) on her level take her blade's blow × `dmg` (and are thrown up: KNOCK)
+export const PLUNGE = { rise: 0, high: 1.2, v: 24, keep: 0.3, r: 3.2, dmg: 1.8 };
 
 // the dash (Q): m/s for s, the way she goes (or looks, standing); s nothing hurts her from its start; s until the next
 export const DASH = { speed: 24, time: 0.2, safe: 0.32, cd: 1.1 };
+
+// the roll (Ctrl with A or D): m to her left or her right (across where the camera looks) in s; s nothing hurts her
+// from its start (a way out of another player's shot, and of a creature's blow); s until the next
+export const ROLL = { far: 4.5, time: 0.35, safe: 0.4, cd: 1.5 };
 
 // her mana: the most, and what comes back a second
 export const MANA = { max: 100, regen: 7 };
@@ -161,3 +170,95 @@ export const TREES = {
   trunk: 0.3, // m: a trunk's radius at the ground, of a tree handed over with no size of its own (times its `s`)
   keep: 3000, // cells of 64 m remembered at most; more, and all are forgotten and made again when asked for
 };
+
+// Where the game is played (shared/home.js): a real city of the map, 1:1 from OpenStreetMap (config/warsaw.js), not the
+// old world's small towns. The game finds its places there by what they are, when the map is built.
+export const HOME = {
+  city: 'warsaw', // the real city's key (W.realCities)
+  tower: 300, // m round the city's own safe place (its hub: the square one steps out to): the tallest house there is the tower she starts by, looking at it
+  room: 3, // m round where she starts with no wall (and round each of the creatures' show)
+  car: 5, // m from her to where her own car waits, by her side, its nose her way
+  // The cars parked along its streets (on the pavement's edge, as Warsaw parks: a driver's lane stays free), of the
+  // drivers' kinds and paints. kinds: the streets they stand in (OpenStreetMap's classes: no avenue, no footway);
+  // step: m, a car stands this many m along its street, times a whole number (the page plants a street's tree every
+  // 13 m from 6.5 m on: client/real-city-scene.js; a car stands between two); every: one car in this many steps;
+  // off: m from the asphalt's edge to the car's middle; ends: m of a street's two ends left free (a corner).
+  // Thousands stand about the city: only those within `near` m of her (a square) are cars of the game, and one she
+  // has left `far` m behind is gone (traffic.js parkedLife); cell: m, the grid they are looked up in
+  parked: { kinds: ['residential', 'living_street', 'unclassified', 'service'], step: 13, every: 3, off: 1.1, ends: 12, near: 420, far: 520, cell: 210 },
+};
+
+// The Defenders' headquarters in МИД (Mid-City), where the game begins (shared/hq.js): the tallest tower of the city's
+// old middle; she comes into the world on the square before it (the old middle's park nearest to it), facing it.
+// edge: m from the park's edge she stands (the dummies stand 6 m before her: on the lawn, off the street); near: m to
+// the tower at most (right across the street); car: m from her to her own car, by her right side, at the kerb of the
+// street between her and the tower; kerb: m from the street's edge to the car's middle; room: m of free ground round her
+export const HQ = { name: 'Штаб Defenders', edge: 10, near: 70, car: 5, kerb: 2.6, room: 2, spawn: 'airfield' };
+// spawn: where she comes into the world and rises after a fall: 'airfield' (by the show of every creature in a row, the
+// owner's choice while the creatures are being looked at) or 'hq' (the Defenders' HQ in МИД)
+
+// The lower floors of the real city's towers (shared/floors.js): OpenStreetMap draws a tower by its pieces, and where
+// they do not reach the ground the tower hung in the air. A raised piece with nothing under it is carried down.
+export const FLOORS = {
+  min: 3, // m: a piece whose base is this high or more is a raised one (lower: a step, a plinth, it stands)
+  gap: 1.5, // m: it rests on a house under it whose roof comes this near its base
+  rest: 0.5, // the share of its footprint that must rest for it to stay where it is
+  thin: 5, // m: a floating piece this thick or less is a slab (a skyway, a cornice, a canopy): left in the air
+  step: 2, // m: the grid its footprint is looked under at (the houses' walls are cut on the same)
+};
+
+// The game online (rivals.js; server/room.js; client/link.js). Every player has her own game on the server, stepped
+// TICK by TICK by her keys; the page steps it at once by the same keys (prediction) and puts it right by what the
+// server sends (reconciliation); the others it draws `behind` steps in the past, between two snapshots (interpolation).
+export const NET = {
+  snap: 3, // steps between two snapshots the server sends (20 a second)
+  behind: 6, // steps the others are drawn in the past (100 ms: two snapshots, so that one may come late or be lost)
+  // her keys waiting on the server: more than `most` steps of them and the oldest are dropped (she would lag further
+  // and further behind her own hands); the page keeps about `aim` there, stepping by `k` faster for each step of keys
+  // too few there (slower for each too many), by `most` at most
+  queue: { most: 30, aim: 2 },
+  pace: { k: 0.01, most: 0.05, ease: 0.1 }, // ease: the share of a new snapshot's word taken at once (a mean, not a jerk)
+  // Her keys late: her game waits for them up to `hold` steps (it is not stepped by keys she never pressed: what the
+  // page foresaw stays true), then takes them `catchUp` steps a step more than one until it has caught up with the
+  // room's time. Later than that, she stands meanwhile (a hidden tab, a lost line) and her page is put right.
+  hold: 6,
+  catchUp: 1,
+  // Her blows meet the others where her page drew them (it draws them in the past: `behind`, and her keys reach the
+  // server later still): the server puts the others back to that moment for her steps, `rewind` steps at most (a page
+  // further behind must aim ahead). So she hits what she saw, and what her page foresaw comes true.
+  rewind: 20,
+  // The creatures online are the room's, one world for everybody (shared/herd.js). She is sent, and her blows meet,
+  // those within `sight` m of her (under MON.wake less a pack's spread and stroll: what she is sent lives), and of
+  // those only what has changed since her last snapshot (a pack standing at home costs nothing)
+  sight: 100,
+  players: 16, // in the room at most
+  entry: 1, // m between two players as they come into the world (over two bodies' radii): where one stands, the next comes in this far from her (server/room.js)
+  classes: /** @type {const} */ (['archer']), // the classes of a game online: the others' blows do not know players yet
+  size: 4096, // bytes: a message from a page is no longer
+  rate: 120, // messages a second from a page at most (it sends one a step and a ping: 61); more, and it is shut out
+  backlog: 1 << 20, // bytes waiting to go to a page that does not take them; more, and it is shut out
+  perIp: 4, // pages from one address at once at most
+  quiet: 10, // s: a page that has said nothing this long is gone
+  idle: 300, // s: a player who has pressed nothing this long gives her place in the room up
+  ping: 1, // s between two pings of the page (the time there and back)
+};
+
+// A blow from one player to another (rivals.js): the share `dmg` of what it deals a creature (a creature's health is
+// made for a chain of blows; hers is 500: a plain arrow takes ~5% of it, the aimed shot a quarter)
+export const PVP = { dmg: 0.6 };
+
+// Her car online (shared/garage.js): C calls it to her side. type: its kind (a key of CARS and MASS); wait: s between
+// two calls; gap: m between her and its side; colors: the paint of a player's car, by her number in turn (0xRRGGBB).
+// The others' cars are in her game where they should be by now: as the newest snapshot has each, rolled on by its
+// speed to the room's step her keys are stepped at, `lead` steps at most (a page further behind has them late).
+// One of them that took a blow from hers is her game's own to move for `hold` steps (the two cars part by the
+// crash's own rules; over `lead`: by then the snapshot she has of it is past the blow in its owner's game), then
+// it is again where its owner's game has it.
+export const RIDE = { type: 'sport', wait: 5, gap: 0.6, lead: 30, hold: 36, colors: [0xd93025, 0x1a73e8, 0xf9ab00, 0x1e8e3e, 0x9334e6, 0xe8710a, 0x12b5cb, 0xd01884] };
+
+// The day's clock (shared/daytime.js): the hour comes from a count of steps both ends share (online the room's, alone
+// the Sim's own), never from a clock, so every player in a room sees the same hour.
+//   cycle: s of steps a whole day takes (24 min); day: the share of it from `dawn` to `dusk` (the night, the rest, is
+//   shorter: 0.72 gives the day ~17 min and the night ~7); dawn, dusk: h; start: h at step 0 (alone: as the game
+//   begins; online: as the room is made); 15.3 is the hour the looks of the picture stood at before the day went round
+export const DAYTIME = { cycle: 1440, day: 0.72, dawn: 5.5, dusk: 21, start: 15.3 };

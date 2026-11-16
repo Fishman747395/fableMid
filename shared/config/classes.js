@@ -5,16 +5,23 @@ import { SPELLS } from './core.js';
 
 /**
  * Every class: its Russian name (the screen's), and its spells in the order of the keys that cast them: the right
- * button, E, R, 1, 2, 3, 4 (the page turns a key into the spell at its place: client/input.js).
+ * button, E, R, 1, 2, 3, 4 (the page turns a key into the spell at its place: client/input.js); ult: her strongest
+ * spell, hers from the first level as the right button is (SPELL_AT).
  */
 export const CLASSES = {
-  blade: { name: 'Клинок', spells: ['lunge', 'storm', 'phantom'] },
-  archer: { name: 'Лучник', spells: ['aimed', 'rain', 'pierce', 'trap', 'leap', 'quiver'] },
-  assassin: { name: 'Ассасин', spells: ['shadow', 'finisher', 'smoke', 'stealth', 'poison', 'doom'] },
-  healer: { name: 'Хил', spells: ['mend', 'grace', 'renew', 'ward', 'purge', 'raise', 'haven'] },
-  warlock: { name: 'Чернокнижник', spells: ['agony', 'leech', 'plague', 'rune', 'sleep', 'tap', 'reap'] },
+  blade: { name: 'Клинок', spells: ['lunge', 'storm', 'phantom'], ult: 'phantom' },
+  archer: { name: 'Лучник', spells: ['aimed', 'rain', 'pierce', 'trap', 'leap', 'quiver'], ult: 'pierce' },
+  assassin: { name: 'Ассасин', spells: ['shadow', 'finisher', 'smoke', 'stealth', 'poison', 'doom'], ult: 'doom' },
+  healer: { name: 'Хил', spells: ['mend', 'grace', 'renew', 'ward', 'purge', 'raise', 'haven'], ult: 'haven' },
+  warlock: { name: 'Чернокнижник', spells: ['agony', 'leech', 'plague', 'rune', 'sleep', 'tap', 'reap'], ult: 'reap' },
 };
 export const CLASS_KEYS = /** @type {(keyof typeof CLASSES)[]} */ (Object.keys(CLASSES));
+/**
+ * The level a spell is hers from, by its key's place in her class's list (the right button, E, R, 1, 2, 3, 4); her
+ * blow on the left button, the right button and her `ult` are hers from the first level (shared/progress.js spellAt).
+ * Kept plain on purpose: the spells will be designed anew.
+ */
+export const SPELL_AT = [1, 3, 6, 10, 14, 18, 22];
 /**
  * The classes every player may be (the owner, 14 Nov: the archer only for now). The rest are in the game's code and
  * open to the developer (client/dev.js: her wallet); to a player they are cards «coming soon».

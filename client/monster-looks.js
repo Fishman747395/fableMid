@@ -1,4 +1,6 @@
-// How the creatures look: three looks of the same creatures, changed with a key (V) while the game is played.
+// How the creatures look: the Higgsfield models, low-poly or detailed, changed with a key (V) while the game is played.
+// The plain shapes are no look a player chooses: they are what a creature is drawn in until its model has come, and
+// for a kind that has no model (a browser that kept «box» from before is given the models all the same).
 //   box:  put together from plain shapes (monster-models.js); every kind has it, nothing is loaded
 //   low:  a low-poly model with flat faces and its colours in its corners (as the heroes and the cars are)
 //   fine: a detailed model with a painted picture on it
@@ -10,7 +12,7 @@
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { monsterModel } from './monster-models.js';
 
-export const LOOKS = /** @type {const} */ (['box', 'low', 'fine']);
+export const LOOKS = /** @type {const} */ (['low', 'fine']); // (V goes round these)
 export const LOOK_NAME = { box: 'из простых фигур', low: 'low-poly модели', fine: 'детальные модели' };
 const DIR = 'assets/models/mon';
 const KEPT = 'gtamidfable.look'; // the look chosen is kept in this browser (it is the picture's, not the game's)
@@ -19,13 +21,41 @@ const FIRST = 'low'; // the look of a first visit: the one the heroes and the ca
 const have = { low: new Set(), fine: new Set() }; // the kinds there is a model of, by look (index.json)
 const models = new Map(); // 'low/orc' → its model when it has come; null while it is on its way
 let look = /** @type {string} */ (FIRST);
+let warm = /** @type {((model: any) => void) | null} */ (null);
 
-// a model as it came, made ready: it casts a shadow; a low-poly one shows its faces flat
-function ready(root, flat) {
+/**
+ * A model that has come is given to `fn` (and those that have come already): the page has its shader built then
+ * (game.js), not in the frame a creature of it is first seen: where the game begins no creature may be near (the
+ * island), and the first fight would hang.
+ */
+export function warmLooks(fn) {
+  warm = fn;
+  for (const m of models.values()) if (m) fn(m);
+}
+
+// A spirit is fire: its model gives out light of its own, as its plain shapes do (by night and in a dungeon a matt
+// one would be a dark lump), and casts no shadow. by: how much of its own colour it gives out with no light on it.
+const GLOW = { kinds: ['wispBlue', 'wispRed'], by: 0.6 };
+
+// a low-poly model has no picture to shine with: each face gives out the colour in its corners
+function shineByCorners(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;');
+}
+
+// a model as it came, made ready: it casts a shadow; a low-poly one shows its faces flat; a spirit shines
+function ready(root, flat, shines) {
   root.traverse(o => {
     if (!o.isMesh) return;
-    o.castShadow = true;
-    if (flat) (o.material.flatShading = true), (o.material.needsUpdate = true);
+    const M = o.material;
+    o.castShadow = !shines;
+    if (flat) M.flatShading = true;
+    if (shines) {
+      M.emissive.setRGB(1, 1, 1);
+      M.emissiveIntensity = GLOW.by;
+      if (M.map) M.emissiveMap = M.map; // (fine: its picture is what shines)
+      else if (M.vertexColors) M.onBeforeCompile = shineByCorners;
+    }
+    if (flat || shines) M.needsUpdate = true;
   });
   return root;
 }
@@ -36,7 +66,11 @@ function fetchModel(l, kind) {
   if (models.has(key)) return;
   models.set(key, null);
   new GLTFLoader().loadAsync(`${DIR}/${key}.glb`).then(
-    g => models.set(key, ready(g.scene, l === 'low')),
+    g => {
+      const model = ready(g.scene, l === 'low', GLOW.kinds.includes(kind));
+      models.set(key, model);
+      if (warm) warm(model);
+    },
     e => (have[l].delete(kind), console.warn('a creature\'s model did not load:', key, e && e.message)),
   );
 }
