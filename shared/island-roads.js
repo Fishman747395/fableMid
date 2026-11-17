@@ -2,21 +2,20 @@
 // (island-ways.js), become the roads the game asks a map for, as the old map answers them (world/roads.js,
 // world/new-lands.js, world/ground.js):
 //   W.roads               [{id, name, kind, w, closed, pts, tan, len, hs: its height at each point, deck: is it on a
-//                         bridge there, bed: is the ground its bed there (1; 0 under a deck), ford: through water
-//                         there, paved, rail, mouth: a fallen-in tunnel's dead way in}]
+//                         bridge there, bed: is the ground its bed there (1; 0 under a deck), paved, rail}]
 //   W.bedAt(x, z, h)      the land's height h with the roads' beds in it: level across a carriageway and its
 //                         shoulders at the road's own height, then a cut's or a bank's slope out to where the land
 //                         meets it (island-land.js heightAt asks it: the mesh's triangles follow by themselves)
 //   W.deckAt, W.floorAt, W.standAt   the bridges' decks, as on the old map: a car rolls and she walks on a deck;
 //                         under it is the ground
 //   W.roadNear, W.roadClear          the nearest road; no road's surface within so many metres
-//   W.decks               the bridges, for the drawing: {ri, i0, i1, kind: 'river', 'gorge' or 'rift'}
-//   W.tunnels             the fallen-in tunnels: {id, name, kind, w, mouths: [{x, z, y, dx, dz: the way in}]}
+//   W.decks               the bridges, for the drawing: {ri, i0, i1, kind: 'rift', 'bay' (the plan's bridges) or 'deck'
+//                         (where a road runs high over the ground: a viaduct)}
 //   W.street              false: no traffic lives on these roads yet (traffic.js streetLife)
 //   W.roadNotes           what of the ways could not be made as it should ({what, at}): a corner left sharp, a way left out
 // Plain functions of the generated world: no DOM, no three.js, no Math.random, no clock; only + - * / and square
 // roots go into a road's place (the page and its server build the same roads).
-import { WAYS } from './config/worldgen.js';
+import { WAYS, WAY_LIST, LAND } from './config/worldgen.js';
 import { ISLE } from './config/island.js';
 import { hypot } from './worldgen/det.js';
 import { linesOf } from './island-ways.js';
@@ -27,26 +26,12 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
-// The rivers' beds under the ways (island-rivers.js; the generator's river is a cell of 20 m, its bridge that long):
-// a bridge reaches over the whole bed and `span` m of each bank, so that no abutment stands in the water; a track
-// goes through the bed as a ford, `ford` m under the water (a track that comes to a bridge's head over the river is
-// a deck there too). Past the bed nothing fords.
-function overRivers(W, lines) {
-  const V = ISLE.river;
-  for (const L of lines)
-    for (let i = 0; i < L.x.length; i++) {
-      const r = W.riverAt(L.x[i], L.z[i], V.bank + V.span), low = r && L.kind === 'dirt' && L.y[i] < r.wl + V.high;
-      if (L.on[i] === 1) continue;
-      if (!r || (low && r.d >= r.half)) L.on[i] = 0;
-      else if (low) (L.on[i] = 2), (L.y[i] = Math.min(L.y[i], r.wl - V.ford));
-      else L.on[i] = W.heightAt(L.x[i], L.z[i]) < L.y[i] - R.sunk ? 1 : 0;
-    }
-}
+// What a deck of a road is (W.decks): the plan's bridges by the land they go over, any other a viaduct
+const OVER = { [LAND.rift]: 'rift', [LAND.sea]: 'bay' }, deckKind = id => OVER[WAY_LIST.find(w => w.id === id)?.through] || 'deck';
 
 /** Gives the map W its roads, from the generated world G (after its ground: island-land.js land). */
 export function roads(W, G) {
-  const { lines, tunnels, notes } = linesOf(G, W.heightAt);
-  overRivers(W, lines);
+  const { lines, notes } = linesOf(G, W.heightAt);
   W.roadNotes = notes;
   W.street = false;
   W.roads = lines.map(L => {
@@ -58,20 +43,16 @@ export function roads(W, G) {
     for (let i = 1; i < n; i++) len.push(len[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     // a bridge begins a point back on the bank, as the old map's do; under it the ground is the land's own, but
     // for its two ends: there the bed comes up to the road (the abutment)
-    const on = i => i >= 0 && i < n && L.on[i] === 1, deck = L.on.map((_, i) => on(i) || on(i - 1) || on(i + 1));
-    // (a way that ends on a deck over a river, at another way's bridge, has no abutment there: it would stand in the water)
-    const wet = i => on(i) && !!W.riverAt(pts[i][0], pts[i][1], ISLE.river.bank), bed = deck.map((d, i) => (d && (deck[i - 1] || (i === 0 && wet(0))) && (deck[i + 1] || (i === n - 1 && wet(i))) ? 0 : 1));
-    const ford = L.on.map(v => v === 2);
-    return { id: L.id, name: L.name || '', kind: L.kind, w: R.w[L.kind], closed: false, pts, tan, len, hs: L.y, deck, bed, ford, paved: !!WAYS[L.kind].paved, rail: L.kind === 'rail', mouth: !!L.mouth };
+    const on = i => i >= 0 && i < n && L.on[i] === 1, deck = L.on.map((_, i) => on(i) || on(i - 1) || on(i + 1)), bed = deck.map((d, i) => (d && deck[i - 1] && deck[i + 1] ? 0 : 1));
+    return { id: L.id, name: L.name || '', kind: L.kind, w: R.w[L.kind], closed: false, pts, tan, len, hs: L.y, deck, bed, paved: !!WAYS[L.kind].paved, rail: L.kind === 'rail' };
   });
-  W.tunnels = tunnels.map(t => ({ ...t, w: R.w[t.kind] }));
   W.decks = [];
   W.roads.forEach((rd, ri) => {
     for (let i = 0; i < rd.pts.length; i++) {
       if (!rd.deck[i] || rd.deck[i - 1]) continue;
       let j = i;
       while (rd.deck[j + 1]) j++;
-      if (j > i) W.decks.push({ ri, i0: i, i1: j, kind: rd.id === 'bridge' ? 'rift' : rd.id === 'gorge' ? 'gorge' : 'river' });
+      if (j > i) W.decks.push({ ri, i0: i, i1: j, kind: deckKind(rd.id) });
       i = j;
     }
   });
@@ -198,23 +179,6 @@ export function roads(W, G) {
     const near = W.roadNear(x, z, pad + 10);
     return !near || near.edge > pad;
   };
-}
-
-/**
- * The fallen-in tunnels' mouths are shut: rock across the way where it goes under the mountain, a wall to her, to a
- * car and to a creature (boxes of W.solids, in rows across the way: a wall askew to the map's axes).
- */
-export function shutTunnels(W) {
-  const M = R.mouth;
-  for (const t of W.tunnels)
-    for (const m of t.mouths) {
-      const half = t.w / 2 + M.wide, step = 1.5;
-      for (let back = 0; back < M.thick; back += step)
-        for (let side = -half; side <= half; side += step) {
-          const x = m.x + m.dx * (back + 1) - m.dz * side, z = m.z + m.dz * (back + 1) + m.dx * side;
-          W.solids.add({ minX: x - 1, maxX: x + 1, minZ: z - 1, maxZ: z + 1, small: false });
-        }
-    }
 }
 
 /** A print of a map's roads: two maps with the same print have the same roads (their lines, heights and decks). */

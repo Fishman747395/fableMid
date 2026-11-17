@@ -11,7 +11,7 @@
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';
 const SECS = Number(process.argv[2] || 30), GFX = process.argv[3] || 'ultra';
-const AT = process.env.AT || ''; // (AT=<a road's id>: her car is put on that road in the middle of its longest run deep in the forest: AT=N on the old map, AT=tract or AT=moon on the island)
+const AT = process.env.AT || ''; // (AT=<a road's id>: her car is put on that road in the middle of its longest run deep in the forest: AT=N on the old map, AT=tract-n or AT=rail on the island)
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 240, height: 135 } });
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('ReadPixels')) console.log('[console]', m.type(), m.text().slice(0, 300)); });

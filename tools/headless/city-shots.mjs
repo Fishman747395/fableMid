@@ -2,7 +2,8 @@
 // game: its counts are true, its timings are not): her on the pavement before the middle of a wall — where a house's entrance
 // stands (client/real-city-facade.js ENTRY) — of each kind of house, a street from her car, tall houses; by day and at night
 // (NIGHT=1); the landmarks (client/landmarks.js) from before their fronts; and the page's errors. shot-<name>.jpg in the folder given (or the current one).
-//   1. the game's server:   PORT=8097 node serve.js      (in the game's folder; any free port)
+//   1. the game's server:   MAP=world PORT=8097 node serve.js      (in the game's folder; any free port)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         URL=http://127.0.0.1:8097/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/city-shots.mjs [folder] [a part of the pictures' names: only those]
 // GFX=low | medium | high | ultra: the graphics setting (high if not said).
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');

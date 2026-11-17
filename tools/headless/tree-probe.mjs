@@ -74,6 +74,11 @@ console.log('places', JSON.stringify(places, (k, v) => (typeof v === 'number' ? 
 const settle = async secs => {
   await page.evaluate(() => (window.game.input.locked = true));
   await page.waitForTimeout(secs * 1000);
+  // (the trees are built a step a frame and a headless frame takes seconds: here they are asked to build on at once)
+  await page.evaluate(() => {
+    const g = window.game, t = g.trees || g.forest;
+    for (let i = 0; i < 3000 && (i < 2 || [...t.blocks.values()].some(b => t.todo(b))); i++) t.update(g.camera.position, 0);
+  });
   await page.waitForFunction(() => {
     const g = window.game, f = g.trees || g.forest, was = window.builtWas;
     window.builtWas = f.built;

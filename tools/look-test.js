@@ -270,6 +270,7 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   // the game itself, built in the heaviest look on a renderer that draws nothing: nothing throws, the frames go
   const was = { ...THREE.ShaderChunk };
   globalThis.location.search = '?look=ultra';
+  document.body.dataset.map = 'world'; // (on the OLD world, said by name as its server says it with MAP=world: the night's lamps are Warsaw's)
   const { startGame } = await import('../client/game.js'), { Hud } = await import('../client/hud.js');
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9cc3e6);

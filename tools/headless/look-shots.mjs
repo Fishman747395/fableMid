@@ -2,7 +2,8 @@
 // taken the SAME way every time: so two runs can be compared pixel by pixel (tools/headless/pixel-diff.py), and the
 // looks side by side by the owner. For an agent with no browser of the owner's (see shots.mjs for how a headless
 // Chrome draws the game: its counts are true, its timings are not).
-//   1. the game's server:   PORT=8095 node serve.js      (in the game's folder; any free port)
+//   1. the game's server:   MAP=world PORT=8095 node serve.js      (in the game's folder; any free port)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         URL=http://127.0.0.1:8095/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/look-shots.mjs [folder] [a part of the pictures' names: only those]
 // LOOK=low | medium | high | ultra: the look (the page's `?look=`; not said: what the page takes by itself, low).
 // GFX=low | mid | high | ultra: the graphics setting (high if not said). SIZE=1280x720. JPG=1: .jpg, not .png.

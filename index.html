@@ -9,7 +9,9 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc7ee; font: 14px/1.4 system-ui, sans-serif; color: #fff; user-select: none; }
   #view { display: block; width: 100%; height: 100%; }
   #hud > * { position: fixed; text-shadow: 0 1px 3px #000a; pointer-events: none; }
-  #map { inset: 0; width: 100%; height: 100%; } /* (the map of the world, M: under the rest of the screen's lines) */
+  #map { inset: 0; width: 100%; height: 100%; pointer-events: auto; cursor: grab; } /* (the map of the world, M: the mouse is its own while it is open, client/world-map.js) */
+  /* while the map is open it is the screen: the other lines are hidden under it (but the news, a blow felt, her fall) */
+  body.map-open #hud > :not(#map):not(#news):not(#hurt):not(#flash):not(#dead):not(#fps):not(#net):not(#players) { visibility: hidden; }
   #dot { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fffc; box-shadow: 0 0 2px #000; }
   #hint { left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 14px; border-radius: 8px; background: #0008; font-size: 16px; }
   #speed { right: 28px; bottom: 22px; font-size: 16px; }
@@ -48,6 +50,20 @@
   #dead { left: 50%; top: 42%; transform: translateX(-50%); padding: 10px 22px; border-radius: 10px; background: #400a; font-size: 22px; white-space: nowrap; }
   #hurt { inset: 0; background: radial-gradient(transparent 55%, #c00a 100%); opacity: 0; }
   #bag { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(900px, 86%); max-height: 88%; overflow: hidden; padding: 12px 18px; border-radius: 10px; background: #0b1622f2; white-space: pre-wrap; font-size: 13px; line-height: 1.35; }
+  #quest { right: 26px; top: 76px; max-width: 34%; padding: 6px 12px; border-radius: 8px; background: #0007; font-size: 15px; text-align: right; } /* (her task: client/quest-view.js) */
+  #quest b { display: block; color: #ffd76a; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  #talk { left: 50%; bottom: 96px; transform: translateX(-50%); width: min(760px, 80%); padding: 12px 20px 10px; border-radius: 10px; background: #000c; font-size: 18px; line-height: 1.4; } /* (a talk's line) */
+  #talk b { display: block; color: #ffd76a; font-size: 15px; }
+  #talk i { display: block; margin-top: 4px; font-size: 12px; font-style: normal; opacity: .6; text-align: right; }
+  /* a talk played as a scene (client/talk-scene.js): black bars at the top and the bottom (eased in and out by the page),
+     the line on the bottom bar, the HUD's lines hidden while it plays */
+  .bar { left: 0; right: 0; height: 13vh; background: #000; }
+  #barTop { top: 0; transform-origin: top; }
+  #barBottom { bottom: 0; transform-origin: bottom; }
+  body[data-scene] #hud > :not(.bar):not(#talk) { visibility: hidden; }
+  body[data-scene] #talk { bottom: 1.2vh; width: min(900px, 86%); padding: 0; background: none; text-align: center; font-size: 20px; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+  body[data-scene] #talk b { display: inline; margin-right: 10px; font-size: 18px; } /* (the speaker's name before the line: one line less on the bar) */
+  body[data-scene] #talk i { margin-top: 2px; text-align: center; }
   #kills { right: 28px; bottom: 100px; font-size: 14px; font-weight: 700; } /* (client/kills.js: the creatures she has felled since the page was opened) */
   #kills b { display: inline-block; margin-left: 6px; font-size: 26px; color: #ffd76a; font-variant-numeric: tabular-nums; transform-origin: 50% 60%; }
   #flash { inset: 0; background: #fff; opacity: 0; }
@@ -73,6 +89,7 @@
   #gfx button { margin: 0 3px; padding: 4px 10px; border: 0; border-radius: 6px; background: #ffffff26; color: #fff; font: inherit; cursor: pointer; }
   #gfx button.on { background: #ffd76a; color: #222; }
   #gfx label { margin-left: 10px; }
+  #gfx .pace { margin-left: 14px; }
   /* the look of the picture (client/look.js): a row like the graphics' one; a choice loads the page anew */
   #look { margin-top: 10px; font-size: 14px; cursor: default; }
   #look button { margin: 0 3px; padding: 4px 10px; border: 0; border-radius: 6px; background: #ffffff26; color: #fff; font: inherit; cursor: pointer; }
@@ -93,6 +110,10 @@
   <div id="players" hidden></div>
   <div id="stars" hidden></div>
   <div id="news" hidden></div>
+  <div id="quest" hidden></div>
+  <div id="barTop" class="bar" hidden></div>
+  <div id="barBottom" class="bar" hidden></div>
+  <div id="talk" hidden></div>
   <div id="hurt"></div>
   <div id="flash"></div>
   <div id="kills" hidden>Убито<b>0</b></div>
@@ -110,12 +131,12 @@
     Пешком: WASD — идти · Shift — бег · Пробел — прыжок (в воздухе ещё раз) · Q — рывок · Ctrl с A или D — кувырок вбок (уклонение: в нём ничто не ранит) · F — сесть в машину<br>
     В прыжке: ЛКМ на взлёте — удар в воздухе · ЛКМ в падении — удар с неба: бьёт всех вокруг, где приземлишься<br>
     <span data-cls="blade">Клинок: ЛКМ — удар клинком (три подряд — серия, третий тяжёлый) · ПКМ — выпад · E — вихрь · R — призрачный натиск<br></span>
-    <span data-cls="archer">Лучник (героя выбирают на старте и на паузе по Esc; C — сменить вне боя): ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд<br></span>
+    <span data-cls="archer">Лучник: ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд<br></span>
     <span data-cls="assassin">Ассасин: ЛКМ — кинжалы (каждый удар ставит метку, до 5; в спину бьёт сильнее) · ПКМ — шаг в тень за спину врагу · E — расправа (тратит метки) · R — дымовая шашка · 1 — невидимость (первый удар из неё — крит) · 2 — яд на кинжалы · 3 — метка смерти<br></span>
     <span data-cls="healer">Хил: ЛКМ — молния света (летит во врага в прицеле) · ПКМ — лечение · E — великое исцеление (1,4 с подготовки) · R — обновление (лечит 10 с) · 1 — щит · 2 — очищение (сбивает врагам удар и ярость) · 3 — поднять павшего питомца · 4 — святилище (в круге никто не падёт). Лечит того, кому хуже: тебя или питомца<br></span>
     <span data-cls="warlock">Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)<br></span>
-    В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта · N — звук<br>
-    Онлайн: C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · F — сесть за руль · машины игроков сталкиваются, сбитый машиной получает урон<br>
+    В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук<br>
+    C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон<br>
     Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)
   </div>
 </div>

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { MESH_STEP } from '../shared/world.js';
 import { farShapes, nearPlants } from './plants.js';
+import { groundOf } from './island-ground.js';
 
 // the grid is the one the simulation stands on (World.groundAt interpolates these very triangles)
 const CH = 256, STEP = MESH_STEP, NV = CH / STEP + 1;
@@ -97,7 +98,8 @@ export class Terrain {
     this.W = W;
     this.chunks = new Map();
     this.loadR = LOAD_R; // the camera high up on a mountain sees further: main.js raises it
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 });
+    this.isle = W.island ? groundOf(W) : null; // (the island's ground is its lands' own, colours and pictures: island-ground.js)
+    this.mat = this.isle ? this.isle.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 });
     this.vegMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
     this.shapes = plantShapes();
     // one index buffer for every chunk (they all have the same grid)
@@ -170,6 +172,7 @@ export class Terrain {
     const arenas = W.arenas.filter(o => o.x > x0 - 150 && o.x < x0 + CH + 150 && o.z > z0 - 150 && o.z < z0 + CH + 150);
     const c = new THREE.Color(), tmp = new THREE.Color();
     const outer = W.inner && Math.max(Math.abs(x0 + CH / 2), Math.abs(z0 + CH / 2)) > W.inner - CH * 2; // (the new lands' colours)
+    const isle = this.isle;
     for (let b = 0; b < NV; b++)
       for (let a = 0; a < NV; a++) {
         const x = x0 + a * STEP, z = z0 + b * STEP, k = b * NV + a, hk = (b + 1) * N2 + (a + 1), h = H[hk];
@@ -180,6 +183,10 @@ export class Terrain {
         nor[k * 3] = nx / l;
         nor[k * 3 + 1] = ny / l;
         nor[k * 3 + 2] = nz / l;
+        if (isle) {
+          isle.colour(c, x, z, h, Math.hypot(nx, nz) / (2 * STEP)).toArray(cs, k * 3);
+          continue;
+        }
         // land colour, blended across borders
         const w = W.biomeW(x, z);
         c.setRGB(0, 0, 0);
@@ -286,14 +293,14 @@ export class Terrain {
     im.setColorAt(0, tint.setRGB(1, 1, 1)); // (a square where no tuft grows, the sea's, a beach's, has its colours all the same: without them it is another kind of thing to the video card, and a shader is built in the frame it comes)
     for (let t = 0; t < n; t++) {
       const x = x0 + rnd() * CH, z = z0 + rnd() * CH, r1 = rnd(), r2 = rnd(), r3 = rnd();
-      const land = W.biomeAt(x, z);
-      if (land === 'sea' || r1 < (SKIP[land] || 0)) continue;
+      const land = W.biomeAt(x, z), isle = this.isle;
+      if (land === 'sea' || r1 < (isle ? isle.thin(x, z) : SKIP[land] || 0)) continue;
       if ((W.cityR && Math.abs(x) < W.cityR + 10 && Math.abs(z) < W.cityR + 10 && W.inCity(x, z, 4)) || !W.roadClear(x, z, 1.5)) continue;
       if (W.cities && W.cities.slice(1).some(C => C.inside(x, z, 6))) continue;
       if (A && Math.abs(x - A.x) < A.len / 2 + 1.5 && Math.abs(z - A.z) < A.w / 2 + 1.5) continue; // (the runway's tarmac: no tuft grows through it)
       const y = W.groundAt(x, z);
       if ((W.rivers && W.riverAt(x, z, 1)) || (W.waterAt && W.waterAt(x, z) > y)) continue; // (a river; the island's water: a lake's, a river's bed)
-      const tn = TINT[land] || TINT.fields, f = 0.8 + r2 * 0.4;
+      const tn = isle ? isle.tuft(x, z) : TINT[land] || TINT.fields, f = 0.8 + r2 * 0.4;
       m4.compose(v.set(x, y - 0.02, z), q.setFromAxisAngle(up, r3 * 6.28), s.set(1, 0.7 + r2 * 0.9, 1));
       im.setMatrixAt(k, m4);
       im.setColorAt(k, tint.setRGB(tn[0] * f, tn[1] * f, tn[2] * f));

@@ -51,7 +51,7 @@ assert.ok(sh.includes('Environment=PUBLIC=1') && sh.includes('ExecStart=/usr/bin
 // the public server plays on the island (the owner's word, 16 Nov): its service names the map, the page and the room build it
 {
   const { mapName } = await import('../serve.js');
-  assert.ok(sh.includes('Environment=MAP=island') && mapName({ PUBLIC: '1', ONLINE: '1', MAP: 'island' }) === 'island', 'the public server does not play on the island');
+  assert.ok(sh.includes('Environment=MAP=island') && !sh.includes('Environment=MAP=world') && mapName({ PUBLIC: '1', ONLINE: '1', MAP: 'island' }) === 'island' && mapName({ PUBLIC: '1', ONLINE: '1' }) === 'island', 'the public server does not play on the island');
 }
 // but the developer's wallet (ADMIN_WALLET) is: it rides to the server from this game's own env file (GTA MID's while
 // that one is not made), root's alone there, and is never printed on the way (we stream)

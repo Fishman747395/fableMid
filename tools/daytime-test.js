@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { TICK, DAYTIME } from '../shared/config/core.js';
 import { hourAt, stepOf, phaseOf, hourOfPhase } from '../shared/daytime.js';
 import { DayClock, DEV } from '../client/day-clock.js';
-import { test, run } from './lib/creatures.js';
+import { test, run } from './lib/run.js';
 import { roomOf, steps } from './lib/online.js';
 
 const DAY = DAYTIME.cycle / TICK; // steps a whole day

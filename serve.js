@@ -18,10 +18,10 @@ const BUILD = Date.now().toString(36);
 /** The page, with its code named by this build, and told whether the game is online only here (onlineOnly). */
 export const page = (build = BUILD, env = process.env) => fs.readFileSync(INDEX, 'utf8').replaceAll('__BUILD__', build).replaceAll('__ONLINE__', onlineOnly(env) ? '1' : '').replaceAll('__MAP__', mapName(env));
 /**
- * The map the game is played on here: the old world, or the island where the server is started with MAP=island
- * (start-island.bat). One word for the page and for the room: both build the map of this name (shared/island.js mapOf).
+ * The map the game is played on here: the island, or the old world where the server is started with MAP=world
+ * (start-world.bat). One word for the page and for the room: both build the map of this name (shared/island.js mapOf).
  */
-export const mapName = (env = process.env) => (env.MAP === 'island' ? 'island' : 'world');
+export const mapName = (env = process.env) => (env.MAP === 'world' ? 'world' : 'island');
 const PUBLIC = ['/client/', '/shared/', '/vendor/', '/assets/']; // the game's code, three.js, the models and pictures
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary',
@@ -192,7 +192,7 @@ export const dataDir = (env = process.env) => env.DATA || path.join(ROOT, 'data'
 
 // (started as a program, not imported by a test)
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const server = http.createServer(answer).listen(PORT, '127.0.0.1', () => console.log(`GtaMidFable: http://localhost:${PORT}  (Ctrl+C stops it)${mapName() === 'island' ? '  [the island]' : ''}`));
+  const server = http.createServer(answer).listen(PORT, '127.0.0.1', () => console.log(`GtaMidFable: http://localhost:${PORT}  (Ctrl+C stops it)${mapName() === 'world' ? '  [the old world: MAP=world]' : ''}`));
   // (the map is built for the room once, in a few seconds; the pages are served meanwhile)
   // (a player who signed in with her wallet is kept by it; the developer may set her level: on her own computer,
   // whoever plays, on the public server only her wallet's session)

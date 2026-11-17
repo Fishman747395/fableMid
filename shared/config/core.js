@@ -247,8 +247,8 @@ export const NET = {
 // made for a chain of blows; hers is 500: a plain arrow takes ~5% of it, the aimed shot a quarter)
 export const PVP = { dmg: 0.6 };
 
-// Her car online (shared/garage.js): C calls it to her side. type: its kind (a key of CARS and MASS); wait: s between
-// two calls; gap: m between her and its side; colors: the paint of a player's car, by her number in turn (0xRRGGBB).
+// Her car (shared/garage.js): C calls it to her side, alone (the car that waited for her at the start) and online
+// (made the first time). type: the kind of the one made online (a key of CARS and MASS); wait: s between two calls; gap: m between her and its side; colors: the paint of a player's car, by her number in turn (0xRRGGBB).
 // The others' cars are in her game where they should be by now: as the newest snapshot has each, rolled on by its
 // speed to the room's step her keys are stepped at, `lead` steps at most (a page further behind has them late).
 // One of them that took a blow from hers is her game's own to move for `hold` steps (the two cars part by the

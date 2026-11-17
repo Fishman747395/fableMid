@@ -7,9 +7,9 @@ import { HERO, SLASH, DUMMY, MANA } from '../shared/config/core.js';
 import { AIL, RAID, PET, SPECIES } from '../shared/config/bestiary.js';
 import { CLASSES, CLASS_KEYS, HEALER } from '../shared/config/classes.js';
 import { NO_INPUT } from '../shared/sim.js';
-import { setClass } from '../shared/classes.js';
+import { setClass, pickClass } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
-import { test, input, play, until, flat, alone, stand, beast, petOf, go, W, X0, Z0, HOUSE, run } from './lib/creatures.js';
+import { test, input, play, until, flat, alone, stand, beast, petOf, go, W, X0, Z0, HOUSE, run } from './lib/isle.js';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2; // the yaws that look along +x (down the runway) and along −x (back at her)
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by;
@@ -53,11 +53,11 @@ function loose(sim, aim = sim.hero.yaw) {
 }
 
 // ---- the class ----
-test('the healer is a class: C comes to her in turn after the assassin; her spells are her own, seven on the keys', () => {
+test('the healer is a class, after the assassin; her spells are her own, seven on the keys', () => {
   const sim = alone(), h = stand(sim, X0, Z0, EAST);
   assert.equal(CLASS_KEYS.slice(0, 4).join(), 'blade,archer,assassin,healer');
-  for (let i = 0; i < 3; i++) once(sim, { swap: true });
-  assert.ok(h.cls === 'healer' && told(sim) === 'class' && sim.events.at(-1).cls === 'healer', 'C three times did not make her the healer');
+  pickClass(sim, 'healer');
+  assert.ok(h.cls === 'healer' && told(sim) === 'class' && sim.events.at(-1).cls === 'healer', 'the choice did not make her the healer');
   assert.equal(Object.keys(h.cds).join(), CLASSES.healer.spells.join());
   assert.ok(CLASSES.healer.spells.length === 7 && CLASSES.healer.spells.every(k => HEALER[k] && HEALER[k].mp > 0 && HEALER[k].cd > 0), 'a spell of hers has no numbers');
   const mp = h.mp;
@@ -379,6 +379,7 @@ test('her numbers: ten seconds of bolts take less than the blade\'s cuts; with h
   // (a creature that comes back to her when the blade's heavy cut has shoved it away)
   const tenSeconds = cls => {
     const { sim } = she(), yeti = tame(beast(sim, 'yeti', X0 + 2, Z0, { hp: 100 }));
+    yeti.featCd = 600; // (its trick is another test's, tools/feats-test.js: when it first comes is by the creature's number, which the map's own packs move)
     setClass(sim, cls);
     play(sim, 10, bolts);
     return lost(yeti);

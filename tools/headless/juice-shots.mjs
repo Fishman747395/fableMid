@@ -3,7 +3,8 @@
 // heavy cut, a wolf thrown up and turning over, the ring where it comes down, a critical blow's cyan star and its
 // number, her plunge diving and landing (the shock ring), the numbers of a storm, a heal's green number, the ribbon of
 // the assassin's dagger, the streak of an arrow, the count of kills. <name>.jpg in the folder given (or the current one).
-//   1. the game's server:   node serve.js            (in the game's folder; PORT=… for another port, then URL=…)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder; PORT=… for another port, then URL=…)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/juice-shots.mjs [folder] [the beginnings of the pictures' names, with commas: only those]
 // As blow-shots.mjs: the game runs on a made clock, one step of the Sim a frame, and a moment is caught to the step;
 // the picture is taken with the game paused there (what is drawn stands as it was).

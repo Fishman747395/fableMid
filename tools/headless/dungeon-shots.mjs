@@ -2,7 +2,8 @@
 // draws the game: its counts are true, its timings are not): where she comes into the world with the Defenders' HQ before
 // her, its sign near, the row of portals by the road, one portal near, inside each of the six dungeons by its entrance
 // and further in among its creatures, a seal's grate; and the page's errors. shot-<name>.jpg in the folder given.
-//   1. the game's server:   PORT=8095 node serve.js      (in the game's folder; any free port)
+//   1. the game's server:   MAP=world PORT=8095 node serve.js      (in the game's folder; any free port)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         URL=http://127.0.0.1:8095/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/dungeon-shots.mjs [folder] [a part of the pictures' names: only those]
 // GFX=low | medium | high | ultra: the graphics setting (high if not said).
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');

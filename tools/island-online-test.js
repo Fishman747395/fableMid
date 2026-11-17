@@ -9,6 +9,7 @@ import { floorAt, startOf } from '../shared/map.js';
 import { packInput } from '../shared/protocol.js';
 import { printOf } from '../shared/worldgen/index.js';
 import { buildIsland } from '../shared/island.js';
+import { PLACES } from '../shared/config/worldgen.js';
 import { roadsPrint } from '../shared/island-roads.js';
 import { Room } from '../server/room.js';
 import { duel } from './lib/online.js';
@@ -25,8 +26,19 @@ const fight = (me, other, t, first) => {
   const turn = Math.floor(t / 1700) % 2 ? 1 : -1, act = Math.floor(t / 16.7), o = other && other.at;
   return input({ mx: -AHEAD.z * turn + (first ? 0.3 : -0.3) * AHEAD.x, mz: AHEAD.x * turn + (first ? 0.3 : -0.3) * AHEAD.z, run: true, attack: !!other && act % 20 === 0, aim: o ? Math.atan2(o.x - me.x, o.z - me.z) : S.yaw, jump: first && act % 97 === 0 });
 };
-// (the car's players: 100 m south of the start, on the town's open ground: where the first two stand a car's circles reach Город Надежды's houses, and a crash into a wall is not what the car's test measures)
-const field = (A, B) => (put(A, S.x + AHEAD.x * 10, S.z + 100 + AHEAD.z * 10, S.yaw), put(B, S.x + AHEAD.x * 35, S.z + 100 + AHEAD.z * 35 + 4, S.yaw + Math.PI));
+// (the car's players: on open level ground near the start, nothing within 90 m of them: where the first two stand a
+// car's circles reach Город Надежды's houses, and a crash into a wall is not what the car's test measures)
+const OPEN = (() => {
+  for (let r = 100; r < 2000; r += 50)
+    for (let a = 0; a < 16; a++) {
+      const x = S.x + r * Math.sin((a * Math.PI) / 8), z = S.z + r * Math.cos((a * Math.PI) / 8);
+      let good = I.roadClear(x, z, 90);
+      for (let dx = -90; dx <= 90 && good; dx += 6) for (let dz = -90; dz <= 90 && good; dz += 6) good = !I.col.blocked(x + dx, z + dz) && !(I.waterAt(x + dx, z + dz) > I.groundAt(x + dx, z + dz) - 0.5) && I.slopeAt(x + dx, z + dz).s < 0.15;
+      if (good) return { x, z };
+    }
+  return null;
+})();
+const field = (A, B) => (put(A, OPEN.x + AHEAD.x * 10, OPEN.z + AHEAD.z * 10, S.yaw), put(B, OPEN.x + AHEAD.x * 35, OPEN.z + AHEAD.z * 35 + 4, S.yaw + Math.PI));
 // keys: the first calls her car (C), gets in (F) and drives about: on, turning, back; the second stands
 const cruise = (me, other, t, first, link) => {
   if (!first) return input({ aim: S.yaw + Math.PI });
@@ -36,7 +48,7 @@ const cruise = (me, other, t, first, link) => {
 
 test('the page and the room build the same places: the lots, the houses, the boards, the cars; where one rises; the dungeons and their doors; the packs', () => {
   const plain = W => JSON.stringify([W.sites, W.cars, W.packs, W.portals, W.dungeons.map(d => [d.id, d.x0, d.z0, d.x1, d.z1, d.spots.length])]);
-  assert.ok(I.sites.length === 18 && I.packs.length > 250 && I.dungeons.length === 6 && plain(PAGE) === plain(I), 'the page\'s places, doors or packs are not the room\'s');
+  assert.ok(I.sites.length === PLACES.length && I.packs.length > 250 && I.dungeons.length === 6 && plain(PAGE) === plain(I), 'the page\'s places, doors or packs are not the room\'s');
   for (let k = 0; k < 300; k++) {
     const x = ((k * 7919) % 19000) - 9500 + 0.37, z = ((k * 104729) % 19000) - 9500 + 0.61;
     assert.deepEqual(PAGE.riseAt(x, z), I.riseAt(x, z));
@@ -49,7 +61,7 @@ test('the page and the room build the same places: the lots, the houses, the boa
 
 test('the page and the room build one island: the same print, the same roads, the same ground, the same start', () => {
   assert.equal(printOf(PAGE.island), printOf(I.island));
-  assert.ok(I.roads.length > 30 && roadsPrint(PAGE) === roadsPrint(I), `the roads differ: ${roadsPrint(PAGE)} on the page, ${roadsPrint(I)} in the room`);
+  assert.ok(I.roads.length > 20 && roadsPrint(PAGE) === roadsPrint(I), `the roads differ: ${roadsPrint(PAGE)} on the page, ${roadsPrint(I)} in the room`);
   // (along the Tract too: its bed, its decks)
   const T = I.roads.find(r => r.id === 'tract');
   for (let i = 0; i < T.pts.length; i += 9) {
@@ -64,10 +76,10 @@ test('the page and the room build one island: the same print, the same roads, th
   assert.deepEqual(startOf(PAGE), S);
 });
 
-test('the page and the room build one forest and one water: the same trees in the same cells, asked in another order; the same rivers, the same beds', () => {
-  // the cells along the Tract (every 60th point) and round the start: the room asks them in order, the page backwards
-  const T = I.roads.find(r => r.id === 'tract'), VC = I.VC, cells = [];
-  for (let i = 0; i < T.pts.length; i += 60) cells.push([Math.floor(T.pts[i][0] / VC), Math.floor(T.pts[i][1] / VC + 1)]);
+test('the page and the room build one forest and one water: the same trees in the same cells, asked in another order; the same lakes and shores', () => {
+  // the cells along the Tract (every 30th point) and round the start: the room asks them in order, the page backwards
+  const T = I.roads.filter(r => r.kind === 'tract').flatMap(r => r.pts), VC = I.VC, cells = [];
+  for (let i = 0; i < T.length; i += 30) cells.push([Math.floor(T[i][0] / VC), Math.floor(T[i][1] / VC + 1)]);
   for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) cells.push([Math.floor(S.x / VC) + a, Math.floor(S.z / VC) + b]);
   const print = (M, [ix, iz]) => M.trees.cell(ix, iz).trees.map(t => `${t.x},${t.z},${t.r},${t.h},${t.k},${t.kind},${t.c}`).join(';');
   const room = cells.map(c => print(I, c)), page = [...cells].reverse().map(c => print(PAGE, c)).reverse();
@@ -80,17 +92,17 @@ test('the page and the room build one forest and one water: the same trees in th
     for (const t of I.trees.cell(c[0], c[1]).trees.slice(0, 5)) assert.ok(I.col.blocked(t.x, t.z) && PAGE.col.blocked(t.x, t.z), 'a tree with no trunk');
   });
   assert.ok(trees > 5000 && wooded > 20, `${trees} trees in ${wooded} of ${cells.length} cells`);
-  assert.deepEqual(PAGE.rivers, I.rivers);
-  for (const r of I.rivers)
-    for (let i = 0; i < r.pts.length; i += 25) {
-      const [x, z] = r.pts[i];
-      assert.equal(PAGE.groundAt(x + 1, z + 2), I.groundAt(x + 1, z + 2));
-      assert.equal(PAGE.waterAt(x, z), I.waterAt(x, z));
-      assert.equal(PAGE.zoneAt(x + 30, z), I.zoneAt(x + 30, z));
-      assert.equal(PAGE.forest.depth(x + 30, z), I.forest.depth(x + 30, z));
-    }
-  assert.deepEqual(PAGE.wall, I.wall);
-  console.log(`      ${trees} trees in ${cells.length} cells, ${I.rivers.length} rivers: the same`);
+  assert.deepEqual(PAGE.island.lakes, I.island.lakes);
+  for (const L of I.island.lakes) // (round each lake, out over its shore)
+    for (let a = 0; a < 64; a++)
+      for (const r of [Math.sqrt(L.area / Math.PI) * 0.8, Math.sqrt(L.area / Math.PI) * 1.2]) {
+        const x = L.x + r * Math.cos(a / 10), z = L.z + r * Math.sin(a / 10);
+        assert.equal(PAGE.groundAt(x + 1, z + 2), I.groundAt(x + 1, z + 2));
+        assert.equal(PAGE.waterAt(x, z), I.waterAt(x, z));
+        assert.equal(PAGE.zoneAt(x + 30, z), I.zoneAt(x + 30, z));
+        assert.equal(PAGE.forest.depth(x + 30, z), I.forest.depth(x + 30, z));
+      }
+  console.log(`      ${trees} trees in ${cells.length} cells, ${I.island.lakes.length} lakes: the same`);
 });
 
 test('a room on the island: players come in by its start, each on the ground and in nobody; the room has the island\'s packs and dungeons, and steps them by their keys', () => {

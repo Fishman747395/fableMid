@@ -1,18 +1,18 @@
 // What lies on the land: how wet the ground is, what it is by its height and wetness inside its land (BIOME), where
 // the thick forests stand; and the darkness by the distance to МИД, for the look to read later.
-import { GEN, STREAM, ISLAND, LAND, LANDS, BIOME, GROUND, FOREST, GLOOM } from '../config/worldgen.js';
+import { GEN, STREAM, ISLAND, LAND, LANDS, BIOME, GROUND, FOREST, GLOOM, fromMid } from '../config/worldgen.js';
 import { hypot, clamp } from './det.js';
 import { sample, spread } from './grid.js';
 import { waves, onSalt } from './terrain.js';
 
 /** How dark the world is at a place, 0 (the day of Город Надежды) .. 1 (МИД's night): by how far МИД is, and by nothing else. */
 export function gloomAt(x, z) {
-  const r = hypot(x, z);
+  const r = fromMid(x, z);
   for (let i = 1; i < GLOOM.length; i++) if (r < GLOOM[i][0]) return GLOOM[i - 1][1] + ((GLOOM[i][1] - GLOOM[i - 1][1]) * (r - GLOOM[i - 1][0])) / (GLOOM[i][0] - GLOOM[i - 1][0]);
   return GLOOM[GLOOM.length - 1][1];
 }
 
-const BARE = new Set([LAND.rim, LAND.spur, LAND.cliffs, LAND.pass, LAND.rift]); // rock whatever grows elsewhere
+const BARE = new Set([LAND.rim, LAND.pass, LAND.rift]); // rock whatever grows elsewhere
 
 /** W.slope (how steep each cell is, m a metre), W.wet (0..1), W.biome (BIOME), W.forest (0: none .. 255: the thickest). */
 export function cover(W, seed) {
@@ -22,9 +22,9 @@ export function cover(W, seed) {
     for (let ix = 0; ix < n; ix++) {
       const i = ix + iz * n, x0 = ix > 0 ? i - 1 : i, x1 = ix < n - 1 ? i + 1 : i, z0 = iz > 0 ? i - n : i, z1 = iz < n - 1 ? i + n : i;
       slope[i] = hypot((h[x1] - h[x0]) / ((x1 - x0) * g.cell), (h[z1] - h[z0]) / (((z1 - z0) / n) * g.cell));
-      if (W.stream[i] || W.lake[i]) wet[i] = 0;
+      if (W.lake[i]) wet[i] = 0;
     }
-  spread(wet, n, g.cell); // (now: m to the nearest river or lake)
+  spread(wet, n, g.cell); // (now: m to the nearest lake)
   // the forest likes a noise of its own, wet ground and level ground; in each land the cells it likes best are forest,
   // as many of them as the plan's share of that land
   const liking = new Float32Array(N), patches = waves(seed ^ STREAM.forest, FOREST.wave, FOREST.octaves), nc = gc.n, coarse = new Float32Array(nc * nc);
@@ -44,7 +44,7 @@ export function cover(W, seed) {
       else if (wet[i] >= GROUND.wet) b = BIOME.wet;
       else if (h[i] >= L.high) b = BIOME.high;
       biome[i] = b;
-      if (!L.forest || W.stream[i] || W.lake[i] || slope[i] > FOREST.none || (b !== BIOME.plain && b !== BIOME.wet && b !== BIOME.high)) continue;
+      if (!L.forest || W.lake[i] || slope[i] > FOREST.none || (b !== BIOME.plain && b !== BIOME.wet && b !== BIOME.high)) continue;
       liking[i] = sample(coarse, nc, ix / GEN.coarse, iz / GEN.coarse) + FOREST.wet * wet[i] - FOREST.steep * slope[i] + 2; // (above 0: it may grow here)
       counts[l][clamp(Math.floor((liking[i] - 2 - LOW) / WIDTH), 0, BINS - 1)]++;
     }

@@ -3,7 +3,8 @@
 // draw calls, triangles, programs, and the shaders compiled while each hour was drawn (none may be: the day changes
 // numbers only). Taken the same way every time (the frames' own clock, Math.random seeded: as look-shots.mjs), so a
 // run before a change and one after can be laid side by side (tools/headless/paint-sheet.py) or diffed (pixel-diff.py).
-//   1. the game's server:   PORT=8095 node serve.js      (in the game's folder; any free port)
+//   1. the game's server:   MAP=world PORT=8095 node serve.js      (in the game's folder; any free port)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         URL=http://127.0.0.1:8095/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/paint-shots.mjs [folder] [parts of the places' names, a comma between: only those]
 // LOOK=high (low: its day stands at noon, the hours are not set). HOURS=12,18.5. GFX=high. SIZE=960x540. WAIT=1: the
 // frames a place waits, times this (by software a frame is a second or two).

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { TICK, HERO, JUMP } from '../shared/config/core.js';
 import { MESH_STEP } from '../shared/world.js';
 import { ISLE } from '../shared/config/island.js';
-import { RIM, PASS, PEAK, GEN, WANDER, WAYS } from '../shared/config/worldgen.js';
+import { RIM, PASS, PEAK, WANDER, WAYS, LAND, MID, fromMid } from '../shared/config/worldgen.js';
 import { printOf } from '../shared/worldgen/index.js';
 import { buildIsland } from '../shared/island.js';
 import { roadsPrint } from '../shared/island-roads.js';
@@ -18,10 +18,19 @@ const began = Date.now(), W = buildIsland(), built = Date.now() - began, G = W.i
 const tests = [], test = (name, fn) => tests.push({ name, fn });
 const input = over => ({ ...NO_INPUT, ...over });
 const RAD = Math.PI / 180;
-// a point by its distance from МИД and its bearing (degrees: 0 east, anticlockwise, north up: the plan's), and the
-// way inward there (towards МИД)
-const polar = (r, deg) => ({ x: r * Math.cos(deg * RAD), z: -r * Math.sin(deg * RAD), ux: -Math.cos(deg * RAD), uz: Math.sin(deg * RAD) });
+// a point by its distance from МИД and its bearing round it (degrees: 0 east, anticlockwise, north up: the plan's),
+// and the way inward there (towards МИД)
+const polar = (r, deg) => ({ x: MID[0] + r * Math.cos(deg * RAD), z: MID[1] - r * Math.sin(deg * RAD), ux: -Math.cos(deg * RAD), uz: Math.sin(deg * RAD) });
 const inPass = deg => Math.abs(((deg - PASS.at + 540) % 360) - 180) < PASS.half + PASS.shoulder + 3;
+// the half-ring stands whole at a bearing: land all across it, from well inside the crater to well outside (its
+// part north of МИД stands in the sea: its ends are capes)
+const whole = deg => {
+  for (let r = RIM.in - WANDER.r - 700; r < RIM.out + WANDER.r + 700; r += 40) if (W.seaAt(polar(r, deg).x, polar(r, deg).z)) return false;
+  return true;
+};
+const INSIDE = new Set([LAND.crystal, LAND.ash, LAND.sky, LAND.heart, LAND.peak, LAND.rift]); // the crater
+const OUTSIDE = new Set([LAND.hope, LAND.meadows, LAND.bay, LAND.canyons, LAND.moon, LAND.steppe, LAND.swamps]); // the lands before the pass
+const landAt = (x, z) => G.land[Math.max(0, Math.min(G.g.n - 1, Math.round((x + G.g.half) / G.g.cell))) + Math.max(0, Math.min(G.g.n - 1, Math.round((z + G.g.half) / G.g.cell))) * G.g.n];
 
 /** A game with her alone in it, standing at a place. */
 function gameAt(x, z, yaw = 0) {
@@ -76,11 +85,9 @@ test('the ground is the mesh\'s own triangles: at its points the land\'s height,
 
 test('the land is smooth between the generator\'s cells: off the cliffs no step at the mesh\'s 4 m', () => {
   // along lines through the lands outside the rim and across the crater's floor: the steepest 4 m of each is a slope, not a step
-  for (const [x0, z0, dx, dz, n] of [[-9000, 6980, 1, 0, 4400], [-7000, -9000, 0, 1, 4400], [-4600, 0, 1, 0, 450], [9000, -3000, -1, 0, 800]]) {
+  for (const [x0, z0, dx, dz, n] of [[-9000, 6980, 1, 0, 4400], [-7000, -9000, 0, 1, 4400], [-4000, -6000, 1, 0, 450], [9000, -3000, -1, 0, 800]]) {
     let worst = 0;
-    // (but across the west wall, a sheer fin of rock: island-forest-test.js)
-    const wl = W.wall, wd = Math.hypot(wl.x1 - wl.x0, wl.z1 - wl.z0), byWall = (x, z) => Math.abs((x - wl.x0) * (wl.z1 - wl.z0) - (z - wl.z0) * (wl.x1 - wl.x0)) / wd < wl.reach + 8;
-    for (let k = 0; k < n; k++) if (!byWall(x0 + dx * 4 * k, z0 + dz * 4 * k)) worst = Math.max(worst, Math.abs(W.groundAt(x0 + dx * 4 * (k + 1), z0 + dz * 4 * (k + 1)) - W.groundAt(x0 + dx * 4 * k, z0 + dz * 4 * k)));
+    for (let k = 0; k < n; k++) worst = Math.max(worst, Math.abs(W.groundAt(x0 + dx * 4 * (k + 1), z0 + dz * 4 * (k + 1)) - W.groundAt(x0 + dx * 4 * k, z0 + dz * 4 * k)));
     assert.ok(worst < 6, `a step of ${worst.toFixed(1)} m in 4 m on the line from ${x0}, ${z0}`);
   }
   // and a cell of the generator is not a flat tile: inside one the ground goes on rising as it did
@@ -113,7 +120,6 @@ test('her car drives off from the start and stays on the ground', () => {
   Object.assign(h, { x: c.x + 1.6, z: c.z });
   sim.step(input({ use: true }));
   assert.ok(h.inCar, 'she did not get in');
-  c.yaw += Math.PI; // (ahead of it a river runs by the start, 25 m off, and the Tract's bridge is to its left: it drives off the other way, over the land)
   for (let i = 0; i < 12 / TICK; i++) {
     sim.step(input({ throttle: 1 }));
     if (!c.air) assert.ok(Math.abs(c.y - W.floorAt(c.x, c.z, c.y + 0.3)) < 0.01, `step ${i}: the car at ${c.y}, the floor at ${W.floorAt(c.x, c.z, c.y + 0.3)}`);
@@ -123,10 +129,16 @@ test('her car drives off from the start and stays on the ground', () => {
 });
 
 test('the sea is the world\'s edge: on foot and on wheels one wades in to the waist and no further', () => {
-  // west of the start the sea is nearest: straight into it
-  const from = { x: W.start.x, z: W.start.z };
-  let x = from.x;
-  while (!W.seaAt(x, from.z)) x -= 20;
+  // west of the start the sea is nearest: straight into it, along the first row by the start's with nothing standing
+  // in the way down the beach (a wreck or a boulder on the sand is a wall: it is the sea's edge that is tried here)
+  const at = z => {
+    let x = W.start.x;
+    while (!W.seaAt(x, z) && W.start.x - x < 2500) x -= 20;
+    return x;
+  };
+  const free = (x, z) => [-2.5, 0, 2.5].every(side => { for (let d = -80; d <= 70; d++) if (W.col.blocked(x + d, z + side)) return false; return true; });
+  const from = { x: W.start.x, z: [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50].map(dz => W.start.z + dz).find(z => free(at(z), z)) ?? W.start.z };
+  const x = at(from.z);
   assert.ok(from.x - x < 2500, 'no sea west of the start');
   for (const wheels of [false, true]) {
     const sim = wheels ? carAt(x + 60, from.z, -Math.PI / 2) : gameAt(x + 60, from.z, -Math.PI / 2), b = wheels ? sim.car : sim.hero;
@@ -153,22 +165,25 @@ test('the sea is the world\'s edge: on foot and on wheels one wades in to the wa
   }
 });
 
-test('the rim has its belt of cliffs all round, outside and inside, but in the pass', () => {
+test('the half-ring has its belt of cliffs all along, outside and inside, but in the pass', () => {
+  let along = 0;
   for (let deg = 0; deg < 360; deg += 2) {
-    if (inPass(deg)) continue;
+    if (inPass(deg) || !whole(deg)) continue;
+    along += 2;
     for (const side of [1, -1]) assert.ok(faceAt(deg, side) !== null, `no cliff at bearing ${deg}, from ${side > 0 ? 'outside' : 'the crater'}`);
   }
+  assert.ok(along > 170, `the half-ring stands whole over ${along} degrees only`);
   // nothing but the rim reaches the belt's heights: the pass's floor and МИД's peak lie under it
   const C = ISLE.cliff;
-  for (let c = 0; c < G.h.length; c++) if (G.h[c] > C.from && G.h[c] < C.to) assert.ok(Math.hypot((c % G.g.n) * GEN.cell - G.g.half, Math.floor(c / G.g.n) * GEN.cell - G.g.half) > RIM.in - 800, 'ground of the belt\'s height off the rim');
+  for (let c = 0; c < G.h.length; c++) if (G.h[c] > C.from && G.h[c] < C.to) assert.ok(fromMid((c % G.g.n) * G.g.cell - G.g.half, Math.floor(c / G.g.n) * G.g.cell - G.g.half) > RIM.in - 800, 'ground of the belt\'s height off the rim');
 });
 
 // The ways a body is sent at the face: straight in, and aslant by these degrees to either side
 const ASLANT = [0, 30, -30, 60, -60, 75, -75, 84, -84];
 
-test('the rim is not climbed on foot: at points all round it, from outside and from the crater, straight and aslant, running and jumping', () => {
+test('the rim is not climbed on foot: at points all along it, from outside and from the crater, straight and aslant, running and jumping', () => {
   for (let deg = 5; deg < 360; deg += 10) {
-    if (inPass(deg)) continue;
+    if (inPass(deg) || !whole(deg)) continue;
     for (const side of [1, -1]) {
       const r = faceAt(deg, side);
       for (const turn of ASLANT) {
@@ -187,10 +202,10 @@ test('the rim is not climbed on foot: at points all round it, from outside and f
   }
 });
 
-test('the rim is not climbed on wheels: at points all round it, a sport car at full throttle, straight and aslant, with a run-up', () => {
+test('the rim is not climbed on wheels: at points all along it, a sport car at full throttle, straight and aslant, with a run-up', () => {
   let tried = 0;
   for (let deg = 5; deg < 360; deg += 10) {
-    if (inPass(deg)) continue;
+    if (inPass(deg) || !whole(deg)) continue;
     for (const side of [1, -1]) {
       const r = faceAt(deg, side);
       for (const turn of ASLANT)
@@ -207,13 +222,13 @@ test('the rim is not climbed on wheels: at points all round it, a sport car at f
         }
     }
   }
-  assert.ok(tried > 2000);
+  assert.ok(tried > 1200);
 });
 
 test('nor along the face: where it runs along the mesh\'s own lines a car goes nearly beside it, and the rock is a wall', () => {
   // (by the slope's rules alone such a way IS a way up: a wall of the land is a rise along the car's own way, and
   // 3 to 5 degrees off the face's line 70 m of rock are a ramp. The face's cells are walls of W.col for that.)
-  for (const deg of [0, 1, 44, 45, 46, 89, 90, 91, 179, 180, 269, 270, 271, 315])
+  for (const deg of [359, 0, 1, 179, 180, 181, 224, 225, 226, 314, 315, 316].filter(whole))
     for (const hand of [1, -1])
       for (let off = 1; off <= 12; off += 1) {
         const r = faceAt(deg, 1), p = polar(r + 3, deg), way = Math.atan2(p.ux, p.uz) + hand * (90 - off) * RAD, sim = carAt(p.x, p.z, way), c = sim.car;
@@ -239,11 +254,12 @@ test('МИД\'s spire stands on the peak\'s level top, and over the rim: from th
   assert.ok(S.r < PEAK.top / 3 && Math.abs(y - PEAK.h) < 5, `its foot of ${S.r} m at ${y.toFixed(1)} m`);
   for (let deg = 0; deg < 360; deg += 10)
     for (let r = 0; r <= S.r + 30; r += 10) {
-      const p = polar(r, deg), h = W.groundAt(S.x + p.x, S.z + p.z);
+      const p = polar(r, deg), h = W.groundAt(p.x, p.z);
       assert.ok(Math.abs(h - y) < 4, `the ground under it at ${r} m, bearing ${deg}: ${h.toFixed(1)} m, at its middle ${y.toFixed(1)}`);
     }
   const start = seenFrom(W.start.x, W.start.z), port = G.places.find(p => p.key === 'port'), far = seenFrom(port.x, port.z);
-  assert.ok(S.top - start > 300 && S.top - start < 700, `from the start it is seen from ${start.toFixed(0)} m up: ${(S.top - start).toFixed(0)} m of it`);
+  assert.ok(S.top - start > 300 && S.top - start < 1000, `from the start it is seen from ${start.toFixed(0)} m up: ${(S.top - start).toFixed(0)} m of it`);
+  console.log(`      from the start ${(S.top - start).toFixed(0)} m of it are seen, from ${port.name} ${(S.top - far).toFixed(0)} m`);
   assert.ok(S.top - far > 100, `from ${port.name} it is seen from ${far.toFixed(0)} m up`);
   const foot = polar(RIM.out + 300, 225), saddle = polar(RIM.crest, PASS.at);
   assert.ok(seenFrom(foot.x, foot.z) > S.top + 500, 'it is seen from the rim\'s very foot');
@@ -256,7 +272,7 @@ const SPIRE_IN = 0.93, SPIRE_OUT = 1.07;
 test('the spire\'s foot is a wall: she runs at it from 8 sides, jumping, and stays outside', () => {
   const S = ISLE.spire;
   for (let k = 0; k < 8; k++) {
-    const deg = k * 45 + 7, p = polar(S.r + 30, deg), way = Math.atan2(p.ux, p.uz), sim = gameAt(S.x + p.x, S.z + p.z, way), h = sim.hero;
+    const deg = k * 45 + 7, p = polar(S.r + 30, deg), way = Math.atan2(p.ux, p.uz), sim = gameAt(p.x, p.z, way), h = sim.hero;
     let nearest = Infinity;
     for (let i = 0; i < 12 / TICK; i++) {
       sim.step(input({ mx: Math.sin(way), mz: Math.cos(way), run: true, aim: way, jump: i % 50 === 0 }));
@@ -264,14 +280,15 @@ test('the spire\'s foot is a wall: she runs at it from 8 sides, jumping, and sta
     }
     assert.ok(nearest > S.r * SPIRE_IN, `bearing ${deg}: she came to ${nearest.toFixed(1)} m from its middle`);
     assert.ok(nearest < S.r * SPIRE_OUT + 1, `bearing ${deg}: she never reached it (${nearest.toFixed(1)} m)`);
-    assert.ok(W.col.blocked(S.x + p.x * 0.5, S.z + p.z * 0.5, true) && !W.col.blocked(S.x + p.x * 1.2, S.z + p.z * 1.2));
+    const q = polar((S.r + 30) * 0.5, deg), o = polar((S.r + 30) * 1.2, deg);
+    assert.ok(W.col.blocked(q.x, q.z, true) && !W.col.blocked(o.x, o.z));
   }
 });
 
 test('a car driven at the spire\'s foot from 8 sides stops outside it', () => {
   const S = ISLE.spire;
   for (let k = 0; k < 8; k++) {
-    const deg = k * 45 + 19, p = polar(S.r + 160, deg), way = Math.atan2(p.ux, p.uz), sim = carAt(S.x + p.x, S.z + p.z, way), c = sim.car;
+    const deg = k * 45 + 19, p = polar(S.r + 160, deg), way = Math.atan2(p.ux, p.uz), sim = carAt(p.x, p.z, way), c = sim.car;
     let nearest = Infinity, fast = 0;
     for (let i = 0; i < 10 / TICK; i++) {
       sim.step(input({ throttle: 1 }));
@@ -291,18 +308,17 @@ const turnAt = (rd, i) => {
   return Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
 };
 
-test('the roads are the generator\'s ways: the Tract, the ring, the bridges, the railway; every one of a width, heights at its points, the same from the same seed', () => {
+test('the roads are the generator\'s ways: the Tract with its bridges, the side roads, the railway; every one of a width, heights at its points, the same from the same seed', () => {
   assert.equal(roadsPrint(buildIsland()), roadsPrint(W));
-  for (const id of ['tract', 'ring:0', 'ring:1', 'bridge', 'mid-out', 'mid-in', 'gorge', 'rail-w', 'rail-e', 'dirt-1', 'tunnel-s:a', 'tunnel-s:b']) assert.ok(road(id), 'no road ' + id);
-  assert.ok(!W.roads.some(r => r.kind === 'tunnel' && !r.mouth), 'a fallen-in tunnel is a road');
-  assert.equal(W.tunnels.length, G.ways.filter(w => w.straight === 'tunnel').length);
+  for (const id of ['tract', 'bay', 'tract-n', 'bridge', 'mid', 'bridge-e', 'mid-e', 'tract-e', 'rail', 'to-fishers']) assert.ok(road(id), 'no road ' + id);
   for (const rd of W.roads) {
     const n = rd.pts.length;
     assert.ok(n >= 2 && rd.w === IR.w[rd.kind] && rd.closed === false && rd.tan.length === n && rd.len.length === n && rd.hs.length === n && rd.deck.length === n && rd.bed.length === n, rd.id);
     for (let i = 0; i < n; i++) assert.ok(Number.isFinite(rd.pts[i][0] + rd.pts[i][1] + rd.hs[i] + rd.len[i]) && Math.abs(Math.hypot(rd.tan[i][0], rd.tan[i][1]) - 1) < 1e-9, `${rd.id} at ${i}`);
     for (let i = 1; i < n; i++) assert.ok(rd.len[i] - rd.len[i - 1] > 0.5 && rd.len[i] - rd.len[i - 1] < 30, `${rd.id}: a stretch of ${(rd.len[i] - rd.len[i - 1]).toFixed(1)} m at ${i}`);
   }
-  assert.ok(road('tract').len.at(-1) > 45000 && Math.hypot(road('tract').pts[0][0] - W.start.x, road('tract').pts[0][1] - W.start.z) < 120, 'the Tract does not begin by the start');
+  const tract = W.roads.filter(r => r.kind === 'tract').reduce((sum, r) => sum + r.len.at(-1), 0);
+  assert.ok(tract > 45000 && Math.hypot(road('tract').pts[0][0] - W.start.x, road('tract').pts[0][1] - W.start.z) < 120, `the Tract (${(tract / 1000).toFixed(1)} km) does not begin by the start`);
   assert.deepEqual(W.roadNotes.filter(q => !/left out/.test(q.what)), [], 'a way could not be made as it should');
   assert.equal(W.street, false);
 });
@@ -324,7 +340,7 @@ test('no road is steeper than its kind\'s grade, and none turns tighter than a r
     }
   }
   // the pass's hairpins are there, as loops: the Tract turns more than 120 degrees within 150 m a dozen times
-  const T = road('tract');
+  const T = road('tract-n');
   let loops = 0;
   for (let i = 1, sum = 0, from = 1; i < T.pts.length - 1; i++) {
     sum += turnAt(T, i);
@@ -352,23 +368,27 @@ test('a road\'s surface is its profile: the ground (on a bridge the deck) under 
 });
 
 test('a road\'s bed is cut and banked into the land: level across its shoulders, then a slope, no wall; and the cliffs\' belt is not cut', () => {
-  const T = road('tract');
+  // (every piece of the Tract; but where another road's bed reaches, as at a fork, the two beds blend: «a road's
+  // surface is its profile» holds there)
+  const crowded = (T, x, z, r) => W.roads.some(o => o !== T && o.pts.some(p => Math.abs(p[0] - x) < r && Math.abs(p[1] - z) < r && Math.hypot(p[0] - x, p[1] - z) < r));
   let cut = 0, bank = 0;
-  for (let i = 40; i < T.pts.length - 40; i += 7) {
-    if (T.deck[i] || T.deck[i - 1] || T.deck[i + 1]) continue;
-    const [x, z] = T.pts[i], nx = -T.tan[i][1], nz = T.tan[i][0], flat = T.w / 2 + IR.shoulder;
-    for (const side of [-1, 1]) {
-      // level out to the shoulder's edge (a mesh cell short of it), then never steeper than a slope a car and she climb
-      assert.ok(Math.abs(W.groundAt(x + nx * side * (flat - 6), z + nz * side * (flat - 6)) - T.hs[i]) < 0.12, `the shoulder at ${i} is not level`);
-      for (let d = flat; d < flat + IR.reach; d += 4) {
-        const rise = Math.abs(W.groundAt(x + nx * side * (d + 4), z + nz * side * (d + 4)) - W.groundAt(x + nx * side * d, z + nz * side * d)) / 4;
-        if (W.roadNear(x + nx * side * (d + 2), z + nz * side * (d + 2), 60).road === T && W.roadNear(x + nx * side * (d + 2), z + nz * side * (d + 2), 60).d > d - 3) assert.ok(rise < 1.2, `a wall beside the Tract at ${i}: ${rise.toFixed(2)} a metre`);
+  for (const T of W.roads.filter(r => r.kind === 'tract'))
+    for (let i = 40; i < T.pts.length - 40; i += 7) {
+      if (T.deck[i] || T.deck[i - 1] || T.deck[i + 1]) continue;
+      const [x, z] = T.pts[i], nx = -T.tan[i][1], nz = T.tan[i][0], flat = T.w / 2 + IR.shoulder;
+      if (crowded(T, x, z, 2 * flat + IR.reach)) continue;
+      for (const side of [-1, 1]) {
+        // level out to the shoulder's edge (a mesh cell short of it), then never steeper than a slope a car and she climb
+        assert.ok(Math.abs(W.groundAt(x + nx * side * (flat - 6), z + nz * side * (flat - 6)) - T.hs[i]) < 0.12, `the shoulder at ${i} is not level`);
+        for (let d = flat; d < flat + IR.reach; d += 4) {
+          const rise = Math.abs(W.groundAt(x + nx * side * (d + 4), z + nz * side * (d + 4)) - W.groundAt(x + nx * side * d, z + nz * side * d)) / 4;
+          if (W.roadNear(x + nx * side * (d + 2), z + nz * side * (d + 2), 60).road === T && W.roadNear(x + nx * side * (d + 2), z + nz * side * (d + 2), 60).d > d - 3) assert.ok(rise < 1.2, `a wall beside the Tract at ${i}: ${rise.toFixed(2)} a metre`);
+        }
+        const edge = W.groundAt(x + nx * side * (flat + 10), z + nz * side * (flat + 10)) - T.hs[i];
+        if (edge > 1.5) cut++;
+        if (edge < -1.5) bank++;
       }
-      const edge = W.groundAt(x + nx * side * (flat + 10), z + nz * side * (flat + 10)) - T.hs[i];
-      if (edge > 1.5) cut++;
-      if (edge < -1.5) bank++;
     }
-  }
   assert.ok(cut > 20 && bank > 20, `the Tract has ${cut} cuts and ${bank} banks`);
   // no road's bed where the rim's belt of cliffs is
   for (const rd of W.roads) for (let i = 0; i < rd.pts.length; i++) assert.ok(rd.hs[i] < ISLE.cliff.from - IR.belt[0], `${rd.id} runs in the cliffs' belt at ${i}`);
@@ -431,8 +451,8 @@ function drive(route, { from = 0, until = Infinity } = {}) {
   return out;
 }
 
-test('a driver takes the Tract from Город Надежды over the pass, the old ring, the rift\'s bridge and the road up to МИД\'s top: never through the floor, never hanging, never reversing, within the grade, and arrives', () => {
-  const began = Date.now(), r = drive([['tract', 1], ['ring:0', -1], ['mid-out', 1], ['bridge', 1], ['mid-in', 1]], { from: 1 });
+test('a driver takes the Tract from Город Надежды over the bay\'s bridge, the pass and the rift\'s bridge up to МИД\'s square: never through the floor, never hanging, never reversing, within the grade, and arrives', () => {
+  const began = Date.now(), r = drive([['tract', 1], ['bay', 1], ['tract-n', 1], ['bridge', 1], ['mid', 1]], { from: 1 });
   const ms = Date.now() - began;
   console.log(`      the drive: ${(r.total / 1000).toFixed(1)} km in ${(r.steps * TICK / 60).toFixed(0)} min of the game, ${ms} ms of Node; on decks ${(r.onDeck * TICK).toFixed(0)} s; steps under the floor ${r.under}, reversing ${r.back}, off its road ${r.off}, slow ${r.stuck}, steep ${r.steep} (its steepest half second: ${r.steepest.toFixed(3)} at ${r.steepAt})`);
   assert.ok(r.arrived, `it did not arrive: it came ${(r.far / 1000).toFixed(1)} of ${(r.total / 1000).toFixed(1)} km, to ${r.at}`);
@@ -440,40 +460,38 @@ test('a driver takes the Tract from Город Надежды over the pass, the
   assert.equal(r.back, 0, 'it reversed');
   assert.equal(r.off, 0, 'it was off its road');
   assert.equal(r.steep, 0, 'steps steeper than the grade');
-  assert.ok(r.onDeck > 60 && r.total > 60000);
-  const top = road('mid-in').pts.at(-1);
-  assert.ok(Math.hypot(r.c.x - top[0], r.c.z - top[1]) < 30 && r.c.y > PEAK.h - 30, 'not on МИД\'s top');
+  assert.ok(r.onDeck > 60 && r.total > 50000);
+  const top = road('mid').pts.at(-1);
+  assert.ok(Math.hypot(r.c.x - top[0], r.c.z - top[1]) < 30 && r.c.y > PEAK.h - 30 && fromMid(r.c.x, r.c.z) < PEAK.top, 'not on МИД\'s top');
   assert.ok(ms < 45000, `the drive took ${ms} ms`);
 });
 
-test('she walks across a bridge on its deck and does not fall; under a bridge she walks on the ground under it', () => {
-  // every river bridge of the Tract: along its middle line, from the bank before it to the bank after, point by point
-  const T = road('tract'), bridges = W.decks.filter(d => d.kind === 'river' && W.roads[d.ri] === T);
-  assert.ok(bridges.length >= 8, `the Tract has ${bridges.length} bridges over rivers`);
+test('she walks across the Tract\'s bridges, over the bay and over the rift, on their decks and does not fall; under the rift\'s bridge she walks on its floor', () => {
+  const bridges = W.decks.filter(d => d.kind !== 'deck');
+  assert.deepEqual(bridges.map(d => d.kind).sort(), ['bay', 'rift', 'rift'], 'the plan\'s bridges are not the decks of the map');
   for (const D of bridges) {
-    const a = T.pts[D.i0 - 2], sim = gameAt(a[0], a[1], 0), h = sim.hero;
-    let over = 0, on = 0, k = D.i0 - 1;
-    for (let i = 0; i < 60 / TICK && k <= D.i1 + 2; i++) {
+    const T = W.roads[D.ri], t = T.tan[D.i0], [x0, z0] = T.pts[D.i0], sim = gameAt(x0 - t[0] * 30, z0 - t[1] * 30, 0), h = sim.hero;
+    let over = 0, on = 0, k = D.i0;
+    for (let i = 0; i < ((T.len[D.i1] - T.len[D.i0]) / 4 + 60) / TICK && k <= D.i1; i++) {
       const b = T.pts[k], to = Math.atan2(b[0] - h.x, b[1] - h.z);
       if (Math.hypot(h.x - b[0], h.z - b[1]) < 1.5) k++;
       sim.step(input({ mx: Math.sin(to), mz: Math.cos(to), run: true, aim: to }));
       const d = W.deckAt(h.x, h.z, h.y + 0.5, 0);
       if (d) {
-        assert.ok(Math.abs(h.y - d.h) < 0.05, `on the bridge at ${D.i0} she is at ${h.y.toFixed(2)}, its deck at ${d.h.toFixed(2)}`);
+        assert.ok(Math.abs(h.y - d.h) < 0.05, `on ${T.id} at ${k} she is at ${h.y.toFixed(2)}, its deck at ${d.h.toFixed(2)}`);
         over = Math.max(over, d.h - W.groundAt(h.x, h.z));
         on++;
-      } else assert.ok(Math.abs(h.y - W.groundAt(h.x, h.z)) < 0.05, `by the bridge at ${D.i0}, off its deck, she is at ${h.y.toFixed(2)}, the ground at ${W.groundAt(h.x, h.z).toFixed(2)}`);
+      } else assert.ok(Math.abs(h.y - W.groundAt(h.x, h.z)) < 0.05, `by ${T.id}, off its deck, she is at ${h.y.toFixed(2)}, the ground at ${W.groundAt(h.x, h.z).toFixed(2)}`);
     }
-    assert.ok(k > D.i1 + 2, `she did not cross the bridge at ${D.i0}`);
-    assert.ok(on > 60 && over > 1, `the bridge at ${D.i0}: ${on} steps on its deck, ${over.toFixed(1)} m over the ground`);
+    assert.ok(k > D.i1, `she did not cross ${T.id}`);
+    assert.ok(on > 60 && over > 3, `${T.id}: ${on} steps on its deck, ${over.toFixed(1)} m over the ground`);
   }
-  // under the gorge's bridge, where it is highest over the land: across under it, from 40 m on one side to 40 m on the other
-  const B = road('gorge');
+  // under the rift's bridge, where it is highest over the rift's floor: across under it, from 40 m on one side to 40 m on the other
+  const B = road('bridge');
   let m = 1;
-  // (not over the gorge's river: its bed is deep water, nobody walks through it)
-  for (let i = 1; i < B.pts.length - 1; i++) if (B.deck[i] && !W.riverAt(B.pts[i][0], B.pts[i][1], 60) && B.hs[i] - W.groundAt(B.pts[i][0], B.pts[i][1]) > B.hs[m] - W.groundAt(B.pts[m][0], B.pts[m][1])) m = i;
+  for (let i = 1; i < B.pts.length - 1; i++) if (B.deck[i] && B.hs[i] - W.groundAt(B.pts[i][0], B.pts[i][1]) > B.hs[m] - W.groundAt(B.pts[m][0], B.pts[m][1])) m = i;
   const [mx, mz] = B.pts[m], nx = -B.tan[m][1], nz = B.tan[m][0], s2 = gameAt(mx - nx * 40, mz - nz * 40, 0), g = s2.hero, way = Math.atan2(nx, nz);
-  assert.ok(B.hs[m] - W.groundAt(mx, mz) > 8, 'the gorge\'s bridge is not high over the gorge');
+  assert.ok(B.hs[m] - W.groundAt(mx, mz) > 100, 'the rift\'s bridge is not high over the rift');
   let under = false;
   for (let i = 0; i < 40 / TICK && (g.x - mx) * nx + (g.z - mz) * nz < 40; i++) {
     s2.step(input({ mx: Math.sin(way), mz: Math.cos(way), run: true, aim: way }));
@@ -484,46 +502,77 @@ test('she walks across a bridge on its deck and does not fall; under a bridge sh
   assert.ok(under && (g.x - mx) * nx + (g.z - mz) * nz >= 40, 'she did not pass under the bridge');
 });
 
-test('a fallen-in tunnel\'s mouth is shut: she and a car come up to it along its way and do not pass', () => {
-  for (const t of W.tunnels)
-    for (const m of t.mouths) {
-      const yaw = Math.atan2(m.dx, m.dz), in0 = b => (b.x - m.x) * m.dx + (b.z - m.z) * m.dz;
-      assert.ok(W.heightAt(m.x + m.dx * 30, m.z + m.dz * 30) > m.y + 3, `${t.id}: no rock over its mouth`);
-      for (const wheels of [false, true])
-        for (const side of [0, t.w / 2 + 3, -t.w / 2 - 3]) {
-          const x = m.x - m.dx * 18 - m.dz * side, z = m.z - m.dz * 18 + m.dx * side, sim = wheels ? carAt(x, z, yaw) : gameAt(x, z, yaw), b = wheels ? sim.car : sim.hero;
-          let deepest = -Infinity;
-          for (let i = 0; i < 9 / TICK; i++) {
-            sim.step(wheels ? input({ throttle: 1 }) : input({ mx: m.dx, mz: m.dz, run: true, aim: yaw, jump: i % 50 === 49 }));
-            deepest = Math.max(deepest, in0(b));
-          }
-          assert.ok(deepest > -6, `${t.id}: ${wheels ? 'the car' : 'she'} did not come up to the mouth (${deepest.toFixed(1)} m)`);
-          assert.ok(deepest < IR.mouth.thick + 1, `${t.id}: ${wheels ? 'the car' : 'she'} went ${deepest.toFixed(1)} m into the shut tunnel`);
+// The north shore by a cape: [x, z of the shore] every 20 m along x, from `x0` to `x1`
+function shoreLine(x0, x1) {
+  const out = [];
+  for (let x = x0; x0 < x1 ? x <= x1 : x >= x1; x += x0 < x1 ? 20 : -20) {
+    let z = -ISLE.edge;
+    while (W.seaAt(x, z) && z < MID[1]) z += 4;
+    out.push([x, z]);
+  }
+  return out;
+}
+
+test('the half-ring\'s ends stand in the sea: nobody walks, wades or drives round a cape into the crater, nor out of it', () => {
+  // each end: the last bearing where the half-ring stands whole, going from the pass round the west, and round the east
+  let west = PASS.at, east = PASS.at;
+  while (whole(west - 1)) west--;
+  while (whole(east + 1)) east++;
+  assert.ok(west > 90 && west < 180 && east > 360 && east < 450, `the half-ring's ends at the bearings ${west} and ${east % 360}`);
+  let runs = 0;
+  for (const end of [west, east]) {
+    const cape = polar(RIM.crest, end), out = end === west ? -1 : 1; // (outside the ring is west of the west cape, east of the east one)
+    for (const dir of [1, -1]) { // from outside in, from the crater out: along the shore from 300 m off the cape's foot to 2500 m past it
+      const mine = dir > 0 ? OUTSIDE : INSIDE, other = dir > 0 ? INSIDE : OUTSIDE, back = shoreLine(cape.x, cape.x + out * dir * 3000);
+      const foot = back.find(q => mine.has(landAt(q[0], q[1] + 60)))[0], from = foot + out * dir * 300, to = foot - out * dir * 2500, line = shoreLine(from, to);
+      let reached = false;
+      for (const [inland, wheels] of [[-12, false], [4, false], [20, false], [50, false], [20, true], [50, true]]) {
+        const [sx, sz] = line[0], sim = wheels ? carAt(sx, sz + inland, 0) : gameAt(sx, sz + inland, 0), b = wheels ? sim.car : sim.hero;
+        let k = 0, crossed = false;
+        for (let i = 0; i < (wheels ? 60 : 120) / TICK; i++) {
+          // the place along the shore ahead of it, `inland` m from the water
+          while (k < line.length - 1 && Math.hypot(line[k][0] - b.x, line[k][1] + inland - b.z) < 30) k++;
+          const to2 = Math.atan2(line[k][0] - b.x, line[k][1] + inland - b.z);
+          if (wheels) {
+            let turn = to2 - b.yaw;
+            turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+            sim.step(input({ throttle: 1, steer: Math.max(-1, Math.min(1, turn * 2)) }));
+          } else sim.step(input({ mx: Math.sin(to2), mz: Math.cos(to2), run: true, aim: to2, jump: i % 45 === 0 }));
+          if (other.has(landAt(b.x, b.z))) crossed = true;
+          if (Math.abs(b.x - foot) < 40) reached = true;
         }
+        runs++;
+        assert.ok(!crossed, `${wheels ? 'a car' : 'she'} went round the ${end === west ? 'west' : 'east'} cape ${dir > 0 ? 'into the crater' : 'out of it'}, ${inland} m from the water`);
+      }
+      // (some run came up to the cape itself: its foot is 300 m on from where they set off)
+      assert.ok(reached, `at the ${end === west ? 'west' : 'east'} cape, ${dir > 0 ? 'from outside' : 'from the crater'}, no run came to its foot`);
     }
+  }
+  console.log(`      the half-ring's ends at the bearings ${west} and ${east % 360}; ${runs} runs along the shore at them, none came round`);
 });
 
-test('the map answers for its roads: the nearest road, no road near, a deck over water, a ford through it; the forest and the grass ask the same', () => {
+test('the map answers for its roads: the nearest road, no road near, a deck over water; the forest and the grass ask the same', () => {
   const T = road('tract'), [x, z] = T.pts[300], near = W.roadNear(x + 3, z, 20);
   assert.ok(near && near.road === T && near.d < 3.01 && near.edge < 0 && Math.abs(Math.hypot(near.tx, near.tz) - 1) < 1e-9);
   assert.equal(W.roadClear(x, z, 1.5), false);
   assert.equal(W.roadNear(x - T.tan[300][1] * 200, z + T.tan[300][0] * 200, 20) === null || W.roadNear(x - T.tan[300][1] * 200, z + T.tan[300][0] * 200, 20).road !== T, true);
   assert.equal(W.roadClear(9000, -9000, 30), true);
-  // every bridge over a river stands over its water; every ford lies in it
+  // every deck over water (the bay's bridge) stands over it; one over no water stands over the ground
+  let all = 0;
   for (const D of W.decks) {
     const rd = W.roads[D.ri];
-    if (D.kind !== 'river') continue;
     let wet = 0;
     for (let i = D.i0; i <= D.i1; i++) {
-      const r = W.riverAt(rd.pts[i][0], rd.pts[i][1], 0), level = r ? r.wl : W.waterAt(rd.pts[i][0], rd.pts[i][1]);
-      if (level === -Infinity) continue;
+      const level = W.waterAt(rd.pts[i][0], rd.pts[i][1]);
+      if (level === -Infinity || level < W.groundAt(rd.pts[i][0], rd.pts[i][1])) continue;
       wet++;
       assert.ok(rd.hs[i] > level + 1.5, `${rd.id}: its deck is ${(rd.hs[i] - level).toFixed(1)} m over the water at ${i}`);
     }
     assert.ok(wet || rd.hs[D.i0 + 1] - W.groundAt(rd.pts[D.i0 + 1][0], rd.pts[D.i0 + 1][1]) > 1, `${rd.id}: a deck over nothing at ${D.i0}`);
+    all += wet;
   }
-  const fords = W.roads.filter(r => r.ford.some(Boolean));
-  assert.ok(fords.length && fords.every(r => !r.paved), 'no ford, or a paved road fords');
+  assert.ok(all > 200, `only ${all} points of decks over water`);
+  assert.ok(W.rivers.length === 0 && W.riverAt(x, z, 1e4) === null, 'the island has rivers');
 });
 
 let failed = 0;

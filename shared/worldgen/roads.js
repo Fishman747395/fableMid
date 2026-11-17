@@ -1,10 +1,10 @@
-// The ways: the Tract, fallen МИД's ring and radials, side roads, dirt tracks, the abandoned railway, the bridge over
-// the rift and the tunnels through the rim. The plan says which points a way goes through; between two of them it is
-// a path found over the land, with a price for slope, for water and for turning. A finished way has a height of its
-// own at every point (cuts, banks, decks), never steeper than its kind's grade.
+// The ways: the Tract with its bridges over the bay and the rift, the side roads to the places off it, the abandoned
+// railway. The plan says which points a way goes through; between two of them it is a path found over the land, with
+// a price for slope and for turning. A finished way has a height of its own at every point (cuts, banks, decks),
+// never steeper than its kind's grade.
 import { BRIDGE } from '../config/world.js';
-import { GEN, LAND, RING, WAYS, WAY_LIST, ROUTE, PLACE } from '../config/worldgen.js';
-import { sin, RAD, atan2, hypot, clamp } from './det.js';
+import { GEN, LAND, WAYS, WAY_LIST, ROUTE, PLACE } from '../config/worldgen.js';
+import { RAD, atan2, hypot, clamp } from './det.js';
 import { Heap, gridOf, at, cellAt, rounded, walked, spread } from './grid.js';
 
 // The steps a path may take: every direction of whole cells up to ROUTE.reach long that is not a shorter one repeated.
@@ -27,15 +27,15 @@ const key = pt => pt[0] + ',' + pt[1];
 /**
  * The ground as a way sees it, on the coarse grid: dh: heights, m (each the mean of the fine cells round it: a way does
  * not follow every bump); sl: its slope; ban: no way here (the sea, a lake, the rift, the rim but for the pass, land
- * too steep); wide: a river's width there (0: none); used: a way lies here (1 + its kind's place in WAYS).
+ * too steep); used: a way lies here (1 + its kind's place in WAYS).
  */
 function groundOf(W) {
   const { g, gc, h, land } = W, n = g.n, nc = gc.n, k = GEN.coarse, N = nc * nc;
-  const R = { nc, cell: gc.cell, half: gc.half, dh: new Float32Array(N), sl: new Float32Array(N), ban: new Uint8Array(N), wide: new Float32Array(N), used: new Uint8Array(N), edges: new Set() };
+  const R = { nc, cell: gc.cell, half: gc.half, dh: new Float32Array(N), sl: new Float32Array(N), ban: new Uint8Array(N), used: new Uint8Array(N), edges: new Set() };
   for (let iz = 0; iz < nc; iz++)
     for (let ix = 0; ix < nc; ix++) {
       const i = ix + iz * nc;
-      let sum = 0, cnt = 0, ban = 0, wide = 0;
+      let sum = 0, cnt = 0, ban = 0;
       for (let dz = -1; dz <= 1; dz++)
         for (let dx = -1; dx <= 1; dx++) {
           const fx = ix * k + dx, fz = iz * k + dz;
@@ -44,11 +44,9 @@ function groundOf(W) {
           sum += h[f];
           cnt++;
           if (l === LAND.sea || l === LAND.rift || l === LAND.rim || W.lake[f]) ban = 1;
-          if (W.stream[f] > wide) wide = W.stream[f];
         }
       R.dh[i] = sum / cnt;
       R.ban[i] = ban;
-      R.wide[i] = wide;
     }
   for (let iz = 0; iz < nc; iz++)
     for (let ix = 0; ix < nc; ix++) {
@@ -84,7 +82,7 @@ function nearest(R, x, z, most, ok) {
  * `short`: if b cannot be come to, the path to the cell nearest it that can (if that is some of the way).
  */
 function route(R, a, b, kind, corridor, loose = false, short = false) {
-  const { nc, cell, dh, sl, ban, wide, used } = R, way = WAYS[kind], G = way.grade, most = G * (loose ? 3 : ROUTE.safe), dig = loose ? 1e9 : ROUTE.dig, water = cell * (way.ford ? ROUTE.ford : ROUTE.bridge);
+  const { nc, cell, dh, sl, ban, used } = R, G = WAYS[kind].grade, most = G * (loose ? 3 : ROUTE.safe), dig = loose ? 1e9 : ROUTE.dig;
   const ax = a % nc, az = (a - ax) / nc, bx = b % nc, bz = (b - bx) / nc, pad = Math.ceil(corridor / cell), sx = bx - ax, sz = bz - az, ss = sx * sx + sz * sz || 1;
   const x0 = Math.max(0, Math.min(ax, bx) - pad), x1 = Math.min(nc - 1, Math.max(ax, bx) + pad), z0 = Math.max(0, Math.min(az, bz) - pad), z1 = Math.min(nc - 1, Math.max(az, bz) + pad), bw = x1 - x0 + 1;
   const size = bw * (z1 - z0 + 1) * 16, heap = new Heap(4096), wideMost = (corridor / cell) * (corridor / cell), eager = cell * ROUTE.eager;
@@ -123,19 +121,18 @@ function route(R, a, b, kind, corridor, loose = false, short = false) {
       if (ex * ex + ez * ez > wideMost) continue;
       const len = m.len * cell, rise = dh[j] - dh[c], grade = Math.abs(rise) / len;
       if (grade > most) continue;
-      let wet = wide[j] > 0 ? 1 : 0, ok = true;
+      let ok = true;
       for (let q = 0; q < m.mids.length; q++) {
         const mid = m.mids[q], k = c + mid[0] + mid[1] * nc;
         if (ban[k] || Math.abs(dh[k] - dh[c] - rise * mid[2]) > dig) {
           ok = false;
           break;
         }
-        if (wide[k] > 0) wet++;
       }
       if (!ok) continue;
       let price = len * (1 + ROUTE.slope * (grade / G) * (grade / G)) * (1 + ROUTE.side * 0.5 * (sl[c] + sl[j]));
       if (used[c] && used[j]) price *= ROUTE.old;
-      const next = cost[st] + price + wet * water + ROUTE.turn[turn], ns = (jx - x0 + (jz - z0) * bw) * 16 + m.sector;
+      const next = cost[st] + price + ROUTE.turn[turn], ns = (jx - x0 + (jz - z0) * bw) * 16 + m.sector;
       if (mark[ns] < open || (mark[ns] === open && next < cost[ns])) {
         cost[ns] = next;
         from[ns] = st;
@@ -157,22 +154,18 @@ function along(R, a, b, visit) {
 }
 /**
  * A path with its needless corners taken out (a path over a grid wiggles): where the straight line between two of its
- * cells is as good a way (within the grade, no deeper a cut, over no more water), the cells between them go.
+ * cells is as good a way (within the grade, no deeper a cut), the cells between them go.
  */
 function straightened(R, cells, kind) {
-  const { dh, ban, wide, cell, nc } = R, most = WAYS[kind].grade * ROUTE.safe, out = [cells[0]];
-  const wetOn = (a, b, seen) => along(R, a, b, c => wide[c] > 0 && seen.add(c));
+  const { dh, ban, cell, nc } = R, most = WAYS[kind].grade * ROUTE.safe, out = [cells[0]];
   const good = (i, j) => {
-    const a = cells[i], b = cells[j], rise = dh[b] - dh[a], len = hypot((b % nc) - (a % nc), Math.floor(b / nc) - Math.floor(a / nc)) * cell, was = new Set(), now = new Set();
+    const a = cells[i], b = cells[j], rise = dh[b] - dh[a], len = hypot((b % nc) - (a % nc), Math.floor(b / nc) - Math.floor(a / nc)) * cell;
     if (Math.abs(rise) / len > most) return false;
     let ok = true;
     along(R, a, b, (c, t) => {
       if (ban[c] || Math.abs(dh[c] - dh[a] - rise * t) > ROUTE.dig / 2) ok = false;
     });
-    if (!ok) return false;
-    for (let k = i; k < j; k++) wetOn(cells[k], cells[k + 1], was);
-    wetOn(a, b, now);
-    return now.size <= was.size;
+    return ok;
   };
   for (let i = 0; i < cells.length - 1; ) {
     let j = Math.min(cells.length - 1, i + ROUTE.look);
@@ -185,23 +178,13 @@ function straightened(R, cells, kind) {
 
 /** The plan's points of a way; a place of the plan that lies on its line is one more (or takes the place of a point by it). */
 function pointsOf(spec, places) {
-  let pts = spec.pts;
-  if (spec.ring) {
-    pts = [];
-    for (let a = 0; a < 360; a += RING.every) {
-      const r = RING.r + RING.wave[1] * sin(a * RING.wave[0] * RAD);
-      pts.push([Math.round(r * sin((a + 90) * RAD)), Math.round(-r * sin(a * RAD))]);
-    }
-    pts.push(pts[0]);
-  }
-  if (spec.straight) return pts;
-  pts = pts.slice();
+  if (spec.straight) return spec.pts;
+  const pts = spec.pts.slice();
   const near = ROUTE.snap / 2;
   for (const pl of places) {
     if (pts.some(q => q[0] === pl.at[0] && q[1] === pl.at[1])) continue;
     const by = pts.findIndex(q => hypot(q[0] - pl.at[0], q[1] - pl.at[1]) < near);
     if (by >= 0) {
-      if (spec.ring && by === 0) pts[pts.length - 1] = pl.at;
       pts[by] = pl.at;
       continue;
     }
@@ -217,9 +200,9 @@ function pointsOf(spec, places) {
 
 /**
  * Lays every way of the plan, and a road to each place none of them reaches.
- * W.ways: [{id, kind, name, shut, straight, parts}]; a part is a stretch of it that is its own (where a way would run
+ * W.ways: [{id, kind, name, straight, parts}]; a part is a stretch of it that is its own (where a way would run
  * along an older one it joins it instead): {cells: the coarse cells it turns at, pts: [x, z] every ROUTE.step m,
- * y: its height at each, deck: at each 0 on the ground, 1 a bridge, 2 a ford, 3 a tunnel; len, grade, cut, bank}.
+ * y: its height at each, deck: at each 0 on the ground, 1 a bridge; len, grade, cut, bank}.
  * W.wayFar: on the coarse grid, m to the nearest way. W.issues gets what could not be kept.
  */
 export function buildRoads(W) {
@@ -240,12 +223,12 @@ export function buildRoads(W) {
     }
     return anchors.get(k);
   };
-  // a tunnel's (the rift's bridge's) two ends: moved along its own line to just outside the mountain (the rift) it goes through
+  // a bridge's two ends: moved along its own line to just outside the land (the rift, the bay) it goes over
   for (const spec of WAY_LIST) {
     if (!spec.through) continue;
     const [a, b] = spec.pts, d = hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d;
     let first = Infinity, last = -Infinity;
-    for (let s = -d; s < 2 * d; s += g.cell / 2) {
+    for (let s = 0; s <= d; s += g.cell / 2) {
       if (W.land[cellAt(g, a[0] + ux * s, a[1] + uz * s)] !== spec.through) continue;
       first = Math.min(first, s);
       last = Math.max(last, s);
@@ -256,13 +239,13 @@ export function buildRoads(W) {
       if (c < 0) W.issues.push({ what: 'no ground for the end of ' + spec.id, at: pt });
       anchors.set(key(pt), c < 0 ? cellAt(gridOf(GEN.coarse), pt[0], pt[1]) : c);
     };
-    end(a, first - ROUTE.mouth);
-    end(b, last + ROUTE.mouth);
+    end(a, first - ROUTE.abut);
+    end(b, last + ROUTE.abut);
   }
 
   const ways = (W.ways = []);
   const lay = (spec, cells) => { // the cells a way turns at -> its parts: the stretches that are not an older way's
-    const way = { id: spec.id, kind: spec.kind, name: spec.name || '', shut: !!spec.shut, straight: spec.straight || '', parts: [] };
+    const way = { id: spec.id, kind: spec.kind, name: spec.name || '', straight: spec.straight || '', parts: [] };
     let run = [cells[0]];
     for (let i = 1; i < cells.length; i++) {
       const a = cells[i - 1], b = cells[i];
@@ -286,8 +269,8 @@ export function buildRoads(W) {
   const shared = new Map();
   for (const spec of WAY_LIST) for (const pt of spec.pts || []) shared.set(key(pt), (shared.get(key(pt)) || 0) + 1);
   const own = pt => shared.get(key(pt)) === 1 && !placeAt.has(key(pt));
-  // from cell to cell: in the corridor, then in a wide one; a way whose own last points cannot be come to (a track's
-  // end that the seed put on a cliff) ends where it can; else by any means (an issue)
+  // from cell to cell: in the corridor, then in a wide one; a way whose own last points cannot be come to (an end
+  // that the seed put on a cliff) ends where it can; else by any means (an issue)
   const path = (spec, a, b, mayEnd = false) => {
     if (a === b) return [a];
     let cells = route(R, a, b, spec.kind, ROUTE.corridor) || route(R, a, b, spec.kind, ROUTE.wide) || (mayEnd ? route(R, a, b, spec.kind, ROUTE.wide, false, true) : null);
@@ -311,11 +294,11 @@ export function buildRoads(W) {
     }
     lay(spec, cells);
   }
-  // a place no way of the plan reaches gets a side road to the nearest way (not to a fallen-in one)
-  const shutCell = new Set(ways.filter(w => w.shut).flatMap(w => w.parts.flatMap(part => part.cells)));
+  // a place no road of the plan reaches gets a side road to the nearest road (not to the railway)
+  const road = c => laid(c) && R.used[c] !== rail;
   for (const pl of W.places) {
-    if (nearest(R, pl.x, pl.z, PLACE.reach, laid) >= 0) continue;
-    const a = nearest(R, pl.x, pl.z, PLACE.snap, free), b = a < 0 ? -1 : nearest(R, pl.x, pl.z, ROUTE.wide, c => laid(c) && !shutCell.has(c));
+    if (nearest(R, pl.x, pl.z, PLACE.reach, road) >= 0) continue;
+    const a = nearest(R, pl.x, pl.z, PLACE.snap, free), b = a < 0 ? -1 : nearest(R, pl.x, pl.z, ROUTE.wide, road);
     if (b < 0) {
       W.issues.push({ what: 'no way to ' + pl.key, at: [pl.x, pl.z] });
       continue;
@@ -331,8 +314,8 @@ export function buildRoads(W) {
 
 /**
  * Rounds every part's corners, walks it in steps and gives it its heights: as near the ground as its grade lets it,
- * over water on a deck. Where two ways meet they have one height; a tunnel or a bridge is a straight line between the
- * heights the roads have at its two ends.
+ * over water on a deck. Where two ways meet they have one height; a bridge is a straight line between the heights
+ * the roads have at its two ends.
  */
 function finish(W, R) {
   const { g, h } = W, meet = new Map(), pins = new Map(), ties = new Map(), lift = new Map();
@@ -343,8 +326,8 @@ function finish(W, R) {
       part.cells.forEach((c, i) => c === part.cells[i + 2] && ends.add(part.cells[i + 1])); // (where it goes to a point and back the same way: an end too)
       for (const c of new Set(part.cells)) meet.set(c, (meet.get(c) || 0) + (ends.has(c) ? 2 : 1));
     }
-  // ties: a tunnel or a bridge is straight from end to end, so its two ends' heights may differ by its grade times its
-  // length at most; a road that comes to one end is held to that when the other end has its height already
+  // ties: a bridge is straight from end to end, so its two ends' heights may differ by its grade times its length at
+  // most; a road that comes to one end is held to that when the other end has its height already
   for (const way of W.ways)
     if (way.straight)
       for (const part of way.parts) {
@@ -357,7 +340,7 @@ function finish(W, R) {
     for (let i = 1; i < low.length; i++) low[i] = Math.max(low[i], low[i - 1] - G * (far[i] - far[i - 1]));
     for (let i = low.length - 2; i >= 0; i--) low[i] = Math.max(low[i], low[i + 1] - G * (far[i + 1] - far[i]));
   };
-  // (the paths first, then the tunnels and bridges: a straight way takes the heights of the roads that come to its ends)
+  // (the paths first, then the bridges: a straight way takes the heights of the roads that come to its ends)
   const order = [...W.ways.filter(w => !w.straight), ...W.ways.filter(w => w.straight)];
 
   // 1. every part's line (straight between its cells, its corners cut, but not at a cell where ways meet), the ground
@@ -377,11 +360,11 @@ function finish(W, R) {
       }
       const m = pts.length, far = new Float64Array(m), ground = new Float64Array(m), deck = new Uint8Array(m), clear = new Float64Array(m).fill(-Infinity);
       for (let i = 0; i < m; i++) {
-        const f = cellAt(g, pts[i][0], pts[i][1]), water = W.stream[f] > 0 || W.lake[f] > 0;
+        const f = cellAt(g, pts[i][0], pts[i][1]), water = W.lake[f] > 0;
         if (i) far[i] = far[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
         ground[i] = at(h, g, pts[i][0], pts[i][1]);
-        if (water && !kind.ford && !way.straight) clear[i] = W.level[f] + ROUTE.over;
-        deck[i] = way.straight === 'tunnel' ? 3 : way.straight === 'bridge' ? 1 : water ? (kind.ford ? 2 : 1) : 0;
+        if (water && !way.straight) clear[i] = W.level[f] + ROUTE.over;
+        deck[i] = way.straight || water ? 1 : 0;
       }
       over(clear, far, kind.grade);
       for (const [i, c] of pinAt) if (clear[i] > (lift.get(c) ?? -Infinity)) lift.set(c, clear[i]);
@@ -412,7 +395,7 @@ function finish(W, R) {
         for (const [i, c] of pinAt) clear[i] = Math.max(clear[i], lift.get(c) ?? -Infinity);
         over(clear, far, G);
         for (let i = 0; i < m; i++) y[i] = Math.max((hi[i] + lo[i]) / 2, clear[i]);
-        for (const [i, c] of pinAt) { // through the height an older way has where they meet; within a tunnel's reach of its other end's
+        for (const [i, c] of pinAt) { // through the height an older way has where they meet; within a bridge's reach of its other end's
           const held = pins.has(c) ? [[c, 0]] : (ties.get(c) || []).filter(tie => pins.has(tie[0]));
           for (const [other, loose] of held) {
             const p = pins.get(other);
@@ -446,14 +429,12 @@ function finish(W, R) {
 }
 
 /**
- * The coarse cells one can come to along the ways from a cell. `shut`: the fallen-in ways are passed too (as if
- * opened); `not(cell)`: cells one may not step on.
+ * The coarse cells one can come to along the ways from a cell. `not(cell)`: cells one may not step on.
  * @returns {Set<number>}
  */
-export function reachOf(W, from, { shut = false, not = c => false } = {}) {
+export function reachOf(W, from, { not = c => false } = {}) {
   const next = new Map(), link = (a, b) => (next.get(a) || next.set(a, []).get(a)).push(b);
   for (const way of W.ways) {
-    if (way.shut && !shut) continue;
     for (const part of way.parts)
       for (let i = 0; i + 1 < part.cells.length; i++) {
         link(part.cells[i], part.cells[i + 1]);

@@ -17,7 +17,8 @@ const SPELL_KEYS = ['Mouse2', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Dig
 // come, the camera jerks aside. afterLock: ms after the capture in which nothing counts; huge: px, a move this long
 // is never a hand; spike, times, window: in the middle of a turn (two moves or more in the last `window` ms) a move
 // over `spike` px and over `times` × the average of those (+ still px) is a glitch
-export const MOUSE = { afterLock: 150, huge: 350, spike: 120, times: 6, still: 8, window: 80 };
+// back: ms the page waits for the browser to give the mouse back when the map shuts (no answer: the game stands)
+export const MOUSE = { afterLock: 150, huge: 350, spike: 120, times: 6, still: 8, window: 80, back: 1000 };
 
 /**
  * Tells a hand's moves from the browser's false ones (the page counts only what `real()` lets through).
@@ -81,19 +82,24 @@ export class Input {
     this.trace = new MouseTrace(); // the mouse frame by frame, for the developer's F8 log (client/mouse-trace.js)
     this.bag = false; // the list of her things is open (Tab)
     this.map = false; // the map of the world is open (M)
+    this.onMap = false; // the mouse is let go for the map: the game runs on, the pointer is the map's (client/world-map.js)
+    this.back = false; // the mouse is being taken back from the map (the browser answers a moment later): still played meanwhile
     addEventListener('keydown', e => {
-      if (this.locked && e.ctrlKey) e.preventDefault();
-      if (!this.locked && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
+      if (this.playing && e.ctrlKey) e.preventDefault();
+      if (!this.playing && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
+      // (with the map open the pointer is free, and Esc comes to the page: it pauses the game, as it does when it lets the mouse go)
+      if (e.code === 'Escape' && this.onMap) return void this.shutMap(false);
       if (!GAME_KEYS.has(e.code)) return;
       e.preventDefault(); // (Space would scroll the page, Tab would leave the game)
       if (e.repeat) return;
       if (e.code === 'Tab') this.bag = !this.bag;
-      if (e.code === 'KeyM') this.map = !this.map;
+      if (e.code === 'KeyM') return void this.toggleMap();
+      if (this.map && e.code === 'Space') return; // (the map's: it brings the map back to her)
       this.held.add(e.code);
       this.pressed.add(e.code);
     });
     addEventListener('keyup', e => this.held.delete(e.code));
-    addEventListener('blur', () => this.held.clear()); // (a key let go in another window never sends its keyup)
+    addEventListener('blur', () => (this.held.clear(), this.onMap && this.shutMap(false))); // (a key let go in another window never sends its keyup; the map's game stands, as when the mouse is lost)
     el.addEventListener('mousedown', e => {
       if (!this.locked) return;
       // the left button cuts, the right one is the lunge; the middle one, or Ctrl + the left, is an order to the pet
@@ -103,7 +109,7 @@ export class Input {
       else if (e.button === 0) this.pressed.add('Mouse0');
     });
     el.addEventListener('contextmenu', e => e.preventDefault()); // (the right button is a spell's)
-    addEventListener('beforeunload', e => this.locked && e.preventDefault());
+    addEventListener('beforeunload', e => this.playing && e.preventDefault());
     document.addEventListener('mousemove', e => {
       if (!this.locked) return;
       this.trace.move(e.timeStamp); // (the F8 log: when the browser made the move, and when a frame took it)
@@ -127,6 +133,34 @@ export class Input {
     if (!mode) return;
     this.mouse.raw = mode === 'raw';
     window.REC?.note('мышь', mode === 'raw' ? 'захват: сырые движения, без фильтра' : 'захват: обычный, с фильтром скачков');
+  }
+
+  /** The game is played: the mouse is the game's, or the map's while it is open (the game runs on under the map). */
+  get playing() {
+    return this.locked || this.onMap || this.back;
+  }
+
+  /**
+   * M: the map opens and the mouse is let go for it (a cursor to drag it and point at its marks), or it shuts and the
+   * mouse is taken back for the game. A key may ask for the mouse, so no click is needed (and none reaches the game:
+   * the map's canvas takes the clicks while it is open). Paused, M does nothing: the map waits for the game.
+   */
+  toggleMap() {
+    if (this.map) return this.shutMap(true);
+    if (!this.locked) return;
+    this.map = this.onMap = true;
+    document.exitPointerLock?.();
+  }
+
+  /**
+   * The map shut; `back`: the mouse is taken back for the game (refused, or no answer within MOUSE.back ms: the game
+   * stands and a click takes it), else the game stands.
+   */
+  shutMap(back) {
+    this.map = this.onMap = false;
+    if (!back) return;
+    this.back = true;
+    Promise.race([this.capture(), new Promise(done => setTimeout(done, MOUSE.back))]).finally(() => (this.back = false));
   }
 
   /** How far the mouse went since the last call, px. */

@@ -1,11 +1,10 @@
 // The island's ways made lines a car can drive (island-roads.js lays them into the land): the generator's ways
-// (worldgen/roads.js: a point every 10 m, a height at each, 0 ground / 1 bridge / 2 ford / 3 tunnel) become
+// (worldgen/roads.js: a point every 10 m, a height at each, 0 ground / 1 bridge) become
 //   * bends of a road's radius: a sharp corner is rounded, and where the way climbs through it (a hairpin of the
 //     pass) the corner grows a loop, as long as the climb needs, so that the grade is the kind's still;
 //   * heights evened out along the way (a hump's top is round, not a ridge);
 //   * ends that meet the ways they met (a corner rounded at a meeting moves the meeting);
-//   * the railway's embankment, down at the height of a road it crosses;
-//   * each fallen-in tunnel as its two mouths: a short dead way into the mountain, shut where the rock is over it.
+//   * the railway's embankment, down at the height of a road it crosses.
 // Only + - * / and square roots (worldgen/det.js): the page and its server build the same roads. No clock, no luck.
 import { WAYS } from './config/worldgen.js';
 import { ISLE } from './config/island.js';
@@ -15,7 +14,7 @@ const R = ISLE.roads;
 const cross = (ax, az, bx, bz) => ax * bz - az * bx;
 const GAP = 3; // m from a bend's end to the old line's next point (no stretch of a hand's length)
 
-/** A line under work: its points, its heights, what it lies on at each (0 ground, 1 a deck, 2 a ford). */
+/** A line under work: its points, its heights, what it lies on at each (0 ground, 1 a deck). */
 const lineOf = part => ({ x: part.pts.map(p => p[0]), z: part.pts.map(p => p[1]), y: part.y.slice(), on: Array.from(part.deck) });
 
 // how far along a line each point is, m
@@ -299,16 +298,13 @@ function unspurred(L) {
  * The island's ways as the lines of its roads.
  * @param G  the generated world (worldgen/index.js generate)
  * @param {(x: number, z: number) => number} groundAt  the land's height with no road in it
- * @returns {{lines: {id: string, name: string, kind: string, x: number[], z: number[], y: number[], on: number[], mouth?: boolean}[],
- *   tunnels: {id: string, name: string, kind: string, mouths: {x: number, z: number, y: number, dx: number, dz: number}[]}[], notes: {what: string, at: number[]}[]}}
- *   lines: a road each (on: 0 ground, 1 a deck, 2 a ford at each point; mouth: a tunnel's dead way in);
- *   tunnels: each with its two mouths, where it is shut: the place, and the way into the mountain (dx, dz);
+ * @returns {{lines: {id: string, name: string, kind: string, x: number[], z: number[], y: number[], on: number[]}[], notes: {what: string, at: number[]}[]}}
+ *   lines: a road each (on: 0 ground, 1 a deck at each point);
  *   notes: what could not be done as it should (a corner left sharp, a way left out)
  */
 export function linesOf(G, groundAt) {
-  const lines = [], tunnels = [], notes = [], raw = [];
+  const lines = [], notes = [], raw = [];
   for (const way of G.ways) {
-    if (way.straight === 'tunnel') continue;
     way.parts.forEach((part, k) => {
       const id = way.parts.length > 1 ? `${way.id}:${k}` : way.id;
       (way.straight ? [lineOf(part)] : unspurred(lineOf(part))).forEach((piece, q) => {
@@ -328,33 +324,9 @@ export function linesOf(G, groundAt) {
     notes.push({ what: `${lines[li].id}: left out (it runs beside ${lines[twin].id} all its way)`, at: [L.x[0], L.z[0]] });
     lines.splice(li, 1), raw.splice(li, 1), rawBoxes.splice(li, 1), met.splice(li, 1);
   }
-  const ways = lines.length;
-  // ---- the fallen-in tunnels: from each end in to where the rock stands over the way
-  const M = R.mouth;
-  for (const way of G.ways) {
-    if (way.straight !== 'tunnel') continue;
-    const { pts, y } = way.parts[0], n = pts.length, len = hypot(pts[n - 1][0] - pts[0][0], pts[n - 1][1] - pts[0][1]), mouths = [];
-    for (const e of [0, n - 1]) {
-      const o = n - 1 - e, dx = (pts[o][0] - pts[e][0]) / len, dz = (pts[o][1] - pts[e][1]) / len, slope = (y[o] - y[e]) / len;
-      let far = M.least, most = -Infinity;
-      for (let s = M.least; s <= M.far; s += 5) {
-        const over = groundAt(pts[e][0] + dx * s, pts[e][1] + dz * s) - (y[e] + slope * s);
-        if (over > most) (most = over), (far = s);
-        if (over >= M.cover) break;
-      }
-      const L = { x: [], z: [], y: [], on: [] }, steps = Math.ceil(far / 10);
-      for (let k = 0; k <= steps; k++) {
-        const s = (far * k) / steps;
-        L.x.push(pts[e][0] + dx * s), L.z.push(pts[e][1] + dz * s), L.y.push(y[e] + slope * s), L.on.push(0);
-      }
-      lines.push({ id: `${way.id}:${e ? 'b' : 'a'}`, name: way.name, kind: way.kind, mouth: true, ...L });
-      mouths.push({ x: pts[e][0] + dx * far, z: pts[e][1] + dz * far, y: y[e] + slope * far, dx, dz });
-    }
-    tunnels.push({ id: way.id, name: way.name, kind: way.kind, mouths });
-  }
   // ---- the ends that met another way meet it still
   const boxes = lines.map(boxOf);
-  for (let li = 0; li < ways; li++)
+  for (let li = 0; li < lines.length; li++)
     for (const atEnd of [false, true]) {
       if (!met[li][atEnd ? 1 : 0]) continue;
       attach(lines, boxes, li, atEnd, notes);
@@ -373,5 +345,5 @@ export function linesOf(G, groundAt) {
   }
   // ---- a bridge whose line runs into a hillside is a road in a cut there, not a deck
   for (const L of lines) for (let i = 0; i < L.x.length; i++) if (L.on[i] === 1 && groundAt(L.x[i], L.z[i]) > L.y[i] - R.sunk) L.on[i] = 0;
-  return { lines, tunnels, notes };
+  return { lines, notes };
 }

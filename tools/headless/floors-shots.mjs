@@ -3,7 +3,8 @@
 // game: its counts are true, its timings are not): the InterContinental from the street east of it, from the south and
 // from its foot; the towers north of it; her car in the middle of a bridge; and the page's errors.
 // shot-<name>.jpg in the folder given (or the current one).
-//   1. the game's server:   PORT=8098 node serve.js      (in the game's folder; any free port)
+//   1. the game's server:   MAP=world PORT=8098 node serve.js      (in the game's folder; any free port)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         URL=http://127.0.0.1:8098/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/floors-shots.mjs [folder] [a part of the pictures' names: only those]
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';

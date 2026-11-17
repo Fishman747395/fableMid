@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { hash2 } from '../shared/noise.js';
 import { ForestAir } from './forest-air.js';
-import { cardShape } from './tree-shapes.js';
+import { cardShape, fadesFar } from './tree-shapes.js';
 
 const TAU = Math.PI * 2;
 // (the picture's own numbers, not the game's)
@@ -27,8 +27,9 @@ export class ForestView {
     this.W = W;
     this.trees = trees;
     this.shape = cardShape();
-    // (pulled a little towards the camera in depth: it lies a hand over the ground and must not flicker with it far away)
-    this.mat = new THREE.MeshLambertMaterial({ color: FLOOR.plain, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // (pulled a little towards the camera in depth: it lies a hand over the ground and must not flicker with it far away;
+    // it thins out in dots where the near trees over it do: a block's leaves never come at once)
+    this.mat = fadesFar(new THREE.MeshLambertMaterial({ color: FLOOR.plain, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), trees.fade.near, 'tree-floor');
     this.tints = FLOOR.tints.map(hex => new THREE.Color(hex));
     trees.pending++;
     new THREE.TextureLoader().load(PIC, tex => {

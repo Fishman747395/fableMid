@@ -2,7 +2,8 @@
 // a day, in one look, taken the same way every time (the frames' own clock, Math.random seeded: see look-shots.mjs).
 // For an agent with no browser of the owner's (see shots.mjs for how a headless Chrome draws the game: its counts are
 // true, its timings are not).
-//   1. the game's server:   PORT=8095 node serve.js      (in the game's folder; any free port)
+//   1. the game's server:   MAP=world PORT=8095 node serve.js      (in the game's folder; any free port)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         URL=http://127.0.0.1:8095/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/daynight-shots.mjs [folder] [parts of the places' names, a comma between: only those]
 // LOOK=high (the look: medium, high, ultra; `low`'s day stands). HOURS=12,18.5,20.5,0. GFX=high. SIZE=1280x720.
 // JPG=1: .jpg. WAIT=1: the frames a place waits, times this (by software a frame is a second or two).

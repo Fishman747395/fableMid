@@ -3,7 +3,8 @@
 // the world with the tower before her, the row of creatures by it, her beside a house's wall, a street with a parked
 // car, a park with its pack, the tower from its foot, the map (M); and the page's errors.
 // shot-<name>.jpg in the folder given (or the current one).
-//   1. the game's server:   PORT=8095 node serve.js      (in the game's folder; any free port)
+//   1. the game's server:   MAP=world PORT=8095 node serve.js      (in the game's folder; any free port)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         URL=http://127.0.0.1:8095/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/warsaw-shots.mjs [folder] [a part of the pictures' names: only those]
 // GFX=low | medium | high | ultra: the graphics setting (high if not said).
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');

@@ -10,7 +10,7 @@ import { isFree, floorAt } from '../shared/map.js';
 import { weightOf } from '../shared/knock.js';
 import { setClass } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
-import { W, test, input, play, until, flat, alone, stand, beast, go, cutAt, X0, Z0, HOUSE, run } from './lib/creatures.js';
+import { W, test, input, play, until, flat, alone, stand, beast, go, cutAt, X0, Z0, HOUSE, run } from './lib/isle.js';
 
 const EAST = Math.PI / 2, NORTH = Math.PI; // the yaws that look along +x (down the runway) and along −z
 const WALL = HOUSE.z + HOUSE.d / 2; // the south wall of the house: she comes at it from the south, looking north

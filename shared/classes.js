@@ -1,5 +1,5 @@
 // Her class: which she is (the blade, the archer, the assassin, the healer, the warlock), and the change of it: the choice on the start screen and on the
-// pause (the page asks with pickClass), and C in the game (the next one in turn). A class's own fight is its own module
+// pause (the page asks with pickClass). A class's own fight is its own module
 // (the blade's: hero.js stepSwing and spells.js; the archer's: archer.js; the assassin's: assassin.js; the healer's:
 // healer.js; the warlock's: warlock.js); its numbers are config/classes.js.
 import { CLASSES, CLASS_KEYS } from './config/classes.js';
@@ -48,9 +48,3 @@ export function openClasses(sim, list) {
   sim.classes = list.filter(cls => Object.hasOwn(CLASSES, cls));
   if (sim.classes.length && !sim.classes.includes(sim.hero.cls)) setClass(sim, sim.classes[0]);
 }
-
-/** C: she is the next class in turn, of those she may be, by the same rule. @param {import('./sim.js').Sim} sim */
-export const swapClass = sim => {
-  const list = classesOf(sim);
-  return pickClass(sim, list[(list.indexOf(sim.hero.cls) + 1) % list.length]);
-};

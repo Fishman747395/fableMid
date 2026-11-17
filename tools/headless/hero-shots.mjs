@@ -2,7 +2,8 @@
 // draws the game): each class's model standing (from the front, from the side, from behind), walking, running, in
 // the air and striking, seen from her side.  hero-<class>-<pose>.jpg in the folder given (or the current one), and
 // hero-<class>.jpg, the seven side by side.
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/hero-shots.mjs [folder] [a class: only it]
 // Needs python3 with PIL for the sheets (without it the single pictures are still there).
 import { execFileSync } from 'node:child_process';

@@ -1,38 +1,20 @@
-// The island's roads on the page (the Sim's: shared/island-roads.js W.roads, W.decks, W.tunnels):
+// The island's roads on the page (the Sim's: shared/island-roads.js W.roads, W.decks):
 //   the surfaces   a ribbon along every road, lying on its bed (on a bridge: at its deck's height): asphalt with its
-//                  lines for the paved ways, a track's dirt, the railway's ballast with its sleepers and rails;
-//   the bridges    each deck's slab and parapets, its piers down to the ground or the water, its abutments;
-//   the tunnels    each fallen-in mouth: a portal of concrete in the hillside, its opening full of rock.
+//                  lines for the paved ways, the railway's ballast with its sleepers and rails;
+//   the bridges    each deck's slab and parapets, its piers down to the ground or the water, its abutments.
 // Built once, with the game, in squares of the map (ROADS.tile m): each square's every kind of surface is ONE thing
 // of the scene, so what lies past the haze is not drawn (far-cull.js) and all of it has gone to the video card
-// before she turns to it (first-sight.js). Four materials, no light of its own, nothing that changes later.
+// before she turns to it (first-sight.js). Three materials, no light of its own, nothing that changes later.
 import * as THREE from 'three';
 import { roadTexture } from './scene.js';
 
 // tile: m: the squares; lift: m a surface lies over its bed (and `step` more for each road in turn, up to `steps`: two
 // roads that meet do not lie at one height); slab: a deck's thickness, m; rail: a parapet's [width, height], m;
 // pier: one every so many of a deck's points (over `tall` m high: every `far`), where the deck is more than `clear` m over the ground: [its width at
-// the least, m; a share of its height more]; foot: m a pier goes into the ground; portal: a mouth's frame: height of
-// its opening, thickness of its walls, m; rocks: how many fill a mouth
-export const ROADS = { tile: 1000, lift: 0.06, step: 0.006, steps: 8, slab: 1, rail: [0.35, 1], pier: { every: 2, tall: 12, far: 4, clear: 2.5, w: [1.6, 0.03] }, foot: 2, portal: { h: 6.5, wall: 1.4 }, rocks: 16 };
-const COL = { concrete: 0x9c9a94, parapet: 0x7d8287, pier: 0x8c8a85, portal: 0x8f8b84, dark: 0x0c0c0e, rock: [0x6f685f, 0x7b7469, 0x5f5a53] };
+// the least, m; a share of its height more]; foot: m a pier goes into the ground
+export const ROADS = { tile: 1000, lift: 0.06, step: 0.006, steps: 8, slab: 1, rail: [0.35, 1], pier: { every: 2, tall: 12, far: 4, clear: 2.5, w: [1.6, 0.03] }, foot: 2 };
+const COL = { concrete: 0x9c9a94, parapet: 0x7d8287, pier: 0x8c8a85 };
 
-// a track's dirt: two ruts in trodden earth; v runs along the way (one repeat = 8 m, as the asphalt's)
-function dirtTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const x = c.getContext('2d');
-  x.fillStyle = '#7a6248';
-  x.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 300; i++) {
-    x.fillStyle = Math.random() < 0.5 ? 'rgba(255,240,210,.07)' : 'rgba(0,0,0,.1)';
-    x.fillRect(Math.random() * 64, Math.random() * 64, 2, 2);
-  }
-  x.fillStyle = 'rgba(40,28,18,.35)';
-  x.fillRect(17, 0, 7, 64);
-  x.fillRect(40, 0, 7, 64);
-  return wrapped(c);
-}
 // the railway: ballast, a sleeper every 0.8 m, two rusty rails 1.5 m apart (the ribbon is ISLE.roads.w.rail wide)
 function railTexture(w) {
   const c = document.createElement('canvas');
@@ -100,19 +82,14 @@ class Pile {
 }
 Pile.BOX = new THREE.BoxGeometry(1, 1, 1);
 const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), C = new THREE.Color();
-// (a number 0..1 of a place and a count: the rocks' sizes and places, the same every time the page is built)
-const chance = (a, b) => {
-  const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-};
 
 /**
  * The island's roads on the stage.
  * @param scene @param W  the island (shared/island.js buildIsland)
- * @returns {{things: import('three').Mesh[], count: {surfaces: number, decks: number, mouths: number}}}
+ * @returns {{things: import('three').Mesh[], count: {surfaces: number, decks: number}}}
  */
 export function buildIslandRoads(scene, W) {
-  const kinds = ['asphalt', 'dirt', 'rail', 'solid'], piles = new Map();
+  const kinds = ['asphalt', 'rail', 'solid'], piles = new Map();
   const pile = (x, z, kind) => {
     const key = `${Math.floor(x / ROADS.tile)},${Math.floor(z / ROADS.tile)},${kind}`;
     let p = piles.get(key);
@@ -123,7 +100,7 @@ export function buildIslandRoads(scene, W) {
 
   // ---- the surfaces: a ribbon a road, three points across (its edges and its middle), each on the ground under it
   W.roads.forEach((rd, ri) => {
-    const kind = rd.rail ? 'rail' : rd.paved ? 'asphalt' : 'dirt', half = rd.w / 2, lift = ROADS.lift + (ri % ROADS.steps) * ROADS.step;
+    const kind = rd.rail ? 'rail' : 'asphalt', half = rd.w / 2, lift = ROADS.lift + (ri % ROADS.steps) * ROADS.step;
     const across = i => {
       const [x, z] = rd.pts[i], [tx, tz] = rd.tan[i];
       return [-1, 0, 1].map(s => {
@@ -134,11 +111,8 @@ export function buildIslandRoads(scene, W) {
     let a = across(0);
     for (let i = 1; i < rd.pts.length; i++) {
       const b = across(i), p = pile((rd.pts[i - 1][0] + rd.pts[i][0]) / 2, (rd.pts[i - 1][1] + rd.pts[i][1]) / 2, kind);
-      // (into a ford the track goes down under the river's water: no surface is drawn there, the bed's ground is seen through the water)
-      if (!rd.ford[i - 1] && !rd.ford[i]) {
-        p.quad(a[0], a[1], b[0], b[1]);
-        p.quad(a[1], a[2], b[1], b[2]);
-      }
+      p.quad(a[0], a[1], b[0], b[1]);
+      p.quad(a[1], a[2], b[1], b[2]);
       a = b;
     }
   });
@@ -166,34 +140,10 @@ export function buildIslandRoads(scene, W) {
     }
   }
 
-  // ---- the fallen-in tunnels: at each mouth a portal across the way (its two walls, its lintel, the dark behind),
-  // wing walls out to where the rock's own wall ends (the Sim's: island-roads.js shutTunnels), and the rock that fell
-  let mouths = 0;
-  for (const t of W.tunnels)
-    for (const m of t.mouths) {
-      const p = pile(m.x, m.z, 'solid'), yaw = yawOf(m.dx, m.dz), F = ROADS.portal, half = t.w / 2 + 0.6, rx = Math.cos(yaw), rz = -Math.sin(yaw); // (rx, rz: across the way)
-      const at = (side, back) => [m.x + rx * side + m.dx * back, m.z + rz * side + m.dz * back];
-      for (const s of [-1, 1]) {
-        const [x, z] = at(s * (half + F.wall / 2), 0.7), [wx, wz] = at(s * (half + F.wall + 4), 1);
-        p.box(F.wall, F.h + 3, 2.4, x, m.y + (F.h + 3) / 2 - 1.5, z, COL.portal, yaw);
-        p.box(8, F.h + 2, 1.6, wx, m.y + (F.h + 2) / 2 - 1.5, wz, COL.pier, yaw); // (a wing wall)
-      }
-      const [lx, lz] = at(0, 0.7), [dx, dz] = at(0, 2.2);
-      p.box(2 * half + 2 * F.wall, 1.6, 2.6, lx, m.y + F.h + 0.8, lz, COL.portal, yaw);
-      p.box(2 * half, F.h + 1, 0.6, dx, m.y + (F.h + 1) / 2 - 0.5, dz, COL.dark, yaw);
-      for (let k = 0; k < ROADS.rocks; k++) {
-        const size = 1.2 + chance(m.x + k, m.z) * 2.6, side = (chance(m.z, k) * 2 - 1) * (half - 0.4), back = -1.5 - chance(k, m.x) * 4.5 + Math.abs(side) * 0.25;
-        const [x, z] = at(side, back), up = chance(k * 3.1, m.z) * Math.max(0, F.h - 2.5) * (1 - Math.min(1, (-back - 0.5) / 5));
-        p.box(size, size * (0.6 + chance(k, k + m.x) * 0.5), size * (0.7 + chance(m.z + k, 7) * 0.6), x, m.y + size * 0.25 + up, z, COL.rock[k % COL.rock.length], chance(k, 3 + m.z) * 6.28, (chance(7 * k, m.x) - 0.5) * 0.9);
-      }
-      mouths++;
-    }
-
   // ---- onto the stage: each square's each kind one thing of the scene
   const push = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }; // (a surface lies a hand over its bed: far off the two would be one depth)
   const mats = {
     asphalt: new THREE.MeshStandardMaterial({ map: roadTexture(), roughness: 0.9, ...push }),
-    dirt: new THREE.MeshStandardMaterial({ map: dirtTexture(), roughness: 1, ...push }),
     rail: new THREE.MeshStandardMaterial({ map: railTexture(W.roads.find(r => r.rail)?.w || 4.5), roughness: 1, ...push }),
     solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
   };
@@ -204,5 +154,5 @@ export function buildIslandRoads(scene, W) {
     scene.add(mesh);
     things.push(mesh);
   }
-  return { things, count: { surfaces: things.filter(m => m.name !== 'island-road-solid').length, decks: W.decks.length, mouths }, kinds };
+  return { things, count: { surfaces: things.filter(m => m.name !== 'island-road-solid').length, decks: W.decks.length }, kinds };
 }

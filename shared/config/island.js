@@ -1,8 +1,10 @@
 // The numbers of the island as a map of the game (shared/island*.js): what the generator's world (config/worldgen.js:
 // its shape, its lands, its water) becomes under her feet and her wheels. Units: metres, shares of 1.
+import { MID } from './worldgen.js';
+
 export const ISLE = {
   seed: 1, // the island the game is played on: a seed of the generator (GEN.seeds: the three its pictures are of)
-  edge: 9900, // m from МИД each way: the world's edge (the generator's square ends at 10 000; past the island all is sea)
+  edge: 9900, // m from the world's middle each way: the world's edge (the generator's square ends at 10 000; past the island all is sea)
   shore: 60, // m inland of the shore the sea's level is still the water's (ground lower than the sea there is under it)
   wade: 1.1, // m: water deeper than this is the world's edge to feet and to wheels (the sea, a lake)
   keep: 1500, // squares of the mesh's heights kept at once (256 m a side, 16 kB each): past that they are forgotten and made again, the same
@@ -14,54 +16,38 @@ export const ISLE = {
   // at `at`: 70 m of rock, and that rock is a wall as a house is one (W.col), to her, to a car and to a creature.
   // near: m of height: only where the generator's ground is this near the belt is a face looked for
   cliff: { from: 280, to: 380, at: 330, ledge: 0.3, near: 60 },
-  // The west wall (island-land.js): the plan's west cliffs must shut the way north from Город Надежды, and by the
-  // slope's rules their plateau is driven and walked over. So a fin of rock stands across them, from the rim's face
-  // out into deep sea, along the bearing `at` from МИД (the plan's degrees; no river and no road crosses it): h m
-  // high, level for `top` m each side of its line, then falling `slope` m a metre: sheer, and every cell of the
-  // mesh by it steeper than `steep` is rock, a wall (W.col). past: m of height past the rim's face it begins at;
-  // sea: m past the shore it ends, in deep water. For nobody wades along the cliffs' foot: at
-  // the cliffs' shore the sea's bottom lies `deep` m lower (all of it from where the sea is `lip` m deep), and
-  // less and less out to `near` m from it.
-  wall: { at: 181.5, h: 90, top: 8, slope: 4, steep: 2.2, past: 30, sea: 40, near: 320, deep: 8, lip: 0.3 },
-  start: { place: 'hope', look: 150, car: 5, room: 2 }, // where the game begins: the generator's place; she looks along the Tract to its point this far on; her car waits this far to her right; a body's room there, m
-  // МИД's spire: the fallen city's tower on the middle of the peak, the seat of the game's last boss (the picture:
-  // client/island-spire.js; its foot is a wall: island.js). The peak's top (260 m) lies under the rim's crest on
-  // purpose, so nothing of the crater is seen from outside; the spire alone stands over the rim. top: m above the sea.
-  // An eye 10 m over the ground in Город Надежды sees МИД's axis over the crest from 1156 m up, in Порт Рассвет from
-  // 1405 m, in Кедровка from 1274 m: at 1600 m it shows 440 m of itself at the start and its tip from the far shores.
-  // r: m: its foot's radius, a round wall; walls: so many boxes make that round
-  spire: { x: 0, z: 0, r: 170, top: 1600, walls: 12 },
-  // The rivers' beds (island-rivers.js). round: times a river's corners are cut (it runs from cell to cell);
-  // bank: m past the water's own width each side the bed comes up to the water's level; deep: m: a bed's depth in its
-  // middle is the first + the second times its width, the third at most (a bed is a bowl across, and the ground is a
-  // mesh of 4 m: under the middle of the narrowest river it is still deeper than `wade`); head: at a river's very
-  // head its bed is this share of that depth, full after so many m along it; slope, curve: the bank rises from the
-  // water's edge by slope + curve times the metres from it, a metre (the land higher than that is cut down to it),
-  // out to `reach` m; ford: m of water over a track where it fords a river
-  // high: a track this many m over a river's water is on a deck there, not a ford; span: m of each bank past the
-  // bed's edge a bridge reaches over; levee: where the land by a bed lies under the river's water, it is raised to
-  // the first m over it within the second m of the bed's edge, not at all past the third; never by more than the
-  // fourth (a waterfall's lip is left as it is)
-  river: { round: 2, bank: 2, deep: [1.6, 0.07, 3.2], head: [0.3, 60], slope: 0.4, curve: 0.08, reach: 30, ford: 0.3, high: 1, span: 10, levee: [0.1, 6, 12, 1.2] },
+  // The half-ring's ends stand in the north sea as capes (config/worldgen.js ISLAND.cape): their rock falls sheer into
+  // the water. Nobody walks or wades round a cape into the crater: by such a shore (within `near` m of the rim's
+  // shore) every cell of the mesh steeper than `steep` is rock, a wall (W.col); and the sea's bottom at the rim's
+  // shore lies `deep` m lower (all of it from where the sea is `lip` m deep), less and less out to `near` m from it.
+  ends: { steep: 2.2, near: 320, deep: 8, lip: 0.3 },
+  // where the game begins (island.js): by the generator's place, within `along` m of it along the Tract, from `side` m
+  // past its carriageway (to `far` m from its middle), where she, her car (`car` m to her right) and the dummies stand
+  // `clear` m off every road; she looks along the Tract to its point `look` m on; room: m round a body there
+  start: { place: 'hope', look: 150, along: 200, side: 8, far: 60, car: 5, clear: 3, room: 2 },
+  // МИД's spire: the fallen city's tower on the middle of the peak (config/worldgen.js MID), the seat of the game's
+  // last boss (the picture: client/island-spire.js; its foot is a wall: island.js). The peak's top (260 m) lies under
+  // the rim's crest on purpose, so nothing of the crater is seen from outside; the spire alone stands over the rim.
+  // top: m above the sea: from Город Надежды, 15.7 km off, its upper part stands over the half-ring (island-test.js
+  // measures how much of it each place sees). r: m: its foot's radius, a round wall; walls: so many boxes make that round
+  spire: { x: MID[0], z: MID[1], r: 170, top: 1600, walls: 12 },
   // The forest (forest.js grows it where W.biomeW's share of forest is over a half): edge: the generator's forest
   // map (0..1: how thick) is half forest at this much; its thinnest forest cell is 0.35: a few trees
   forest: { edge: 0.3 },
   // The plan's places (the generator's G.places), until they are built: clear: m round a place of each kind where
   // no forest grows and no creature is put (island.js W.zoneAt)
   // fade: m outside a place over which the forest's share comes back (its edge thins out to the clearing)
-  places: { clear: { start: 150, hub: 150, town: 110, village: 90, camp: 45, door: 30, portal: 30, station: 60 }, fade: 40 },
+  places: { clear: { start: 150, hub: 150, town: 110, village: 90, camp: 45, door: 30, portal: 30 }, fade: 40 },
   // The places as they are built (island-places.js): a town, a village, a camp by one template each. By a place's
-  // kind: r: m: its lot, a round of level ground by its road (at the road's height there); houses: so many stand on
-  // an arc round the lot's middle, open to the road; car: the type of the car of the map that waits by the road
-  // (none: her own waits at the start).
+  // kind: r: m: its lot, a round of level ground by its road (at the road's height there); houses: so many stand
+  // round its square at most, open to the road (which buildings, and how: config/kits.js KITS.sites); car: the type
+  // of the car of the map that waits by the road (none: her own waits at the start).
   // fade: m past the lot over which its level meets the land; in: the lot's middle lies the road's half width, the
-  // shoulder and this share of r from the road's middle; ring: the houses' arc is this share of r from the lot's
-  // middle, wide: rad, the arc's whole angle; search, step: m along the road each way from the plan's place a lot is
-  // looked for, in such steps; look: m between the points of the land a lot's place is tried at; lift: m: the land under a lot is nowhere further from its level; water: m: no river's
-  // water nearer the lot's faded edge; under: m under the rim's belt of cliffs a lot lies at least; other: m: a
+  // shoulder and this share of r from the road's middle; search, step: m along the road each way from the plan's place a lot is
+  // looked for, in such steps; look: m between the points of the land a lot's place is tried at; lift: m: the land under a lot is nowhere further from its level;
+  // under: m under the rim's belt of cliffs a lot lies at least; other: m: a
   // house stands this far from every road's carriageway at least; cost: a lot's place is the cheapest of: the m
   // along the road from the plan's place + the first for the road's other side + the second a metre of `lift` used + the third a house that has no room
-  // house, hut: m: a house's (a camp's hut's) sides [least, most], its walls' height [least, most], its roof's rise;
   // gap: m between two houses' walls at least
   // sign: the name's board by the road: m before the lot's middle along the road, m off the carriageway's edge, its
   // width, height and its foot's height, m (off: its nearer post's); post: m: a post's side (a wall to her and to a car, none to a creature)
@@ -69,11 +55,10 @@ export const ISLE = {
   // zone: m past the lot's edge the place is still the place (W.zoneAt 'village': no tree, no creature put)
   sites: {
     kinds: {
-      start: { r: 50, houses: 8, car: null }, hub: { r: 50, houses: 8, car: 'sport' }, town: { r: 42, houses: 6, car: 'sedan' },
-      village: { r: 34, houses: 4, car: 'taxi' }, camp: { r: 22, houses: 2, car: 'truck' },
+      start: { r: 50, houses: 10, car: null }, hub: { r: 50, houses: 12, car: 'sport' }, town: { r: 42, houses: 9, car: 'sedan' },
+      village: { r: 34, houses: 6, car: 'taxi' }, camp: { r: 22, houses: 3, car: 'truck' },
     },
-    fade: 20, in: 0.45, ring: 0.7, wide: 3.3, search: 240, step: 10, look: 8, lift: 7, water: 4, under: 25, other: 6.5, cost: [40, 12, 60],
-    house: { side: [6.5, 9], h: [3.2, 4.4], roof: 2.2 }, hut: { side: [3.6, 4.6], h: [2.3, 2.7], roof: 1.5 }, gap: 2.5,
+    fade: 20, in: 0.45, search: 240, step: 10, look: 8, lift: 7, under: 25, other: 6.5, cost: [40, 12, 25], gap: 2.5,
     sign: { before: 16, off: 1.2, w: 5.2, h: 1.3, foot: 1.9, post: 0.3 },
     parked: { past: 9, off: 3.4 },
     zone: 12,
@@ -84,14 +69,69 @@ export const ISLE = {
   // stand at the plan's places (the generator's G.places of kind 'door').
   dens: { x0: 10600 },
   // The packs (island-packs.js): the generator laid them by its rule, a land's kinds and tier each; as the game's
-  // they keep `clear` m from a road's carriageway and `water` m from a river's water (a pack never straddles a
-  // river), stand on land no steeper than `steep`, and one whose place is taken is moved to the free place nearest
-  // to it within `move` m (rings of `ring` m), or left out
-  packs: { clear: 10, water: 14, steep: 0.5, move: 160, ring: 20 },
+  // they keep `clear` m from a road's carriageway, stand on land no steeper than `steep`, and one whose place is
+  // taken is moved to the free place nearest to it within `move` m (rings of `ring` m), or left out
+  packs: { clear: 10, steep: 0.5, move: 160, ring: 20 },
+  // The lands' own things (island-props.js): each land's signature rocks, bones, dead trees and ruins, stood in
+  // groups. Their models: assets/models/prop/<kind>.glb (tools/hf/props.py fits them: a model is as big as the middle
+  // of its kind's `size`); the page draws them (client/island-props.js).
+  // A kind: size: m [least, most]: its largest side (a tall thing's height, a long one's length);
+  //   foot: its wall's half side, a share of its size (a square along the map's axes; none: no wall, a body goes through it);
+  //   long: its wall's other half side (across its length), a share of its size: such a thing lies along one of the
+  //         map's axes (a wall askew would be a row of small boxes, and a body pushed out of one stands in the next);
+  //   trunk: its wall is a tree's trunk: none to a creature (a crowd wedges between thin posts);
+  //   top: its wall is this share of its size high (a body higher than that passes over it, she may stand on it); none: a wall of any height;
+  //   least: m: one smaller than this has no wall (a stone to step round, not a rock);
+  //   slope: m a metre: the steepest land it stands on; base: m: the round of land under it that is tried (its roots', its mound's half width), a share of its size.
+  // A land's rule: [kind, every: m: one group may stand in each square of this side, chance: the share of the squares
+  //   that have one, n: [least, most] things in a group, r: m: they stand within this far of the group's middle,
+  //   where: 'wood' in or by the forest, 'beach' on the sand by the sea, 'ring' in a ring of r round the middle, 'steep'
+  //   on open land steeper than `slope` (an outcrop: the bigger of its kind); none: on open land].
+  // steep: the outcrops of the slopes: [land, then a rule as above] (numbered apart from the lands' rules).
+  // road: m: no thing nearer a road's shoulder; place: m past a place's edge; start: m from where the game begins;
+  // pack: m from a pack's home (and from a car of the map); poi: m from a point of the plan (a boss, a race, a quest);
+  // water: m: its land lies this high over the water at least; wood: m: an open
+  // land's thing stands this far out of the forest (a tree's crown looks this far for a wall: TREES.room); by: m: a 'wood' thing stands no further from the forest;
+  // room: m from a thing's wall to a wall of the map (and to another thing's) at least; gap: two things stand this
+  // share of their two sizes together apart at least; tries: places tried for one thing; under: m under the rim's belt of cliffs;
+  // beach: [m from the sea at most, m over it at most]; edge: m from the world's edge; cell: m: the squares the
+  // things are kept in (the page draws a square's things together); tree: m between a thing's foot and a tree of a
+  // kit (a copse, a hedgerow, a lone tree: island-kit-plans.js), a trunk and a crown's lowest boughs
+  props: {
+    cell: 192, road: 4, place: 15, start: 170, pack: 12, poi: 25, water: 0.35, wood: 10, by: 30, room: 2.4, gap: 0.3, tries: 5, under: 25, beach: [70, 2.6], edge: 80, tree: 3.5,
+    kinds: {
+      hoodoo: { size: [8, 14], foot: 0.23, slope: 0.5, base: 0.25 },
+      'moon-shrooms': { size: [2.5, 5], slope: 0.6, base: 0.3 },
+      crystals: { size: [3, 6], foot: 0.28, slope: 0.45, base: 0.35 },
+      skull: { size: [3, 5], foot: 0.3, top: 0.4, slope: 0.3, base: 0.5 },
+      'swamp-tree': { size: [8, 12], foot: 0.035, trunk: true, slope: 0.4, base: 0.3 },
+      'charred-tree': { size: [7, 11], foot: 0.045, trunk: true, slope: 0.5, base: 0.3 },
+      column: { size: [5, 7], foot: 0.27, slope: 0.3, base: 0.3 },
+      obsidian: { size: [4, 8], foot: 0.3, slope: 0.5, base: 0.35 },
+      'boat-wreck': { size: [7, 9], foot: 0.42, long: 0.17, top: 0.3, slope: 0.3, base: 0.4 },
+      boulder: { size: [1.5, 4], foot: 0.36, top: 0.55, least: 2, slope: 0.5, base: 0.45 },
+    },
+    lands: {
+      hope: [['boulder', 110, 0.55, [1, 4], 9], ['boat-wreck', 320, 0.75, [1, 1], 0, 'beach']],
+      meadows: [['boulder', 110, 0.55, [1, 4], 9]],
+      bay: [['boulder', 120, 0.5, [1, 3], 9], ['boat-wreck', 320, 0.75, [1, 1], 0, 'beach']],
+      pass: [['boulder', 60, 0.7, [1, 4], 9]],
+      canyons: [['hoodoo', 150, 0.6, [2, 6], 24]],
+      moon: [['moon-shrooms', 80, 0.55, [3, 6], 9, 'wood']],
+      steppe: [['skull', 260, 0.5, [1, 2], 9]],
+      swamps: [['swamp-tree', 90, 0.6, [2, 4], 16]],
+      crystal: [['crystals', 120, 0.65, [2, 5], 13]],
+      ash: [['charred-tree', 75, 0.65, [2, 5], 18], ['obsidian', 350, 0.5, [1, 2], 10]],
+      sky: [['column', 170, 0.55, [3, 6], 10, 'ring']],
+      heart: [['obsidian', 110, 0.7, [2, 5], 14], ['hoodoo', 330, 0.5, [1, 3], 18]],
+    },
+    steep: [['hope', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['meadows', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['bay', 'boulder', 130, 0.75, [2, 5], 11, 'steep']],
+    slope: 0.12,
+  },
   snow: 470, // m: snow lies above this (the generator's GROUND.snow, for the ground's colours)
   // The roads (island-ways.js, island-roads.js): the generator's ways made roads the game drives.
   roads: {
-    w: { tract: 10, old: 9, side: 8, tunnel: 9, dirt: 5, rail: 4.5 }, // m: a way's width by its kind (the carriageway; a railway's ballast)
+    w: { tract: 10, side: 8, rail: 4.5 }, // m: a way's width by its kind (the carriageway; a railway's ballast)
     shoulder: 6, // m: the bed is level this far past the carriageway each side (the ground is a mesh of 4 m: a narrower shoulder and the carriageway's edge would sag)
     slope: 0.5, // m of height a metre: the sides of a cut and of a bank, out to where the land meets them
     reach: 28, // m past the shoulder: no cut or bank reaches further (a deeper one fades into the land over the last of it)
@@ -109,10 +149,7 @@ export const ISLE = {
     twin: [40, 300], // m: two ways nearer than the first run side by side; a way that crosses the way it began on within the second of its end, beside it all the way there, begins at the crossing
     rail: 1, // m: the railway's embankment stands this high over its way's own line
     level: [15, 120], // m from a road it crosses or meets: the embankment is down at the road's height this near; from there it rises over this many m
-    sunk: 0.3, // m: where the land stands nearer than this under a bridge's line (or over it), the way is a road in a cut, not a deck
+    sunk: 1.8, // m: where the land stands nearer than this under a bridge's line (or over it), the way is a road on its bed (a bank, a cut), not a deck: as the generator's roads go onto a deck (BRIDGE.clear)
     deck: 0.8, // m: a bridge's deck is this much wider than its road each side (the parapets)
-    // a tunnel's mouth: the way goes into the mountain in a cut until the rock stands `cover` m over it (within `far` m
-    // of the tunnel's end, at least `least`), and there it is shut: a wall `wide` m to each side past the carriageway, `thick` m thick
-    mouth: { cover: 7, far: 150, least: 20, wide: 8, thick: 6 },
   },
 };

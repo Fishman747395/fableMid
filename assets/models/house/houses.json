@@ -1,0 +1,237 @@
+{
+ "note": "tools/blender/houses.py: m; x, z as the model is loaded (three.js), its door towards -z; walls: [x0, z0, x1, z1, top] boxes; the base at 0, a stone foot goes on down to -foot",
+ "cell": 2.0,
+ "storey": 3.0,
+ "foot": 1.5,
+ "houses": {
+  "cottage": {
+   "file": "cottage.glb",
+   "size": [
+    6.0,
+    4.0,
+    7.55
+   ],
+   "walls": [
+    [
+     -3.0,
+     -2.0,
+     3.0,
+     2.0,
+     3.0
+    ]
+   ],
+   "door": {
+    "x": 0.0,
+    "z": -2.0,
+    "w": 1.1,
+    "h": 2.45
+   },
+   "tris": [
+    6064,
+    68
+   ],
+   "bytes": 518736
+  },
+  "farmhouse": {
+   "file": "farmhouse.glb",
+   "size": [
+    8.0,
+    6.0,
+    11.88
+   ],
+   "walls": [
+    [
+     -4.0,
+     -3.0,
+     4.0,
+     3.0,
+     6.0
+    ]
+   ],
+   "door": {
+    "x": 1.0,
+    "z": -3.0,
+    "w": 1.1,
+    "h": 2.45
+   },
+   "tris": [
+    13593,
+    132
+   ],
+   "bytes": 943504
+  },
+  "townhouse": {
+   "file": "townhouse.glb",
+   "size": [
+    4.0,
+    6.0,
+    11.18
+   ],
+   "walls": [
+    [
+     -2.0,
+     -3.0,
+     2.0,
+     3.0,
+     6.0
+    ]
+   ],
+   "door": {
+    "x": -1.0,
+    "z": -3.0,
+    "w": 1.1,
+    "h": 2.45
+   },
+   "tris": [
+    9648,
+    98
+   ],
+   "bytes": 750692
+  },
+  "barn": {
+   "file": "barn.glb",
+   "size": [
+    6,
+    10,
+    6.48
+   ],
+   "walls": [
+    [
+     -3.0,
+     -5.0,
+     3.0,
+     5.0,
+     4.0
+    ]
+   ],
+   "door": {
+    "x": 0.0,
+    "z": -5.0,
+    "w": 2.0,
+    "h": 3.0
+   },
+   "tris": [
+    2868,
+    40
+   ],
+   "bytes": 274144
+  },
+  "corner": {
+   "file": "corner.glb",
+   "size": [
+    6.0,
+    8.0,
+    11.18
+   ],
+   "walls": [
+    [
+     -3.0,
+     -4.0,
+     3.0,
+     0.0,
+     6.0
+    ],
+    [
+     -3.0,
+     0.0,
+     1.0,
+     4.0,
+     6.0
+    ]
+   ],
+   "door": {
+    "x": 0.0,
+    "z": -4.0,
+    "w": 1.1,
+    "h": 2.45
+   },
+   "tris": [
+    12669,
+    143
+   ],
+   "bytes": 898028
+  },
+  "tower": {
+   "file": "tower.glb",
+   "size": [
+    4.0,
+    4.0,
+    18.79
+   ],
+   "walls": [
+    [
+     -2.0,
+     -2.0,
+     2.0,
+     2.0,
+     12.0
+    ]
+   ],
+   "door": {
+    "x": 1.0,
+    "z": -2.0,
+    "w": 1.1,
+    "h": 2.45
+   },
+   "tris": [
+    19387,
+    124
+   ],
+   "bytes": 1211032
+  }
+ },
+ "props": {
+  "fence": {
+   "file": "../prop/fence.glb",
+   "size": [
+    2.06,
+    0.12,
+    0.84
+   ],
+   "tris": [
+    40,
+    40
+   ],
+   "bytes": 17604
+  },
+  "fence-ext": {
+   "file": "../prop/fence-ext.glb",
+   "size": [
+    2.05,
+    0.11,
+    0.84
+   ],
+   "tris": [
+    32,
+    32
+   ],
+   "bytes": 16540
+  },
+  "wagon": {
+   "file": "../prop/wagon.glb",
+   "size": [
+    1.95,
+    4.02,
+    1.53
+   ],
+   "tris": [
+    1672,
+    418
+   ],
+   "bytes": 124380
+  },
+  "crate": {
+   "file": "../prop/crate.glb",
+   "size": [
+    1.08,
+    1.08,
+    1.06
+   ],
+   "tris": [
+    230,
+    10
+   ],
+   "bytes": 28660
+  }
+ }
+}

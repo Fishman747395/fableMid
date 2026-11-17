@@ -95,7 +95,10 @@ varying float vGust;`)
  */
 export function dressLand(material, G) {
   const w = G.wind, k = TAU / w.wave, f = n => (Number.isInteger(n) ? n.toFixed(1) : String(n)), d = [Math.sin(w.way), Math.cos(w.way)];
+  // (a land with a shader of its own, the island's pictures: client/island-ground.js, keeps it: this is worded after it)
+  const own = Object.hasOwn(material, 'customProgramCacheKey') ? { word: material.onBeforeCompile, key: material.customProgramCacheKey() } : null;
   material.onBeforeCompile = sh => {
+    if (own) own.word(sh);
     sh.uniforms.uLookTime = U.uLookTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vLandW;')
@@ -110,7 +113,7 @@ export function dressLand(material, G) {
 		diffuseColor.rgb *= 1.0 + green * ${f(G.land)} * ( gw * gw - 0.35 );
 	}`);
   };
-  material.customProgramCacheKey = () => 'paint-land';
+  material.customProgramCacheKey = () => 'paint-land' + (own ? own.key : '');
 }
 
 // is a point (metres, x east, y north) inside rings of decimetres (even-odd)? (as client/real-city-scene.js inside)
@@ -282,7 +285,10 @@ export class Grass {
     if ((W.noVeg || []).some(q => x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ)) return null;
     if (W.camps.some(c => Math.hypot(x - c.x, z - c.z) < 12) || W.arenas.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 20)) return null;
     const THIN = { desert: 0.2, canyon: 0.35, steppe: 0.7, mountains: 0.6, swamp: 0.8, forest: 0.5, taiga: 0.5 };
-    return { tint: this.landTint(x, z), lift: -Infinity, thick: THIN[land] ?? 1 };
+    // (the island's grounds say themselves how thick their grass is, none on its crust, glass, snow and sand: client/island-ground.js)
+    const isle = this.land && this.land.isle, thin = isle ? isle.thin(x, z) : 0;
+    if (thin >= 1) return null;
+    return { tint: this.landTint(x, z), lift: -Infinity, thick: isle ? 1 - thin : THIN[land] ?? 1 };
   }
 
   // the land's own colour under a point: the vertex of its chunk nearest to it (client/terrain.js build)

@@ -1,7 +1,8 @@
 // Pictures of the creatures for an agent with no browser of the owner's (see shots.mjs for how a headless Chrome draws
 // the game): all eighteen kinds in three rows on the old world's runway (flat tarmac, nothing in the way), a fight with a pack, the look of a blow, her pet and the list of
 // her things, her chain and her three spells, an invasion with its leader (stunned too), her fall.  shot-<name>.jpg in the folder given (or the current one).
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/monster-shots.mjs [folder] [a part of the pictures' names: only those]
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';

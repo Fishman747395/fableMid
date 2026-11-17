@@ -3,7 +3,8 @@
 // For an agent with no browser of the owner's at hand: a headless Chrome draws the game by software (SwiftShader), about
 // a frame a second. So what it COUNTS is true (shaders built, buffers sent up, errors of the page) and what it TIMES is
 // not: how fast the game runs is seen only on the owner's video card.
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/shots.mjs [folder]
 // Playwright is not a dependency of the game: the agent's workspace has it (and /usr/bin/google-chrome); CHROME and URL
 // may name another browser and another address.

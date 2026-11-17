@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { TICK, JUMP } from '../shared/config/core.js';
 import { SPECIES, FEATS, FIGHT } from '../shared/config/bestiary.js';
 import { NO_INPUT } from '../shared/sim.js';
-import { test, input, play, until, flat, alone, stand, beast, go, X0, Z0, run } from './lib/creatures.js';
+import { test, input, play, until, flat, alone, stand, beast, go, X0, Z0, run } from './lib/isle.js';
 
 const EAST = Math.PI / 2; // she looks down the runway, along +x
 const near = (a, b, by) => Math.abs(a - b) <= by;

@@ -3,7 +3,8 @@
 // fight: the blade among six orcs that do not hurt, her chain of cuts again and again, now and then a jump and a blow
 // as she falls (her plunge, where there is one), for six seconds of the game. Run it on the code before a change and
 // after it: the same keys at the same moments.
-//   1. the game's server:   node serve.js            (in the game's folder; PORT=… for another port, then URL=…)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder; PORT=… for another port, then URL=…)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/juice-probe.mjs [low|mid|high|ultra]
 // A headless Chrome draws by software: its counts are true, its timings are not.
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');

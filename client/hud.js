@@ -77,7 +77,7 @@ const SAY = {
   sealShut: () => 'Путь к хозяину подземелья запечатан: сначала одолей стражей',
   sealOpen: e => `Стражи пали: путь к хозяину открыт («${e.name}»)`,
   sealBack: e => `Страж снова на посту: путь к хозяину закрыт («${e.name}»)`,
-  // her car online (shared/garage.js)
+  // her car (shared/garage.js)
   ride: () => 'Машина рядом: F — сесть за руль',
   rideWait: e => `Машину можно призвать снова через ${e.s} с`,
   rideNoRoom: () => 'Здесь машине нет места: отойди от стен и машин и нажми C ещё раз',
@@ -262,7 +262,7 @@ export class Hud {
       ward && `ЩИТ ${Math.ceil(ward.hp)} · ${Math.ceil(ward.left)} с`, renew && `обновление ${Math.ceil(renew.left)} с`, L.haven && `святилище ${Math.ceil(HEALER.haven.life - L.haven.t)} с`,
       K.curses.length && `проклятий ${K.curses.length}`, K.leech && `нить ${Math.ceil(K.leech.bites * WARLOCK.leech.every)} с`, K.rune && `руна ${Math.ceil(WARLOCK.rune.life - K.rune.t)} с`,
     ].filter(Boolean);
-    this.show(el.spells, inCar || h.dead ? '' : [...spells, ready('Q', 'Рывок', h.dashCd, 0), ready('Ctrl+A/D', 'Кувырок', h.rollCd, 0), sim.garage ? ready('C', 'Машина', (sim.garage.ready - sim.tick) * TICK, 0) : `C ${CLASSES[h.cls].name}`, ...on].join('  ·  '));
+    this.show(el.spells, inCar || h.dead ? '' : [...spells, ready('Q', 'Рывок', h.dashCd, 0), ready('Ctrl+A/D', 'Кувырок', h.rollCd, 0), ready('C', 'Машина', (sim.garage.ready - sim.tick) * TICK, 0), ...on].join('  ·  '));
     const red = (h.hurt / FIGHT.flash).toFixed(1);
     if (this.shown.get(el.hurt) !== red) (this.shown.set(el.hurt, red), (el.hurt.style.opacity = red));
     // her pet

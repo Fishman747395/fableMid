@@ -1,9 +1,16 @@
 // The trees' picture: every tree of the map, whatever put it there, drawn tall. It decides nothing: the trees are the
 // Sim's (shared/trees.js, W.trees: the very ones a car crashes into) and are only drawn here, round the camera.
 //   near the camera    a block of trees is two things a kind: its trunks (bark, branches) and its crowns (leaves cut
-//                      out of a picture, high over the camera's usual look)
-//   further            one thing for all its kinds: a plain stem with a blob on it for each tree
+//                      out of a picture, high over the camera's usual look), and what lies under them
+//   everywhere         one thing for all the block's far trees: each tree's crown as it looks from its side, one
+//                      flat piece turned to the camera (its picture is drawn once from the kind's own crown: the same
+//                      leaves, a tree's own tint, size and height), and its stem, a strip of its trunk's colour
 //   past the haze      nothing
+// Between the two a near tree thins out in dots and the far one thickens in the very dots it has left, by each dot's
+// own distance (tree-shapes.js fadesFar, farLook): no tree and no block changes at once, at any speed, and a far
+// tree is the near tree seen from afar. At the far edge the trees thin out in dots the same way. The lowest graphics
+// keep the old picture (`plain`): a block's trees whole near the camera, and further one thing for all its kinds,
+// a plain stem with a blob on it for a share of the trees, a block changing at once.
 // Never a mesh a tree: a block is 128 m, in the forest some five hundred trees in one call. A block is built a step
 // a frame, the nearest first; every material is drawn from the first frame on (the seeds), so no shader is built on
 // the way to a tree. A kind of tree is a line of LOOK: its trunk's shape, its bark's colour, its crown's picture
@@ -11,8 +18,9 @@
 // forest-crown, tree-crown-*); until one has come, or if it never does, its plain colour is drawn.
 // What lies under the trees of a land is that land's own (the forest's fallen leaves: forest.js, `ground` here).
 import * as THREE from 'three';
+import { TREES } from '../shared/config/core.js';
 import { lightThrough } from './forest-air.js';
-import { trunkShapes, crownShapes, farShape, shadowOf, thinsNearEye, WHITE } from './tree-shapes.js';
+import { trunkShapes, crownShapes, farShape, farPiece, shadowOf, fadesFar, farLook, WHITE } from './tree-shapes.js';
 
 const TAU = Math.PI * 2;
 // (the picture's own numbers, not the game's)
@@ -24,8 +32,16 @@ export const WOOD = {
   // whole `open` times as far, its trees stand alone against the sky and a plain one is seen for what it is;
   // `back` m further a whole one turns plain again (no flicker at the line); a thing is kept `keep` m further than
   // it is drawn before it is given back to the video card; `hide`: m past the haze's far edge a block is not drawn
+  // (`few`, `open`: the plain picture's only: a tree with its own crown is seen for what it is at any distance)
   near: 90, few: 160, open: 2, back: 30, keep: 150, hide: 60,
+  // m: a block's near things are made when it comes within `near`, so a near tree is drawn only `lead` m nearer than
+  // that (at any speed it is made before it is seen), and it turns into its far look over the `band` m before that
+  // (the plain picture has none: the graphics setting says which); over the last `edge` m of their reach the far
+  // trees thin out to nothing; where the graphics draw a share of the far trees, a block draws them all up to
+  // `thin[0]` m past `near` and its share from `thin[1]` m on, a tree at a time between
+  band: 30, lead: 10, edge: 90, thin: [40, 260],
   budget: 2.5, // ms of a frame the building of blocks may take (one step at least)
+  step: 300, // far trees of a block made in one step of its building
   // a trunk: rad it leans at most; m it goes on into the ground (a slope); the bark's picture is laid this many
   // times up its height and `round` times round it; its colour with no picture; how much lighter the picture is drawn;
   // shadow: its shadow is this many times as wide as itself (a thin one is blurred away by the shadows' soft edge);
@@ -36,8 +52,14 @@ export const WOOD = {
   // picture is this many times smaller, so the sun comes through between the clusters and lies on the ground in
   // patches (whole, they roof the forest and all under them is shade)
   crown: { cut: 0.35, shade: 1.8 },
-  // a far tree: its stem's colour and its width in trunk's radii
-  far: { stem: 0x3d3136, thick: 0.8 },
+  // a far tree. Its stem: top: its width at the top in its widths at the ground (a trunk's own, about); bark: what
+  // the bark's picture comes to from afar, as light is counted (its mean: a far stem is of its trunk's colour times
+  // this, with no picture); sun: the share of the sun's own light it takes (it stands under its crown).
+  // Its crown: pic: dots along the side of the picture drawn of one crown; cut: how clear a point of it may be and
+  // still be drawn; of: the trees of a kind the pictures are drawn of (numbers as a tree's own `k`: a far tree wears
+  // one of them, half of the trees the other way round); all the kinds' lie in one picture, a kind a row.
+  // (the plain far tree: its stem's colour and its width in trunk's radii)
+  far: { top: 0.35, bark: [0.112, 0.071, 0.069], sun: 0.3, pic: 256, cut: 0.4, of: [0.37, 0.11, 0.59, 0.83], stem: 0x3d3136, thick: 0.8 },
   seeds: 4, // s after the pictures have come that the seeds are still drawn
 };
 // The kinds of trees (shared/config/core.js TREES.kinds), as they are drawn.
@@ -49,9 +71,9 @@ export const WOOD = {
 //          edge at most, `vary` of that less at the least; off: up to this share of `c` aside of the trunk (the top
 //          one `tip` of that); pic: the cluster's picture; plain: its colour with no picture; tints: a tree is of one
 //          of these colours
-//   far    the blob of a far tree: at this share of its height, `wide` of `c` to its sides, `tall` of its height up
-//          and down; color; share: of the trees that many are drawn far away (the forest's blobs are wide: through
-//          the haze it is as thick)
+//   far    the blob of a plain far tree (the lowest graphics): at this share of its height, `wide` of `c` to its
+//          sides, `tall` of its height up and down; color; share: of the trees that many are drawn far away (the
+//          forest's blobs are wide: through the haze it is as thick)
 const LOOK = {
   gold: {
     trunk: 'bent', bark: [[0.78, 0.76, 0.8], [1.15, 1.13, 1.18]], c: 5.4, shape: 'roof',
@@ -96,12 +118,13 @@ const streamOf = k => {
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
-const _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+const _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), LEVEL = new THREE.Quaternion(), NEVER = 1e9;
 
 export class TreesView {
-  /** @param scene  the three.js scene @param W  the map (W.trees) */
-  constructor(scene, W) {
+  /** @param scene  the three.js scene @param W  the map (W.trees) @param [renderer]  the game's (it draws the far crowns' pictures once; with none they are the kinds' own pictures) */
+  constructor(scene, W, renderer) {
     this.scene = scene;
+    this.renderer = renderer;
     this.W = W;
     this.size = W.VC * WOOD.block; // m: a block's side
     this.root = new THREE.Group(); // (one thing of the scene: what hides things past the haze leaves it alone, far-cull.js)
@@ -111,6 +134,12 @@ export class TreesView {
     this.farR = 650; // m: how far the trees are drawn at all (the graphics setting: as the map's own plants)
     this.nearR = WOOD.near;
     this.treesK = 1; // the share of the far trees drawn (the graphics setting)
+    this.plain = false; // the old picture of the far trees (the lowest graphics)
+    // what the materials are told of the distances (tree-shapes.js; setQuality): the near things go out over the
+    // band; a far tree comes in over it where its block has its near things (`farNear`) and is whole at any distance
+    // where it has not (`far`); the far ones end at the far edge
+    const fade = () => ({ value: new THREE.Vector4(NEVER, 1, NEVER, 1) });
+    this.fade = { near: fade(), far: fade(), farNear: fade() };
     this.built = 0; // steps of building done so far (for the tests)
     /** What lies under a block's trees near the camera, a land's own: (block) => void, a step at a time; it sets `floored` when done and may leave `floor`, a thing of `root`. */
     this.ground = null;
@@ -120,23 +149,42 @@ export class TreesView {
     this.trunks = trunkShapes(T.tile, T.round);
     this.clusters = crownShapes();
     this.blob = farShape();
-    this.bark = thinsNearEye(new THREE.MeshLambertMaterial({ color: T.plain }), T.eye);
+    this.piece = farPiece(WOOD.far.top);
+    this.bark = fadesFar(new THREE.MeshLambertMaterial({ color: T.plain }), this.fade.near, 'tree-trunk', T.eye);
     this.farMat = new THREE.MeshLambertMaterial();
     // the shadows: a trunk's is wider than the trunk; a crown's is its picture drawn smaller about its middle (three.js
     // cuts a shadow out by the thing's own picture), so the sun comes through between the clusters. One a kind of
     // crown: three.js hands a shadow's material its thing's picture, and one shared by two pictures would keep the first
     this.trunkShadow = shadowOf('forest-trunk', v => v.replace('#include <begin_vertex>', `#include <begin_vertex>\n\ttransformed.xz *= ${T.shadow.toFixed(2)};`));
     const crownShadow = () => shadowOf('forest-crown', v => v.replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = ( vMapUv - 0.5 ) * ${C.shade.toFixed(2)} + 0.5;\n#endif`));
-    /** A kind's crown: its material, its shadow's, its tints (before its picture has come it is flat pieces and throws no shadow: it would be one roof). */
+    const leaves = color => lightThrough(new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+    /**
+     * A kind's crown: its material, its shadow's, its tints (before its picture has come it is flat pieces and throws
+     * no shadow: it would be one roof); row: its row of the far crowns' picture; canon: where a far crown's picture
+     * lies about a tree (`canonOf`).
+     */
     this.crowns = {};
     for (const k of this.kinds) {
       const L = LOOK[k];
-      if (L.at.length) this.crowns[k] = { mat: lightThrough(new THREE.MeshLambertMaterial({ color: L.plain, side: THREE.DoubleSide })), shadow: crownShadow(), tints: L.tints.map(hex => new THREE.Color(hex)), leafy: false };
+      if (!L.at.length) continue;
+      this.crowns[k] = { mat: fadesFar(leaves(L.plain), this.fade.near, 'tree-leaf'), shadow: crownShadow(), tints: L.tints.map(hex => new THREE.Color(hex)), leafy: false, row: Object.keys(this.crowns).length, canon: null };
+      this.crowns[k].canon = this.canonOf(k);
     }
+    // The far trees of every kind are drawn by one material (a block's are one call): `far`, and `farNear` where the
+    // block's near things are there too (see `fade`). Its picture holds the far crowns of all the kinds (`drawFar`),
+    // made here and worn from the first frame: the shader never changes when a kind's picture comes. With no
+    // renderer that can draw into a picture (the tests') there is none, and a far crown is a piece of its tint.
+    const R = this.renderer, N = WOOD.far.of.length, rows = Object.keys(this.crowns).length, S = WOOD.far.pic;
+    this.farPic = R && R.setRenderTarget && R.getRenderTarget ? new THREE.WebGLRenderTarget(S * N, S * rows, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) : null;
+    if (this.farPic) this.farPic.texture.anisotropy = 4;
+    const far = fade => Object.assign(farLook(leaves(0xffffff), fade, N, rows, WOOD.far.sun), this.farPic ? { map: this.farPic.texture, alphaTest: WOOD.far.cut } : {});
+    this.far = far(this.fade.far);
+    this.farNear = far(this.fade.farNear);
     this.pending = 0; // pictures still on their way
     this.seedT = 0;
     this.load();
     this.makeSeeds();
+    this.setQuality({ vegR: this.farR, fog: 1, trees: 1 });
   }
 
   // the pictures, each asked for once; a material wears its picture from the frame it has come
@@ -163,22 +211,25 @@ export class TreesView {
         K.mat.color.set(0xffffff);
         K.leafy = true;
         this.root.traverse(o => o.material === K.mat && (o.castShadow = true));
+        this.drawFar(k);
       });
     }
   }
 
-  /** The graphics setting: how far the trees are drawn, and how many of them. */
+  /** The graphics setting: how far the trees are drawn, how many of them, and whether a far tree is the near one's own (not `plainTrees`: the old picture). */
   setQuality(q) {
+    const plain = !!q.plainTrees, redo = plain !== this.plain || (plain && this.treesK !== q.trees);
     this.farR = q.vegR;
     this.nearR = WOOD.near * q.fog;
-    if (this.treesK === q.trees) return;
     this.treesK = q.trees;
-    // (the far trees are made again with the new share)
-    for (const b of this.blocks.values()) {
-      if (b.far) this.root.remove(b.far), b.far.dispose();
-      b.far = null;
-      b.farMade = false;
-    }
+    this.plain = plain;
+    // the distances the materials thin out by (plain: by none)
+    const B = WOOD.band, from = plain ? NEVER : this.nearR - WOOD.lead - B, end = plain ? NEVER : this.farR, F = this.fade;
+    F.near.value.set(from, 1 / B, NEVER, 1);
+    F.farNear.value.set(from, 1 / B, end, 1 / WOOD.edge);
+    F.far.value.set(-NEVER, 1, end, 1 / WOOD.edge);
+    // (another picture of the far trees, or another share of the plain ones: the blocks' things are made again)
+    if (redo) for (const b of this.blocks.values()) this.drop(b, true);
   }
 
   // an instanced thing of the trees
@@ -196,12 +247,12 @@ export class TreesView {
     const K = this.crowns[kind];
     return this.thing(this.clusters[LOOK[kind].shape], K.mat, n, K.leafy, false, K.shadow);
   }
-  /** A thing made, its instances set: into the scene. */
-  put(im) {
+  /** A thing made, its instances set: into the scene (or into a group of it). */
+  put(im, to = this.root) {
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.computeBoundingSphere();
-    this.root.add(im);
+    to.add(im);
     return im;
   }
   /** One tiny thing under the camera's feet, drawn in every frame while the seeds are (see makeSeeds). */
@@ -224,13 +275,115 @@ export class TreesView {
       this.seed(this.trunksOf(k, 1));
       if (this.crowns[k]) this.seed(this.crownsOf(k, 1));
     }
+    for (const m of [this.far, this.farNear]) this.seed(this.thing(this.piece, m, 1, false, false));
   }
 
   // ---- a block's things ----
-  // the far trees: a stem and a blob each, all the kinds in one thing
+  // A tree's trunk into _m and _c: where it stands, how it leans, its bark's shade; its ground's height into _y. The
+  // same at every visit and whatever is drawn of it: its stream of numbers is given back, to go on to its crown.
+  trunkOf(t, L) {
+    const T = WOOD.trunk, R = streamOf(t.k), y = (this._y = t.y ?? this.W.groundAt(t.x, t.z)), shade = R(), lo = L.bark[0], hi = L.bark[1];
+    _q.setFromEuler(_e.set((R() * 2 - 1) * T.tilt, R() * TAU, (R() * 2 - 1) * T.tilt, 'YXZ'));
+    _m.compose(_v.set(t.x, y - T.sink, t.z), _q, _s.set(t.r, t.h + T.sink, t.r));
+    _c.setRGB(mix(lo[0], hi[0], shade), mix(lo[1], hi[1], shade), mix(lo[2], hi[2], shade));
+    return R;
+  }
+  // The crowns of the trees of a kind into their thing: a tree's clusters of leaves, of one colour (one of
+  // `tints`), each a little apart.
+  crownsInto(im, kind, list, tints = this.crowns[kind].tints) {
+    const L = LOOK[kind], per = L.at.length;
+    list.forEach((t, i) => {
+      const R = this.trunkOf(t, L), y = this._y, c = t.c ?? L.c, hue = tints[(R() * tints.length) | 0];
+      L.at.forEach((share, k) => {
+        const a = R() * TAU, off = R() * L.off * c * (k === per - 1 ? L.tip : 1), r = c * L.w[k] * mix(1 - L.vary, 1, R());
+        _q.setFromEuler(_e.set((R() * 2 - 1) * 0.2, R() * TAU, (R() * 2 - 1) * 0.2, 'YXZ'));
+        im.setMatrixAt(i * per + k, _m.compose(_v.set(t.x + Math.cos(a) * off, y + t.h * share, t.z + Math.sin(a) * off), _q, _s.set(r, r, r)));
+        im.setColorAt(i * per + k, _c.copy(hue).multiplyScalar(mix(0.84, 1.12, R())));
+      });
+    });
+    return im;
+  }
+  // Some far trees (from `from` to `to` of the list) into their thing, two things a tree: its crown, a piece about
+  // the crown's middle as wide and as tall as the near crown is (its picture is one of its kind's `canon` trees:
+  // their sizes go by the tree's own; which picture, is the piece's size along the look, counted from 1), of the
+  // tree's own tint, half of them the other way round (a bare tree: nothing); and its stem, the trunk's own place,
+  // lean and colour, given as less than nothing (tree-shapes.js farLook).
+  farInto(im, list, from, to) {
+    const B = WOOD.far.bark, lit = -WOOD.trunk.lit, N = WOOD.far.of.length;
+    for (let i = from; i < to; i++) {
+      const t = list[i], L = LOOK[t.kind], K = this.crowns[t.kind], R = this.trunkOf(t, L);
+      im.setMatrixAt(i * 2 + 1, _m);
+      im.setColorAt(i * 2 + 1, _c.setRGB(_c.r * B[0] * lit, _c.g * B[1] * lit, _c.b * B[2] * lit));
+      if (K) {
+        const C = K.canon, c = t.c ?? L.c, lo = this._y + t.h * L.at[0] - c * C.down, hi = this._y + t.h * L.at[L.at.length - 1] + c * C.up, hue = K.tints[(R() * K.tints.length) | 0];
+        im.setMatrixAt(i * 2, _m.compose(_v.set(t.x, (lo + hi) / 2, t.z), LEVEL, _s.set(c * C.wide * (R() < 0.5 ? -1 : 1), (hi - lo) / 2, 1 + K.row * N + ((R() * N) | 0))));
+        im.setColorAt(i * 2, hue);
+      } else {
+        im.setMatrixAt(i * 2, _m.makeScale(0, 0, 0));
+        im.setColorAt(i * 2, WHITE);
+      }
+    }
+  }
+  // The trees of a kind its far crowns' pictures are drawn of: where a picture lies about a tree: `wide` from its
+  // trunk to the sides, `down` under its lowest cluster and `up` over its highest, in the crown's reaches `c` (a
+  // tree's clusters stand by its height and are as big as its `c`); the same for all of them. And their crowns as
+  // one thing (`im`), side by side as the pictures lie in the kind's row.
+  canonOf(kind) {
+    const L = LOOK[kind], K = TREES.kinds[kind], h = (K.h[0] + K.h[1]) / 2, c = L.c, shape = this.clusters[L.shape], at = shape.attributes.position, of = WOOD.far.of;
+    const crowns = place => this.crownsInto(new THREE.InstancedMesh(shape, null, L.at.length * of.length), kind, of.map((k, i) => ({ r: TREES.trunk, h, c, k, x: place * i, z: 0, y: 0 })), [WHITE]);
+    let wide = 0, lo = Infinity, hi = -Infinity;
+    const im = crowns(0);
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, _m);
+      for (let k = 0; k < at.count; k++) {
+        _v.fromBufferAttribute(at, k).applyMatrix4(_m);
+        wide = Math.max(wide, Math.abs(_v.x));
+        lo = Math.min(lo, _v.y);
+        hi = Math.max(hi, _v.y);
+      }
+    }
+    return { im: crowns(wide * 2), wide: wide / c, down: (h * L.at[0] - lo) / c, up: (hi - h * L.at[L.at.length - 1]) / c, box: [-wide, wide * (of.length * 2 - 1), lo, hi] };
+  }
+  // A kind's far crowns into their row of the far trees' picture: its `canon` trees' crowns seen from their side,
+  // drawn once when the kind's own picture has come (the very leaves of the near crown, unlit: a far tree's material
+  // lights them as the near leaves are lit). Where no leaf is, it is clear and of the leaves' colour (a sheet behind
+  // the crowns: the picture is made smaller far away, and a dark ground would rim every crown).
+  drawFar(kind) {
+    const r = this.renderer, P = this.farPic, K = this.crowns[kind], C = K.canon, [x0, x1, y0, y1] = C.box, S = WOOD.far.pic;
+    if (!P) return;
+    const leaf = new THREE.MeshBasicMaterial({ map: K.mat.map, alphaTest: WOOD.crown.cut, side: THREE.DoubleSide, fog: false, toneMapped: false });
+    const clear = new THREE.MeshBasicMaterial({ color: LOOK[kind].plain, transparent: true, opacity: 0, blending: THREE.NoBlending, depthWrite: false, fog: false, toneMapped: false });
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), clear), scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(x0, x1, y1, y0, 1, 200), was = r.getRenderTarget();
+    sheet.position.set((x0 + x1) / 2, (y0 + y1) / 2, -50);
+    C.im.material = leaf;
+    C.im.frustumCulled = false;
+    scene.add(C.im, sheet);
+    cam.position.set(0, 0, 100);
+    // (the kind's row only: the other rows stay as they are)
+    P.viewport.set(0, K.row * S, P.width, S);
+    P.scissor.copy(P.viewport);
+    P.scissorTest = true;
+    r.setRenderTarget(P);
+    r.render(scene, cam);
+    r.setRenderTarget(was);
+    for (const o of [leaf, clear, sheet.geometry, C.im]) o.dispose();
+  }
+  // the trunks of the trees of a kind
+  trunksInto(im, kind, list) {
+    list.forEach((t, i) => {
+      this.trunkOf(t, LOOK[kind]);
+      im.setMatrixAt(i, _m);
+      im.setColorAt(i, _c);
+    });
+    return im;
+  }
+
+  // the plain far trees (the lowest graphics): a stem and a blob each, all the kinds in one thing
   makeFar(b) {
     const W = this.W, F = WOOD.far, sink = WOOD.trunk.sink, list = b.trees.filter(t => t.k <= this.treesK * LOOK[t.kind].far.share);
-    if (!list.length) return null;
+    b.far = new THREE.Group();
+    this.root.add(b.far);
+    if (!list.length) return;
     const im = this.thing(this.blob, this.farMat, list.length * 2, false, false);
     let n = 0;
     for (const t of list) {
@@ -243,32 +396,37 @@ export class TreesView {
       im.setColorAt(n++, _c.set(f.color).multiply(K.tints[(R() * K.tints.length) | 0]).multiplyScalar(mix(0.85, 1.1, R())));
     }
     im.count = n;
-    return this.put(im);
+    this.put(im, b.far);
+  }
+
+  // A block's far trees, some trees a step: one thing for all its kinds. The trees a share of the graphics leaves
+  // out far away are the last of it, so it is cut by its count (`shown`). Into the scene when all of it is made.
+  growFar(b) {
+    const G = (b.grow ||= { list: [...b.trees].sort((p, q) => p.k - q.k), im: this.thing(this.piece, this.far, b.trees.length * 2, false, false), i: 0 });
+    const to = Math.min(G.list.length, G.i + WOOD.step);
+    this.farInto(G.im, G.list, G.i, to);
+    if ((G.i = to) < G.list.length) return;
+    b.far = new THREE.Group();
+    this.root.add(b.far);
+    b.part = { im: this.put(G.im, b.far), n: G.list.length };
+    b.grow = null;
+  }
+  // how many of a block's trees are drawn: all of them near, the graphics' share far away, a tree at a time between
+  shown(b) {
+    if (this.treesK >= 1) return 1;
+    const [a, z] = WOOD.thin, k = Math.min(1, Math.max(0, (b.near - this.nearR - a) / (z - a)));
+    return mix(1, this.treesK, k * k * (3 - 2 * k));
   }
 
   // the trunks and the crowns of a block, a kind at a time
   makeTrees(b) {
-    const W = this.W, T = WOOD.trunk, by = {};
+    const by = {};
     for (const t of b.trees) (by[t.kind] ||= []).push(t);
     b.kinds = [];
     for (const kind in by) {
-      const L = LOOK[kind], K = this.crowns[kind], list = by[kind], per = L.at.length;
-      const trunks = this.trunksOf(kind, list.length), crowns = per ? this.crownsOf(kind, list.length * per) : null;
-      list.forEach((t, i) => {
-        const R = streamOf(t.k), y = t.y ?? W.groundAt(t.x, t.z), shade = R(), c = t.c ?? L.c;
-        _q.setFromEuler(_e.set((R() * 2 - 1) * T.tilt, R() * TAU, (R() * 2 - 1) * T.tilt, 'YXZ'));
-        trunks.setMatrixAt(i, _m.compose(_v.set(t.x, y - T.sink, t.z), _q, _s.set(t.r, t.h + T.sink, t.r)));
-        trunks.setColorAt(i, _c.setRGB(mix(L.bark[0][0], L.bark[1][0], shade), mix(L.bark[0][1], L.bark[1][1], shade), mix(L.bark[0][2], L.bark[1][2], shade)));
-        if (!per) return;
-        const hue = K.tints[(R() * K.tints.length) | 0]; // (a tree is of one colour, its clusters a little apart)
-        L.at.forEach((share, k) => {
-          const a = R() * TAU, off = R() * L.off * c * (k === per - 1 ? L.tip : 1), r = c * L.w[k] * mix(1 - L.vary, 1, R());
-          _q.setFromEuler(_e.set((R() * 2 - 1) * 0.2, R() * TAU, (R() * 2 - 1) * 0.2, 'YXZ'));
-          crowns.setMatrixAt(i * per + k, _m.compose(_v.set(t.x + Math.cos(a) * off, y + t.h * share, t.z + Math.sin(a) * off), _q, _s.set(r, r, r)));
-          crowns.setColorAt(i * per + k, _c.copy(hue).multiplyScalar(mix(0.84, 1.12, R())));
-        });
-      });
-      b.kinds.push({ kind, trunks: this.put(trunks), crowns: crowns && this.put(crowns) });
+      const list = by[kind], per = LOOK[kind].at.length;
+      const trunks = this.put(this.trunksInto(this.trunksOf(kind, list.length), kind, list)), crowns = per ? this.put(this.crownsInto(this.crownsOf(kind, list.length * per), kind, list)) : null;
+      b.kinds.push({ kind, trunks, crowns });
     }
   }
 
@@ -281,30 +439,34 @@ export class TreesView {
       const N = WOOD.block, got = (b.got ||= []), a = (b.cells / N) | 0, c = b.cells % N;
       got.push(...this.W.trees.cell(b.bi * N + a, b.bj * N + c).trees);
       if (++b.cells === N * N) (b.trees = got), (b.got = null);
-    } else if (!b.farMade) (b.far = this.makeFar(b)), (b.farMade = true);
+    } else if (!b.far) this.plain ? this.makeFar(b) : this.growFar(b);
     else if (!b.kinds) this.makeTrees(b);
     else this.ground(b);
   }
-  // m from the camera a block's trees are drawn whole
+  // m from the camera to a block at which its near things are drawn (the plain picture: its trees whole)
   reach(b) {
-    return this.nearR * (b.trees && b.trees.length <= WOOD.few ? WOOD.open : 1);
+    return this.nearR * (this.plain && b.trees && b.trees.length <= WOOD.few ? WOOD.open : 1);
   }
   // is anything still to be built of a block? (one with no tree is done at once)
   todo(b) {
     if (!b.trees) return true;
     if (!b.trees.length) return false;
-    return !b.farMade || (b.near < this.reach(b) && (!b.kinds || (!!this.ground && !b.floored)));
+    return !b.far || (b.near < this.reach(b) && (!b.kinds || (!!this.ground && !b.floored)));
   }
   // a block's near things (or all of it) given back to the video card
   drop(b, all) {
-    const things = [b.floor, all && b.far];
+    const things = [b.floor];
     for (const k of b.kinds || []) things.push(k.trunks, k.crowns);
     for (const im of things) if (im) this.root.remove(im), im.dispose();
     b.kinds = b.floor = null;
     b.floored = false;
     b.rows = 0;
     b.patches = null;
-    if (all) (b.far = null), (b.farMade = false);
+    if (!all) return;
+    // (its far things, and those still being made)
+    for (const im of [...(b.far ? b.far.children : []), b.grow?.im]) if (im) im.dispose();
+    if (b.far) this.root.remove(b.far);
+    b.far = b.part = b.grow = null;
   }
 
   /**
@@ -321,7 +483,7 @@ export class TreesView {
         if (d > far) continue;
         const key = bi * 4096 + bj;
         let b = this.blocks.get(key);
-        if (!b) this.blocks.set(key, (b = { bi, bj, x, z, near: 0, trees: null, cells: 0, far: null, farMade: false, kinds: null, floor: null, floored: false, rows: 0, whole: false }));
+        if (!b) this.blocks.set(key, (b = { bi, bj, x, z, near: 0, trees: null, cells: 0, far: null, part: null, grow: null, kinds: null, floor: null, floored: false, rows: 0, whole: false }));
         b.near = Math.hypot(Math.max(0, Math.abs(x - eye.x) - B / 2), Math.max(0, Math.abs(z - eye.z) - B / 2)); // m to its nearest point
         if (this.todo(b)) work.push({ b, d });
       }
@@ -333,7 +495,9 @@ export class TreesView {
         if (performance.now() - t0 > WOOD.budget) break;
       }
     }
-    // what is shown: whole near the camera, plain further, nothing past the haze; what is far behind is given back
+    // what is shown: the far trees everywhere and the near things near the camera (each thins out by the distance
+    // where the other comes in; the plain picture: whole near the camera, plain further), nothing past the haze;
+    // what is far behind is given back
     for (const [key, b] of this.blocks) {
       const d = Math.hypot(b.x - eye.x, b.z - eye.z);
       if (d > far + WOOD.keep) {
@@ -346,7 +510,12 @@ export class TreesView {
       if (b.kinds && b.near > reach + WOOD.keep) this.drop(b, false);
       b.whole = !!b.kinds && (b.near < reach || (b.whole && b.near < reach + WOOD.back));
       const seen = d < far && d - half < fog.far + WOOD.hide;
-      if (b.far) b.far.visible = seen && !b.whole;
+      if (b.far) b.far.visible = seen && !(this.plain && b.whole);
+      if (b.part && seen) {
+        // (a far tree comes in over the band only where its block's near things are there to go out)
+        b.part.im.count = Math.ceil(b.part.n * this.shown(b)) * 2;
+        b.part.im.material = b.whole ? this.farNear : this.far;
+      }
       for (const k of b.kinds || []) {
         k.trunks.visible = seen && b.whole;
         if (k.crowns) k.crowns.visible = seen && b.whole;

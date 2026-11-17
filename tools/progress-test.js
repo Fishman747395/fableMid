@@ -17,11 +17,12 @@ import { hurtHero } from '../shared/life.js';
 import { Sim } from '../shared/sim.js';
 import { marksOf } from '../client/world-map.js';
 import { Players, recordOf } from '../server/players.js';
-import { W, test, input, play, flat, alone, stand, inCity, beast, petOf, X0, Z0, run } from './lib/creatures.js';
+import { test, input, play, flat, alone, stand, beast, petOf, X0, Z0, run } from './lib/isle.js';
+import * as OLD from './lib/creatures.js'; // the old world: an invasion comes into a city, Warsaw's packs stand round its square; the island has neither yet
 
 /** A game alone as the page makes it: her level counts (client/game.js). */
-const leveled = (lvl = 1) => {
-  const sim = alone();
+const leveled = (lvl = 1, game = alone) => {
+  const sim = game();
   sim.levels = true;
   setLevel(sim, lvl);
   return sim;
@@ -164,8 +165,8 @@ test('a creature of a tier her level has not opened is not there for her: not st
 
 test('an invasion brings only the tiers that are there for her, each creature of her level as far as its tier allows', () => {
   for (const lvl of [1, 30]) {
-    const sim = leveled(lvl), seen = [];
-    inCity(sim);
+    const sim = leveled(lvl, OLD.alone), seen = []; // (in the old world's Mid-City)
+    OLD.inCity(sim);
     for (let i = 0; i < 4; i++) {
       assert.ok(sim.raid.start(), 'no invasion began');
       const R = sim.raid.on;
@@ -178,7 +179,7 @@ test('an invasion brings only the tiers that are there for her, each creature of
 });
 
 test('the creatures\' levels: in Warsaw the further from its square (where the game began before МИД) the higher, each in its tier\'s band; the show and the pack by the square at their tier\'s first; a kill by her or her pet is her experience', () => {
-  const sim = new Sim(W), at = W.home.start, home = sim.monsters.packs.filter(p => p.city === W.home.city.id);
+  const sim = new Sim(OLD.W), at = OLD.W.home.start, home = sim.monsters.packs.filter(p => p.city === OLD.W.home.city.id);
   for (const p of sim.monsters.packs) assert.ok(p.lv >= BANDS[p.tier][0] && p.lv <= BANDS[p.tier][1] && p.members.every(m => m.lv === p.lv), `a pack of ${p.kind} is of level ${p.lv}`);
   for (const p of sim.monsters.packs.filter(q => q.city === 'show' || q.city === 'start')) assert.equal(p.lv, BANDS[p.tier][0]);
   const D = home.filter(p => p.tier === 'D').sort((a, b) => flat(a, at) - flat(b, at));

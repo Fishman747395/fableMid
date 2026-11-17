@@ -213,13 +213,28 @@
   }, 1000);
 
   /* ---------- the video ---------- */
+  // The video is of a small copy of the game's canvas (SMALL px wide at most), drawn FPS times a second, not of the canvas
+  // itself: the encoders of the whole canvas (2717×1578 on the owner's screen, two recorders taking turns) cost the game a
+  // frame of 10-15 ms thirty times a second, a quarter of all its time (the F8 log of 16 Nov, at 300 frames a second); a
+  // copy of 960 px is a ninth of the pixels to encode. It is copied right after the game has drawn its frame (the game calls
+  // R.drawn()): later in the frame the canvas is cleared already (preserveDrawingBuffer off) and the copy is black.
+  const SMALL = 960;
+  R.drawn = () => R.on && copyFrame(performance.now());
+  let copy = null, copyCtx = null, copiedAt = 0;
+  function copyFrame(now) {
+    if (!copy || now - copiedAt < 1000 / FPS - 2) return;
+    copiedAt = now;
+    try {
+      copyCtx.drawImage(R.cv, 0, 0, copy.width, copy.height);
+    } catch (e) {}
+  }
   const mime = () =>
     ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
   function startRec(r) {
     r.chunks = [];
     r.at = performance.now();
     try {
-      r.mr = new MediaRecorder(R.stream, { mimeType: mime(), videoBitsPerSecond: 5e6 });
+      r.mr = new MediaRecorder(R.stream, { mimeType: mime(), videoBitsPerSecond: 2e6 }); // (the small copy: SMALL)
     } catch (e) {
       r.mr = null;
       return;
@@ -249,6 +264,7 @@
     R.recs = [];
     R.stream = null;
     R.on = false;
+    copy = copyCtx = null;
   }
   addEventListener(
     'keydown',
@@ -265,13 +281,19 @@
     if (!window.MediaRecorder || !videoOn()) return;
     const cv = (CANVAS && document.getElementById(CANVAS)) || document.querySelector('canvas');
     if (!R.on) {
-      if (!cv || !cv.captureStream) return;
-      R.stream = cv.captureStream(FPS);
+      if (!cv || !cv.width) return;
+      copy = document.createElement('canvas');
+      copy.width = Math.min(SMALL, cv.width) & ~1; // (an encoder wants even sizes)
+      copy.height = Math.round((cv.height * copy.width) / cv.width) & ~1;
+      copyCtx = copy.getContext('2d', { alpha: false });
+      if (!copyCtx || !copy.captureStream) return void (copy = copyCtx = null);
+      R.cv = cv;
+      R.stream = copy.captureStream(FPS);
       R.recs = [{}, {}];
       startRec(R.recs[0]);
       R.recs[1].at = performance.now() + CYCLE_MS / 2;
       R.on = true;
-      add('запись', 'видео канваса #' + (cv.id || '?') + ' ' + cv.width + '×' + cv.height);
+      add('запись', 'видео канваса #' + (cv.id || '?') + ' ' + cv.width + '×' + cv.height + ', уменьшенное до ' + copy.width + '×' + copy.height);
       return;
     }
     const now = performance.now();

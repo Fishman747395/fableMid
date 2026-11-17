@@ -1,5 +1,5 @@
 @echo off
-rem The game on the island (the new world, not the default yet): the same server with MAP=island, then the page.
+rem The game on the island, said by name (MAP=island). The island is the default now: start.bat does the same.
 rem Alone: http://localhost:8092   Online, two windows: http://localhost:8092/?online
 cd /d "%~dp0"
 set MAP=island

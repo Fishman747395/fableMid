@@ -1,24 +1,28 @@
 // The island's places as they are built (island.js buildIsland): the plan's towns, villages and camps (the
 // generator's G.places), each by one template of its kind (ISLE.sites): a round lot of level ground by its road, a few
-// houses on an arc round it, open to the road, the place's name on a board by the road, a car of the map waiting on
-// the shoulder. A place is safe: no tree and no pack stands in it (W.zoneAt says 'village' there), and the packs'
+// houses round its square, open to the road (the kit's buildings: config/kits.js), the place's name on a board by the
+// road, a car of the map waiting on the shoulder. A place is safe: no tree and no pack stands in it (W.zoneAt says 'village' there), and the packs'
 // homes are further off than a creature is led (config/worldgen.js PACKS, MON.leash). Fallen, she rises in the place
 // nearest to where she fell (W.riseAt), on her side of the ring of mountains.
 //   W.sites         [{key, kind, name, x, z, y, r, nx, nz, tx, tz, houses, sign, car, rise}] — x, z: the lot's middle,
 //                   y its level, r its radius; n: the unit way from the road to it, t: along the road;
-//                   houses [{x, z, w, d, h, roof, hut, tint}] (found with the lot: a lot is laid where they all have room): boxes along the map's axes (w along x, d along z);
+//                   houses [{kind, x, z, q, yaw, s, w, d, h, walls, box, door, k, hall?}] (found with the lot: a lot is laid where they have room): a building of
+//                   the kit (config/kits.js HOUSES), `q` quarter turns round, s times its model's size; walls: its boxes along the map's axes
+//                   [minX, minZ, maxX, maxZ] (one, or an L of two); w, d: the box round them (along x, along z), x, z its middle; h: its walls' height;
+//                   door {x, z, nx, nz}: its door's middle and the way it looks; k: 0..1, its own number for the picture; hall: the place's big house;
 //                   sign {x, z, yaw, nx, nz, name}: its middle, the way its face looks, the way its width runs; car {x, z, yaw, type, color} or null; rise {x, z, yaw, name}
-//   W.lotCut(x, z, h)  the land's height with the lots levelled into it (island-land.js asks it after the rivers' beds;
+//   W.lotCut(x, z, h)  the land's height with the lots levelled into it (island-land.js asks it after the capes' sea;
 //                   the roads' beds are cut and banked into that)
 //   W.riseAt(x, z)  where one who fell at a place rises (map.js riseOf)
-// Why houses along the map's axes, each one box? A wall askew is a row of small boxes, and a body pushed out of one
-// of them stands in the next; one box is one clean wall to her, to a car and to a creature.
+// Why houses along the map's axes, turned by quarters only? A wall askew is a row of small boxes, and a body pushed
+// out of one of them stands in the next; a box along the axes is one clean wall to her, to a car and to a creature.
 // Plain functions of the generated world: no DOM, no three.js, no Math.random, no clock; only + - * / and square
 // roots (and the generator's own sin, cos) go into a place: the page and its server build the same places.
 import { ISLE } from './config/island.js';
-import { RIM } from './config/worldgen.js';
+import { KITS, HOUSES } from './config/kits.js';
+import { RIM, fromMid } from './config/worldgen.js';
 import { rng } from './noise.js';
-import { sin, cos, atan2, hypot } from './worldgen/det.js';
+import { sin, cos, atan2, hypot, PI } from './worldgen/det.js';
 
 const S = ISLE.sites;
 const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -45,33 +49,83 @@ function roadBy(W, p) {
   return best;
 }
 
-// The houses of a lot: on an arc round its middle, open to the road, each a box along the map's axes; none on a
-// road, none in another. Their sizes are the place's own luck (a stream of its key).
+// A building of a kind stood at (x, z), `q` quarter turns round (its door looks along +z unturned: q 1 along +x), s
+// times its model's size: its walls' boxes along the map's axes [minX, minZ, maxX, maxZ], and the box round them all.
+export function houseAt(kind, x, z, q, s) {
+  const H = HOUSES[kind], c = [1, 0, -1, 0][q], n = [0, 1, 0, -1][q]; // (cos, sin of the turn)
+  const turn = (a, b) => [x + (a * c + b * n) * s, z + (-a * n + b * c) * s];
+  const walls = H.walls.map(([x0, z0, x1, z1]) => {
+    const [ax, az] = turn(x0, z0), [bx, bz] = turn(x1, z1);
+    return [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)];
+  });
+  const box = [Math.min(...walls.map(w => w[0])), Math.min(...walls.map(w => w[1])), Math.max(...walls.map(w => w[2])), Math.max(...walls.map(w => w[3]))];
+  const [dx, dz] = turn(H.door[0], H.door[1]);
+  return { kind, x, z, q, yaw: (q * PI) / 2, s, w: box[2] - box[0], d: box[3] - box[1], h: H.top * s, walls, box, door: { x: dx, z: dz, nx: n, nz: c } };
+}
+/** The quarter turn (0..3) that looks most nearly along (dx, dz). */
+export const quarterTo = (dx, dz) => (Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 0 : 2);
+
+// The houses of a lot (KITS.sites): its big house (the hall) across the square from the road, the others round the
+// square in one or two rings, each a building of the kit turned by quarters so that its door looks at the square;
+// none on a road, none in another, the lot's middle free. Which building, how big, its tint: the place's own luck
+// (a stream of its key).
 function housesOf(W, site, T, seed) {
-  const luck = rng(seed);
-  const H = T.houses <= 2 ? S.hut : S.house, out = [], N = T.houses, between = r => r[0] + luck() * (r[1] - r[0]);
-  for (let i = 0; i < N; i++) {
-    const a = (N > 1 ? i / (N - 1) - 0.5 : 0) * S.wide, c = cos(a), s = sin(a), R = site.r * S.ring;
-    const x = site.x + (site.nx * c + site.tx * s) * R, z = site.z + (site.nz * c + site.tz * s) * R;
-    let w = between(H.side), d = between(H.side);
-    const h = between(H.h), tint = luck();
-    // (no room for it as it is: the smallest house there is)
-    for (let tries = 0; tries < 2; tries++, w = d = H.side[0]) {
-      let free = !out.some(q => Math.abs(q.x - x) < (q.w + w) / 2 + S.gap && Math.abs(q.z - z) < (q.d + d) / 2 + S.gap);
-      for (const [ex, ez] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
-        const by = W.roadNear(x + (ex * w) / 2, z + (ez * d) / 2, S.other + 30);
-        if (by && by.edge < S.other) free = false;
-      }
-      if (!free) continue;
-      out.push({ x, z, w, d, h, roof: H.roof, hut: H === S.hut, tint });
-      break;
+  const luck = rng(seed), K = KITS.sites, P = K[site.kind], out = [], between = r => r[0] + luck() * (r[1] - r[0]);
+  const total = P.kinds.reduce((n, k) => n + k[1], 0);
+  const pick = () => {
+    let roll = luck() * total;
+    for (const [kind, share] of P.kinds) if ((roll -= share) < 0) return kind;
+    return P.kinds[0][0];
+  };
+  // may this house stand? (on the lot, off every road, apart from the others: `yard` m round a hall)
+  const free = (b, yard) => {
+    const far = Math.max(Math.abs(b.box[0] - site.x), Math.abs(b.box[2] - site.x)), deep = Math.max(Math.abs(b.box[1] - site.z), Math.abs(b.box[3] - site.z));
+    if (hypot(far, deep) > site.r - 1.5) return false;
+    if (b.box[0] < site.x + KITS.clear.mid && b.box[2] > site.x - KITS.clear.mid && b.box[1] < site.z + KITS.clear.mid && b.box[3] > site.z - KITS.clear.mid) return false;
+    for (const q of out) {
+      const gap = Math.max(S.gap, yard, q.yard || 0);
+      if (b.box[0] - q.box[2] < gap && q.box[0] - b.box[2] < gap && b.box[1] - q.box[3] < gap && q.box[1] - b.box[3] < gap) return false;
     }
+    const reach = hypot(b.w, b.d) / 2, by = W.roadNear(b.x, b.z, reach + S.other + 30);
+    if (!by || by.edge - reach >= S.other) return true; // (no road near it)
+    for (const w of b.walls)
+      for (const [ex, ez] of [[w[0], w[1]], [w[2], w[1]], [w[0], w[3]], [w[2], w[3]], [(w[0] + w[2]) / 2, (w[1] + w[3]) / 2]]) {
+        const near = W.roadNear(ex, ez, S.other + 30);
+        if (near && near.edge < S.other) return false;
+      }
+    return true;
+  };
+  // a building whose door's wall is `r` m from the lot's middle, at the angle `a` round it (0: across the square from the road)
+  const at = (kind, a, r, s, yard) => {
+    const c = cos(a), n = sin(a), ux = site.nx * c + site.tx * n, uz = site.nz * c + site.tz * n, q = quarterTo(-ux, -uz), H = HOUSES[kind];
+    // (its depth along its own front: the half of it past its door's wall, so that its door stands on the ring)
+    const half = ((H.walls.reduce((m, w) => Math.max(m, w[3]), -1e9) - H.walls.reduce((m, w) => Math.min(m, w[1]), 1e9)) / 2) * s;
+    const b = houseAt(kind, site.x + ux * (r + half), site.z + uz * (r + half), q, s);
+    return free(b, yard) ? Object.assign(b, { k: luck(), yard }) : null;
+  };
+  // the hall, then the rings: along each, the next free place after the last house
+  // (across the square from the road first; a lot crossed by a second road: a little to one side, then the other)
+  const size = between(K.s);
+  for (const a of [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35])
+    for (let r = P.ring; r <= P.ring + 12 && !out.length; r += 3) {
+      const hall = at(P.hall, a, r + (P.yard > S.gap ? P.yard - 4 : 0), size, P.yard);
+      if (hall) out.push(Object.assign(hall, { hall: true }));
+    }
+  for (let row = 0; row < P.rows && out.length < T.houses; row++) {
+    const r = P.ring + row * P.row;
+    // (from the far side outwards, a side at a time: the houses nearest the hall first)
+    for (let a = K.step * (row ? 3 : 1); a <= P.arc / 2 && out.length < T.houses; a += K.step)
+      for (const side of [1, -1]) {
+        if (out.length >= T.houses) break;
+        const kind = pick(), s = between(K.s), b = at(kind, a * side + (row ? 0.07 * side : 0), r, s, 0) || at('cottage', a * side, r, K.s[0], 0);
+        if (b) out.push(b);
+      }
   }
   return out;
 }
 
 // A lot for a place of the plan, by its road: the cheapest of the places along the road, on either side of it, where
-// the land lets a lot lie (dry, off the rivers, under the cliffs, nearly level already, no bridge beside it). Null: none.
+// the land lets a lot lie (dry, under the cliffs, nearly level already, no bridge beside it). Null: none.
 function siteOf(W, p, T, seed) {
   const by = roadBy(W, p);
   if (!by) return null;
@@ -95,7 +149,7 @@ function siteOf(W, p, T, seed) {
           const d = hypot(a, b);
           if (d > reach) continue;
           const h = W.heightAt(x + a, z + b), wl = W.waterAt(x + a, z + b);
-          if (h > top || wl > h - 0.5 || W.seaAt(x + a, z + b) || W.riverAt(x + a, z + b, S.water)) ok = false;
+          if (h > top || wl > h - 0.5 || W.seaAt(x + a, z + b)) ok = false;
           else if (d <= T.r) lift = Math.max(lift, Math.abs(h - q.h));
         }
       if (!ok || lift > S.lift) continue;
@@ -145,7 +199,7 @@ export function settleSites(W) {
   const P = S.parked, B = S.sign;
   W.sites.forEach((s, k) => {
     const T = S.kinds[s.kind];
-    for (const b of s.houses) W.solids.add({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2, small: false });
+    for (const b of s.houses) for (const w of b.walls) W.solids.add({ minX: w[0], maxX: w[2], minZ: w[1], maxZ: w[3], small: false });
     // (a thing by the road: `past` m along the road itself from the lot's middle (the road may bend), `off` m from its middle on the lot's side)
     const rd = W.roads.find(r => r.id === s.road), total = rd.len[rd.len.length - 1];
     const beside = (past, off) => {
@@ -168,7 +222,7 @@ export function settleSites(W) {
   });
   // Where one who fell rises: the place nearest to where she fell, on her side of the ring of mountains (a fall in
   // the crater does not throw her out of it). Fallen in a dungeon, she fell at its door.
-  const inner = (x, z) => x * x + z * z < RIM.crest * RIM.crest;
+  const inner = (x, z) => fromMid(x, z) < RIM.crest;
   W.riseAt = (x, z) => {
     const d = W.dunAt(x, z), door = d && W.portals.find(q => q.di === d.i && q.id === d.id + '_in');
     if (door) (x = door.x), (z = door.z);

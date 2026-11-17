@@ -131,7 +131,7 @@ function game(cls, o = {}) {
     canUse: () => (o.inCar ? 'exit' : 'enter'),
     healer: { wards: [{ who: 'hero', hp: 40, left: 5 }, { who: 'pet', hp: 20, left: 5 }], renews: [{ who: 'hero', left: 4 }, { who: 'pet', left: 4 }], haven: { t: 1 } },
     warlock: { curses: [{}], leech: { bites: 3 }, rune: { t: 2 }, on: () => [{ sort: 'agony' }, { sort: 'plague' }], left: () => 4 },
-    garage: o.online ? { ready: 100 } : null,
+    garage: { ready: o.online ? 100 : 0 },
     tick: 0,
     raid: { on: { boss: { kind: 'dragon', tier: 'S', hp: 5000, max: 6500, open: o.open ? 2 : 0, guard: 12 }, left: 80 } },
     assassin: { doom: { id: 1, left: 6 } },

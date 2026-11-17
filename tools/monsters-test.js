@@ -1,28 +1,38 @@
 // The checks of the creatures, run in Node with no browser:  node tools/monsters-test.js
-// The monsters round the old world's cities, her fight, her fall and her rising, and the whole of it under wild keys
-// (the creatures of Warsaw, where the game is played: tools/warsaw-test.js). (The cards,
-// the taming, the pet, the invasions and the things that drop: tools/pet-test.js.) Like tools/sim-test.js: played on
-// the real map by handing the Sim inputs; no luck (the creatures' random is seeded), no random places. A test of one
-// thing has nobody else about: a game `alone()` has no packs and no invasions, only what the test puts on the runway.
+// A pack's life, her fight, her fall and her rising, played on the island (tools/lib/isle.js: its field, a house of a
+// town, its own packs: where they stand is tools/island-places-test.js). What only the old world has is played there
+// (OLD: tools/lib/creatures.js): the packs round its cities, its airfield's portals and show, and the whole of it
+// under wild keys in a city under invasion (an invasion comes into a city: the island has none yet). (The creatures
+// of Warsaw: tools/warsaw-test.js. The cards, the taming, the pet, the invasions and the things that drop:
+// tools/pet-test.js.) Like tools/sim-test.js: played by handing the Sim inputs; no luck (the creatures' random is
+// seeded), no random places. A test of one thing has nobody else about: a game `alone()` has no packs and no
+// invasions, only what the test puts on the field.
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH } from '../shared/config/core.js';
 import { MON, SPECIES, TIER, TIERS, FIGHT, RAID } from '../shared/config/bestiary.js';
-import { isFree, startOf } from '../shared/map.js';
+import { isFree, startOf, riseOf } from '../shared/map.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { kindsOf } from '../shared/monsters.js';
 import { monGrow } from '../shared/progress.js';
 import { BANDS } from '../shared/config/progress.js';
 import { hurtHero } from '../shared/life.js';
-import { W, test, input, play, until, flat, alone, stand, inCity, beast, go, cutAt, X0, Z0, HOUSE, run } from './lib/creatures.js';
+import { W, test, input, play, until, flat, alone, stand, beast, go, cutAt, X0, Z0, HOUSE, run } from './lib/isle.js';
+import * as OLD from './lib/creatures.js';
 
 test('the places the tests are played at are what they are taken for', () => {
-  for (let x = X0; x <= X0 + 130; x += 5) assert.ok(!W.col.blocked(x, Z0) && W.slopeAt(x, Z0).s < 0.06, `the runway is not flat and empty at ${x}`);
-  assert.ok(HOUSE && W.col.blocked(HOUSE.x, HOUSE.z) && HOUSE.w === 25, 'no house where the corner test wants one');
+  for (let x = X0; x <= X0 + 130; x += 5) assert.ok(!W.col.blocked(x, Z0) && W.slopeAt(x, Z0).s < 0.06, `the field is not flat and empty at ${x}`);
+  assert.ok(HOUSE && W.col.blocked(HOUSE.x, HOUSE.z) && HOUSE.w > 6 && HOUSE.d > 6, 'no house where the corner test wants one');
+  for (let x = OLD.X0; x <= OLD.X0 + 130; x += 5) assert.ok(!OLD.W.col.blocked(x, OLD.Z0) && OLD.W.slopeAt(x, OLD.Z0).s < 0.06, `the old world's runway is not flat and empty at ${x}`);
+  assert.ok(DPACK && W.col && DPACK.members.length === DPACK.size && flat(DPACK, startOf(W)) > 1000 && !W.col.blocked(DPACK.x + 40, DPACK.z) && W.waterAt(DPACK.x + 40, DPACK.z) < W.groundAt(DPACK.x + 40, DPACK.z), 'no pack of the weakest tier far from the start, open dry ground by it');
 });
 
 // ---- 1. the monsters round the cities ----
-const wild = p => W.cities.some(c => c.id === p.city); // a pack round a city of the old world (Warsaw's, where the game is played: tools/warsaw-test.js)
+// a pack of the island's weakest tier, by its place in the list (the same in every game on this map): open dry ground east of it
+const DPACK_I = new Sim(W).monsters.packs.findIndex(q => q.tier === 'D' && !W.col.blocked(q.x + 40, q.z) && W.waterAt(q.x + 40, q.z) < W.groundAt(q.x + 40, q.z) && W.biomeW(q.x + 40, q.z).forest < 0.01);
+const dpack = sim => sim.monsters.packs[DPACK_I], DPACK = dpack(new Sim(W));
+const wild = p => OLD.W.cities.some(c => c.id === p.city); // a pack round a city of the old world (Warsaw's: tools/warsaw-test.js)
 test('packs stand round every city, on open land outside it, apart; all eighteen kinds are there', () => {
+  const { W } = OLD; // (the old world)
   const P = new Sim(W).monsters.packs.filter(wild); // (the pack by the portals and the show by the runway have their own tests)
   assert.equal(Object.keys(SPECIES).length, 18);
   for (const c of W.cities) assert.ok(P.filter(p => p.city === c.id).length >= MON.least, `${c.name} has too few packs`);
@@ -38,6 +48,7 @@ test('packs stand round every city, on open land outside it, apart; all eighteen
 });
 
 test('the higher the tier the stronger the creature, the fewer its packs and the further from the city', () => {
+  const { W } = OLD; // (the old world)
   const P = new Sim(W).monsters.packs.filter(wild), mean = l => l.reduce((a, b) => a + b, 0) / l.length;
   const of = tier => P.filter(p => p.tier === tier);
   for (let i = 1; i < TIERS.length; i++) {
@@ -51,6 +62,7 @@ test('the higher the tier the stronger the creature, the fewer its packs and the
 });
 
 test('the old world\'s airfield, where the game began before Warsaw: a pack of yetis stands among its portals, near its pad but not upon it', () => {
+  const { W, stand } = OLD; // (the old world)
   const sim = new Sim(W), A = W.decor.airfield, p = sim.monsters.packs.find(q => q.city === 'portals'), h = stand(sim, A.hub.x, A.hub.z, A.hub.yaw);
   sim.life = sim.raid.next = Infinity;
   const gates = W.portals.filter(g => flat(g, A.safe) < A.safe.r);
@@ -66,6 +78,7 @@ test('the old world\'s airfield, where the game began before Warsaw: a pack of y
 });
 
 test('the old world\'s show: one creature of every kind stands along the runway, each alone; they go for nobody; one struck fights alone, and fallen it is back before her eyes', () => {
+  const { W, stand } = OLD; // (the old world)
   const sim = new Sim(W), h = sim.hero, A = W.decor.airfield, show = sim.monsters.packs.filter(p => p.city === 'show' && !W.realCityAt(p.x, p.z));
   sim.life = sim.raid.next = Infinity;
   assert.deepEqual(show.map(p => p.kind), Object.keys(SPECIES), 'the show is not one of every kind');
@@ -96,10 +109,9 @@ test('the old world\'s show: one creature of every kind stands along the runway,
 });
 
 test('a pack far from her is not stepped; near her it lives: it strolls round its place and stays by it', () => {
-  const sim = new Sim(W), p = sim.monsters.packs.find(q => q.tier === 'D' && q.city === 'city'), was = JSON.stringify(sim.monsters.packs);
+  const sim = new Sim(W), p = dpack(sim), was = JSON.stringify(sim.monsters.packs);
   sim.life = sim.raid.next = Infinity;
-  inCity(sim);
-  play(sim, 20);
+  play(sim, 20); // (she at the start, the nearest pack over a kilometre off)
   assert.equal(sim.monsters.near.length, 0, 'creatures live though she is a kilometre away');
   assert.equal(JSON.stringify(sim.monsters.packs), was, 'a pack far from her changed');
   stand(sim, p.x + 40, p.z); // (out of their sight)
@@ -190,7 +202,7 @@ test('every blow that lands on a creature is noted for the page: where, how much
 });
 
 test('a fallen pack is back after its time, whole, and only when she is away', () => {
-  const sim = new Sim(W), p = sim.monsters.packs.find(q => q.tier === 'D' && q.city === 'city');
+  const sim = new Sim(W), p = dpack(sim);
   sim.life = sim.raid.next = Infinity;
   stand(sim, p.x + 30, p.z);
   sim.step(NO_INPUT);
@@ -239,15 +251,16 @@ test('she falls: she lies and nothing she asks is done; then she rises whole whe
   assert.ok(!orc.foe, 'it goes on at her though she lies');
   play(sim, FIGHT.down);
   assert.ok(!h.dead && h.hp === FIGHT.hp, 'she did not rise whole');
-  assert.ok(flat(h, startOf(W)) < 3 && !W.col.blocked(h.x, h.z), 'she did not rise where she came into the world');
+  // (on the island: in the place nearest to where she fell, map.js riseOf; where each place lets her rise: tools/island-places-test.js)
+  assert.ok(flat(h, riseOf(W, at.x, at.z)) < 3 && !W.col.blocked(h.x, h.z), 'she did not rise in the place nearest to where she fell');
   assert.ok(sim.events.some(e => e.kind === 'rose') && h.safe > 0 && hurtHero(sim, 100) === 0, 'risen, she is not safe for a moment');
   play(sim, FIGHT.safe + 0.1);
   assert.ok(hurtHero(sim, 100) === 100, 'she stays safe for ever');
-  // wherever she falls (here: in Mid-City), she rises at the airfield
-  const town = inCity(alone());
+  // in the old world, wherever she falls (here: in Mid-City), she rises where the game begins
+  const town = OLD.inCity(OLD.alone());
   hurtHero(town, 1e9);
   play(town, FIGHT.down + 0.1);
-  assert.ok(flat(town.hero, startOf(W)) < 3 && town.events.at(-1).place === startOf(W).name, 'fallen in the city she did not rise at the airfield');
+  assert.ok(flat(town.hero, startOf(OLD.W)) < 3 && town.events.at(-1).place === startOf(OLD.W).name, 'fallen in the old city she did not rise where the game begins');
 });
 
 test('at the wheel: her car run into a creature hurts it, the harder the faster; the creatures hit her there too, and fallen she is out of the car', () => {
@@ -276,7 +289,7 @@ test('she cannot walk through a creature, and two creatures do not stand in one 
 
 test('the same inputs give the same fight (what a server and a replay need)', () => {
   const run = () => {
-    const sim = new Sim(W), p = sim.monsters.packs.find(q => q.tier === 'D' && q.city === 'city'), m = p.members[0];
+    const sim = new Sim(W), p = dpack(sim), m = p.members[0];
     stand(sim, p.x + 12, p.z);
     play(sim, 25, i => (i % 240 < 120 ? cutAt(sim, m)() : go(Math.sin(i / 50), Math.cos(i / 70))));
     return JSON.stringify([sim.hero, sim.monsters.packs, sim.monsters.shots, sim.pet.it, sim.loot.cards, sim.loot.worn, sim.events]);
@@ -286,6 +299,7 @@ test('the same inputs give the same fight (what a server and a replay need)', ()
 
 // ---- the whole of it ----
 test('the same inputs give the same game through an invasion (what a server and a replay need)', () => {
+  const { W, inCity } = OLD; // (the old world)
   const run = () => {
     const sim = inCity(new Sim(W));
     play(sim, RAID.first + 40, i => input({ mx: Math.sin(i / 90), mz: Math.cos(i / 130), run: i % 400 < 300, attack: i % 50 === 0, aim: i / 100, tame: i % 97 === 0, jump: i % 211 === 0 }));
@@ -297,6 +311,7 @@ test('the same inputs give the same game through an invasion (what a server and 
 });
 
 test('five minutes of wild keys in a city under invasion after invasion: never a NaN, nobody in a wall, she always rises', () => {
+  const { W, inCity } = OLD; // (the old world)
   const sim = inCity(new Sim(W)), h = sim.hero;
   let a = 7, raids = 0, falls = 0, inp = NO_INPUT;
   const rnd = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296), sound = b => Number.isFinite(b.x + b.y + b.z + b.yaw + b.hp);

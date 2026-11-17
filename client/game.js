@@ -20,7 +20,7 @@ import { buildScene } from './scene.js';
 import { FarCull } from './far-cull.js';
 import { CityChunks, cityUniforms } from './city-chunks.js';
 import { farMountain } from './farmountain.js';
-import { mapName, buildIslandView } from './island.js';
+import { mapName, buildIslandView, SEEN } from './island.js';
 import { islandHaze } from './island-haze.js';
 import { buildStadium } from './stadium.js';
 import { Terrain } from './terrain.js';
@@ -61,10 +61,13 @@ import { ProgressHud } from './progress-hud.js';
 import { FollowCam } from './camera.js';
 import { Input } from './input.js';
 import { WorldMap } from './world-map.js';
+import { QuestView } from './quest-view.js';
+import { TalkScene } from './talk-scene.js';
+import { NpcViews } from './npc-view.js';
 import { isDeveloper, devLine } from './dev.js';
 import { Online, isOnline, onlineOnly } from './online.js';
 import { openClasses } from '../shared/classes.js';
-import { OPEN, CLASS_KEYS } from '../shared/config/classes.js';
+import { OPEN, DEV_CLASSES } from '../shared/config/classes.js';
 
 const MAX_FRAME = 0.1; // s: a longer frame (the tab was hidden) is played as this much, not caught up step by step
 const DRAW_CARS = 350; // m from her: the cars nearer than this are drawn
@@ -110,10 +113,11 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // her things, her cards and her pet, kept in this browser between visits (not online: there nothing of hers is hers yet)
   const saver = net ? null : new Saver(sim);
   if (saver) saver.load(), addEventListener('pagehide', () => saver.flush());
-  // the classes a player may be; the developer (client/dev.js: her wallet, or her own computer) may be every one
+  if (!net) sim.quests.begin(); // her tasks (shared/quests.js): alone only for now; a new heroine stands out of the town
+  // the classes a player may be; the developer (client/dev.js: her wallet, or her own computer) may be DEV_CLASSES
   // (online the server's: NET.classes); online the developer sees the wire's numbers
   if (!net) openClasses(sim, OPEN);
-  const develop = () => net || openClasses(sim, CLASS_KEYS);
+  const develop = () => net || openClasses(sim, DEV_CLASSES);
   const devEl = document.getElementById('dev'), netEl = document.getElementById('net');
   isDeveloper().then(yes => (yes && develop(), (day.dev = yes), devEl && devLine(devEl, yes), netEl && (netEl.hidden = !(yes && net))));
   if (net) net.connect();
@@ -123,11 +127,11 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const farCull = new FarCull(scene); // what stands past the haze is not drawn
   const city = new CityChunks(scene, W); // the cities and the roadsides, in squares round the camera
   const farMt = old ? farMountain(scene, W) : buildIslandView(scene, W); // (what stands past the loaded land: the old map's mountain; the island whole, and its water)
-  camera.far = 9000; // the mountain stands on the horizon from anywhere
+  camera.far = old ? 9000 : SEEN; // the mountain stands on the horizon from anywhere; on the island, the half-ring of mountains
   camera.updateProjectionMatrix();
   if (old) buildStadium(scene, W);
   const land = new Terrain(scene, W); // the land, its trees and grass, in squares round the camera
-  const trees = new TreesView(scene, W); // every tree of the map, tall: the fields', the cities', the forest's
+  const trees = new TreesView(scene, W, renderer); // every tree of the map, tall: the fields', the cities', the forest's
   const forest = new ForestView(scene, W, sun, trees); // the forest's own: the leaves on its ground, its haze, its falling leaves
   const grass = atmo.look.paint ? new Grass(scene, W, atmo.look.paint.grass, land) : null; // the painted look's grass in the wind
   if (grass) dressLand(land.mat, atmo.look.paint.grass); // (and its waves on the meadows past the blades)
@@ -146,6 +150,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   gfx.add(city);
   gfx.add(trees);
   gfx.add(forest);
+  if (!old) gfx.add(/** @type {any} */ (farMt)); // (the island's own things, the lands' and the kits': how far they are drawn)
   if (grass) gfx.add(grass);
   const decor = old ? buildGtaScene(scene, W, W.decor) : { update() {} }; // the sign on the hill, the pier, the airfield, the stunt ramps
   // (the portals inside a real city are not drawn: the game starts in Warsaw now, and a portal there leads nowhere — the
@@ -168,6 +173,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
 
   await say(TEXT.models);
   const models = await loadModels();
+  const npcs = await NpcViews.load(scene, W); // the people of the places (the elder of Hope): in the scene from the first frame
   await loadLooks(); // which look the creatures are drawn in, and the models there are for it
   atmo.dress(models.cars);
   dressFigure(models.hero); // (the painted look: her figure's rim and its light at night)
@@ -197,6 +203,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const aim = new THREE.Vector3(), ray = () => (camera.getWorldDirection(aim), { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: aim.x, dy: aim.y, dz: aim.z });
   const cam = new FollowCam(camera, W, sim.hero.yaw);
   const input = new Input(canvas);
+  const talk = new TalkScene(W, camera); // a talk played as a scene (client/talk-scene.js): while it plays it holds her keys and the camera
+  const questView = new QuestView(sim, hud, talk); // her task's line, the news of it, the talk's lines (client/quest-view.js)
   const progressHud = new ProgressHud(sim, net, input); // her rank, level and experience; the developer's keys for her level
   // V: the creatures' look, in turn (the picture's own choice: the Sim knows nothing of it)
   addEventListener('keydown', e => e.code === 'KeyV' && !e.repeat && !e.ctrlKey && input.locked && hud.note(`Вид монстров: ${LOOK_NAME[nextLook()]}`));
@@ -224,9 +232,10 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
 
   function frame(time) {
     requestAnimationFrame(frame);
+    if (gfx.pace.skip(time)) return; // «Кадры»: this refresh is not drawn (its time goes to the next frame's dt)
     const dt = Math.min(Math.max(0, time - last) / 1000, MAX_FRAME), t = time / 1000;
     last = time;
-    const playing = input.locked;
+    const playing = input.playing; // (the mouse is the game's, or the map's while it is open: the game runs on under it)
     // (online, once she has played the start screen does not come back over the game: the others play on, and two
     // windows of one computer are two players side by side; a click into the window takes the mouse again)
     if (net && wasPlaying && !playing) hud.note(TEXT.again);
@@ -239,9 +248,10 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (net) net.receive();
     if (playing || net) {
       owed += dt * (net ? net.link.pace : 1);
+      if (talk.on) input.pressed.clear(); // (what she presses during a talk is not done after it)
       for (; owed >= TICK; owed -= TICK) {
         before = now;
-        const inp = playing ? input.take(cam.yaw, ray, sim.hero.cls) : { ...NO_INPUT, aim: cam.yaw };
+        const inp = playing && !talk.on ? input.take(cam.yaw, ray, sim.hero.cls) : { ...NO_INPUT, aim: cam.yaw };
         if (net) net.step(inp);
         else sim.step(inp);
         now = pose();
@@ -265,13 +275,15 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     carViews.update(cars, W, moved);
     sim.dummies.forEach((d, i) => dummyViews[i].update(d, moved));
     if (!juice.holding) monsterViews.update(sim, camera.position, lively, t);
+    npcs.update(moved, hero, talk.speaker);
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
     const feet = mine ? { x: mine.at.x, y: carViews.of(mine.c).y, z: mine.at.z } : { x: hero.x, y: heroView.y, z: hero.z };
     const yawWas = cam.yaw, distWas = cam.dist, look = input.look();
-    cam.update(dt, look, feet, mine ? { yaw: mine.at.yaw, speed: mine.speed } : null);
+    if (!talk.on) cam.update(dt, look, feet, mine ? { yaw: mine.at.yaw, speed: mine.speed } : null); // (a talk holds the camera)
     // (a jerk of the camera goes into the F8 log with what it was: a turn, with the mouse's own move of that frame —
     // a hand's flick goes on the same way over several frames, a false move stands alone — or its distance)
     if (playing && Math.abs(turnTo(yawWas, cam.yaw)) > JERK.yaw) window.REC?.note('камера', `рывок ${turnTo(yawWas, cam.yaw).toFixed(2)} рад (${mine ? 'машина' : 'пешком'}), мышь за кадр ${look.x},${look.y}, кадр ${(dt * 1000).toFixed(0)} мс`);
+    talk.update(dt, cam, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, playing && !sim.hero.dead); // (the talk's camera, bars and line; it ends if the game stands)
     fightFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved); // (after the camera is put: it shakes it)
     bladeFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     archerFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved, camera);
@@ -310,6 +322,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
 
     hud.update(sim, dt, input.bag);
     progressHud.update(dt);
+    questView.update();
     kills.update(sim, dt);
     worldMap.update(sim, input.map && playing, dt, !playing);
     if (saver) saver.update(dt);
@@ -317,6 +330,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     farCull.update(camera, scene.fog.far);
     firstSight.before(time, playing ? FIRST.play : FIRST.start);
     glow.render();
+    window.REC?.drawn?.(); // (the F8 video copies the frame just drawn: client/rec.js)
     firstSight.after();
     gfx.frame(playing, dt);
   }
@@ -341,7 +355,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { clock: atmo.clock(NOON), day, night, grass, look: atmo, sim, cam, input, renderer, scene, camera, trees, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame };
+  const game = { clock: atmo.clock(NOON), day, night, grass, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame };
   Object.assign(window, { game });
   return game;
 }

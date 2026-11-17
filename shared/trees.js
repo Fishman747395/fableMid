@@ -33,12 +33,15 @@ export function growTrees(W) {
   // m from a place to the nearest wall that stands up into a crown (not a post, a trunk, a fence or a low shed),
   // T.room at most
   const roomAt = (x, z) => {
-    let best = T.room;
-    const over = W.groundAt(x, z) + T.under;
+    let best = T.room, over;
     W.solids.near(x - best, z - best, x + best, z + best, b => {
-      if (b.small || b.top <= over) return;
+      if (b.small) return;
       const d = Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
-      if (d < best) best = d;
+      if (d >= best) return;
+      // (the ground's height is asked only where a wall is this near: on an island it is dear, and most trees stand in the open)
+      if (over === undefined) over = W.groundAt(x, z) + T.under;
+      if (b.top <= over) return;
+      best = d;
     });
     return best;
   };

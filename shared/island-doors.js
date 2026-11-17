@@ -1,7 +1,7 @@
 // The island's ways into the dungeons (island.js buildIsland). The six dungeons are the game's own (MID's plans, laid
 // by shared/world/dungeon.js; played by shared/dungeons.js; numbers config/dungeon.js): here they lie past the island's
 // east edge, out at sea (ISLE.dens), and each one's way in stands at its door of the plan (the generator's G.places of
-// kind 'door': by the keep in Берег Надежды, in the canyons' mines, ... the last on МИД's peak), looking at the road
+// kind 'door': by the keep in Берег Надежды, in the canyons' mines, ... the last two at the half-ring's inner foot), looking at the road
 // that leads to it; the way out brings her back beside the door.
 // The portal to Warsaw stands at its place too, its way not open yet.
 //   W.dungeons, W.portals, W.dunAt   as on the old map (world/dungeon.js), which also wraps the ground, the zones and

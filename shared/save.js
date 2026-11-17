@@ -10,6 +10,7 @@ import { CLASSES } from './config/classes.js';
 import { setClass } from './classes.js';
 import { freeSpot, floorAt } from './map.js';
 import { readProgress } from './progress.js';
+import { QUESTS } from './config/quests.js';
 
 /**
  * The record's form. A change an older reader cannot take is a new number (and a way from the old one here). (Her
@@ -19,7 +20,7 @@ export const SAVE_V = 1;
 
 /**
  * @typedef {import('./loot.js').Item} Item
- * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES}} Save
+ * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES, quest:{i:number, got:number}}} Save
  */
 
 /** The record of her game as it is now. @param {import('./sim.js').Sim} sim @returns {Save} */
@@ -34,6 +35,7 @@ export function saveOf(sim) {
     pity: L.pity,
     pet: p ? { kind: p.kind, lvl: p.lvl, xp: p.xp } : null,
     cls: sim.hero.cls,
+    quest: { i: sim.quests.i, got: sim.quests.got },
   };
 }
 
@@ -61,6 +63,9 @@ export function readSave(data) {
   if (!data || typeof data !== 'object' || data.v !== SAVE_V) return null;
   const { cards, worn, pity, pet } = data;
   const cls = data.cls === undefined ? 'blade' : data.cls; // (a record kept before there were classes: she was the blade)
+  // (a record kept before there were tasks: a heroine who has played already knows the way to the town; her first kills are the wolves')
+  const quest = data.quest === undefined ? { i: data.lvl > 1 || data.xp > 0 ? 1 : 0, got: 0 } : data.quest;
+  if (!quest || typeof quest !== 'object' || !int(quest.i, 0, QUESTS.length) || !int(quest.got, 0, 1e6)) return null;
   if (!has(CLASSES, cls)) return null;
   // (a record kept before there were levels: she was of the first, with nothing towards the next)
   const level = data.lvl === undefined && data.xp === undefined ? { lvl: 1, xp: 0 } : readProgress(data);
@@ -70,7 +75,7 @@ export function readSave(data) {
   const things = Array.from(worn, (it, slot) => (it === null ? null : readItem(it, slot))); // (Array.from: a hole in the list is looked at too)
   if (things.some((it, slot) => !it && worn[slot] !== null)) return null;
   if (pet !== null && !(pet && typeof pet === 'object' && has(SPECIES, pet.kind) && int(pet.lvl, 1, PET.maxLvl) && num(pet.xp, 0, 1e9))) return null;
-  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls };
+  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got } };
 }
 
 /**
@@ -91,6 +96,8 @@ export function loadSave(sim, data) {
   sim.hero.hp = L.hpMax;
   sim.hero.mp = L.mpMax;
   setClass(sim, s.cls);
+  sim.quests.i = s.quest.i;
+  sim.quests.got = s.quest.got;
   P.it = null;
   if (s.pet) {
     // (at her left hand, clear of her: behind her it would stand between her and the camera)

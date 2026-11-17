@@ -1,12 +1,11 @@
-// The island's water (island.js buildIsland): the sea round it, its lakes, its rivers, and the world's edge, which is
-// the water: nobody walks or drives out into the sea or down into a lake.
+// The island's water (island.js buildIsland): the sea round it with its bay, its lakes, and the world's edge, which is
+// the water: nobody walks or drives out into the sea or down into a lake. (No rivers: W.rivers is empty.)
 //   W.sea                the sea's level, m
 //   W.seaAt(x, z)        is this the sea (past the shore)?
-//   W.waterAt(x, z)      the level of the water over a place (the sea's, a lake's, a river's in its bed), m;
+//   W.waterAt(x, z)      the level of the water over a place (the sea's, a lake's), m;
 //                        -Infinity: none (the ground there may still stand over that level: a shore)
 //   W.clampEdge(p)       a body kept in the world: inside its square, out of water deeper than ISLE.wade (but on a
 //                        bridge's deck over it)
-// (The rivers themselves, W.rivers and W.riverAt: island-rivers.js.)
 // Plain functions of the generated world: no DOM, no three.js, no Math.random, no clock.
 import { at } from './worldgen/grid.js';
 import { ISLE } from './config/island.js';
@@ -27,8 +26,7 @@ export function water(W, G) {
       const id = G.lake[ix + (k & 1) + (iz + (k >> 1)) * n];
       if (id && G.lakes[id - 1].level > level) level = G.lakes[id - 1].level;
     }
-    const r = W.riverAt(x, z, ISLE.river.bank); // (in a river's bed: out to where the bed comes up to its water)
-    return r && r.wl > level ? r.wl : level;
+    return level;
   };
 
   // ---- the world's edge

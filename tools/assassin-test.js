@@ -7,9 +7,9 @@ import { HERO, SLASH, DUMMY, MANA } from '../shared/config/core.js';
 import { AIL, RAID, FIGHT, SPECIES } from '../shared/config/bestiary.js';
 import { CLASSES, CLASS_KEYS, ASSASSIN } from '../shared/config/classes.js';
 import { NO_INPUT } from '../shared/sim.js';
-import { setClass } from '../shared/classes.js';
+import { setClass, pickClass } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
-import { test, input, play, until, flat, alone, stand, beast, W, X0, Z0, HOUSE, run } from './lib/creatures.js';
+import { test, input, play, until, flat, alone, stand, beast, W, X0, Z0, HOUSE, run } from './lib/isle.js';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2; // the yaws that look along +x (down the runway) and along −x (back at her)
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by;
@@ -52,12 +52,11 @@ function stab(sim) {
 }
 
 // ---- the class ----
-test('the assassin is a class: C comes to her in turn after the archer; her spells are her own, six on the keys', () => {
+test('the assassin is a class, the third after the archer; her spells are her own, six on the keys', () => {
   const sim = alone(), h = stand(sim, X0, Z0, EAST);
   assert.equal(CLASS_KEYS.slice(0, 3).join(), 'blade,archer,assassin');
-  once(sim, { swap: true });
-  once(sim, { swap: true });
-  assert.ok(h.cls === 'assassin' && told(sim) === 'class' && sim.events.at(-1).cls === 'assassin', 'C twice did not make her the assassin');
+  pickClass(sim, 'assassin');
+  assert.ok(h.cls === 'assassin' && told(sim) === 'class' && sim.events.at(-1).cls === 'assassin', 'the choice did not make her the assassin');
   assert.equal(Object.keys(h.cds).join(), CLASSES.assassin.spells.join());
   assert.ok(CLASSES.assassin.spells.length <= 7 && CLASSES.assassin.spells.every(k => ASSASSIN[k] && ASSASSIN[k].mp > 0 && ASSASSIN[k].cd > 0), 'a spell of hers has no numbers');
   const mp = h.mp;
@@ -66,10 +65,8 @@ test('the assassin is a class: C comes to her in turn after the archer; her spel
   assert.ok(!h.rush && !h.spell && h.mp >= mp, 'the assassin cast a spell of another class');
   h.unseen = 5;
   h.venom = 5;
-  once(sim, { swap: true });
-  assert.ok(h.cls !== 'assassin' && h.unseen === 0 && h.venom === 0, 'C did not make her the next class, or that one is unseen with poisoned daggers');
-  for (let i = CLASS_KEYS.indexOf(h.cls); i < CLASS_KEYS.length; i++) once(sim, { swap: true }); // (through the classes after her, and round to the first)
-  assert.equal(h.cls, 'blade', 'C did not bring the blade back');
+  pickClass(sim, 'blade');
+  assert.ok(h.cls === 'blade' && h.unseen === 0 && h.venom === 0, 'the choice did not make her the blade, or she is unseen with poisoned daggers');
 });
 
 // ---- the daggers and the marks ----

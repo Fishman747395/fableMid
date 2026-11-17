@@ -1,6 +1,7 @@
 // The checks of what comes of the creatures, run in Node with no browser:  node tools/pet-test.js
 // The cards, the taming, the pet (its heel, its fights, her orders, its levels and its kind's skills), the invasions, the
-// things that drop. Played like tools/monsters-test.js, with the same helpers (tools/lib/creatures.js).
+// things that drop. Played on the island with the creatures' helpers (tools/lib/isle.js); an invasion comes into a
+// city, and the island has none yet: those tests are played in the old world's Mid-City (OLD: tools/lib/creatures.js).
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH } from '../shared/config/core.js';
 import { MON, SPECIES, TIER, TIERS, FIGHT, PET, RAID, LOOT, SLOTS, AFFIX, AIL, AILS } from '../shared/config/bestiary.js';
@@ -11,7 +12,8 @@ import { hurtHero } from '../shared/life.js';
 import { xpFor } from '../shared/pet.js';
 import { ownOf, giftsOf } from '../shared/pet-skills.js';
 import { levelShare, itemName } from '../shared/loot.js';
-import { W, test, input, play, until, flat, alone, stand, inCity, beast, go, cutAt, X0, Z0, petOf, rayAt, run } from './lib/creatures.js';
+import { W, test, input, play, until, flat, alone, stand, beast, go, cutAt, X0, Z0, petOf, rayAt, run } from './lib/isle.js';
+import * as OLD from './lib/creatures.js';
 
 // ---- 3. the cards ----
 test('a creature\'s card drops now and then: the rarer the creature the rarer its card; a leader\'s always', () => {
@@ -384,9 +386,9 @@ test('a fallen pet is left alone and is not lost: it stands up by her, whole', (
 });
 
 // ---- 6. the invasions ----
-/** A game with no packs where an invasion is just starting, she in Mid-City. */
+/** A game with no packs where an invasion is just starting, she in Mid-City (of the old world: the island has no city). */
 function raided() {
-  const sim = inCity(alone());
+  const sim = OLD.inCity(OLD.alone());
   sim.raid.next = 0;
   sim.step(NO_INPUT);
   return sim;
@@ -403,7 +405,7 @@ test('an invasion comes into the city she is in: a crowd of every tier on a stre
   assert.ok(R.boss.max / (SLASH.dmg / SLASH.cd) >= 25, 'her blade alone fells the leader in under half a minute');
   for (const m of [R.boss, ...R.mob]) {
     assert.ok(SPECIES[m.kind] && m.raid && sim.monsters.loose.includes(m));
-    assert.ok(W.cityAt(m.x, m.z) && !W.col.blocked(m.x, m.z), `a ${m.kind} of the crowd stands in a wall or out of the city`);
+    assert.ok(OLD.W.cityAt(m.x, m.z) && !OLD.W.col.blocked(m.x, m.z), `a ${m.kind} of the crowd stands in a wall or out of the city`);
     assert.ok(flat(m, h) > RAID.from[0] * 0.5 && flat(m, h) < RAID.from[1] + 60, `a ${m.kind} of the crowd came ${flat(m, h).toFixed(0)} m from her`);
   }
   // by the game's own luck, over many invasions: creatures of every tier come, the weak the oftenest
@@ -418,7 +420,7 @@ test('an invasion comes into the city she is in: a crowd of every tier on a stre
 });
 
 test('the first invasion comes a minute and a half into the game; out of a city none comes, and it is tried again', () => {
-  const sim = inCity(new Sim(W));
+  const sim = OLD.inCity(new Sim(OLD.W));
   sim.life = Infinity;
   play(sim, RAID.first - 1);
   assert.ok(!sim.raid.on && !sim.monsters.loose.length, 'an invasion came too soon');
@@ -436,7 +438,7 @@ test('the crowd knows where she is: it comes to her through the streets and figh
   assert.ok(until(sim, 40, () => h.hp < FIGHT.hp), 'in 40 s nobody of the crowd got to her');
   const by = () => sim.raid.on.mob.filter(m => flat(m, h) < 25).length;
   assert.ok(until(sim, 60, () => ((h.hp = FIGHT.hp), by() >= 4)), `in a minute more only ${by()} of the crowd came to her`); // (her health is kept up: the test is of the crowd's way)
-  for (const m of sim.monsters.loose) assert.ok(!W.col.blocked(m.x, m.z), `a ${m.kind} of the crowd ended in a wall`);
+  for (const m of sim.monsters.loose) assert.ok(!OLD.W.col.blocked(m.x, m.z), `a ${m.kind} of the crowd ended in a wall`);
 });
 
 test('the leader\'s blow on a circle is seen coming: it falls on her standing, and she can run out of it', () => {

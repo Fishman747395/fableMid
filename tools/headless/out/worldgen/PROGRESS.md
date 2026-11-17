@@ -532,3 +532,192 @@ The owner asked to deploy the island before slice 5 and before playing it hersel
 `data-online="1" data-map="island"`, nobody is the developer, F8's keeper refuses (403), a player comes in at /ws and gets 20 snapshots a
 second; the server holds 264 MB (the old map: 341 MB). Back to the old world on the server: take the `MAP=island` line out of setup.sh and
 deploy again. The agent did not run the deploy (CLAUDE.md: never).
+
+## Trees: no swap (16 Nov, evening)
+The owner: «the swap of the trees catches the eye as I drive up». It was `client/trees.js`: a 128 m block drawn whole within 90 m and as
+plain stems with flat-coloured blobs further (a share of its trees), a whole block changing at once.
+- **What is drawn now** (mid, high, ultra; `low` keeps the old picture: `PRESETS.low.plainTrees`): a far tree is the near tree seen from afar.
+  Its crown is one flat piece turned to the camera whose picture is drawn ONCE, when the kind's own picture has come, from that kind's real
+  crown seen from its side (four trees a kind, all the kinds in one picture, a kind a row: `TreesView.drawFar`, a render target of 1024 x 1280);
+  it has the tree's own tint, the near crown's width and height, and is mirrored for half of the trees. Its stem is a strip turned to the
+  camera of the trunk's place, lean, width and colour. Both are in ONE call a block for all its kinds, and EVERY tree of the block is in it
+  (no share is left out near; on `mid` the far share thins a tree at a time between 40 and 260 m past the near reach).
+- **How one becomes the other**: by each dot's own distance, never by the block. Over a band of 30 m (50 - 80 m on high) the near tree (trunk,
+  crown, the fallen leaves under it) thins out in screen dots and the far one thickens in the very dots it left (`tree-shapes.js fadesFar`,
+  `farLook`). The words are in the materials from the first frame, the distances are uniforms: no shader is built on the way. A block whose
+  near things are not built yet shows its far trees whole (no hole at any speed). At the far edge (the graphics' `vegR`) the trees thin out
+  in dots over 90 m instead of a block appearing at once. Far trees cast no shadow (as before) and take none; a far stem takes 0.3 of the sun.
+- **Tried first and dropped**: the near crowns themselves at every distance. It looked right but filled about twenty times the far blobs'
+  area with see-through leaves: the software renderer took 3.5 s over the trees of a frame where it had taken 0.5 - 0.8 s.
+- **Measured** (headless Chrome, island, high, `?look=high&time=12`; the machine was shared, so few frames):
+  - `tree-approach.mjs` (new: her car on the Tract before the first long forest, a picture every 5 m from 200 to 40 m) + `tree-approach-sheet.py`
+    (the change of the coarse picture between two frames; `jump` = a step over the mean of its two neighbours): before, the largest jump 1.72
+    at 110 - 105 m (the block swapping, plain to see in the strip); after 1.21 at 180 - 175 m, no step over 1.5, no frame where the trees
+    change look. 0 shaders built on the way, no error of the page. The sheet: `tools/headless/out/trees-approach-sheet.jpg` (before | after).
+  - The same frames: 72 - 84 draw calls after, 73 - 82 before; 733 - 784 thousand triangles after, 894 - 960 thousand before (-17 %).
+  - `gl-probe.mjs 20 high`, `AT=tract`: straight 52 -> 54 draw calls a frame, 631 -> 627 thousand triangles; sweeping 56 -> 60 calls, 676 -> 678
+    thousand triangles; 0 shaders compiled or linked after the first frame, before and after. A block with its near things costs one call
+    more than it did (its far trees stay drawn beside them): +2 - 4 calls a frame.
+  - Software time over the trees alone, 120 m before the forest: about 0.9 s a frame after, 0.5 - 0.8 s before (a far crown's piece is
+    bigger than the blob was): the fill of the far trees is somewhat dearer, their triangles six times fewer.
+- **Tests**: `page-test` (new asserts: every block in sight draws its far trees in one call, the near and the far change places by the same
+  distances, the plain picture on `plainTrees` and back), `island-page-test`, `trees-test`, `forest-test`, `island-forest-test`, `look-test`,
+  `first-sight-test` pass; lint 0/0; typecheck clean.
+- **Not done**: `gl-probe` `AT=moon` and `AT=N`, `tree-probe` counts, and the AFTER strip on the old map (the before one was taken: the old
+  picture swaps there too) did not finish in time on the shared machine: the oak's, pine's, birch's and palm's far crowns were NOT looked
+  at in a picture (the same code as the gold one's; a far block on the old map is one call, as before). Not seen on a real video card: the
+  dots of the band at her resolution, the cost at 360 Hz. The trunks' and crowns' shadows stay whole through the band. The numbers to turn:
+  `WOOD.band`, `lead`, `edge`, `thin`, `far` (`client/trees.js`).
+- Scratch to delete (the agent may not): `_to_delete/xfer-trees.tgz` (52 MB), `backups/trees/` (copies before the edits).
+
+# Slice 5 (the switch): done, 16 Nov 2026
+The island is the default (serve.js mapName, island.js MAPS/mapOf, new Sim(), client/island.js mapName); the old world behind
+MAP=world (start-world.bat). Tests of the game's rules are played on the island at places found by what they are
+(tools/lib/isle.js); the street, the drivers and the police on the old map (tools/traffic-test.js, new, in test:fast);
+pet/progress/monsters use the old map only for invasions, cities, the airfield (OLD.). Players' records keep no place
+(save.js, players.js read). PROTOCOL unchanged. On the server: Environment=MAP=island stays; back to the old world there is
+Environment=MAP=world. What is dead: DEAD-OLD-WORLD.md.
+Known: invasions never come on the island (raid.js needs a city); the island's page still loads Warsaw's and Minsk's data
+(static imports). Not moved: online-test, online-cars-test, dungeons-test, page-test (old map by name).
+
+# Stage 3 «А», 16 Nov 2026: each land its own ground and its own things
+Ground: shared/island-ground.js (drawing-only, 14 grounds), client/island-ground.js (LOOK, texture array of 14 Higgsfield
+pictures made seamless by tools/textures/island-ground.py), near chunks and farLand share one colour function; old map's
+low look pixel-identical. Props: 10 Higgsfield (Tripo) models fitted by tools/hf/props.py (two LODs, glow masks),
+33.7 thousand placed by shared/island-props.js (walls in W.solids, added once at build), drawn by client/island-props.js.
+Tests: island-ground-test, island-props-test (in test:fast). buildIsland ~+0.7 s for the props.
+Next: tree kinds per land (crowns moon/willow/blossom/acacia, charred bark in tools/hf/raw/tex/island/); the moon forest
+still wears the autumn trees. Not yet seen by the owner on her video card.
+
+# Tasks, 16 Nov 2026 (Opus): the first 20 levels' stand-in chain
+shared/quests.js + config/quests.js: reach the village of Hope (a new heroine stands 400 m out, facing it), the elder's
+talk (plain lines, client/quest-view.js), 15 wolves, 50 orcs. Kept in the save (quest: {i, got}; an older record of a
+heroine who has played starts at the wolves). Alone only: online kills are the room's (server/room.js), not wired yet
+(PROTOCOL untouched). Next: the talk as a scene «as in San Andreas»; big lakes instead of narrow rivers.
+
+# Stage 3, step A (ROADMAP «А»), 17 Nov 2026: the island rebuilt by plan v7
+Task: `tools/worldgen/STAGE3-TASK.md`. The plan: `tools/worldgen/plan-v7.py`, `world-plan-v7.jpg`. Originals of every file
+changed: `backups/stage3/` (40 files). PROTOCOL unchanged; players' records keep no place (nothing to move).
+
+## What changed
+- The generator. `shared/config/worldgen.js`: МИД at `MID = p(10, 3)` (not at 0, 0): `polar`, `fromMid`, `roundMid` measure
+  from it; the coast (`ISLAND`: nothing within `mid` 2.6 km of МИД is sea; the half-ring's ends stick `cape` 300 m out into
+  the north sea); `BAY` (the sea bay from the east, an ellipse turned -18°); the lands' `where` as boxes and rounds in plan km
+  by v7's ZONES (the LANDS' numbers are as they were); one lake (`LAKES`); `WAY_LIST` by v7's TRACT; 12 `PLACES`, `DOORS`,
+  `PORTAL`. Gone: RIVERS, VALLEY, RIVER, SPURS, CLIFFS, RING, STATION, the isles, the old places and camps.
+  `shared/worldgen/terrain.js` (lands by `where`, the coast with the bay, the half-ring, the rift with a flat floor),
+  `water.js` (lakes only), `cover.js`, `roads.js` (no ring, no river costs; a `through` bridge is laid straight across the
+  land it names; side roads join roads, never the railway), `places.js` (`tractOf`; no station, no waterfalls), `index.js`.
+- The island. `shared/island.js` (`W.rivers = []`, `W.riverAt = () => null` for the old map's askers; the start found along
+  the Tract), `island-land.js` (the west wall gone; the capes: deep water at their foot, their sheer cells walls:
+  `ISLE.ends`), `island-roads.js` (decks named by what they cross: `rift`, `bay`; no fords, no tunnels), `island-ways.js`,
+  `island-water.js`, `island-packs.js`, `island-places.js`, `island-props.js`, `island-ground.js`, `island-doors.js`,
+  `config/island.js`. `island-rivers.js` is an empty file now (nothing imports it: it may be deleted).
+- The page: `client/island.js` (no river ribbons), `client/island-ground.js`, `client/island-roads.js` (three materials:
+  no tunnels, fords, dirt).
+- The tools: `tools/worldgen/render.mjs` (v7's lands and labels, the bridges, МИД at MID), `island-shots.mjs` (the lake, the
+  bay, a cape; places found round МИД; the elder's words hidden), `lands-shots.mjs`, `gl-probe.mjs` (a comment).
+
+## Tests changed (no rule weakened; the finders find their places by what they are)
+- `worldgen-test.js`: «every river goes down» became «no rivers: the big lake at a level of its own, the bay a beach round
+  it»; the reach test also asks that the Tract runs from the start over the pass to МИД; new: «the crater is walled» (the
+  lands outside reach nothing of it but through the pass; the half-ring's ends stand in the sea).
+- `island-test.js`: the cliffs' belt and the climbing tests run along the half-ring (it is not a ring any more); the
+  driver takes the Tract over the bay's bridge, the pass and the rift's bridge to МИД's square (58 km); walking over both
+  bridges, and under the rift's on its floor; the shut tunnels' test became «nobody walks, wades or drives round a cape».
+- `island-forest-test.js`: the rivers' four tests and the west wall's two went with them; new: «the big lake is an edge,
+  as the sea» and «the sea is deep at the capes' foot»; the Moon forest's track and ford became the side roads into the
+  Moon forest and Берег Надежды's forest.
+- `island-page-test.js`: the lakes (≥ 5 pieces, the big lake's water at its level over its middle) instead of the rivers'
+  ribbons; the roads have 3 kinds and materials (the dirt went with the tracks); the places counted by the plan.
+- `island-online-test.js`: the same lakes and shores instead of rivers, beds and the wall; the places counted by `PLACES`;
+  the cars' field is found on open level ground near the start (100 m south of it is now the town's yard).
+- `island-places-test.js`, `island-props-test.js`: «inside» and «МИД's peak» measured from MID; no spur, cliffs, rivers.
+- `island-ground-test.js`: 8000 samples (the lands are wider bands now: 4000 found only 86 borders, the rule asks 100).
+- `map-asks-test.js`: `riverCut`, `wall`, `tunnels` are gone from the island's own list.
+- `sim-test.js` + `tools/lib/isle.js`: BRIDGE is a rift bridge (its deck over the rift's dry floor), the way onto it is
+  given (`before`); ROCK is the face with the gentlest ground before it (else she walked up the ledge beside it).
+
+## Decisions the agent took (the owner confirms or changes)
+1. The heart is a round of 1.95 km round МИД (v7's HEART: 1.9); the rift round it has a flat floor (35% of its width), so
+   its two bridges stand on dry ground and the bridge tests have a floor to walk on.
+2. The bay's east half is longer (4.4 km against 3.4): on every seed the bay is open to the sea.
+3. The Tract crosses the bay on a straight 3 km bridge on v7's line; it turns at camp «Запад» itself (a fork of two roads
+   at 103° there threw the driver off the road); `mid` and `mid-e` (from the second rift bridge, by camp «Восток») both
+   end on МИД's square.
+4. Doors: kiev and throne at the half-ring's inner foot (4.3 km from МИД); msk stays at its plan point, outside.
+5. Kept: the railway, as one line along the south. Removed: the old ring, the tunnels, the tracks, the station, the isles.
+6. The salt flat at p(6.6, 8.5); yetis stand on uplands; a pack's level grows with nearness to МИД within its land
+   (in the first land, with the way from the start).
+7. The start: along the Tract within 200 m of Город Надежды's point, on the side away from its lot; her car and the
+   dummies 3 m off every road. `ISLE.roads.sunk` 1.8 m (a deck's end goes into the ground), the heart's hoodoos every 330 m.
+
+## Measured (17 Nov)
+- On the owner's computer: `npm run lint` 0 errors 0 warnings, `npm run typecheck` clean; every file of `test:fast` passes
+  (43 files, each run alone); `world-same-test` (no `--save`): all the same; `SEEDS=1,2,3,4,5,6 node tools/worldgen-test.js`:
+  all 13 pass, prints 0cc8ee295251f926, dcc6dfae5f0de54e, c4329885d635f37b, f76599d714434543, 5417a3548fa9b588,
+  38c1554b87f42927 (the same in the cloud).
+- `buildIsland(1)` on the owner's computer: before 2381 / 2286 ms, after 1803 / 1749 / 1915 ms (the cloud: 3.7 - 4.0 s → 2.9 - 3.1 s).
+- Seed 1: Большое озеро 4.83 km² at 35.0 m, the bay's shore a beach; 93 km of ways, the steepest 0.070, the deepest cut
+  3.6 m; the half-ring whole over 221.5°; the crest 480 - 627 m, the saddle 241 m, outside at most 185 m, МИД's peak 260 m;
+  from 5495 points outside nothing of the crater is seen; the Tract 57.7 km, 99% near a place; 125 side places, 64 wrecks.
+- The island: 12 places, 6 doors and the portal; 58 houses; 290 packs; about 2.49 million trees; 40,739 things of the lands.
+  The spire is seen from the start (816 m of it) and from the port (733 m). 24 runs round the capes (bearings 164° and 17°)
+  on foot, wading and driving: none gets round; the sea there is at least 5.7 m deep.
+- `gl-probe.mjs` (mid): at the start and on `tract-n` deep in the forest, driving and sweeping the camera: 0 shaders
+  compiled or linked after the first frame. `island-shots.mjs`: 0 page errors.
+
+## Pictures (this folder)
+`world-gen-1.jpg`, `world-heights-1.jpg` (seed 1 from above), `plan-v7-vs-seed1.jpg` (the plan beside seed 1),
+`island-v7-shots.jpg` (on the ground: the start, the lake, the bay's bridge, a cape, the pass, МИД's top).
+
+## Not done, known
+- Where `mid` and `mid-e` fork before the square their two beds blend: the carriageway's edge is up to 0.32 m off its bed
+  there (the bed test passes such crowded places).
+- The side roads mostly skirt the forest; few run through deep forest.
+- The owner has not played it; only the proof places of `island-shots.mjs` were pictured, not its whole list.
+- Could go (the owner's word; nothing was deleted): `shared/island-rivers.js`; `tools/worldgen/plan-map.py` and
+  `GENERATOR-TASK.md` (the old plan); `world-gen-2/3.jpg`, `world-heights-2/3/2k.jpg` (the old plan's seeds).
+
+# B5: the first zone's dress (Берег Надежды, Южные луга, the bay's west) - PART BUILT (17 Nov)
+
+Stopped early (the owner's budget). What is on the device works and passes its tests; the look has had two rounds
+of pictures, not the sheet beside the concept art. Task: `tools/worldgen/ZONE1-TASK.md`. Originals of every changed
+file: `backups/zone1/` (same paths).
+
+## Built
+- Models and pictures: `tools/blender/zone-kit.py` → `assets/models/zone/{kit,windmill,tent,arch,slab}.glb`,
+  `assets/tex/zone-kit.{jpg,json}`, `zone-kit-a.png`: 76 models, ONE texture array of 23 layers, one material family
+  (`client/zone-kit.js`: near instanced / far merged / flora). Sheet of them: `tools/hf/sheets/zone-kit.jpg`.
+- The Sim: `shared/config/kits.js` (`HOUSES`, `KITS`, `FLORA`), `shared/island-kits.js` (the engine: `W.kits`,
+  `W.dress`, walls into `W.solids`, trees through `W.trees.plant`), `shared/island-kit-plans.js` (farm, homestead,
+  fields, orc camp, wolf den, ruin, wisp stones, wreck, pier, windmill, watch, henge, hermit, ghost, race, wayside,
+  cart, shrine, well, grove, stones, copse), `shared/island-kit-places.js` (a place's dress), `shared/island-flora.js`
+  (what grows, a 16 m cell at a time). A place's houses are the MegaKit's six buildings (`island-places.js houseAt`).
+- The page: `client/island-kits.js` (a 192 m square: far = one merged shape, near = one instanced thing a kind),
+  `client/island-dress.js` (trodden squares, paths, fields with rows), `client/island-flora.js` (25 kinds round her),
+  `client/island-smoke.js` (hearths' smoke, camp fires, a fire's glow by night: three draw calls, no light).
+- Tests: `tools/zone-test.js` (12 tests, in `test:fast`); `island-places-test`, `island-page-test`,
+  `island-forest-test`, `lib/isle.js` follow the new houses and the kits' trees.
+- Seed 1: 1423 kits (1151 of them copses), 4295 things, 1985 patches of ground, 4757 trees; print `d1828e51`.
+
+## Not built / to do next (in order)
+1. Pictures: `tools/headless/zone-shots.mjs` works (shots in the agent's cloud only); the sheet
+   `tools/headless/out/zone1-vs-concept.jpg` and `tools/headless/zone-sheet.py` are NOT made; no «before» pictures.
+2. `gl-probe.mjs` before/after at the thickest place: NOT measured (zone-shots printed 62 - 135 draw calls and
+   0.72 - 1.34 M triangles a frame on `high`; flora is about 0.35 - 0.45 M of that: thin it if it costs too much).
+3. Only one windmill or tower stands within 420 m of the Tract (the task wants 2 - 3): `KITS.hill.rise` 7 m finds
+   few heights on the flat land; lower it or lay them by the Tract without a height.
+4. Not looked at in pictures: den, windmill, watch, homestead, fields, wayside, shrine, henge, village, town gate,
+   tract, shore, the copses, night (windows, the fire's glow).
+5. Docs: README.md, CLAUDE.md («Add a kit to a zone»), ROADMAP.md are NOT updated.
+6. The whole of `test:fast` one by one on the owner's computer (only the island's and the zone's were run).
+
+# B5 continued on Opus, 17 Nov (Fable's budget ran out)
+- Landmarks by the Tract: `KITS.hill` takes the highest open ground when the flat land has no top (`rise` 3 m, every
+  1800 m): 9 windmills and towers within 420 m of the Tract (was 1); `zone-test` asks for 3 at least.
+- The open meadow: `KITS.open` every 160 m, share 0.65, a copse, a lone tree or a hedgerow (`mix` 0.5/0.25/0.25).
+- The lands' props keep `ISLE.props.tree` (3.5 m) from a kit's tree (`island-props.js treeNear`).
+- The beach grows dry tufts and pebbles only (`island-flora.js` ON.sand by the generator's BIOME.beach).
+- `tools/headless/zone-sheet.py` → `tools/headless/out/zone1-vs-concept.jpg` (the concept art beside the game).
+- Every file of test:fast passes on the owner's computer (44), lint and typecheck clean.

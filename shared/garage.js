@@ -1,6 +1,6 @@
-// Her car online (the game alone has the street's cars and her starter: sim.js). C calls it to her side; it is a car
-// of her own game (sim.car, the first of sim.cars), so she gets in with F, drives it by the game alone's physics, and
-// her page foresees it by the same code the server steps it by.
+// Her car: C calls it to her side. Alone it is the car that waited for her at the start (`hers`: sim.js), wherever she
+// left it; online a car of her own game made the first time (the first of sim.cars), so she gets in with F, drives it
+// by the game alone's physics, and her page foresees it by the same code the server steps it by.
 // The other players' cars are in her game too, as cars (`theirs`: their owner's number), put before every step
 // (`meet`) where they should be by now: as the newest snapshot her page has carries each, rolled on to the room's
 // step her keys are stepped at (protocol.js rideAt; not in the past, as the others on foot are: two cars closing
@@ -37,35 +37,39 @@ export class Garage {
   }
 
   /**
-   * C: her car is by her side, its nose where she looks (`aim`). The first time it is made; later the same car is
-   * brought (standing, whatever it did). Not at the wheel, not in the air, not too soon after the last call, and
-   * only where it has room: on a floor of her level, in no wall, no car and nobody. She is told what came of it.
+   * C: her car is by her side, its nose where she looks (`aim`). Online the first time it is made; later (and alone
+   * always) the same car is brought (standing, whatever it did). Not at the wheel, not in the air, not too soon after
+   * the last call, and only where it has room: on a floor of her level, in no wall, no car and nobody. It is the car
+   * she drove last from now (sim.car: the map's mark). She is told what came of it.
    * @param {number} aim
    */
   call(aim) {
     const sim = this.sim, h = sim.hero, W = sim.world;
     if (h.inCar || h.air) return;
     if (sim.tick < this.ready) return sim.tell('rideWait', { s: Math.ceil((this.ready - sim.tick) * TICK) });
-    const S = specOf(this), side = S.width / 2 + HERO.r + RIDE.gap, sn = Math.sin(aim), cs = Math.cos(aim);
+    const mine = sim.cars.find(c => c.hers), type = mine ? mine.type : this.type;
+    const S = specOf({ type }), side = S.width / 2 + HERO.r + RIDE.gap, sn = Math.sin(aim), cs = Math.cos(aim);
     // (by her right, then by her left: its door is by her either way)
-    const at = [-1, 1].map(k => ({ x: h.x + cs * side * k, z: h.z - sn * side * k, yaw: aim })).find(p => this.room(p));
+    const at = [-1, 1].map(k => ({ x: h.x + cs * side * k, z: h.z - sn * side * k, yaw: aim, type })).find(p => this.room(p, mine));
     if (!at) return sim.tell('rideNoRoom');
-    const c = sim.car || Object.assign(newCar({ ...at, type: this.type, color: this.color }, sim.nextId++, W), { hers: true });
+    const c = mine || Object.assign(newCar({ ...at, color: this.color }, sim.nextId++, W), { hers: true });
     Object.assign(c, { x: at.x, z: at.z, yaw: aim, y: floorAt(W, at.x, at.z, h.y), vx: 0, vy: 0, vz: 0, spin: 0, steer: 0, skid: 0, air: false });
-    if (!sim.car) sim.cars.unshift((sim.car = c));
+    if (!mine) sim.cars.unshift(c);
+    sim.car = c;
     this.ready = sim.tick + Math.round(RIDE.wait / TICK);
     sim.tell('ride');
   }
 
-  // Has her car room at a place? Each circle of its body on a floor of her level and in no wall; no other car's
-  // circle and nobody (a player, a creature) in them.
-  room(at) {
+  // Has a car of her kind room at a place (`at`: where, its yaw and kind)? Each circle of its body on a floor of her
+  // level and in no wall; no other car's circle (her own, `mine`, is the one that comes) and nobody (a player, a
+  // creature) in them.
+  room(at, mine) {
     const sim = this.sim, h = sim.hero, W = sim.world;
     const hits = (k, o, r) => Math.hypot(k.x - o.x, k.z - o.z) < k.r + r;
-    return carCircles({ ...at, type: this.type }).every(k => {
+    return carCircles(at).every(k => {
       if (Math.abs(floorAt(W, k.x, k.z, h.y) - h.y) > SEAT.level || !isFree(W, k.x, k.z, k.r, h.y)) return false;
       if (sim.monsters.near.some(m => !m.dead && !m.gone && Math.abs(m.y - h.y) < HERO.h && hits(k, m, m.r))) return false;
-      return sim.cars.every(o => o === sim.car || Math.abs(o.x - k.x) > CRASH.near || Math.abs(o.z - k.z) > CRASH.near || Math.abs(o.y - h.y) > CRASH.over || carCircles(o).every(q => !hits(k, q, q.r)));
+      return sim.cars.every(o => o === mine || Math.abs(o.x - k.x) > CRASH.near || Math.abs(o.z - k.z) > CRASH.near || Math.abs(o.y - h.y) > CRASH.over || carCircles(o).every(q => !hits(k, q, q.r)));
     });
   }
 

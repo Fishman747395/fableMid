@@ -39,13 +39,14 @@ const ISLE_ONLY = {
   island: 'the generated world: the page draws its far land and its water from it (client/island.js), built only there (game.js)',
   start: 'a map that says where the game begins: map.js startOf asks `W.start ||`', carStart: 'as `start`: map.js carStartOf',
   waterAt: 'the island\'s water over a place (island-water.js: its edge, its zones); the page\'s grass asks `W.waterAt &&` (terrain.js, grass.js)',
-  riverCut: 'the rivers\' beds in the island\'s land: island-rivers.js gives it, island-land.js asks it (the old map cuts its rivers in its own heightAt)',
-  wall: 'the west wall\'s line (island-land.js), for the tests and the map',
   bedAt: 'the roads\' beds in the island\'s land: island-land.js heightAt asks `W.bedAt ?` (the old map cuts its roads\' beds in its own heightAt)',
-  tunnels: 'the fallen-in tunnels\' mouths: island-roads.js shuts them, client/island-roads.js draws them, built only there (game.js)',
   roadNotes: 'what of the generator\'s ways could not be made a road as it should: island-roads.js writes it for the tests',
   lotCut: 'the places\' lots levelled into the island\'s land: island-places.js gives it, island-land.js asks `W.lotCut ?`',
   sites: 'the island\'s places as they are built (island-places.js): the page draws them only there (client/island-places.js, game.js); the old map\'s are its villages and cities',
+  props: 'the island\'s lands\' own things (island-props.js: hoodoos, crystals, dead trees), their walls in W.solids as every wall: the page draws them only there (client/island-props.js `W.props ?`)',
+  kits: 'the first zone\'s kits (island-kits.js: houses, farms, camps, piers, what stands by a door), their walls in W.solids as every wall: the page draws them only there (client/island-kits.js `W.kits ?`)',
+  dress: 'the ground the island\'s kits wear and what it says of what grows (island-kits.js W.dress): asked only by the island\'s own builders (island-flora.js, island-props.js) and its page (client/island-dress.js, island-ground.js `W.dress`)',
+  placeBy: 'm to the nearest place of the island\'s plan: island.js gives it, island-props.js alone asks it',
   riseAt: 'where one who fell rises, on a map with safe places of its own: map.js riseOf asks `W.riseAt ?` (the old map: where the game begins)',
   packs: 'a map that says where its packs stand (island-packs.js): monsters.js place() asks `W.packs` first (the old map lays them round its cities)',
   packsLeft: 'how many of the generator\'s packs found no free place: island-packs.js writes it for the tests',
@@ -81,8 +82,9 @@ test('every member the game reads of a map is on both maps, of one kind; or it i
 });
 
 test('the maps have their names: the first is the default, and each is built by its name', () => {
-  assert.deepEqual(MAPS, ['world', 'island']);
-  assert.ok(!mapOf('island').start === false && mapOf('island').island && !mapOf('world').island && !mapOf(undefined).island && !mapOf('nonsense').island);
+  assert.deepEqual(MAPS, ['island', 'world']);
+  assert.ok(!mapOf('island').start === false && mapOf('island').island && !mapOf('world').island && mapOf(undefined).island && mapOf('nonsense').island);
+  assert.ok(new Sim().world.island, 'a game given no map is not on the island');
 });
 
 for (const name of MAPS) {

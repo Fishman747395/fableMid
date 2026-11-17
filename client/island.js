@@ -2,36 +2,44 @@
 // map (terrain.js: the island answers its questions); this is what the old map has not:
 //   the far land   ONE coarse mesh of the whole island, always there: the ring of mountains, МИД on its peak, the
 //                  view from the pass. The land is only loaded a kilometre round the camera and the haze hides the
-//                  rest; this is cut away where the real land is loaded. Its haze is the island's (island-haze.js),
+//                  rest; this is cut away where the real land is loaded. Its colours are the lands' own, the same
+//                  as the real land's (island-ground.js). Its haze is the island's (island-haze.js),
 //                  the same as the real land's beside it: what is low lies in it, high ground stands out of it.
 //   the spire      МИД's tower, seen over the ring of mountains from the far shores (island-spire.js)
-//   the roads      their surfaces, the bridges, the fallen-in tunnels' mouths (island-roads.js)
-//   the places     the towns', villages' and camps' houses, yards and name boards (island-places.js)
-//   the water      the sea round the island, the lakes, the rivers (each a ribbon at its water's level, wider than
-//                  its bed: the bed's banks, cut into the land by the Sim, hide what is too much of it)
+//   the roads      their surfaces and the bridges (island-roads.js)
+//   the places     the towns', villages' and camps' name boards (island-places.js)
+//   the kits       the zone's dress: the places' houses and props, farms, camps, piers (island-kits.js), and the
+//                  ground they wear: trodden squares, paths, fields (island-dress.js)
+//   the flora      what grows round her feet, drawn only near: flowers, tall grass, bushes, wheat (island-flora.js)
+//   the props      the lands' own things: hoodoos, crystals, skulls, dead trees, columns (island-props.js)
+//   the water      the sea round the island with its bay, the lakes
 // Built once, with the game: every shape and both shaders are there from the first frame.
 import * as THREE from 'three';
 import { paintWater } from './paint.js';
-import { LAND, GROUND_COLOURS } from './terrain.js';
+import { groundOf } from './island-ground.js';
 import { buildSpire } from './island-spire.js';
 import { buildIslandRoads } from './island-roads.js';
 import { buildIslandPlaces } from './island-places.js';
-import { ISLE } from '../shared/config/island.js';
+import { IslandProps } from './island-props.js';
+import { IslandKits } from './island-kits.js';
+import { IslandDress } from './island-dress.js';
+import { IslandFlora } from './island-flora.js';
+import { IslandSmoke } from './island-smoke.js';
 
-/** The map this page plays on, as its server says (serve.js: <body data-map>): 'world', or 'island'. */
-export const mapName = () => (typeof document !== 'undefined' && document.body?.dataset?.map) || 'world';
+/** The map this page plays on, as its server says (serve.js: <body data-map>): 'island' (the default), or 'world'. */
+export const mapName = () => (typeof document !== 'undefined' && document.body?.dataset?.map) || 'island';
 
 // The far land. every: it takes each so-manyth of the generator's cells (40 m); tiles: a side: so many pieces, each
 // left out when the camera looks away; sink: m it lies under the true land (where both are drawn, the true one is
 // seen); gap: m inside the loaded land's edge it is cut away from; drown: m under the sea a piece of it is not drawn at all
 const FAR = { every: 2, tiles: 4, sink: 3, gap: 190, drown: 3 };
+// m: how far the camera sees on the island: the half-ring of mountains from its farthest shore (Город Надежды is 15.7
+// km from МИД, the ring's ends 20 km from it). The depth's precision is the camera's near plane's, not this: nothing
+// near is drawn coarser for it (game.js)
+export const SEEN = 21000;
 // The water. sea: a square of the sea is laid where the shore is nearer than `shore` m inland, in squares of `every`
-// cells, and `skirt` m out past the generator's square; bank: m past its bed's edge each side a river's ribbon
-// reaches (into its banks: the ground is a mesh of 4 m, the bed's edge wanders by as much); tile: m: the squares
-// the lakes and the rivers are drawn in
-const WATER = { every: 4, shore: 60, skirt: 14000, bank: 4, tile: 1000 };
-
-const { BEACH, SEABED, CLIFF, SNOW, ROCKY } = GROUND_COLOURS;
+// cells, and `skirt` m out past the generator's square; tile: m: the squares the lakes are drawn in
+const WATER = { every: 4, shore: 60, skirt: 14000, tile: 1000 };
 
 // ---------------------------------------------------------------- the far land
 function farLand(group, W) {
@@ -51,7 +59,7 @@ function farLand(group, W) {
       .replace('void main() {', 'void main() {\n  if (distance(vWorldP.xz, uCam) < uHide) discard;'); // (its haze: the island's, as every thing's: island-haze.js)
   };
   mat.customProgramCacheKey = () => 'island-far';
-  const T = FAR.tiles, per = (n - 1) / T, c = new THREE.Color(), tmp = new THREE.Color();
+  const T = FAR.tiles, per = (n - 1) / T, c = new THREE.Color(), ground = groundOf(W);
   for (let tj = 0; tj < T; tj++)
     for (let ti = 0; ti < T; ti++) {
       const m = per + 1, pos = new Float32Array(m * m * 3), nor = new Float32Array(m * m * 3), cs = new Float32Array(m * m * 3), idx = [];
@@ -61,17 +69,7 @@ function farLand(group, W) {
           pos.set([x, h - FAR.sink, z], v * 3);
           const nx = at(i - 1, j) - at(i + 1, j), nz = at(i, j - 1) - at(i, j + 1), l = Math.hypot(nx, 2 * step, nz), slope = Math.hypot(nx, nz) / (2 * step);
           nor.set([nx / l, (2 * step) / l, nz / l], v * 3);
-          // the ground's colours, as the land round the camera wears them (terrain.js)
-          const w = W.biomeW(x, z);
-          c.setRGB(0, 0, 0);
-          for (const land in w) c.add(tmp.copy(LAND[land]).multiplyScalar(w[land]));
-          if (slope > 0.18) c.lerp(ROCKY, Math.min(0.55, (slope - 0.18) * 2.5));
-          if (w.mountains > 0.05) {
-            if (slope > 0.6) c.lerp(CLIFF, Math.min(1, (slope - 0.6) * 1.4) * w.mountains);
-            if (h > W.mountain.snow - 18) c.lerp(SNOW, Math.min(1, (h - W.mountain.snow + 18) / 18));
-          }
-          if (h < -0.5) c.copy(SEABED);
-          else if (h < 2.4 && (w.coast > 0.05 || h < 1)) c.lerp(BEACH, Math.min(1, (2.4 - h) / 1.2));
+          ground.colour(c, x, z, h, slope); // (the ground's colours, as the land round the camera wears them: island-ground.js)
           cs.set([c.r, c.g, c.b], v * 3);
           if (a < per && b < per && Math.max(h, at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) > -FAR.drown) idx.push(v, v + m, v + 1, v + 1, v + m, v + m + 1);
         }
@@ -122,9 +120,8 @@ function sea(group, W) {
   group.add(mesh);
 }
 
-// The lakes and the rivers, in squares of WATER.tile m, each a thing of the scene of its own: what lies past the haze
-// is not drawn (far-cull.js). (Drawn from afar, in the scene's own haze, a river on the rim's side would be a
-// streak of haze over the clear far land.)
+// The lakes, in squares of WATER.tile m, each a thing of the scene of its own: what lies past the haze is not drawn
+// (far-cull.js).
 function fresh(scene, W) {
   const G = W.island, { n, cell, half } = G.g, tiles = new Map();
   const put = (x, z, q) => {
@@ -141,17 +138,6 @@ function fresh(scene, W) {
       const x = i * cell - half, z = j * cell - half;
       if (id) put(x, z, square(x - cell / 2, z - cell / 2, x + cell / 2, z + cell / 2, G.lakes[id - 1].level));
     }
-  // the rivers: ribbons along their lines (the Sim's: island-rivers.js), at the water's level
-  for (const r of W.rivers) {
-    const line = r.pts.map((p, i) => [p[0], p[1], r.wl[i], r.ws[i]]);
-    // its two banks at each point: [left x, y, z, right x, y, z]
-    const banks = line.map(([x, z, y, w], i) => {
-      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, half = w / 2 + ISLE.river.bank + WATER.bank;
-      const nx = (-(b[1] - a[1]) / l) * half, nz = ((b[0] - a[0]) / l) * half;
-      return [x + nx, y, z + nz, x - nx, y, z - nz];
-    });
-    for (let i = 1; i < banks.length; i++) put(line[i][0], line[i][1], [...banks[i - 1].slice(0, 3), ...banks[i].slice(0, 3), ...banks[i - 1].slice(3), ...banks[i].slice(3)]);
-  }
   const mat = paintWater(new THREE.MeshStandardMaterial({ color: 0x3a7a96, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.86 }));
   for (const list of tiles.values()) {
     const mesh = new THREE.Mesh(quads(list), mat);
@@ -165,7 +151,7 @@ function fresh(scene, W) {
 /**
  * The island's own things on the stage: the far land and the water.
  * @param scene @param W  the island (shared/island.js buildIsland)
- * @returns {{group: import('three').Group, spire: any, roads: any, places: any, update: (cam: {x:number, z:number}, loaded: number, t?: number, night?: number) => void}}
+ * @returns {{group: import('three').Group, spire: any, roads: any, places: any, props: any, kits: any, dress: any, flora: any, smoke: any, setQuality: (q: any) => void, update: (cam: {x:number, z:number}, loaded: number, t?: number, night?: number) => void}}
  *   update: every frame, with where the camera is, how far round it the real land is loaded, m, the page's time, s,
  *   and the night (0 by day .. 1)
  */
@@ -178,15 +164,37 @@ export function buildIslandView(scene, W) {
   const spire = buildSpire(scene, W); // (МИД's spire: a thing of the scene of its own)
   const roads = buildIslandRoads(scene, W); // (the roads' surfaces, the bridges, the tunnels' mouths: in squares of the map)
   const places = buildIslandPlaces(scene, W); // (the towns, villages and camps: their houses, yards and boards)
+  const props = new IslandProps(scene, W); // (the lands' own things, in squares round the camera; the graphics setting tells it how far: game.js)
+  const kits = new IslandKits(scene, W); // (the zone's dress: houses, props, farms, camps: in squares round the camera)
+  const dress = new IslandDress(scene, W); // (the ground the kits wear: trodden squares, paths, fields)
+  const flora = new IslandFlora(scene, W, kits.kit); // (what grows round her feet: flowers, tall grass, bushes, a field's wheat)
+  const smoke = new IslandSmoke(scene, W, p => kits.baseOf(p)); // (the hearths' smoke, the camps' fires)
   return {
     group,
     spire,
     roads,
     places,
+    props,
+    kits,
+    dress,
+    flora,
+    smoke,
+    /** The graphics setting, for every part that takes one. */
+    setQuality(q) {
+      props.setQuality(q);
+      kits.setQuality(q);
+      dress.setQuality(q);
+      flora.setQuality(q);
+    },
     update(cam, loaded, t = 0, night = 0) {
       uni.uCam.value.set(cam.x, cam.z);
       uni.uHide.value = Math.max(0, loaded - FAR.gap);
       spire.update(t, night);
+      props.update(cam, t, night);
+      kits.update(cam, t, night);
+      dress.update(cam, loaded);
+      flora.update(cam);
+      smoke.update(t, night);
     },
   };
 }

@@ -1,15 +1,15 @@
-// The places: the plan's towns, villages, camps, dungeon doors, the portal to Warsaw and МИД's station, each set on
-// level dry ground by its point of the plan; then, by rule, what is worth stopping for (side quests, world bosses,
-// races, ruins and landmarks, farms, abandoned villages, the rift's oddities, springs, waterfalls), the wrecked cars
-// on the roads and the packs of creatures by their lands' tiers.
+// The places: the plan's towns, villages, camps, dungeon doors and the portal to Warsaw, each set on level dry ground
+// by its point of the plan; then, by rule, what is worth stopping for (side quests, world bosses, races, ruins and
+// landmarks, farms, abandoned villages, the rift's oddities, springs), the wrecked cars on the roads and the packs of
+// creatures by their lands' tiers.
 import { rng } from '../noise.js';
 import { DUNGEONS } from '../config/dungeon.js';
-import { GEN, STREAM, LAND, LANDS, RIM, WAYS, ROUTE, PLACES, DOORS, PORTAL, STATION, PLACE, POI, WRECKS, PACKS } from '../config/worldgen.js';
+import { GEN, STREAM, LAND, LANDS, BIOME, RIM, WAYS, ROUTE, PLACES, DOORS, PORTAL, PLACE, POI, WRECKS, PACKS, fromMid } from '../config/worldgen.js';
 import { hypot, sin, cos, TAU } from './det.js';
 import { at, cellAt, sample } from './grid.js';
 
 const DRY = new Set([LAND.sea, LAND.rift, LAND.rim]); // nothing stands in these
-const dry = (W, c) => !DRY.has(W.land[c]) && !W.stream[c] && !W.lake[c];
+const dry = (W, c) => !DRY.has(W.land[c]) && !W.lake[c];
 
 /** W.places: the plan's places on the land. at: the plan's point; x, z, y: where it stands; moved: m from the plan's point. */
 export function settle(W) {
@@ -17,7 +17,7 @@ export function settle(W) {
   const list = [
     ...PLACES,
     ...DOORS.map((d, i) => ({ ...d, kind: 'door', n: i + 1, name: DUNGEONS.find(q => q.key === d.key).name, lv: DUNGEONS.find(q => q.key === d.key).lv })),
-    { ...PORTAL, kind: 'portal' }, { ...STATION, kind: 'station' },
+    { ...PORTAL, kind: 'portal' },
   ];
   W.places = list.map(pl => {
     const cx = Math.round((pl.at[0] + g.half) / g.cell), cz = Math.round((pl.at[1] + g.half) / g.cell), steep = pl.kind === 'door' ? PLACE.slope * 2 : PLACE.slope; // (a door may stand in a hillside)
@@ -45,9 +45,6 @@ export function scatter(W, seed) {
   const lands = LANDS.map((L, id) => id).filter(id => LANDS[id].poi);
   // ---- the side places
   const pois = (W.pois = []), luck = rng(seed ^ STREAM.poi);
-  W.rivers.forEach(r => { // a waterfall where a plan's river leaves the rim
-    if (r.from >= 0 && W.springs[r.from].fall) pois.push({ kind: 'fall', x: r.pts[0][0], z: r.pts[0][1], land: landAt(r.pts[0][0], r.pts[0][1]) });
-  });
   const roadPts = []; // every point of the roads and tracks (not of the railway): a race starts on one
   for (const way of W.ways) if (way.kind !== 'rail' && !way.straight) for (const part of way.parts) for (let i = 0; i < part.pts.length; i += 4) roadPts.push(part.pts[i]);
   const put = (kind, land, count, road, gap, where = null) => { // road: how far from a way it lies, m [from, to]
@@ -69,11 +66,11 @@ export function scatter(W, seed) {
     put('mark', id, mark, POI.road.mark, POI.gap);
   }
   for (const kind of ['farm', 'ghost', 'odd', 'spring'])
-    for (const id of lands) put(kind, id, LANDS[id][kind] || 0, POI.road[kind], POI.lesser, kind === 'spring' ? (x, z) => hypot(x, z) - RIM.out < POI.foot : null);
+    for (const id of lands) put(kind, id, LANDS[id][kind] || 0, POI.road[kind], POI.lesser, kind === 'spring' ? (x, z) => fromMid(x, z) - RIM.out < POI.foot : null);
 
   // ---- no long quiet stretch on the Tract: where nothing lies within POI.near of it for POI.quiet m, a landmark is set
   // by the middle of the stretch (the pass's long climb gets its viewpoints this way)
-  const tract = W.ways.find(w => w.id === 'tract').parts.flatMap(part => part.pts), things = () => [...W.places, ...pois];
+  const tract = tractOf(W), things = () => [...W.places, ...pois];
   for (let round = 0; round < 40; round++) {
     const all = things(), quiet = tract.map(q => !all.some(t => hypot(t.x - q[0], t.z - q[1]) < POI.near));
     let best = 0, at0 = -1;
@@ -110,16 +107,18 @@ export function scatter(W, seed) {
     }
   }
 
-  // ---- the packs: how thick the wild is; a land's kinds, those of the coast only by the sea, those of the foothills by the mountains
+  // ---- the packs: how thick the wild is; a land's kinds, those of the coast only by the sea, those of the foothills on its upland
   const packs = (W.packs = []), odds = rng(seed ^ STREAM.packs);
   for (let tries = 0; tries < PACKS.tries; tries++) {
     const x = (odds() * 2 - 1) * half, z = (odds() * 2 - 1) * half, pick = odds(), c = cellAt(g, x, z), L = LANDS[W.land[c]];
     if (!L.kinds || !dry(W, c) || W.slope[c] > PACKS.steep) continue;
     if (W.places.some(q => hypot(q.x - x, q.z - z) < (q.kind === 'start' ? PACKS.start : q.kind === 'door' ? PACKS.door : PACKS.town))) continue;
     if (packs.some(q => hypot(q.x - x, q.z - z) < PACKS.gap) || pois.some(q => hypot(q.x - x, q.z - z) < PACKS.poi)) continue;
-    const kinds = L.kinds.filter(([, where]) => !where || (where === 'coast' ? W.shore[c] < PACKS.coast : hypot(x, z) - RIM.out < PACKS.foot));
+    const kinds = L.kinds.filter(([, where]) => !where || (where === 'coast' ? W.shore[c] < PACKS.coast : W.biome[c] === BIOME.high));
     packs.push({ x, z, land: W.land[c], tier: L.tier, kind: kinds[Math.floor(pick * kinds.length)][0] });
   }
 }
+/** The Tract's points from the start to its end, every ROUTE.step m: its pieces on the land, in their order (not its bridges). */
+export const tractOf = W => W.ways.filter(w => w.kind === 'tract' && !w.straight).flatMap(w => w.parts.flatMap(part => part.pts));
 /** A number of a grid at a place, for the tools (the heights: W.h on W.g). */
 export const heightAt = (W, x, z) => sample(W.h, W.g.n, (x + W.g.half) / W.g.cell, (z + W.g.half) / W.g.cell);

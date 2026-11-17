@@ -84,11 +84,10 @@ test('F takes her into her car and out; she drives it by the game alone\'s physi
   assert.ok(a.sim.cars.some(o => o.theirs === b.id) && !h.inCar && a.sim.canUse() === null, 'the other\'s car is not in her game, or she took it');
 });
 
-test('in the game alone C is still the next class: no car comes', () => {
-  const sim = alone(), cars = sim.cars.length, h = stand(sim, X0, Z0);
-  assert.ok(sim.garage === null && h.cls === 'blade');
-  sim.step(input({ swap: true }));
-  assert.ok(h.cls !== 'blade' && sim.events.at(-1).kind === 'class' && sim.cars.length === cars, 'C did not change her class, or a car came');
+test('in the game alone C brings the car that waited for her at the start: no car is made, her class stays', () => {
+  const sim = alone(), cars = sim.cars.length, h = stand(sim, X0, Z0), mine = sim.cars.find(c => c.hers);
+  sim.step(input({ swap: true, aim: EAST }));
+  assert.ok(h.cls === 'blade' && sim.events.at(-1).kind === 'ride' && sim.cars.length === cars && Math.hypot(mine.x - h.x, mine.z - h.z) < 4, 'C did not bring her car, or made one, or changed her class');
   play(sim, 1);
   assert.equal(sim.cars.length, cars);
 });

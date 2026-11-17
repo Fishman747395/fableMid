@@ -23,11 +23,18 @@ export const CLASS_KEYS = /** @type {(keyof typeof CLASSES)[]} */ (Object.keys(C
  */
 export const SPELL_AT = [1, 3, 6, 10, 14, 18, 22];
 /**
- * The classes every player may be (the owner, 14 Nov: the archer only for now). The rest are in the game's code and
- * open to the developer (client/dev.js: her wallet); to a player they are cards «coming soon».
+ * The classes every player may be (the archer only for now). The rest are in the game's code (DEV_CLASSES says
+ * whether the developer may try them); to a player they are cards «coming soon».
  * @type {(keyof typeof CLASSES)[]}
  */
 export const OPEN = ['archer'];
+
+/**
+ * The classes the developer may be (client/dev.js; online the room's: NET.classes): the players' ones for now (the
+ * owner plays the archer while the others are being finished); CLASS_KEYS opens every one to her again.
+ * @type {(keyof typeof CLASSES)[]}
+ */
+export const DEV_CLASSES = OPEN;
 
 // The archer (archer.js). mp: what a spell costs; cd: s until it can be cast again; dmg: × her blade's blow.
 export const ARCHER = {

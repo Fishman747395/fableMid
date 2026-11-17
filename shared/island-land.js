@@ -1,9 +1,11 @@
 // The island's ground (island.js buildIsland): the generator's heights, a number every 20 m, made the ground of the
 // game. Between the generator's cells a height is a smooth curve through them (straight lines between cells 20 m
 // apart would be a crease every 20 m, and a cell's own height held flat a step at every fourth metre); the rim gets
-// its belt of cliffs (ISLE.cliff), whose rock is a wall (W.vegCell's boxes); the rivers' beds are cut into it
-// (island-rivers.js W.riverCut), then the roads' beds are cut and banked into it (island-roads.js W.bedAt); and the ground itself is the triangles of the 4 m mesh the page draws
-// (client/terrain.js), so that nobody floats over it or sinks into it:
+// its belt of cliffs (ISLE.cliff), whose rock is a wall (W.vegCell's boxes), and where its ends stand in the sea the
+// sea is deep at their foot and their sheer rock is a wall too (ISLE.ends); the places' lots are levelled into it
+// (island-places.js W.lotCut), then the roads' beds are cut and banked into it (island-roads.js W.bedAt); and the
+// ground itself is the triangles of the 4 m mesh the page draws (client/terrain.js), so that nobody floats over it
+// or sinks into it:
 //   W.heightAt(x, z)      the height of the land anywhere, m over the sea
 //   W.meshHeightAt(x, z)  the same, as the mesh takes it at its points
 //   W.groundAt(x, z)      the ground: the mesh's own triangle there
@@ -14,7 +16,6 @@
 import { MESH_STEP } from './world/util.js';
 import { ISLE } from './config/island.js';
 import { LAND } from './config/worldgen.js';
-import { sin, cos } from './worldgen/det.js';
 
 const SQ = 64; // the mesh's points a side of a kept square (256 m: the squares the page loads the land in)
 
@@ -39,26 +40,12 @@ export function land(W, G) {
     const fx = (x + g.half) / g.cell, fz = (z + g.half) / g.cell, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix;
     return curve(row(ix, iz - 1, tx), row(ix, iz, tx), row(ix, iz + 1, tx), row(ix, iz + 2, tx), fz - iz);
   };
-  // ---- the west wall (ISLE.wall): a fin of rock from the rim's face across the west cliffs and out into the sea,
-  // along one bearing from МИД (the plan's degrees: 0 east, anticlockwise). Its sides are sheer, and sheer rock by
-  // it is a wall (W.vegCell below), as the rim's face is: by the slope's rules alone the cliffs stop nobody.
-  const WL = ISLE.wall, ux = cos((WL.at * Math.PI) / 180), uz = -sin((WL.at * Math.PI) / 180), reach = WL.top + WL.h / WL.slope;
-  let w1 = g.half, w0;
-  while (w1 > 0 && smooth(ux * w1, uz * w1) <= 0) w1 -= 10; // (the shore on that bearing)
-  for (w0 = w1; w0 > 0 && smooth(ux * w0, uz * w0) < C.at + WL.past; ) w0 -= 10; // (inside the rim's face)
-  w1 += WL.sea;
-  W.wall = { x0: ux * w0, z0: uz * w0, x1: ux * w1, z1: uz * w1, reach }; // (its line, for the tests and the map)
-  const fin = (x, z) => {
-    const across = Math.abs(z * ux - x * uz), along = x * ux + z * uz;
-    if (across >= reach || along < w0 - reach || along > w1 + reach) return 0;
-    const out = along < w0 ? w0 - along : along > w1 ? along - w1 : 0, d = out ? Math.sqrt(out * out + across * across) : across; // (round ends)
-    return d <= WL.top ? WL.h : d >= reach ? 0 : WL.h - (d - WL.top) * WL.slope;
-  };
-  // ---- the sea's bottom under the west cliffs falls steeply: nobody wades along their foot. foot: 0..1 a cell, 1
-  // at the cliffs' shore, fading to none WL.near m from it (slower than the bottom itself falls: no bar off the shore)
-  const foot = new Float32Array(n * n), nearCells = Math.round(WL.near / g.cell);
+  // ---- the half-ring's ends in the sea: there the rock falls sheer into the water, and the sea's bottom at its foot
+  // falls steeply: nobody walks or wades round a cape. foot: 0..1 a cell, 1 at the rim's shore, fading to none
+  // E.near m from it (slower than the bottom itself falls: no bar off the shore)
+  const E = ISLE.ends, foot = new Float32Array(n * n), nearCells = Math.round(E.near / g.cell);
   for (let c = 0; c < n * n; c++) {
-    if (G.land[c] !== LAND.cliffs) continue;
+    if (G.land[c] !== LAND.rim) continue;
     const ix = c % n, iz = (c - ix) / n;
     if (cell(ix - 1, iz) > 0 && cell(ix + 1, iz) > 0 && cell(ix, iz - 1) > 0 && cell(ix, iz + 1) > 0) continue; // (not on the shore)
     for (let b = -nearCells; b <= nearCells; b++)
@@ -67,17 +54,17 @@ export function land(W, G) {
         if (jx >= 0 && jz >= 0 && jx < n && jz < n && k > foot[jx + jz * n]) foot[jx + jz * n] = k;
       }
   }
-  const deepen = (x, z, b) => {
+  const capes = (x, z) => {
     const fx = (x + g.half) / g.cell, fz = (z + g.half) / g.cell, ix = Math.floor(fx), iz = Math.floor(fz);
-    if (ix < 0 || iz < 0 || ix >= n - 1 || iz >= n - 1) return b;
-    const tx = fx - ix, tz = fz - iz, c = ix + iz * n, k = (foot[c] * (1 - tx) + foot[c + 1] * tx) * (1 - tz) + (foot[c + n] * (1 - tx) + foot[c + n + 1] * tx) * tz;
-    return b - WL.deep * k * Math.min(1, -b / WL.lip);
+    if (ix < 0 || iz < 0 || ix >= n - 1 || iz >= n - 1) return 0;
+    const tx = fx - ix, tz = fz - iz, c = ix + iz * n;
+    return (foot[c] * (1 - tx) + foot[c + 1] * tx) * (1 - tz) + (foot[c + n] * (1 - tx) + foot[c + n + 1] * tx) * tz;
   };
-  // (the belt of cliffs, then the rivers' beds: island-rivers.js gave W.riverCut before this; then the west wall; then the places' lots)
+  const deepen = (x, z, b) => b - E.deep * capes(x, z) * Math.min(1, -b / E.lip);
+  // (the belt of cliffs, the capes' deep sea, then the places' lots)
   const bare = (x, z) => {
-    const b = smooth(x, z);
-    const cut = W.riverCut(x, z, b < 0 ? deepen(x, z, b) : ledged(b)) + fin(x, z);
-    return W.lotCut ? W.lotCut(x, z, cut) : cut; // (the places' lots, levelled into it once they are found: island-places.js)
+    const b = smooth(x, z), shaped = b < 0 ? deepen(x, z, b) : ledged(b);
+    return W.lotCut ? W.lotCut(x, z, shaped) : shaped; // (the places' lots, levelled into it once they are found: island-places.js)
   };
   // (the roads' beds are cut and banked into it once the roads are laid: island-roads.js gives W.bedAt)
   W.heightAt = (x, z) => (W.bedAt ? W.bedAt(x, z, bare(x, z)) : bare(x, z));
@@ -132,8 +119,9 @@ export function land(W, G) {
     // (the generator's cells in and round this one: none of them near the belt's heights, no face)
     let any = false;
     for (let a = -g.cell; a <= VC + g.cell && !any; a += g.cell) for (let b = -g.cell; b <= VC + g.cell && !any; b += g.cell) any = belt(x0 + a, z0 + b);
-    // (by the west wall: there every sheer cell is rock)
-    const cx = x0 + VC / 2, cz = z0 + VC / 2, along = cx * ux + cz * uz, sheer = Math.abs(cz * ux - cx * uz) < reach + VC && along > w0 - reach - VC && along < w1 + reach + VC;
+    // (by the rim's shore: there every sheer cell is rock)
+    let sheer = false;
+    for (let a = 0; a <= VC && !sheer; a += VC / 2) for (let b = 0; b <= VC && !sheer; b += VC / 2) sheer = capes(x0 + a, z0 + b) > 0;
     if (!any && !sheer) return NONE;
     const key = ix * 4096 + iz;
     let c = cells.get(key);
@@ -143,7 +131,7 @@ export function land(W, G) {
       for (let a = 0; a < per; a++) {
         const h00 = point(i0 + a, j0 + b), h10 = point(i0 + a + 1, j0 + b), h01 = point(i0 + a, j0 + b + 1), h11 = point(i0 + a + 1, j0 + b + 1);
         const low = Math.min(h00, h10, h01, h11), high = Math.max(h00, h10, h01, h11);
-        if ((low <= top && high > top + 1) || (sheer && high - low > WL.steep * S)) boxes.push({ minX: (i0 + a) * S, maxX: (i0 + a + 1) * S, minZ: (j0 + b) * S, maxZ: (j0 + b + 1) * S, small: false });
+        if ((low <= top && high > top + 1) || (sheer && high - low > E.steep * S)) boxes.push({ minX: (i0 + a) * S, maxX: (i0 + a + 1) * S, minZ: (j0 + b) * S, maxZ: (j0 + b + 1) * S, small: false });
       }
     c = boxes.length ? { objs: NONE.objs, boxes } : NONE;
     if (cells.size >= ISLE.keep) cells.clear();

@@ -4,7 +4,8 @@
 // the archer's shot of each element, the aimed shot drawn and flying, the rain, the piercing arrow, the trap set and
 // sprung, the leap back, the quiver; `side-` the same seen from her side, `sand-` off the runway, on bright sand.
 // <name>.jpg in the folder given (or the current one).
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/blow-shots.mjs [folder] [the beginnings of the pictures' names, with commas: only those]
 // The game runs here on a made clock, one step of the Sim a frame: a headless Chrome draws a few frames a second and
 // the Sim would go on in jumps of six steps, past the moment wanted. So a moment is caught to the step, and the

@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { TICK, NET, HERO } from '../shared/config/core.js';
 import { ISLE } from '../shared/config/island.js';
-import { LANDS, PLACES, DOORS, RIM } from '../shared/config/worldgen.js';
+import { KITS, HOUSES } from '../shared/config/kits.js';
+import { houseAt } from '../shared/island-places.js';
+import { LANDS, PLACES, DOORS, RIM, fromMid } from '../shared/config/worldgen.js';
 import { SPECIES, MON, FIGHT, TIER } from '../shared/config/bestiary.js';
 import { BANDS } from '../shared/config/progress.js';
 import { DUNGEONS, DUNGEON } from '../shared/config/dungeon.js';
@@ -26,6 +28,7 @@ const T0 = performance.now(), W = buildIsland(), BUILT = performance.now() - T0,
 const tests = [], test = (name, fn) => tests.push({ name, fn });
 const input = over => ({ ...NO_INPUT, ...over });
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const KIT_TREES = new Set(W.kits.trees.map(t => `${t.x},${t.z}`)); // (the trees the kits planted: shared/island-kits.js)
 const planOf = key => G.places.find(p => p.key === key);
 const siteOf = key => W.sites.find(s => s.key === key);
 const BUILT_KINDS = Object.keys(S.kinds);
@@ -103,21 +106,46 @@ test('a lot is level dry ground at its road\'s height: off the road\'s bed no pl
   }
 });
 
-test('a house is one wall along the map\'s axes on its lot: off every road, apart from the others, no tree at it; the board\'s posts are small walls', () => {
+test('a house is a building of the kit, its walls boxes along the map\'s axes on its lot, its door at the square: off every road, apart from the others, no tree at it; the board\'s posts are small walls', () => {
   for (const s of W.sites) {
     s.houses.forEach((b, i) => {
       assert.ok(flat(b, s) < s.r && W.zoneAt(b.x, b.z) === 'village', `${s.name}: a house off its lot`);
-      for (const [ex, ez] of [[0, 0], [0.49, 0.49], [-0.49, 0.49], [0.49, -0.49], [-0.49, -0.49]]) assert.ok(W.col.blocked(b.x + ex * b.w, b.z + ez * b.d, true), `${s.name}: a house is no wall`);
-      assert.ok(!W.col.blocked(b.x + b.w / 2 + 0.3, b.z, true) && !W.col.blocked(b.x, b.z - b.d / 2 - 0.3, true), `${s.name}: a house's wall is wider than the house`);
-      for (const [ex, ez] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) assert.ok(W.roadClear(b.x + (ex * b.w) / 2, b.z + (ez * b.d) / 2, S.other - 0.01), `${s.name}: a house on a road`);
-      for (const q of s.houses.slice(i + 1)) assert.ok(Math.abs(q.x - b.x) >= (q.w + b.w) / 2 + S.gap - 1e-9 || Math.abs(q.z - b.z) >= (q.d + b.d) / 2 + S.gap - 1e-9, `${s.name}: two houses in each other`);
-      const H = b.hut ? S.hut : S.house;
-      assert.ok(b.w >= H.side[0] && b.w <= H.side[1] && b.d >= H.side[0] && b.d <= H.side[1] && b.h >= H.h[0] && b.h <= H.h[1]);
+      // a building of the kit, turned by quarters: its walls are that building's boxes, along the map's axes
+      const H = HOUSES[b.kind], again = houseAt(b.kind, b.x, b.z, b.q, b.s);
+      assert.ok(H && [0, 1, 2, 3].includes(b.q) && b.yaw === (b.q * Math.PI) / 2 && b.s >= KITS.sites.s[0] && b.s <= KITS.sites.s[1], `${s.name}: a house is no building of the kit (${b.kind}, turned ${b.q}, ${b.s} times its size)`);
+      assert.deepEqual(b.walls, again.walls);
+      assert.ok(b.walls.length === H.walls.length && Math.abs(b.w - (b.box[2] - b.box[0])) < 1e-9 && Math.abs(b.d - (b.box[3] - b.box[1])) < 1e-9 && Math.abs(b.x - (b.box[0] + b.box[2]) / 2) < 1e-6 && Math.abs(b.z - (b.box[1] + b.box[3]) / 2) < 1e-6 && Math.abs(b.h - H.top * b.s) < 1e-9);
+      for (const w of b.walls) {
+        const cx = (w[0] + w[2]) / 2, cz = (w[1] + w[3]) / 2, hw = w[2] - w[0], hd = w[3] - w[1];
+        for (const [ex, ez] of [[0, 0], [0.49, 0.49], [-0.49, 0.49], [0.49, -0.49], [-0.49, -0.49]]) assert.ok(W.col.blocked(cx + ex * hw, cz + ez * hd, true), `${s.name}: a house is no wall`);
+        for (const [ex, ez] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) assert.ok(W.roadClear(cx + (ex * hw) / 2, cz + (ez * hd) / 2, S.other - 0.01), `${s.name}: a house on a road`);
+      }
+      assert.ok(!W.col.blocked(b.box[2] + 0.3, b.box[1] - 0.3, true) && !W.col.blocked(b.box[0] - 0.3, b.box[3] + 0.3, true), `${s.name}: a house's wall is wider than the house`);
+      // its door: on its wall, looking out (at the square: nearer the lot's middle than the house's own middle is)
+      const d = b.door;
+      assert.ok(W.col.blocked(d.x - d.nx * 0.3, d.z - d.nz * 0.3, true) && !W.col.blocked(d.x + d.nx * 0.4, d.z + d.nz * 0.4, true), `${s.name}: a house's door is not on its wall`);
+      assert.ok(flat({ x: d.x + d.nx * 2, z: d.z + d.nz * 2 }, s) < flat({ x: d.x - d.nx * 2, z: d.z - d.nz * 2 }, s), `${s.name}: a house's door does not look at the square`);
+      for (const q of s.houses.slice(i + 1)) assert.ok(b.box[0] - q.box[2] >= S.gap - 1e-9 || q.box[0] - b.box[2] >= S.gap - 1e-9 || b.box[1] - q.box[3] >= S.gap - 1e-9 || q.box[1] - b.box[3] >= S.gap - 1e-9, `${s.name}: two houses in each other`);
     });
-    // no tree on the lot (the forest and the trees keep clear of a place)
+    assert.ok(s.houses.filter(b => b.hall).length <= 1 && new Set(s.houses.map(b => b.kind)).size >= Math.min(2, s.houses.length), `${s.name}: its houses are all alike, or it has two halls`);
+    // no tree of the forest on the lot (the forest keeps clear of a place); the trees on it are the place's own
+    // dress (island-kit-places.js): the land's trees between and behind its houses, none on its square, none
+    // before a door, none within three metres of a house's wall, none in the yard of a house that has one
+    const square = KITS.sites[s.kind].ring - KITS.dress.strip;
+    let own = 0;
     for (let ix = Math.floor((s.x - s.r) / 64); ix <= Math.floor((s.x + s.r) / 64); ix++)
       for (let iz = Math.floor((s.z - s.r) / 64); iz <= Math.floor((s.z + s.r) / 64); iz++)
-        for (const t of W.trees.cell(ix, iz).trees) assert.ok(flat(t, s) > s.r, `${s.name}: a tree on its lot`);
+        for (const t of W.trees.cell(ix, iz).trees) {
+          if (flat(t, s) > s.r) continue;
+          own++;
+          assert.ok(t.kind !== 'gold' && KIT_TREES.has(`${t.x},${t.z}`), `${s.name}: a tree of the forest on its lot`);
+          assert.ok(flat(t, s) > square + 4, `${s.name}: a tree on its square`);
+          for (const b of s.houses) {
+            const d = Math.hypot(Math.max(b.box[0] - t.x, 0, t.x - b.box[2]), Math.max(b.box[1] - t.z, 0, t.z - b.box[3]));
+            assert.ok(d >= Math.max(3, b.yard || 0) && Math.hypot(b.door.x + b.door.nx * 2 - t.x, b.door.z + b.door.nz * 2 - t.z) > 3, `${s.name}: a tree ${d.toFixed(1)} m from a house, or before its door`);
+          }
+        }
+    assert.ok(own <= KITS.dress.trees[0] + 2, `${s.name}: ${own} trees on its lot`);
     for (const e of [-1, 1]) {
       const px = s.sign.x + (s.sign.nx * e * S.sign.w) / 2, pz = s.sign.z + (s.sign.nz * e * S.sign.w) / 2;
       assert.ok(W.col.blocked(px, pz) && !W.col.blocked(px, pz, true), `${s.name}: the board's post is no small wall`);
@@ -154,11 +182,13 @@ test('she walks about a place: from its middle to its road; a house stops her; t
     assert.ok(isFree(W, s.x, s.z, HERO.r, W.groundAt(s.x, s.z)), `${s.name}: its middle is in a wall`);
     const ok = until(sim, 30, () => { const by = W.roadNear(h.x, h.z, 30); return !!by && by.edge < 0; }, input({ mx: -s.nx, mz: -s.nz, run: true }));
     assert.ok(ok, `${s.name}: she did not reach the road from the lot's middle (she is ${flat(h, s).toFixed(0)} m from it)`);
-    // into a house's wall from 3 m before its west side
-    const b = s.houses[0];
-    stand(sim, b.x - b.w / 2 - 3, b.z);
+    // into a house's wall from 3 m before its west side (a house with nothing standing there: by a door stand barrels and benches)
+    const west = q => { for (let d = 0.5; d <= 3.5; d += 0.5) if (!isFree(W, q.box[0] - d, q.z, HERO.r, W.groundAt(q.box[0] - d, q.z))) return false; return W.col.blocked(q.box[0] + 0.3, q.z, true); };
+    const b = s.houses.find(west);
+    assert.ok(b, `${s.name}: no house with its west side open`);
+    stand(sim, b.box[0] - 3, b.z);
     play(sim, 3, input({ mx: 1, mz: 0, run: true }));
-    assert.ok(h.x < b.x - b.w / 2 && h.x > b.x - b.w / 2 - 1.5, `${s.name}: a house did not stop her (she is ${(h.x - (b.x - b.w / 2)).toFixed(2)} m past its wall)`);
+    assert.ok(h.x < b.box[0] && h.x > b.box[0] - 1.5, `${s.name}: a house did not stop her (she is ${(h.x - b.box[0]).toFixed(2)} m past its wall)`);
   }
 });
 
@@ -187,7 +217,7 @@ test('fallen, she rises in the place nearest to where she fell: by a village in 
 });
 
 test('a fall does not carry her over the ring of mountains: in the crater she rises in the crater, outside it outside; fallen in a dungeon, by the place nearest to its door', () => {
-  const inner = p => Math.hypot(p.x, p.z) < RIM.crest;
+  const inner = p => fromMid(p.x, p.z) < RIM.crest;
   for (let k = 0; k < 600; k++) {
     const x = ((k * 7919) % 19000) - 9500 + 0.37, z = ((k * 104729) % 19000) - 9500 + 0.61, at = riseOf(W, x, z);
     assert.equal(inner(at), inner({ x, z }), `fallen at ${x.toFixed(0)}, ${z.toFixed(0)} she rises in ${at.name}, over the mountains`);

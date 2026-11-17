@@ -7,8 +7,8 @@ import { SLASH, DUMMY, MANA } from '../shared/config/core.js';
 import { RAID, SPECIES } from '../shared/config/bestiary.js';
 import { CLASSES, CLASS_KEYS, WARLOCK, HEALER } from '../shared/config/classes.js';
 import { NO_INPUT } from '../shared/sim.js';
-import { setClass } from '../shared/classes.js';
-import { test, input, play, until, flat, alone, stand, beast, petOf, W, X0, Z0, HOUSE, run } from './lib/creatures.js';
+import { setClass, pickClass } from '../shared/classes.js';
+import { test, input, play, until, flat, alone, stand, beast, petOf, W, X0, Z0, HOUSE, run } from './lib/isle.js';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2; // the yaws that look along +x (down the runway) and along −x (back at her)
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by;
@@ -63,11 +63,11 @@ function byHouse(x, z, yaw) {
 }
 
 // ---- the class ----
-test('the warlock is a class: C comes to her in turn after the healer; her spells are her own, seven on the keys', () => {
+test('the warlock is a class, after the healer; her spells are her own, seven on the keys', () => {
   const sim = alone(), h = stand(sim, X0, Z0, EAST);
   assert.equal(CLASS_KEYS.slice(0, 5).join(), 'blade,archer,assassin,healer,warlock');
-  for (let i = 0; i < 4; i++) once(sim, { swap: true });
-  assert.ok(h.cls === 'warlock' && told(sim) === 'class' && sim.events.at(-1).cls === 'warlock', 'C four times did not make her the warlock');
+  pickClass(sim, 'warlock');
+  assert.ok(h.cls === 'warlock' && told(sim) === 'class' && sim.events.at(-1).cls === 'warlock', 'the choice did not make her the warlock');
   assert.equal(Object.keys(h.cds).join(), CLASSES.warlock.spells.join());
   assert.ok(CLASSES.warlock.spells.length === 7 && CLASSES.warlock.spells.every(k => WARLOCK[k] && WARLOCK[k].cd > 0 && (k === 'tap' || WARLOCK[k].mp > 0)), 'a spell of hers has no numbers');
   const mp = h.mp;
@@ -451,6 +451,7 @@ test('her numbers: her bolts alone take less than the healer\'s; with her two cu
   // (a creature that comes back to her when the blade's heavy cut has shoved it away)
   const tenSeconds = (cls, curses) => {
     const { sim } = she(), yeti = tame(beast(sim, 'yeti', X0 + 2, Z0, { hp: 100 }));
+    yeti.featCd = 600; // (its trick is another test's, tools/feats-test.js: when it first comes is by the creature's number, which the map's own packs move)
     setClass(sim, cls);
     play(sim, 10, i => input({ attack: true, aim: EAST, spell: curses && i === 1 ? 'agony' : curses && i === 2 ? 'plague' : null }));
     return lost(yeti);

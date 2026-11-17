@@ -4,11 +4,11 @@
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH, DUMMY, MANA } from '../shared/config/core.js';
 import { AIL, RAID } from '../shared/config/bestiary.js';
-import { CLASSES, CLASS_KEYS, ARCHER, OPEN } from '../shared/config/classes.js';
+import { CLASSES, CLASS_KEYS, ARCHER, OPEN, DEV_CLASSES } from '../shared/config/classes.js';
 import { NO_INPUT } from '../shared/sim.js';
 import { setClass, pickClass, openClasses, classesOf } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
-import { test, input, play, until, flat, alone, stand, beast, X0, Z0, HOUSE, run } from './lib/creatures.js';
+import { test, input, play, until, flat, alone, stand, beast, X0, Z0, HOUSE, hill, run } from './lib/isle.js';
 
 const EAST = Math.PI / 2, NORTH = Math.PI; // the yaws that look along +x (down the runway) and along −z
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by;
@@ -33,31 +33,36 @@ const fight = sim => (tame(beast(sim, 'wolf', sim.hero.x + 6, sim.hero.z)), sim.
 const peace = sim => ((sim.monsters.loose = []), sim.step(NO_INPUT));
 
 // ---- the classes ----
-test('C makes her the next class, from the game\'s first moment, but not in a fight; each class has its own spells, and no other\'s', () => {
+test('a class is chosen from the game\'s first moment, but not in a fight; each class has its own spells, and no other\'s', () => {
   const sim = alone(), h = stand(sim, X0, Z0, EAST);
   assert.ok(h.cls === 'blade' && Object.keys(h.cds).join() === CLASSES.blade.spells.join(), 'a game does not begin with the blade');
-  once(sim, { swap: true });
-  assert.ok(h.cls === 'archer' && sim.events.at(-1).kind === 'class' && sim.events.at(-1).cls === 'archer', 'C did not make her the archer');
+  pickClass(sim, 'archer');
+  assert.ok(h.cls === 'archer' && sim.events.at(-1).kind === 'class' && sim.events.at(-1).cls === 'archer', 'the choice did not make her the archer');
   assert.equal(Object.keys(h.cds).join(), CLASSES.archer.spells.join(), 'the archer waits for other spells than her own');
   // the blade's spell is not hers now
   const mp = h.mp;
   once(sim, { spell: 'lunge', aim: EAST });
   assert.ok(!h.rush && !h.spell && h.mp === mp, 'the archer lunged');
   fight(sim);
-  once(sim, { swap: true });
+  pickClass(sim, 'blade');
   assert.ok(h.cls === 'archer' && sim.events.at(-1).kind === 'noSwap', 'she changed her class in a fight');
   peace(sim);
-  for (let i = CLASS_KEYS.indexOf('archer'); i < CLASS_KEYS.length; i++) once(sim, { swap: true }); // (through the classes after her, each in its turn, and round to the first)
-  assert.ok(h.cls === 'blade' && h.cds.lunge === 0, 'C did not bring the blade back');
+  assert.ok(pickClass(sim, 'blade') && h.cls === 'blade' && h.cds.lunge === 0, 'the choice did not bring the blade back');
   once(sim, { spell: 'aimed', aim: EAST });
   assert.ok(!h.spell && h.mp >= mp, 'the blade drew a bow');
-  // a spell begun is not left by a change of class
-  once(sim, { spell: 'storm', aim: EAST });
-  once(sim, { swap: true });
-  assert.ok(h.cls === 'blade' && h.spell.kind === 'storm', 'she changed her class in the middle of a spell');
 });
 
-test('the choice of a class (the start screen, the pause): the same rule as C; what is no class is refused', () => {
+test('C calls her car, never another class: alone it is the car that waited for her at the start, by her side', () => {
+  const sim = alone(), h = stand(sim, X0, Z0, EAST), mine = sim.cars.find(c => c.hers), cars = sim.cars.length, cls = h.cls;
+  assert.ok(mine && Math.hypot(mine.x - h.x, mine.z - h.z) > 50, 'her car does not wait for her somewhere else, as the test needs');
+  once(sim, { swap: true, aim: EAST });
+  const near = Math.hypot(mine.x - h.x, mine.z - h.z);
+  assert.ok(h.cls === cls && sim.cars.length === cars && sim.car === mine && near < 4 && sim.events.at(-1).kind === 'ride', `C did not bring her car (${near.toFixed(1)} m), or it made one more, or changed her class`);
+  once(sim, { use: true });
+  assert.ok(h.inCar && sim.car === mine, 'she cannot get into the car C brought');
+});
+
+test('the choice of a class (the start screen, the pause): not in a fight, not in a spell; what is no class is refused', () => {
   const sim = alone(), h = stand(sim, X0, Z0, EAST), told = () => sim.events.at(-1) && sim.events.at(-1).kind;
   assert.ok(pickClass(sim, 'blade') && !sim.events.length, 'choosing the class she is says something');
   assert.ok(pickClass(sim, 'archer') && h.cls === 'archer' && told() === 'class' && 'aimed' in h.cds, 'the archer could not be chosen as the game begins');
@@ -74,7 +79,7 @@ test('the choice of a class (the start screen, the pause): the same rule as C; w
 });
 
 // ---- the bow ----
-test('a game open to some classes only (a player\'s: OPEN): she is one of them, the rest are refused, C goes round them alone; the developer\'s opens all', () => {
+test('a game open to some classes only (a player\'s: OPEN): she is one of them, the rest are refused; opening all opens all', () => {
   const sim = alone(), h = stand(sim, X0, Z0);
   assert.ok(OPEN.length >= 1 && OPEN.every(c => CLASS_KEYS.includes(c)) && classesOf(sim) === CLASS_KEYS, 'OPEN names a class there is not, or a game is not open to all from the start');
   assert.equal(h.cls, 'blade');
@@ -82,10 +87,10 @@ test('a game open to some classes only (a player\'s: OPEN): she is one of them, 
   assert.ok(h.cls === OPEN[0] && sim.events.length === 0, 'she stays a class she may not be, or the start tells of a change');
   const shut = CLASS_KEYS.find(c => !OPEN.includes(c));
   assert.ok(!pickClass(sim, shut) && h.cls === OPEN[0] && sim.events.at(-1).kind === 'noClass', `the class ${shut} was taken, or she was not told why not`);
-  for (let i = 0; i < CLASS_KEYS.length + 1; i++) sim.step(input({ swap: true })), sim.step(NO_INPUT);
-  assert.ok(OPEN.includes(h.cls), `C made her ${h.cls}, which is not open`);
+  openClasses(sim, DEV_CLASSES);
+  assert.ok(h.cls === OPEN[0] && DEV_CLASSES.every(c => CLASS_KEYS.includes(c)), 'the developer\'s classes name one there is not, or opening them changed her class');
   openClasses(sim, CLASS_KEYS);
-  assert.ok(h.cls === OPEN[0] && pickClass(sim, shut) && h.cls === shut, 'the developer\'s game does not open every class, or opening them changed her class');
+  assert.ok(h.cls === OPEN[0] && pickClass(sim, shut) && h.cls === shut, 'opening every class does not open them, or it changed her class');
   assert.ok(JSON.parse(JSON.stringify(sim.classes)).length === CLASS_KEYS.length, 'the open classes do not go into JSON');
 });
 
@@ -146,7 +151,7 @@ test('the eagle\'s eye: an arrow that has flown far hits harder', () => {
 
 test('an arrow follows the land: it hits a creature up a hill', () => {
   // (a hill of the map: gentle ground that rises along ux, uz; tools/sim-test.js HILL)
-  const HILL = { x: 300, z: 2671, ux: 0.8232808141681648, uz: 0.5676343021898903 };
+  const HILL = hill();
   const sim = alone(), h = stand(sim, HILL.x, HILL.z, Math.atan2(HILL.ux, HILL.uz));
   setClass(sim, 'archer');
   const up = tame(beast(sim, 'yeti', HILL.x + HILL.ux * 18, HILL.z + HILL.uz * 18, { hp: 100 }));

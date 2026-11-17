@@ -4,7 +4,8 @@
 // a server can later run this very file and the page predict with it.
 import { TICK, HERO, SLASH, DUMMY, SEAT, MASS, CRASH } from './config/core.js';
 import { CAR_SHAPE } from './config/vehicles.js';
-import { buildMap, floorAt, footWall, isFree, outOfCircle, pushOut, startOf, carStartOf } from './map.js';
+import { floorAt, footWall, isFree, outOfCircle, pushOut, startOf, carStartOf } from './map.js';
+import { mapOf } from './island.js';
 import { newHero, stepHero, turnTo } from './hero.js';
 import { newCar, stepCar, carCircles, hitWalls, specOf } from './car.js';
 import { carsMeet } from './crash.js';
@@ -14,6 +15,7 @@ import { Police } from './police.js';
 import { Monsters } from './monsters.js';
 import { Pet } from './pet.js';
 import { Raid } from './raid.js';
+import { Quests } from './quests.js';
 import { Loot } from './loot.js';
 import { stepLife } from './life.js';
 import { stepSpells } from './spells.js';
@@ -23,7 +25,7 @@ import { Assassin } from './assassin.js';
 import { Healer } from './healer.js';
 import { Warlock } from './warlock.js';
 import { Dungeons } from './dungeons.js';
-import { swapClass } from './classes.js';
+import { Garage } from './garage.js';
 
 /**
  * What the player asks for in one step. The page fills all of it from the same keys; the Sim reads the part that fits
@@ -42,7 +44,7 @@ import { swapClass } from './classes.js';
  * @property {boolean} dash  Q: a dash the way she goes (spells.js)
  * @property {number} roll  Ctrl with A or D: a roll to her left (1) or her right (-1), across her aim; 0: none (spells.js)
  * @property {string | null} spell  the spell of her class she casts in this step (config/classes.js CLASSES: the right button, E, R, 1 to 4)
- * @property {boolean} swap  C: she is the next class (classes.js); online: her car is called to her side (garage.js)
+ * @property {boolean} swap  C: her car is called to her side (garage.js), alone and online
  * @property {boolean} tame  T: a try to tame the beaten creature by her (pet.js)
  * @property {{x:number, y:number, z:number, dx:number, dy:number, dz:number} | null} order  Ctrl + click: her order to the pet, as the ray from the camera through the middle of the screen (from where, and its way, a unit)
  *
@@ -55,8 +57,8 @@ export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, a
 const PARKED = Object.freeze({ throttle: 0, steer: 0, handbrake: true }); // nobody at the wheel: the handbrake is on
 
 export class Sim {
-  /** @param world  the map (map.js buildMap). It is only read: several games may share one (the tests do) */
-  constructor(world = buildMap()) {
+  /** @param world  the map (island.js mapOf: the island, unless another is given). It is only read: several games may share one (the tests do) */
+  constructor(world = mapOf()) {
     this.world = world;
     const W = world, at = startOf(W);
     this.hero = newHero({ x: at.x, z: at.z, yaw: at.yaw, y: W.surfaceAt(at.x, at.z) });
@@ -80,12 +82,13 @@ export class Sim {
     this.monsters = new Monsters(this); // the creatures round the cities
     this.pet = new Pet(this); // the taming, and her pet
     this.raid = new Raid(this); // the invasions of the cities
+    this.quests = new Quests(this); // her tasks (quests.js): only where her level counts
     /** The classes she may be (classes.js openClasses); null: every one. @type {(keyof typeof import('./config/classes.js').CLASSES)[] | null} */
     this.classes = null;
     /** Her level counts (progress.js): kills give experience, a fall costs some, her level opens spells and tiers of creatures. The page's game and every game online; off: every spell and tier, nothing earned (the older tests). */
     this.levels = false;
-    /** Her car online, and the other players' cars in her game (garage.js; made by the arena: rivals.js); null: the game alone. @type {import('./garage.js').Garage | null} */
-    this.garage = null;
+    /** Her car, which C calls to her side: alone the one that waited for her at the start, online one of her own; and online the other players' cars in her game (garage.js). @type {Garage} */
+    this.garage = new Garage(this);
     this.archer = new Archer(this); // what the archer's bow and spells put into the world: arrows, traps, rains
     this.assassin = new Assassin(this); // the assassin's daggers, and what her spells put into the world: smoke, the mark of death
     this.healer = new Healer(this); // the healer's bolts, and what she lays on her friends: renewals, shields, the sanctuary
@@ -131,7 +134,7 @@ export class Sim {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead) inp = NO_INPUT; // (she lies, fallen: nothing she asks for is done)
     if (inp.use) this.useCar();
-    if (inp.swap) this.garage ? this.garage.call(inp.aim) : swapClass(this); // (C: the next class; online, her car)
+    if (inp.swap) this.garage.call(inp.aim); // (C: her car, by her side)
     stepSpells(this, inp, dt);
     streetLife(this, dt);
     this.moveCars(h.inCar ? inp : null, dt);
@@ -158,6 +161,7 @@ export class Sim {
     this.warlock.step(dt);
     this.pet.step(inp, dt);
     this.raid.step(dt);
+    this.quests.step();
     this.stepDummies(dt);
     this.tick++;
   }
@@ -172,7 +176,7 @@ export class Sim {
       stepCar(c, pedals || PARKED, this.world, dt);
       this.awake.add(c);
     }
-    for (const c of carsMeet(this.cars, this.awake, (a, b, v, va, vb) => (this.garage ? this.garage.met(a, b) : this.police.met(a, b, v, va, vb)))) hitWalls(c, this.world);
+    for (const c of carsMeet(this.cars, this.awake, (a, b, v, va, vb) => (a.theirs || b.theirs ? this.garage.met(a, b) : this.police.met(a, b, v, va, vb)))) hitWalls(c, this.world);
   }
 
   // Is a car's body where she is, by height? (On the bridge over it, or under the bridge it is on, she does not touch it.)

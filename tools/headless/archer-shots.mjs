@@ -1,7 +1,8 @@
 // Pictures of the archer for an agent with no browser of the owner's (see shots.mjs for how a headless Chrome draws
 // the game): her model from the front and walking, an arrow in flight, the aimed shot's line, a trap set, a rain
 // falling, the piercing arrow.  shot-<name>.jpg in the folder given (or the current one).
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/archer-shots.mjs [folder] [a part of the pictures' names: only those]
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';
@@ -42,8 +43,8 @@ await page.evaluate(() => {
   window.stop = () => !(g.input.locked = false); // the page's own pause: what is seen stays
 });
 const shots = [
-  // C makes her the archer; seen from the front (she looks at the camera), then walking away from it
-  ['class', () => { window.fresh(0.1); window.press('KeyC'); }, 2, () => window.game.sim.hero.cls === 'archer'],
+  // the choice of a class makes her the archer; seen from the front (she looks at the camera), then walking away from it
+  ['class', () => { window.fresh(0.1); window.game.classPick.pick('archer'); }, 2, () => window.game.sim.hero.cls === 'archer'],
   ['front', () => { window.fresh(0.08); window.game.sim.hero.yaw = Math.PI; }, 3],
   ['walk', () => { window.fresh(0.15, 0.6); window.game.input.held.add('KeyW'); }, 2.5],
   ['shot', () => { window.fresh(0.18); window.foes('yeti', [[0, 16]]); window.press('Mouse0', () => window.game.sim.monsters.near.length >= 1); }, 0.2,

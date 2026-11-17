@@ -2,7 +2,8 @@
 // the game has begun: shaders built, pictures and shapes sent up. A line of noughts: that blow is the first sight of
 // nothing, it cannot hang the picture (CLAUDE.md, «A hitch»). (texSubImage2D is never nought: the bones of the models
 // drawn go up every frame. A few bufferData now and then are the map built round her, not the blow.)
-//   1. the game's server:   node serve.js            (in the game's folder; PORT=… for another port, then URL=…)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder; PORT=… for another port, then URL=…)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/blow-gl.mjs [low|mid|high|ultra] [a class: only its acts]
 // On `low` there is no glow, and nothing builds the shaders of what glows ahead but the things themselves: try both.
 // It takes about eight minutes.

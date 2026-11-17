@@ -3,7 +3,8 @@
 // creature, she unseen, the blow out of the shadow, the shadow step's streak, the smoke's cloud, the finisher's
 // burst, the sign of the mark of death and its end, her poisoned daggers.  shot-assassin-<name>.jpg in the folder
 // given (or the current one).
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/assassin-shots.mjs [folder] [a part of the pictures' names: only those]
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';

@@ -64,6 +64,23 @@ export const EXACT = {
   'Тень тирана': 'The Tyrant\'s Shadow',
   'Тиран': 'The Tyrant',
   // ---------- the start screen, the game's own lines (client/main.js, game.js, monster-looks.js, world-map.js)
+  // ---------- her tasks and the talk of Hope (client/quest-view.js; the talk's scene: client/talk-scene.js)
+  'Дорога в Надежду': 'The Road to Hope',
+  'Добеги до деревни Надежды и поговори со старостой': 'Run to the village of Hope and talk to the elder',
+  'Первая охота': 'The First Hunt',
+  'Орки Южных лугов': 'The Orcs of the Southern Meadows',
+  'Староста': 'The Elder',
+  'Героиня': 'Heroine',
+  'Enter — дальше · Esc — закончить разговор': 'Enter — next · Esc — end the talk',
+  'Ещё одна пришла... Добро пожаловать в Надежду, героиня.': 'Another one has come... Welcome to Hope, heroine.',
+  'Здравствуй. Говорят, здесь мне расскажут, что творится в мире.': 'Hello. They say here I will learn what is happening in the world.',
+  'Слушай. В городах полезли монстры: в Варшаве, в Минске, в МИДе. Отовсюду их выгнали — кроме МИДа.': 'Listen. Monsters crawled out in the cities: in Warsaw, in Minsk, in MID. They were driven out everywhere — except MID.',
+  'В МИДе засел их главарь, Бейн — Ночной кошмар. С ним шесть всадников огня.': 'Their master holds MID: Bane, the Nightmare. Six riders of fire are with him.',
+  'Все, кого ты видишь вокруг, хотят одного: стать сильнее, освободить МИД и стать легендой. Объединяйся с ними — так быстрее и веселее.': 'Everyone you see around wants one thing: to grow stronger, free MID and become a legend. Team up with them — it is faster and more fun.',
+  'Но ты пока новичок. Вокруг деревни бродят волки — убей пятнадцать, и поговорим дальше.': 'But you are a beginner yet. Wolves roam round the village — kill fifteen, and we will talk again.',
+  'Пятнадцать волков. Поняла.': 'Fifteen wolves. Got it.',
+  'Кадры:': 'Frames:', // (client/gfx.js: «Кадры», drawn in every n-th refresh of the screen)
+  'все': 'all',
   'Не загрузилось. Запусти игру через start.bat': 'Failed to load. Start the game with start.bat',
   'Строю город…': 'Building the city…',
   'Загружаю модели…': 'Loading models…',
@@ -76,7 +93,40 @@ export const EXACT = {
   'low-poly модели': 'low-poly models',
   'детальные модели': 'detailed models',
   'Дворец культуры': 'Palace of Culture',
-  'M — закрыть карту · колёсико мыши — масштаб': 'M — close the map · mouse wheel — zoom',
+  // (the map of the world, M: its legend, its keys and the cards of its marks: client/world-map.js, map-cards.js;
+  // «Ты», «Стая», «Портал», «Полиция» are GTA MID's own words)
+  'ЛКМ — тащить карту': 'LMB — drag the map',
+  'Колёсико, + и − — масштаб': 'Wheel, + and − — zoom',
+  'Пробел, средняя кнопка — к себе': 'Space, middle button — back to you',
+  'M — закрыть карту': 'M — close the map',
+  'Твоя машина': 'Your car',
+  'Цель задания': 'Task target',
+  'Город, деревня': 'Town, village',
+  'Подземелье, портал': 'Dungeon, portal',
+  'Достопримечательность': 'Landmark',
+  'Лагерь монстров': 'Monster camp',
+  'Вторжение': 'Invasion',
+  'Питомец': 'Pet',
+  'Стаи по рангу:': 'Packs by rank:',
+  'Лагерь орков': 'Orc camp',
+  'Волчье логово': 'Wolf den',
+  'Руины': 'Ruins',
+  'Камни огоньков': 'Wisp stones',
+  'Обломки корабля': 'Shipwreck',
+  'Город': 'Town',
+  'Портовый город': 'Port town',
+  'Деревня': 'Village',
+  'Лагерь защитников': 'Defenders\' camp',
+  'Мельница': 'Windmill',
+  'Сторожевая башня': 'Watchtower',
+  'Каменный круг': 'Stone circle',
+  'Хижина отшельника': 'Hermit\'s hut',
+  'Заброшенный хутор': 'Abandoned hamlet',
+  'Ферма': 'Farm',
+  'Старт гонки': 'Race start',
+  'Безопасное место': 'Safe place',
+  'Подземелье': 'Dungeon',
+  'Путь пока закрыт': 'The way is not open yet',
   // (the looks of the picture: client/look.js)
   'Как было': 'As it was',
   'Средняя': 'Medium',
@@ -94,18 +144,18 @@ export const EXACT = {
   'Убито': 'Kills',
   'Клинок: ЛКМ — удар клинком (три подряд — серия, третий тяжёлый) · ПКМ — выпад · E — вихрь · R — призрачный натиск':
     'Blade: LMB — blade strike (three in a row make a combo, the third is heavy) · RMB — lunge · E — whirl · R — phantom assault',
-  'Лучник (героя выбирают на старте и на паузе по Esc; C — сменить вне боя): ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд':
-    'Archer (the hero is picked at the start and on the Esc pause; C — change out of combat): LMB — shot · RMB — aimed shot · E — arrow rain · R — piercing arrow · 1 — trap · 2 — leap back · 3 — arrows: fire, ice, poison',
+  'Лучник: ЛКМ — выстрел · ПКМ — прицельный · E — град стрел · R — пронзающая стрела · 1 — капкан · 2 — отскок · 3 — стрелы: огонь, лёд, яд':
+    'Archer: LMB — shot · RMB — aimed shot · E — arrow rain · R — piercing arrow · 1 — trap · 2 — leap back · 3 — arrows: fire, ice, poison',
   'Ассасин: ЛКМ — кинжалы (каждый удар ставит метку, до 5; в спину бьёт сильнее) · ПКМ — шаг в тень за спину врагу · E — расправа (тратит метки) · R — дымовая шашка · 1 — невидимость (первый удар из неё — крит) · 2 — яд на кинжалы · 3 — метка смерти':
     "Assassin: LMB — daggers (each hit leaves a mark, up to 5; harder from behind) · RMB — shadow step behind the enemy's back · E — execution (spends the marks) · R — smoke bomb · 1 — invisibility (the first hit out of it is a crit) · 2 — poison on the daggers · 3 — death mark",
   'Хил: ЛКМ — молния света (летит во врага в прицеле) · ПКМ — лечение · E — великое исцеление (1,4 с подготовки) · R — обновление (лечит 10 с) · 1 — щит · 2 — очищение (сбивает врагам удар и ярость) · 3 — поднять павшего питомца · 4 — святилище (в круге никто не падёт). Лечит того, кому хуже: тебя или питомца':
     'Healer: LMB — light bolt (flies at the enemy in your sights) · RMB — heal · E — greater heal (1.4 s to cast) · R — renew (heals for 10 s) · 1 — shield · 2 — purge (breaks the enemies’ strikes and rage) · 3 — raise your fallen pet · 4 — sanctuary (no one in the circle falls). Heals whoever is worse off: you or your pet',
   'Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)':
     'Warlock: LMB — shadow bolt (hits a cursed enemy harder) · RMB — curse of agony (the enemy in your sights loses health for 10 s) · E — drain life (a tether to the enemy heals you) · R — plague (spreads to a neighbour when its carrier falls) · 1 — rune of stupor at your feet (stuns those who come close) · 2 — sleep (until the first hit; curses do not wake) · 3 — blood tithe (health into mana) · 4 — harvest (all curses go off at once)',
-  'В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта · N — звук':
-    'In a car: W/S — gas and brake · A/D — steer · Space — handbrake · F — get out · Esc — pause · M — map · N — sound',
-  'Онлайн: C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · F — сесть за руль · машины игроков сталкиваются, сбитый машиной получает урон':
-    'Online: C — call your car (it appears next to you, facing where you look; once in 5 s) · F — get behind the wheel · players’ cars collide, and one hit by a car takes damage',
+  'В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук':
+    'In a car: W/S — gas and brake · A/D — steer · Space — handbrake · F — get out · Esc — pause · M — map (drag it with the mouse, wheel — zoom) · N — sound',
+  'C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон':
+    'C — call your car (it appears next to you, facing where you look; once in 5 s) · online, players’ cars collide, and one hit by a car takes damage',
   'Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)':
     'Monsters: T — tame a weakened one · middle mouse button or Ctrl+LMB — order your pet (at an enemy — attack, at the ground — go there) · Tab — gear, cards, pet · V — monsters’ look (low-poly or detailed models)',
 
@@ -538,6 +588,12 @@ export const EXACT = {
 
 /** Templates: a piece with holes ({0}: a number or a name, itself translated), its English with the same holes. */
 export const TPL = [
+  ['Добеги до деревни Надежды и поговори со старостой · {0} м', 'Run to the village of Hope and talk to the elder · {0} m'],
+  ['Убей волков вокруг деревни: {0} из {1}', 'Kill the wolves round the village: {0} of {1}'],
+  ['Убей орков на Южных лугах: {0} из {1}', 'Kill the orcs of the Southern Meadows: {0} of {1}'],
+  ['Новое задание: {0}', 'New task: {0}'],
+  ['Задание выполнено: {0}', 'Task done: {0}'],
+  ['все ({0})', 'all ({0})'], // (client/gfx.js: «Кадры» at the screen's own rate)
   // the dungeons' news (client/hud.js SAY)
   ['Подземелье «{0}» ({1}): портал наверх — у входа', 'Dungeon «{0}» ({1}): the portal up is by the entrance'],
   ['Ты вышла из подземелья «{0}»', 'You left the dungeon «{0}»'],
@@ -553,6 +609,8 @@ export const TPL = [
   ['+{0} опыта', '+{0} XP'],
   ['Новый уровень: {0}', 'New level: {0}'],
   ['ранг {0}', 'rank {0}'],
+  ['живых: {0} из {1}', 'alive: {0} of {1}'], // (the map's card of a pack: client/map-cards.js)
+  ['Задание: {0}', 'Task: {0}'],
   ['появились монстры тира {0}', 'tier {0} monsters now appear'],
   ['открыто: {0}', 'unlocked: {0}'],
   ['Уровень задан: {0}', 'Level set: {0}'],

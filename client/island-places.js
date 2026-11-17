@@ -1,25 +1,16 @@
-// The island's places on the page (the Sim's: shared/island-places.js W.sites): each town, village and camp as it
-// is built by its kind's template:
-//   the houses   a box of plaster under a gable roof, a door on the side that looks at the lot's middle, windows; a
-//                camp's huts: timber under a steep roof; each stands where its wall is (one box along the map's axes)
-//   the yard     the lot's middle: trodden earth, a round a little over the level ground
-//   the board    the place's name by the road, across the way, read from both sides, on its two posts
-// Built once, with the game: one thing of the scene a place for its solid parts and one for its board (36 in all),
-// three materials (no light of its own, no map but the boards' one picture of all the names), so what lies past the
-// haze is not drawn (far-cull.js) and all of it has gone to the video card before she turns to it (first-sight.js).
-// (Plain shapes: the houses' models and textures are a task of their own, Higgsfield's.)
+// The island's places on the page (the Sim's: shared/island-places.js W.sites): each town's, village's and camp's
+// name on a board by its road, across the way, read from both sides, on its two posts.
+// (Its houses and what stands by their doors are things of the kits: client/island-kits.js; its trodden square is
+// the kits' ground: client/island-dress.js.)
+// Built once, with the game: one thing of the scene a place for its posts and one for its board, two materials (no
+// light of its own, no map but the boards' one picture of all the names), so what lies past the haze is not drawn
+// (far-cull.js) and all of it has gone to the video card before she turns to it (first-sight.js).
 import * as THREE from 'three';
 import { ISLE } from '../shared/config/island.js';
 
-// yard: the trodden round is this share of the lot's radius, lifted so many m over the ground; foot: m a wall goes
-// into the ground (a house by a road's bank); eave: m a roof reaches past the walls; door: [width, height] m;
-// pane: a window's [width, height, its sill's height] m; cell: px: a name's place in the boards' picture [w, h]
-export const PLACES = { yard: 0.5, lift: 0.05, foot: 1.5, eave: 0.45, door: [1.1, 2.1], pane: [1.0, 1.1, 1.1], cell: [512, 128] };
-const COL = {
-  walls: [0xd9cdb4, 0xcfc3a6, 0xe2d8c4, 0xc8b79a, 0xd6c2a8], roofs: [0x8a3f2c, 0x6f3a2a, 0x5b6068, 0x7d4a33], timber: [0x7a5a3c, 0x6b4e34], thatch: [0x8f7b4a, 0x7c6a40],
-  door: 0x4a3324, pane: 0x26384a, earth: 0x8a7a62, post: 0x5a5148, back: 0x3a4652,
-};
-
+// cell: px: a name's place in the boards' picture [w, h]
+export const PLACES = { cell: [512, 128] };
+const COL = { post: 0x5a5148 };
 // the boards' picture: every place's name in a cell of its own, two cells a row
 function namesTexture(names) {
   const [cw, ch] = PLACES.cell, c = document.createElement('canvas');
@@ -79,63 +70,19 @@ function shape() {
   };
 }
 
-// one house into a shape: its walls down into the ground, a gable roof along its longer side (a hut's: steep, to
-// one ridge too), a door on the side that looks at (cx, cz), a window in each other side
-function house(S, b, y, cx, cz) {
-  const P = PLACES, pick = (list, k) => list[Math.floor(b.tint * 97 * k) % list.length];
-  const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, top = y + b.h;
-  const wall = b.hut ? pick(COL.timber, 1) : pick(COL.walls, 1), roof = b.hut ? pick(COL.thatch, 3) : pick(COL.roofs, 3);
-  S.box(x0, x1, y - P.foot, top, z0, z1, wall);
-  // the roof: its ridge along x if the house is longer that way
-  const e = P.eave, ry = top + b.roof, alongX = b.w >= b.d;
-  if (alongX) {
-    const a = [x0 - e, top, z1 + e], c = [x1 + e, top, z1 + e], d = [x1 + e, top, z0 - e], f = [x0 - e, top, z0 - e], r0 = [x0 - e, ry, b.z], r1 = [x1 + e, ry, b.z];
-    S.quad(a, c, r1, r0, roof);
-    S.quad(d, f, r0, r1, roof);
-    S.tri(f, a, r0, wall);
-    S.tri(c, d, r1, wall);
-  } else {
-    const a = [x0 - e, top, z1 + e], c = [x1 + e, top, z1 + e], d = [x1 + e, top, z0 - e], f = [x0 - e, top, z0 - e], r0 = [b.x, ry, z0 - e], r1 = [b.x, ry, z1 + e];
-    S.quad(c, d, r0, r1, roof);
-    S.quad(f, a, r1, r0, roof);
-    S.tri(a, c, r1, wall);
-    S.tri(d, f, r0, wall);
-  }
-  // the door and the windows: flat on the walls, a hair before them. Each side: its middle, its way out, its way along
-  const sides = [[b.x, z1, 0, 1, 1, 0], [b.x, z0, 0, -1, -1, 0], [x1, b.z, 1, 0, 0, -1], [x0, b.z, -1, 0, 0, 1]];
-  let front = 0, best = -Infinity;
-  sides.forEach((s, i) => {
-    const dot = (cx - b.x) * s[2] + (cz - b.z) * s[3];
-    if (dot > best) (best = dot), (front = i);
-  });
-  sides.forEach(([mx, mz, ox, oz, ax, az], i) => {
-    const flat = (w, h, foot, colour, shift = 0) => {
-      const px = mx + ox * 0.03 + ax * shift, pz = mz + oz * 0.03 + az * shift, hx = (ax * w) / 2, hz = (az * w) / 2;
-      S.quad([px - hx, y + foot, pz - hz], [px + hx, y + foot, pz + hz], [px + hx, y + foot + h, pz + hz], [px - hx, y + foot + h, pz - hz], colour);
-    };
-    const len = i < 2 ? b.w : b.d;
-    if (i === front) flat(P.door[0], Math.min(P.door[1], b.h - 0.2), 0, COL.door);
-    if (b.hut) return;
-    if (i === front) for (const side of [-1, 1]) flat(P.pane[0], P.pane[1], P.pane[2], COL.pane, side * len * 0.3);
-    else flat(P.pane[0], P.pane[1], P.pane[2], COL.pane);
-  });
-}
-
 /**
  * The island's places on the stage. @param scene @param W  the island (shared/island.js buildIsland)
  * @returns {{things: import('three').Mesh[]}}
  */
 export function buildIslandPlaces(scene, W) {
-  const sites = W.sites || [], B = ISLE.sites.sign, P = PLACES, things = [];
+  const sites = W.sites || [], B = ISLE.sites.sign, things = [];
   if (!sites.length) return { things };
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const earth = new THREE.MeshLambertMaterial({ color: COL.earth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const board = new THREE.MeshLambertMaterial({ map: namesTexture(sites.map(s => s.name)) });
   const rows = Math.ceil(sites.length / 2);
   sites.forEach((s, k) => {
     const S = shape();
-    for (const b of s.houses) house(S, b, s.y, s.x, s.z);
-    // the board's two posts and its back
+    // the board's two posts
     const g = s.sign, gy = W.groundAt(g.x, g.z), top = gy + B.foot + B.h;
     for (const e of [-1, 1]) {
       const px = g.x + (g.nx * e * B.w) / 2, pz = g.z + (g.nz * e * B.w) / 2, h = B.post / 2;
@@ -145,13 +92,6 @@ export function buildIslandPlaces(scene, W) {
     mesh.name = 'island-place';
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
-    // the yard
-    const yard = new THREE.Mesh(new THREE.CircleGeometry(s.r * P.yard, 28), earth);
-    yard.name = 'island-place-yard';
-    yard.rotation.x = -Math.PI / 2;
-    yard.position.set(s.x, s.y + P.lift, s.z);
-    yard.receiveShadow = true;
-    scene.add(yard);
     // the board: the name on both its faces (a place's cell of the one picture)
     const u0 = (k % 2) / 2, v1 = 1 - Math.floor(k / 2) / rows, v0 = v1 - 1 / rows, pos = [], uv = [], nor = [];
     for (const face of [1, -1]) {
@@ -168,7 +108,7 @@ export function buildIslandPlaces(scene, W) {
     const sign = new THREE.Mesh(bg, board);
     sign.name = 'island-place-board';
     scene.add(sign);
-    things.push(mesh, yard, sign);
+    things.push(mesh, sign);
   });
   return { things };
 }

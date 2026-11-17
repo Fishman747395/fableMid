@@ -1,6 +1,6 @@
 // The developer, as in GTA MID: her wallet (Phantom) signs a text on the start screen, the server (dev-gate.js) checks
 // the signature and keeps a session; whether the wallet of that session is the developer's is the server's to say, and
-// it says only yes or no. The developer may be every class (the rest of the players: config/classes.js OPEN) and has
+// it says only yes or no. The developer may be the classes of config/classes.js DEV_CLASSES (the players: OPEN) and has
 // the F8 replay (client/rec.js asks the same question with the same session).
 // On the developer's own computer (node serve.js) she is the developer with no wallet: the session is a word, `local`.
 // A signature moves nothing and costs nothing: no transaction is made. The wallet's address is not kept by the page.

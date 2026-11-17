@@ -6,7 +6,7 @@
 // Sim); everything here is the picture's own.
 //   one shape of flat faces, coloured by its points, no picture; its glow is in its own colours (no light of the scene)
 //   its own haze: its foot lies in the scene's haze as the land round it does, what is higher only in a thin one
-//   further than the camera sees (game.js: 9 km; the start is 9.9 km off) it is drawn at the far end of the depth,
+//   further than the camera sees (client/island.js SEEN: 21 km; the start is 15.7 km off) it is drawn at the far end of the depth,
 //   in front of the sky and behind every mountain
 // Built with the game and always drawn (never culled: far-cull.js and first-sight.js leave such things alone), so its
 // two shaders are built in the first frame.

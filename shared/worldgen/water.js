@@ -1,10 +1,10 @@
 // The water. It runs over the land and cuts it (the valleys are the water's own work), then it is let run once more
-// over the finished land: where it gathers is a lake, where enough of it runs is a river. A river is the way the
-// water takes from cell to lower cell, so it never climbs, and it ends in the sea, in a lake or in the rift.
+// over the finished land: where it gathers is a lake. No river is kept (plan v7: one big lake and the sea bay): the
+// valleys the water cut are dry.
 import { makeNoise } from '../noise.js';
-import { GEN, STREAM, ISLAND, LAND, FLOOR, VALLEY, ERODE, RIVER, LAKES, LAKE } from '../config/worldgen.js';
-import { hypot, clamp } from './det.js';
-import { Heap, NEAR, NEAR_FAR, nearOf, finer, cellAt } from './grid.js';
+import { GEN, STREAM, ISLAND, LAND, FLOOR, ERODE, LAKES, LAKE } from '../config/worldgen.js';
+import { hypot } from './det.js';
+import { Heap, NEAR, NEAR_FAR, nearOf, finer } from './grid.js';
 
 /**
  * The land filled up to where water would stand, and the way the water takes. From the cells the water leaves by
@@ -57,17 +57,15 @@ function steepest(hs, n, F) {
     }
   }
 }
-/** How much land's water runs through each cell, m²: its own and that of every cell above it. `more`: springs, [cell, m²]. */
-function gather(F, n, cell, more, q = new Float32Array(n * n)) {
+/** How much land's water runs through each cell, m²: its own and that of every cell above it. */
+function gather(F, n, cell, q) {
   q.fill(cell * cell);
-  for (const [c, add] of more) q[c] += add;
   for (let o = F.count - 1; o >= 0; o--) {
     const c = F.order[o];
     if (F.to[c] >= 0) q[F.to[c]] += q[c];
   }
   return q;
 }
-const springsOn = (W, grid) => W.springs.map(s => [cellAt(grid, s.x, s.z), RIVER.spring]);
 
 /** The land's cells from the lowest up (the sinks left out), into `a` (`b`: room to work in); returns how many. Each
  *  comes after every cell lower than it. */
@@ -94,25 +92,25 @@ export function erode(W) {
       const i = ix + iz * nc, l = land[ix * k + iz * k * n];
       sink[i] = l === LAND.sea || l === LAND.rift ? 1 : 0;
       // the water leaves at the sea's level, and over the rift's lip (not at its bottom: that would cut the crater's
-      // rivers into gorges as deep as the rift)
+      // valleys into gorges as deep as the rift)
       hc[i] = l === LAND.sea ? 0 : l === LAND.rift ? FLOOR.rift - 5 : h[ix * k + iz * k * n];
     }
-  const was = Float32Array.from(hc), springs = springsOn(W, gc), q = new Float32Array(N), spare = new Int32Array(N);
+  const was = Float32Array.from(hc), q = new Float32Array(N), spare = new Int32Array(N);
   const far = (c, r) => (Math.abs(c - r) === 1 || Math.abs(c - r) === nc ? gc.cell : gc.cell * Math.SQRT2);
   // the first time the hollows are filled and the water's way is the flood's. After a step every cell lies above the
-  // cell its water runs to (by VALLEY.fall at least), so there are no hollows any more: the way is simply down
+  // cell its water runs to (by ERODE.fall at least), so there are no hollows any more: the way is simply down
   const F = flood(hc, nc, sink), { order, to } = F;
   for (let i = 0; i < N; i++) if (!sink[i]) hc[i] = F.fill[i];
   for (let step = 0; step < ERODE.steps; step++) {
-    gather(F, nc, gc.cell, springs, q);
+    gather(F, nc, gc.cell, q);
     for (let o = 0; o < F.count; o++) {
       const c = order[o], r = to[c], d = far(c, r), f = (ERODE.k * W.soft[c] * Math.sqrt(q[c])) / d; // (with one cell's water sqrt(q) is a cell's width: f is ERODE.k)
-      hc[c] = Math.max(hc[r] + VALLEY.fall * d, (hc[c] + f * hc[r]) / (1 + f));
+      hc[c] = Math.max(hc[r] + ERODE.fall * d, (hc[c] + f * hc[r]) / (1 + f));
     }
     if (step % ERODE.every === ERODE.every - 1) // the slopes creep: a cell goes a part of the way to the mean of those round it
       for (let o = 0; o < F.count; o++) {
         const c = order[o];
-        hc[c] = Math.max(hc[to[c]] + VALLEY.fall * far(c, to[c]), hc[c] + ERODE.mix * ((hc[c - 1] + hc[c + 1] + hc[c - nc] + hc[c + nc]) / 4 - hc[c]));
+        hc[c] = Math.max(hc[to[c]] + ERODE.fall * far(c, to[c]), hc[c] + ERODE.mix * ((hc[c - 1] + hc[c + 1] + hc[c - nc] + hc[c + nc]) / 4 - hc[c]));
       }
     if (step === ERODE.steps - 1) break;
     climb(hc, sink, order, spare);
@@ -141,11 +139,10 @@ export function digLakes(W, seed) {
   });
 }
 
-const BARE = new Set([LAND.rim, LAND.spur, LAND.cliffs, LAND.pass, LAND.peak]); // no lake stands on the mountains
+const BARE = new Set([LAND.rim, LAND.pass, LAND.peak]); // no lake stands on the mountains
 /**
  * The water over the finished land: W.lake (each cell's lake, 0: none), W.lakes, W.level (the water's level, m: the
- * ground's where none stands), W.stream (a river's width in a cell, m; 0: none), W.q (m² of land whose water runs
- * through a cell), W.rivers. A hollow too small for a lake is filled with earth.
+ * ground's where none stands). A hollow too small for a lake is filled with earth.
  */
 export function runWater(W) {
   const { g, h, land } = W, n = g.n, N = n * n, sink = new Uint8Array(N);
@@ -183,49 +180,4 @@ export function runWater(W) {
   W.lakes = lakes;
   W.lake = lake;
   W.level = F.fill;
-  W.to = F.to;
-  const q = (W.q = gather(F, n, g.cell, springsOn(W, g)));
-
-  // rivers: from every cell where a river begins, down the water's way, until the sea, the rift, a lake or a river
-  // that is drawn already; the ones with the most water at their head first, so that the main stream is one line
-  const wet = c => !sink[c] && !lake[c] && q[c] >= RIVER.land, fed = new Uint8Array(N), heads = [], drawn = new Uint8Array(N);
-  const stream = (W.stream = new Float32Array(N));
-  for (let o = 0; o < F.count; o++) {
-    const c = F.order[o];
-    if (!wet(c)) continue;
-    stream[c] = clamp(RIVER.w[0] * Math.sqrt(q[c] / RIVER.land), RIVER.w[0], RIVER.w[1]);
-    if (F.to[c] >= 0 && wet(F.to[c])) fed[F.to[c]] = 1;
-  }
-  for (let o = 0; o < F.count; o++) if (stream[F.order[o]] && !fed[F.order[o]]) heads.push(F.order[o]);
-  heads.sort((a, b) => q[b] - q[a] || a - b);
-  const spring = new Map(springsOn(W, g).map(([c], i) => [c, i])), lakeSpring = new Map(); // (a spring in a lake is the spring of the river that leaves it)
-  for (const [c, i] of spring) if (lake[c]) lakeSpring.set(lake[c], i);
-  const leaves = c => {
-    for (let k = 0; k < 8; k++) {
-      const j = c + NEAR[k][0] + NEAR[k][1] * n;
-      if (lakeSpring.has(lake[j])) return lakeSpring.get(lake[j]);
-    }
-    return -1;
-  };
-  W.rivers = heads.map(head => {
-    const cells = [];
-    let c = head, to = 'river', from = leaves(head);
-    for (;;) {
-      cells.push(c);
-      if (spring.has(c) && from < 0) from = spring.get(c);
-      if (sink[c]) to = land[c] === LAND.rift ? 'rift' : 'sea';
-      else if (lake[c]) to = 'lake';
-      else if (!drawn[c]) {
-        drawn[c] = 1;
-        c = F.to[c];
-        continue;
-      }
-      break;
-    }
-    return {
-      to, from, q: q[cells[cells.length - 2] ?? head], // where it ends; the plan's river it springs as (-1: its own); its water at its end, m²
-      pts: cells.map(i => [(i % n) * g.cell - g.half, Math.floor(i / n) * g.cell - g.half]),
-      y: cells.map(i => F.fill[i]), w: cells.map(i => stream[i] || stream[cells[cells.length - 2] ?? head]),
-    };
-  });
 }

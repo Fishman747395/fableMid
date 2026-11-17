@@ -9,7 +9,7 @@ import { setClass } from '../shared/classes.js';
 import { CLASSES, CLASS_KEYS } from '../shared/config/classes.js';
 import { Saver } from '../client/save.js';
 import { setLevel, need } from '../shared/progress.js';
-import { W, test, play, flat, alone, stand, petOf, X0, Z0, run } from './lib/creatures.js';
+import { W, test, play, flat, alone, stand, petOf, X0, Z0, run } from './lib/isle.js';
 
 const KEY = 'gtamidfable.save';
 const copy = x => JSON.parse(JSON.stringify(x)); // (as the browser keeps it: text, read again)

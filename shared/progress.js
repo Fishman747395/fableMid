@@ -96,9 +96,11 @@ export function gainXp(sim, xp) {
   return xp;
 }
 
-/** A creature fell to her or to her pet: its experience is hers (in a game with levels). @param {{lv:number, tier:string}} m */
+/** A creature fell to her or to her pet: its experience is hers (in a game with levels). @param {{lv:number, tier:string, kind:string}} m */
 export function killed(sim, m) {
-  if (sim.levels) gainXp(sim, killXp(sim.hero.lvl, m));
+  if (!sim.levels) return;
+  gainXp(sim, killXp(sim.hero.lvl, m));
+  sim.quests.felled(m); // (her tasks count it: quests.js)
 }
 
 /** She has fallen: the share DEATH.share of her level's experience is lost, never more than she has in it. */

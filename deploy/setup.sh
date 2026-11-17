@@ -91,7 +91,8 @@ echo "== служба"
 # PUBLIC=1: the visitors are strangers, nobody of them is the developer (serve.js: the F8 replay is not for them)
 # ONLINE=1: the game online is on here (serve.js isOnline): WebSockets at /ws on the same port, through the same tunnel
 # DATA: where the players' progress is kept (serve.js dataDir), the one folder the service may write (ReadWritePaths)
-# MAP=island: the game is played on the island (shared/island.js; serve.js mapName names it to the page and the room)
+# MAP=island: the game is played on the island (shared/island.js; serve.js mapName names it to the page and the room).
+# It is the default too, said here by name; the old world would be MAP=world (the owner's word first: strangers play here)
 cat > "$UNITS/gtamidfable.service" <<UNIT
 [Unit]
 Description=GtaMidFable (serve.js: the site and the game online)

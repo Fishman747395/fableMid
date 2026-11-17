@@ -83,3 +83,22 @@ const back = (yaw, pitch = 0) => ({ x: -Math.cos(yaw) * Math.cos(pitch), y: Math
   assert.ok(all.length === 1200 && all[0][0] === 200 + 5000 - 1200 && all[1199][0] === 200 + 4999, 'the trace keeps another number of frames, or not the last ones');
   console.log('  ok  the mouse frame by frame for the F8 log: moves, how far, how old; the last 1200 frames');
 }
+
+// «Кадры» (client/frame-pace.js): on a 360 Hz screen, drawn in every second refresh the picture is drawn at an even
+// 180 (every second call, never two in a row nor two missed); a slow frame now and then does not change the measured
+// refresh; before the refresh is known and at «все» nothing is left undrawn
+{
+  const { FramePace } = await import('../client/frame-pace.js');
+  const refresh = 1000 / 360, run = (p, n, from = 0) => Array.from({ length: n }, (_, k) => !p.skip(from + k * refresh));
+  const half = new FramePace(2);
+  assert.ok(run(half, 29).every(d => d), 'a frame is left undrawn before the screen is measured');
+  for (let k = 0; k < 60; k++) half.skip(29 * refresh + k * refresh + (k % 10 === 0 ? 2 * refresh : 0)); // (some slow frames)
+  assert.ok(Math.abs(half.refresh - refresh) < 0.01, `the refresh measured as ${half.refresh} ms`);
+  assert.ok(Math.abs(half.rate() - 180) < 1 && Math.abs(half.rate(1) - 360) < 1, 'the frames a second said wrong');
+  const drawn = run(half, 40, 1000);
+  assert.ok(drawn.every((d, k) => k === 0 || d !== drawn[k - 1]), `not every second refresh: ${drawn.map(Number).join('')}`);
+  const all = new FramePace(1);
+  assert.ok(run(all, 100).every(d => d), '«все» leaves a frame undrawn');
+  assert.equal(new FramePace(7).every, 1, 'a broken setting is not taken as «все»');
+  console.log('  ok  «Кадры»: every second refresh at 360 Hz is an even 180; «все» draws each; a slow frame does not fool the measure');
+}

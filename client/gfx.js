@@ -1,14 +1,16 @@
 // The graphics settings.
 // Four presets; the world is the same for everybody (the server's), only how much of it is drawn and how finely changes:
 // the resolution, the shadows, how far one sees (the fog), how far the cities' detail and the plants are drawn, how many trees,
-// whether the real cities wear their pictures (pics: client/real-city-pics.js — off, a city is painted by its shaders alone).
+// whether the real cities wear their pictures (pics: client/real-city-pics.js — off, a city is painted by its shaders alone),
+// whether the far trees are the old plain ones (plainTrees: client/trees.js — a stem with a blob, a block changing at once).
 // The first time the game picks by the video card and then checks the frame rate for a few seconds, a step down if it is low.
 // The choice lives in this browser (localStorage); the panel is on the start / pause screen.
 import { LIGHT } from './daynight.js';
+import { FramePace, PACES } from './frame-pace.js';
 
-const KEY = 'gtamid.gfx', AUTO = 'gtamid.gfx.auto', FPSK = 'gtamid.fps';
+const KEY = 'gtamid.gfx', AUTO = 'gtamid.gfx.auto', FPSK = 'gtamid.fps', PACEK = 'gtamid.pace';
 export const PRESETS = {
-  low: { name: 'Низкие', pixel: 0.6, shadows: false, shadowMap: 1024, fog: 0.72, detailR: 230, drawR: 750, trees: 0.35, vegR: 330, grassR: 0, grass: 0, pics: false },
+  low: { name: 'Низкие', pixel: 0.6, shadows: false, shadowMap: 1024, fog: 0.72, detailR: 230, drawR: 750, trees: 0.35, vegR: 330, grassR: 0, grass: 0, pics: false, plainTrees: true },
   mid: { name: 'Средние', pixel: 0.85, shadows: true, shadowMap: 1024, fog: 0.88, detailR: 330, drawR: 1050, trees: 0.7, vegR: 480, grassR: 150, grass: 0.6, pics: true },
   high: { name: 'Высокие', pixel: 1, shadows: true, shadowMap: 2048, fog: 1, detailR: 430, drawR: 1450, trees: 1, vegR: 650, grassR: 240, grass: 1, pics: true },
   ultra: { name: 'Ультра', pixel: 1.25, shadows: true, shadowMap: 4096, fog: 1.25, detailR: 600, drawR: 2100, trees: 1, vegR: 850, grassR: 380, grass: 1.4, pics: true },
@@ -49,6 +51,8 @@ export class Gfx {
     this.key = PRESETS[saved] ? saved : guess(renderer);
     this.auto = !PRESETS[saved] && get(AUTO) !== 'done';
     this.showFps = get(FPSK) === '1';
+    this.pace = new FramePace(Number(get(PACEK)) || 1); // «Кадры»: drawn in every n-th refresh (client/frame-pace.js)
+    this.paced = false; // (the panel painted again once the screen's rate is known: its buttons say frames a second)
     this.targets = []; // things that take the settings: {setQuality(q)}
     this.fps = 60;
     this.frames = 0;
@@ -117,6 +121,7 @@ export class Gfx {
       this.frames = 0;
       this.t0 = now;
       if (this.showFps) this.fpsLine.textContent = `${Math.round(this.fps)} FPS · ${this.q.name}`;
+      if (!this.paced && this.pace.refresh) (this.paced = true), this.paint();
       if (this.auto && playing) {
         this.playT += 0.5;
         if (this.playT > 4) this.samples.push(this.fps);
@@ -148,8 +153,16 @@ export class Gfx {
     if (!this.el) return;
     const el = this.el;
     el.innerHTML = '<span>⚙ Графика:</span>' + ORDER.map(k => `<button data-k="${k}" class="${k === this.key ? 'on' : ''}">${PRESETS[k].name}</button>`).join('') +
-      `<label><input type="checkbox" ${this.showFps ? 'checked' : ''}> FPS</label>`;
-    for (const b of el.querySelectorAll('button'))
+      `<label><input type="checkbox" ${this.showFps ? 'checked' : ''}> FPS</label>` +
+      '<span class="pace">Кадры:</span>' + PACES.map(e => `<button data-p="${e}" class="${e === this.pace.every ? 'on' : ''}">${paceName(this.pace, e)}</button>`).join('');
+    for (const b of el.querySelectorAll('button[data-p]'))
+      b.onclick = e => {
+        e.stopPropagation();
+        this.pace.every = Number(b.dataset.p);
+        set(PACEK, b.dataset.p);
+        this.paint();
+      };
+    for (const b of el.querySelectorAll('button[data-k]'))
       b.onclick = e => {
         e.stopPropagation();
         this.pick(b.dataset.k);
@@ -164,3 +177,8 @@ export class Gfx {
     };
   }
 }
+// a button of «Кадры»: frames a second at the screen's measured rate («все»: every refresh)
+const paceName = (pace, every) => {
+  const r = Math.round(pace.rate(every));
+  return every === 1 ? (r ? `все (${r})` : 'все') : r ? String(r) : `1/${every}`;
+};

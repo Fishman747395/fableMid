@@ -5,6 +5,7 @@
 // It checks that nothing throws and that the picture follows the Sim. How it LOOKS is still for the owner's eyes.
 import assert from 'node:assert/strict';
 import { frames, runFrames } from './lib/page.js';
+document.body.dataset.map = 'world'; // (this file plays the page on the OLD world, said by name as its server says it with MAP=world; the page on the island, the default: tools/island-page-test.js)
 
 const THREE = await import('three');
 const { startGame } = await import('../client/game.js');
@@ -58,9 +59,10 @@ assert.ok(game.heroView.warm === 0 && Object.values(game.heroView.rigs).filter(R
 console.log('  ok  paused it draws and the Sim stands');
 
 // a player's game: she is the archer, the rest are dim cards «coming soon» and their lines of the keys' help are hidden;
-// the developer's (her wallet: client/dev.js) opens every class. (Here nobody answers «is she the developer?»: a player's.)
+// the developer's (her wallet: client/dev.js) opens DEV_CLASSES. (Here nobody answers «is she the developer?»: a player's.)
+// Then every class is opened, so that each class's part of the page is tried below.
 {
-  const { OPEN, CLASS_KEYS } = await import('../shared/config/classes.js'), { setClass } = await import('../shared/classes.js');
+  const { OPEN, CLASS_KEYS, DEV_CLASSES } = await import('../shared/config/classes.js'), { setClass, openClasses } = await import('../shared/classes.js');
   const { classPick } = game, soon = CLASS_KEYS.find(c => !OPEN.includes(c)), note = document.getElementById('classNote');
   t = await runFrames(1, 16, t);
   assert.ok(OPEN.includes(sim.hero.cls) && classPick.cards.get(sim.hero.cls).className === 'on' && CLASS_KEYS.filter(c => !OPEN.includes(c)).every(c => classPick.cards.get(c).className === 'soon'), 'a player is not the archer, or the other classes are not cards «coming soon»');
@@ -69,11 +71,14 @@ console.log('  ok  paused it draws and the Sim stands');
   assert.ok(OPEN.includes(sim.hero.cls) && note.textContent === 'Этот герой скоро появится', `a class «coming soon» was taken, or she was not told so: «${note.textContent}»`);
   game.develop();
   t = await runFrames(1, 16, t);
-  assert.ok(CLASS_KEYS.every(c => classPick.cards.get(c).className !== 'soon'), 'the developer\'s game still has cards «coming soon»');
+  assert.ok(CLASS_KEYS.every(c => (classPick.cards.get(c).className === 'soon') === !DEV_CLASSES.includes(c)), 'the developer\'s game does not open DEV_CLASSES, or opens more');
+  openClasses(sim, CLASS_KEYS);
+  t = await runFrames(1, 16, t);
+  assert.ok(CLASS_KEYS.every(c => classPick.cards.get(c).className !== 'soon'), 'a game open to every class still has cards «coming soon»');
   setClass(sim, 'blade'); // (the scenes below were written for the blade)
   classPick.left = 0;
   t = await runFrames(1, 16, t);
-  console.log('  ok  a player is the archer, the rest «coming soon»; the developer\'s game opens every class');
+  console.log('  ok  a player is the archer, the rest «coming soon»; the developer\'s game opens DEV_CLASSES');
 }
 
 // she walks: W held for two seconds of frames at 144 Hz
@@ -318,15 +323,15 @@ troll.gone = true;
 h.mp = 100;
 console.log('  ok  her spells and her dash: the right button, E, R and Q reach the Sim; the screen shows the mana and what is not ready');
 
-// the archer: C makes her one (her other model is drawn, her spells' line is her own); her arrow, her trap, her rain
-// and the line of her aim are drawn where the Sim has them; C again makes her the next class, the assassin
+// the archer: the choice of a class makes her one (her other model is drawn, her spells' line is her own); her arrow,
+// her trap, her rain and the line of her aim are drawn where the Sim has them; then she is the assassin
 const { archerFx, heroView } = game, mark = sim.monsters.add('yeti', h.x, h.z + 9, { home: { x: h.x, z: h.z + 9 }, hp: 100 });
 mark.dmg = 0;
 sim.monsters.afflict(mark, 'stun', 600);
-input.pressed.add('KeyC');
+game.classPick.pick('archer');
 t = await runFrames(3, 16, t);
-assert.ok(h.cls === 'archer' && heroView.rig === heroView.rigs.archer && heroView.root.visible && !heroView.rigs.blade.root.visible, 'C did not make her the archer, or her model is still the blade\'s');
-assert.ok(text('spells').startsWith('ПКМ Прицельный  ·  E Град  ·  R Пронзающая  ·  1 Капкан  ·  2 Отскок  ·  3 Колчан: огонь  ·  Q Рывок') && text('spells').endsWith('C Лучник') && hud.lines.some(l => l.text === 'Герой: Лучник'), `the archer's line of spells says «${text('spells')}»`);
+assert.ok(h.cls === 'archer' && heroView.rig === heroView.rigs.archer && heroView.root.visible && !heroView.rigs.blade.root.visible, 'the choice did not make her the archer, or her model is still the blade\'s');
+assert.ok(text('spells').startsWith('ПКМ Прицельный  ·  E Град  ·  R Пронзающая  ·  1 Капкан  ·  2 Отскок  ·  3 Колчан: огонь  ·  Q Рывок') && text('spells').endsWith('C Машина') && hud.lines.some(l => l.text === 'Герой: Лучник'), `the archer's line of spells says «${text('spells')}»`);
 input.pressed.add('Mouse0');
 let sawArrow = false;
 const struckWas = sim.monsters.struck;
@@ -348,16 +353,16 @@ t = await runFrames(20, 16, t);
 assert.ok(h.spell && h.spell.kind === 'aimed' && archerFx.aim.visible && archerFx.aim.material.opacity > 0, 'the right button did not begin the aimed shot, or the line of her aim is not seen');
 t = await runFrames(150, 16, t);
 assert.ok(!h.spell && !archerFx.aim.visible && !archerFx.rains[0].g.visible && sim.monsters.hits.some(b => b.kind === 'aimed'), 'the aimed shot does not end, or the rain stays on the ground');
-input.pressed.add('KeyC');
+game.classPick.pick('assassin');
 t = await runFrames(3, 16, t);
-assert.ok(h.cls === 'archer' && hud.lines.some(l => l.text.startsWith('Героя меняют вне боя')), 'C changed her class in a fight (the creature she shot is after her), or she was not told why not');
+assert.ok(h.cls === 'archer' && hud.lines.some(l => l.text.startsWith('Героя меняют вне боя')), 'she changed her class in a fight (the creature she shot is after her), or she was not told why not');
 mark.gone = true; // (the fight is over: nobody is after her)
 t = await runFrames(2, 16, t);
-input.pressed.add('KeyC');
+game.classPick.pick('assassin');
 t = await runFrames(3, 16, t);
-assert.ok(h.cls === 'assassin' && heroView.rig === heroView.rigs.assassin && heroView.root.visible && !heroView.rigs.archer.root.visible && !heroView.rigs.blade.root.visible, 'C did not make her the assassin, or her model is not the assassin\'s own');
+assert.ok(h.cls === 'assassin' && heroView.rig === heroView.rigs.assassin && heroView.root.visible && !heroView.rigs.archer.root.visible && !heroView.rigs.blade.root.visible, 'the choice did not make her the assassin, or her model is not the assassin\'s own');
 h.mp = 100;
-console.log('  ok  the archer: C changes her class and her model; her arrow, trap, rain and aim are drawn; her spells\' line is her own');
+console.log('  ok  the archer: the choice changes her class and her model; her arrow, trap, rain and aim are drawn; her spells\' line is her own');
 
 // the assassin: her spells' line is her own; her dagger leaves its own trail and a mark over the creature; unseen,
 // she is drawn seen-through; the sign of the mark of death, the finisher's burst, the smoke's cloud and the shadow
@@ -369,7 +374,7 @@ console.log('  ok  the archer: C changes her class and her model; her arrow, tra
   prey.yaw = Math.PI; // (it looks at her: its back is the far side)
   sim.monsters.afflict(prey, 'stun', 600);
   t = await runFrames(2, 16, t);
-  assert.ok(text('spells').startsWith('ПКМ Шаг в тень  ·  E Расправа  ·  R Дым  ·  1 Невидимость  ·  2 Яд  ·  3 Метка смерти  ·  Q Рывок') && text('spells').endsWith('C Ассасин') && hud.lines.some(l => l.text === 'Герой: Ассасин'), `the assassin's line of spells says «${text('spells')}»`);
+  assert.ok(text('spells').startsWith('ПКМ Шаг в тень  ·  E Расправа  ·  R Дым  ·  1 Невидимость  ·  2 Яд  ·  3 Метка смерти  ·  Q Рывок') && text('spells').endsWith('C Машина') && hud.lines.some(l => l.text === 'Герой: Ассасин'), `the assassin's line of spells says «${text('spells')}»`);
   const stab = async () => {
     const was = sim.monsters.struck;
     let saw = false;
@@ -416,9 +421,9 @@ console.log('  ok  the archer: C changes her class and her model; her arrow, tra
   assert.ok(sim.monsters.hits.some(b => b.kind === 'doom') && hud.lines.some(l => l.text.startsWith('Метка смерти сработала')), 'the end of the mark of death is not told');
   prey.gone = true; // (the fight is over: nobody is after her)
   t = await runFrames(2, 16, t);
-  input.pressed.add('KeyC');
+  game.classPick.pick('healer');
   t = await runFrames(3, 16, t);
-  assert.ok(h.cls === 'healer' && heroView.rig === heroView.rigs.healer && heroView.root.visible && !heroView.rigs.assassin.root.visible, 'C did not make her the healer, or her model is not the healer\'s own');
+  assert.ok(h.cls === 'healer' && heroView.rig === heroView.rigs.healer && heroView.root.visible && !heroView.rigs.assassin.root.visible, 'the choice did not make her the healer, or her model is not the healer\'s own');
   h.mp = 100;
   console.log('  ok  the assassin: her model, her daggers\' trail, the marks, seen-through while unseen, the mark of death, the finisher, the smoke, the shadow step');
 }
@@ -434,7 +439,7 @@ console.log('  ok  the archer: C changes her class and her model; her arrow, tra
   prey.dmg = 0;
   sim.monsters.afflict(prey, 'stun', 600);
   t = await runFrames(2, 16, t);
-  assert.ok(text('spells').startsWith('ПКМ Лечение  ·  E Исцеление  ·  R Обновление  ·  1 Щит  ·  2 Очищение  ·  3 Поднятие  ·  4 Святилище  ·  Q Рывок') && text('spells').endsWith('C Хил') && hud.lines.some(l => l.text === 'Герой: Хил'), `the healer's line of spells says «${text('spells')}»`);
+  assert.ok(text('spells').startsWith('ПКМ Лечение  ·  E Исцеление  ·  R Обновление  ·  1 Щит  ·  2 Очищение  ·  3 Поднятие  ·  4 Святилище  ·  Q Рывок') && text('spells').endsWith('C Машина') && hud.lines.some(l => l.text === 'Герой: Хил'), `the healer's line of spells says «${text('spells')}»`);
   assert.ok(heroView.rig.grip, 'the healer\'s model holds no sceptre');
   // the bolt: a lightning in flight, its head where the Sim's bolt is; landed, it stands between her sceptre and the struck
   input.pressed.add('Mouse0');
@@ -502,9 +507,9 @@ console.log('  ok  the archer: C changes her class and her model; her arrow, tra
   assert.ok(!L.renews.length && !L.wards.length && !L.haven && !shown(still), 'a renewal, a shield, the sanctuary or a picture of theirs stays');
   prey.gone = true; // (the fight is over: nobody is after her)
   t = await runFrames(2, 16, t);
-  // (C goes on through the classes after the healer, round to the blade)
-  for (let i = 0; i < Object.keys(CLASSES).length && h.cls !== 'blade'; i++) (input.pressed.add('KeyC'), (t = await runFrames(3, 16, t)));
-  assert.ok(h.cls === 'blade' && heroView.rig === heroView.rigs.blade && heroView.root.visible && !heroView.rigs.healer.root.visible, 'C did not bring the blade back');
+  game.classPick.pick('blade');
+  t = await runFrames(3, 16, t);
+  assert.ok(h.cls === 'blade' && heroView.rig === heroView.rigs.blade && heroView.root.visible && !heroView.rigs.healer.root.visible, 'the choice did not bring the blade back');
   h.mp = 100;
   console.log('  ok  the healer: her model and her sceptre, the bolt\'s lightning, the heal\'s pillar and number, the renewal, the shield, the cleansing, the sanctuary, the great heal, the raising');
 }
@@ -572,6 +577,7 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
 // the forest: on its road (the north road, where it runs deep in the forest land) the trees round her are drawn,
 // the Sim's own; the haze comes near, leaves fall, the forest is heard; out of it all of that is gone
 {
+  const { WOOD } = await import('../client/trees.js');
   const { forest, trees } = game, W = sim.world, rd = W.roads.find(r => r.id === 'N'), deepAt = rd.pts.findIndex(p => W.forest.depth(p[0], p[1]) === 1) + 20, [fx, fz] = rd.pts[deepAt];
   sim.raid.next = Infinity;
   sim.monsters.packs = [];
@@ -608,12 +614,37 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   cellsNear(trees.nearR + 10, tr => Math.hypot(tr.x - camera.position.x, tr.z - camera.position.z) < trees.nearR - 1 && !shown.has(tr.x, tr.z) && missing++);
   assert.ok(whole.length >= 3 && drawn > 1000 && ghosts === 0 && missing === 0, `${whole.length} blocks of trees are drawn whole round her, ${drawn} trunks, ${ghosts} of them not the Sim's, ${missing} of the Sim's near her not drawn`);
   assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.trunks.count > 200 && k.crowns.count === k.trunks.count * 3) && b.floor && b.floor.count > 200), 'a block near her has no crowns or no leaves on the ground');
-  assert.ok(blocks.some(b => b.far && !b.whole) && blocks.length < 200, `${blocks.length} blocks are kept, none of them a far one`);
+  // a far tree is the near tree seen from afar, and one takes the other's place by the distance, a dot at a time:
+  // every block in sight draws its far trees in one call (a crown and a stem each, every tree of it this near), a
+  // block with its near things lets them come in where the near ones go out, another draws them whole
+  const gold = trees.crowns.gold, farOf = b => b.far.visible && b.far.children.length === 1 && b.part.n === b.trees.length && b.part.im.count === Math.ceil(b.part.n * trees.shown(b)) * 2 && b.part.im;
+  const farOnes = blocks.filter(b => b.far && b.far.visible && !b.whole && b.trees.length > 200);
+  assert.ok(farOnes.length && blocks.length < 200, `${blocks.length} blocks are kept, none of them a far one`);
+  assert.ok(whole.every(b => farOf(b) && farOf(b).material === trees.farNear && trees.shown(b) === 1) && farOnes.every(b => farOf(b) && farOf(b).material === trees.far && !(b.kinds || []).some(k => k.trunks.visible)),
+    'a block in sight does not draw its far trees, or a far one lets them thin out with no near tree in their place');
+  const F = trees.fade, from = F.near.value.x, band = 1 / F.near.value.y;
+  assert.ok(from > 20 && band >= 20 && from + band < trees.nearR && F.farNear.value.x === from && F.farNear.value.y === F.near.value.y && F.far.value.x < -1e8 && F.far.value.z === trees.farR && F.farNear.value.z === trees.farR && F.near.value.z > 1e8,
+    `a near tree turns into its far one from ${from} m over ${band} m; whole trees are made within ${trees.nearR} m`);
+  assert.ok(trees.shown({ near: trees.nearR }) === 1 && Math.abs(trees.shown({ near: 1e4 }) - trees.treesK) < 1e-9, 'a tree near her is left out of the far picture');
+  // (a far crown's picture lies where the near crown is: as wide, from under its lowest cluster to over its highest)
+  const C = gold.canon;
+  assert.ok(C.wide > 0.8 && C.wide < 1.6 && C.down > 0.3 && C.down < 1.2 && C.up > 0.3 && C.up < 1.2, `a far crown reaches ${C.wide.toFixed(2)} of the near one's reach to its sides, ${C.down.toFixed(2)} under it, ${C.up.toFixed(2)} over it`);
   assert.ok(forest.deep > 0.98 && scene.fog.far < 260 && scene.fog.near < 20 && forest.air.leaves.count > 100, `deep in the forest: ${forest.deep.toFixed(2)}, the haze ends at ${scene.fog.far.toFixed(0)} m, ${forest.air.leaves.count} leaves fall`);
   assert.ok(game.sound.airs.forestAir > 0.98, 'the forest is not heard');
   const n = trees.built;
   t = await runFrames(120, 16, t);
   assert.equal(trees.built, n, 'standing still, the forest goes on being built');
+  // the lowest graphics keep the old picture: a block's trees whole near her and no far thing with them, a stem and
+  // a blob further, nothing thinning out by its distance; and back
+  const quality = { vegR: trees.farR, fog: trees.nearR / WOOD.near, trees: trees.treesK };
+  trees.setQuality({ ...quality, plainTrees: true });
+  t = await runFrames(600, 16, t);
+  const plain = [...trees.blocks.values()], near = plain.filter(b => b.whole);
+  assert.ok(near.length >= 3 && near.every(b => !b.far.visible && !b.part && b.kinds.some(k => k.kind === 'gold' && k.crowns.count === k.trunks.count * 3)), 'the plain picture: a block near her is not whole, or its far trees are drawn with it');
+  assert.ok(plain.some(b => !b.whole && b.far.visible && b.far.children.length === 1 && b.far.children[0].geometry === trees.blob) && F.near.value.x > 1e8 && F.near.value.z > 1e8, 'the plain picture: no far block is stems and blobs, or something thins out by its distance');
+  trees.setQuality(quality);
+  t = await runFrames(600, 16, t);
+  assert.ok([...trees.blocks.values()].filter(b => b.whole).length >= 3 && [...trees.blocks.values()].filter(b => b.whole).every(farOf) && F.near.value.x === from, 'back from the plain picture a block near her has no far trees');
   // back in the city: the haze as it was, no leaf, no sound of the forest, and the far blocks given back
   Object.assign(h, { x: W.spawn.x, z: W.spawn.z, y: 0.25 });
   t = await runFrames(600, 16, t);
@@ -735,25 +766,37 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
 }
 
 // her second jump is drawn as a somersault: one whole turn about her middle, over before she lands; a plain jump has none
-// the map of the world (M): open while she plays, shut on the pause; she is in its middle; it marks what the Sim has
-// (the packs that stand, an invasion, her pet, the police, the car she left); the wheel brings it nearer
+// the map of the world (M): M lets the mouse go to the map and the game runs on under it; it opens on her; it marks
+// what the Sim has (the packs that stand, an invasion, her pet, the police, the car she left); a drag moves it under
+// the cursor 1:1; the wheel zooms smoothly to the point under the cursor, between the nearest and the farthest of
+// MAP.zoom; it is never dragged off the world; a pack's mark under the cursor gives a card with its camp's and its
+// creatures' names; M again takes the mouse back for the game, Esc pauses it
 {
-  const { worldMap } = game, el = document.getElementById('map'), { toScreen, marksOf } = await import('../client/world-map.js');
+  const { worldMap } = game, el = document.getElementById('map'), start = document.getElementById('start');
+  const { toScreen, fromScreen, marksOf, MAP } = await import('../client/world-map.js'), { homeKey } = await import('../client/map-cards.js');
+  const near = (a, b, e = 0.5) => Math.abs(a[0] - b[0]) < e && Math.abs(a[1] - b[1]) < e;
   input.locked = true;
   t = await runFrames(2, 16, t);
   assert.ok(el.hidden && !worldMap.open, 'the map is on the screen before M');
-  input.map = true; // (what M does: client/input.js)
+  // (the browser's pointer lock, as the page asks it: let go, taken back)
+  let exits = 0, asks = 0;
+  document.exitPointerLock = () => void exits++;
+  canvas.requestPointerLock = () => void asks++;
+  input.toggleMap();
+  input.locked = false; // (what the browser says next: the pointer is free)
+  const tick0 = sim.tick;
   t = await runFrames(2, 16, t);
   const h = sim.hero, M = worldMap.marks, of = k => M.filter(m => m.k === k), [mx, my] = toScreen(worldMap.view, h.x, h.z);
+  assert.ok(exits === 1 && input.map && input.onMap && input.playing && sim.tick > tick0 && start.hidden, 'M did not let the mouse go to the map, or the game stands under it');
   assert.ok(!el.hidden && worldMap.open && worldMap.world, 'M did not open the map, or the world was not painted');
   assert.ok(M[0].k === 'her' && M[0].x === h.x && M[0].z === h.z && Math.abs(mx - worldMap.view.w / 2) < 1e-9 && Math.abs(my - worldMap.view.h / 2) < 1e-9, 'she is not in the middle of the map');
   // (the packs were taken away by the scenes before: two are put back, one standing, one fallen and waiting)
-  const packs = sim.monsters.packs, stands = { x: h.x + 200, z: h.z, tier: 'C', wait: 0, members: [sim.monsters.make('orc', h.x + 200, h.z)] }, waits = { x: h.x - 200, z: h.z, tier: 'A', wait: 30, members: [] };
+  const packs = sim.monsters.packs, stands = { x: h.x + 60, z: h.z, tier: 'C', kind: 'orc', lv: 12, wait: 0, members: [sim.monsters.make('orc', h.x + 60, h.z), sim.monsters.make('orc', h.x + 61, h.z)] }, waits = { x: h.x - 200, z: h.z, tier: 'A', wait: 30, members: [] };
+  stands.members[1].dead = 1;
   sim.monsters.packs = [stands, waits];
   t = await runFrames(1, 16, t);
   const marked = worldMap.marks.filter(m => m.k === 'pack');
-  assert.ok(marked.length === 1 && marked[0].x === stands.x && marked[0].tier === 'C', `the packs are marked wrong: ${JSON.stringify(marked)}`);
-  sim.monsters.packs = packs;
+  assert.ok(marked.length === 1 && marked[0].x === stands.x && marked[0].tier === 'C' && marked[0].alive === 1 && marked[0].size === 2, `the packs are marked wrong: ${JSON.stringify(marked)}`);
   assert.ok(of('car').length === (h.inCar ? 0 : 1) && of('cop').length === sim.police.cars.length && of('pet').length === (sim.pet.it && !sim.pet.it.riding ? 1 : 0), 'her car, the police or her pet is not marked as the Sim has them');
   // an invasion: its leader and its creatures
   const boss = sim.monsters.add('orc', h.x + 300, h.z, { raid: true }), mob = [sim.monsters.add('wolf', h.x + 310, h.z, { raid: true })], was = sim.raid.on;
@@ -762,21 +805,75 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   assert.ok(raid.filter(m => m.k === 'boss').length === 1 && raid.find(m => m.k === 'boss').x === boss.x && raid.filter(m => m.k === 'mob').length === 1, 'an invasion is not marked');
   sim.raid.on = was;
   boss.gone = mob[0].gone = true;
-  // the wheel: nearer, then no nearer than the nearest
-  const far = worldMap.view.s;
-  for (let i = 0; i < 9; i++) worldMap.zoom(-1);
+  // a drag: the world's point under the cursor follows it, 1:1; and no blow of hers comes of the click
+  const v0 = { ...worldMap.view }, grabbed = fromScreen(v0, 300, 250);
+  worldMap.press(300, 250);
+  worldMap.move(420, 330);
   t = await runFrames(1, 16, t);
-  assert.ok(worldMap.view.s > far * 3 && worldMap.z === 0, 'the wheel did not bring the map nearer');
-  worldMap.zoom(+2);
-  // the pause hides it; M again shuts it
+  assert.ok(near(toScreen(worldMap.view, ...grabbed), [420, 330], 1e-6) && Math.abs(worldMap.view.cx - (v0.cx - 120 / v0.s)) < 1e-6 && Math.abs(worldMap.view.cz - (v0.cz - 80 / v0.s)) < 1e-6, 'a drag did not move the map with the cursor');
+  worldMap.release();
+  assert.ok(!input.pressed.has('Mouse0') && !worldMap.follow, 'the map\'s click is a blow of hers, or the dragged map still follows her');
+  // the wheel at a point: nearer, eased over some frames (not at once), and that point stays under the cursor
+  const s0 = worldMap.view.s, at = fromScreen(worldMap.view, 600, 200);
+  worldMap.wheel(-300, 600, 200);
+  t = await runFrames(1, 16, t);
+  const s1 = worldMap.view.s;
+  assert.ok(s1 > s0 * 1.05 && s1 < s0 * MAP.wheel ** 3 * 0.9 && near(toScreen(worldMap.view, ...at), [600, 200], 1e-6), `the wheel's first frame: ${s0} → ${s1} px a metre, the point under the cursor at ${toScreen(worldMap.view, ...at)}`);
+  t = await runFrames(25, 16, t);
+  assert.ok(Math.abs(worldMap.view.s / s0 - MAP.wheel ** 3) < 1e-9 && near(toScreen(worldMap.view, ...at), [600, 200], 1e-6), `three notches of the wheel took the map ${worldMap.view.s / s0} times nearer, or the point under the cursor left it`);
+  // no nearer than the nearest step, no further than the farthest; + and − by the steps
+  for (let i = 0; i < 9; i++) worldMap.wheel(-300, 400, 300);
+  t = await runFrames(40, 16, t);
+  assert.ok(worldMap.span === MAP.zoom[0], `the wheel took the map nearer than its nearest: ${worldMap.span} m across`);
+  worldMap.zoom(+1);
+  t = await runFrames(40, 16, t);
+  assert.ok(Math.abs(worldMap.span - MAP.zoom[1]) < 1e-6, `+/− did not step to the next zoom: ${worldMap.span} m across`);
+  for (let i = 0; i < 9; i++) worldMap.wheel(+300, 400, 300);
+  t = await runFrames(40, 16, t);
+  assert.ok(Math.abs(worldMap.span - MAP.zoom[MAP.zoom.length - 1]) < 1e-6, `the wheel took the map further than its farthest: ${worldMap.span} m across`);
+  // dragged far off: the middle of the view stays over the world (the picture leaves it by half a screen at most)
+  worldMap.press(400, 300);
+  worldMap.move(400 + 1e6, 300 - 1e6);
+  t = await runFrames(1, 16, t);
+  worldMap.release();
+  assert.ok(worldMap.view.cx === worldMap.bounds.x0 && worldMap.view.cz === worldMap.bounds.z1, `the map was dragged off the world: its middle at ${worldMap.view.cx}, ${worldMap.view.cz}`);
+  // Space (or the middle button): back on her, near
+  worldMap.home();
+  for (let i = 0; i < MAP.zoom.length; i++) worldMap.zoom(-1);
+  t = await runFrames(40, 16, t);
+  const [hx, hy] = toScreen(worldMap.view, h.x, h.z);
+  assert.ok(worldMap.follow && near([hx, hy], [worldMap.view.w / 2, worldMap.view.h / 2], 1e-6) && worldMap.span === MAP.zoom[0], 'Space did not bring the map back to her');
+  // the cursor over the pack's mark: its card names its camp (a kit at its home: on the island an orc camp stands
+  // there, tools/headless/map-shots.mjs; this old map has none, so one is said to stand there), its creatures and
+  // their level, how many are alive; off every mark, no card
+  worldMap.camps.set(homeKey(stands.x, stands.z), 'orc-camp');
+  t = await runFrames(1, 16, t);
+  const [px, py] = toScreen(worldMap.view, stands.x, stands.z);
+  worldMap.move(px + 6, py - 5);
+  t = await runFrames(1, 16, t);
+  const card = worldMap.card, alive = stands.members.filter(m => !m.dead && !m.gone).length;
+  assert.ok(worldMap.hot && worldMap.hot.k === 'pack' && card && card.title === 'Лагерь орков' && card.lines.includes('Орк · ур. 12') && card.lines.includes(`живых: ${alive} из ${stands.members.length}`), `the card of the pack under the cursor: ${JSON.stringify(card)}`);
+  worldMap.move(px + 6, py + 40);
+  t = await runFrames(1, 16, t);
+  assert.ok(!worldMap.card || worldMap.hot.k !== 'pack', 'a card stays with the cursor off the pack');
+  worldMap.camps.delete(homeKey(stands.x, stands.z));
+  sim.monsters.packs = packs;
+  // M again: the mouse is asked back for the game at once (a key may ask for it), and meanwhile the game is played on
+  input.toggleMap();
+  assert.ok(asks === 1 && !input.map && input.back && input.playing, 'M did not ask the mouse back for the game');
+  input.locked = true; // (the browser gives it)
+  t = await runFrames(1, 16, t);
+  assert.ok(el.hidden && !worldMap.open && !input.back && input.playing && start.hidden, 'M again did not shut the map and give the mouse back to the game');
+  // Esc with the map open: the map shuts and the game stands (as when the mouse is let go)
+  input.toggleMap();
   input.locked = false;
   t = await runFrames(1, 16, t);
-  assert.ok(el.hidden, 'the map stays on the pause\'s screen');
+  input.shutMap(false); // (what Esc does)
+  const tick1 = sim.tick;
+  t = await runFrames(2, 16, t);
+  assert.ok(el.hidden && !input.playing && sim.tick === tick1 && !start.hidden, 'Esc on the map did not pause the game');
   input.locked = true;
-  input.map = false;
-  t = await runFrames(1, 16, t);
-  assert.ok(el.hidden && !worldMap.open, 'M again did not shut the map');
-  console.log(`  ok  the map of the world (M): she in its middle, the packs that stand, an invasion, the car, the pet and the police as the Sim has them; the wheel; shut on the pause`);
+  console.log(`  ok  the map of the world (M): the mouse is the map's and the game runs on; she in its middle, the packs that stand, an invasion, the car, the pet and the police as the Sim has them; a drag, the wheel to the cursor, the steps, the bounds; the card of a camp; M gives the mouse back, Esc pauses`);
 }
 
 // (played last: its second and a half would shift every scene after it)

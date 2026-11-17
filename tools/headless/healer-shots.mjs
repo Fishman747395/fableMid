@@ -5,7 +5,8 @@
 // `sand-` the same off the runway, on bright sand.  shot-healer-<name>.jpg in the folder given (or the current one).
 // The page's clock is led by the frames here (one step of the Sim a frame, or `SLOW` of them): a moment is caught
 // exactly, however slowly the software draws.
-//   1. the game's server:   node serve.js            (in the game's folder)
+//   1. the game's server:   MAP=world node serve.js            (in the game's folder)
+//      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/healer-shots.mjs [folder] [the beginnings of the pictures' names: only those]
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';
