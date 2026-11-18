@@ -34,7 +34,7 @@ const NONE = { it: null, hidden: () => false, gain() {}, hurt() {}, drop() {}, f
 export const beastBody = (m, at) => ({ id: -m.id, shared: true, kind: m.kind, tier: m.tier, lv: m.lv, x: at.x, y: at.y, z: at.z, yaw: m.yaw, r: m.r, h: m.h, k: m.k, hp: m.hp, max: m.max, dead: m.dead, gone: m.gone, boss: false, foe: m.foe, ail: m.ail, grade: m.grade });
 
 export class Herd extends Monsters {
-  /** @param world  the map (map.js buildMap) */
+  /** @param world  the map (island.js loadMap) */
   constructor(world) {
     // (in the Sim's place: the map, and nobody's pet, loot or invasion; `hero` is whoever strikes, while her blow is dealt)
     const host = { world, tick: 0, hero: { x: 0, y: 0, z: 0, safe: 0 }, pet: NONE, loot: NONE, raid: NONE, tell: (kind, data) => {} };
@@ -62,11 +62,17 @@ export class Herd extends Monsters {
 
   /** A pack lives if any player whose level has opened its tier is near it; a fallen one is back only out of every player's sight. */
   wakes(p) {
-    return this.players.some(({ sim: { hero: h } }) => Math.abs(p.x - h.x) <= MON.wake && Math.abs(p.z - h.z) <= MON.wake && opens(h.lvl, p.tier));
+    // (a plain loop: it is asked of every pack every step, and a function made for each ask is garbage the size of the island's packs a step)
+    for (let i = 0; i < this.players.length; i++) {
+      const h = this.players[i].sim.hero;
+      if (Math.abs(p.x - h.x) <= MON.wake && Math.abs(p.z - h.z) <= MON.wake && opens(h.lvl, p.tier)) return true;
+    }
+    return false;
   }
 
   watched(p) {
-    return this.players.some(o => flat(p, o.sim.hero) <= MON.far);
+    for (let i = 0; i < this.players.length; i++) if (flat(p, this.players[i].sim.hero) <= MON.far) return true;
+    return false;
   }
 
   /** A dungeon's creatures live while any player is in it. @param {import('./dungeons.js').Den} den */

@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { codeShapes } from './zone-shapes.js';
+import { KITS } from '../shared/config/kits.js';
 
 const FILE = 'assets/tex/zone-kit', MODELS = 'assets/models/zone';
 /** The layers, in the order of their numbers (tools/blender/zone-kit.py LAYERS: a file packed for another list is not worn). */
@@ -244,6 +245,7 @@ export function loadKit(own = {}) {
     g.scene.traverse(o => o.isMesh && all.set(o.name, fix(o.geometry)));
     for (const [name, near] of all) if (!name.endsWith('-far')) kit.shapes.set(name, { near, far: all.get(name + '-far') || null, map: null });
     for (const [name, S] of codeShapes(layer => LAYERS.indexOf(layer))) kit.shapes.set(name, { near: geometryOf(S.near), far: S.far && geometryOf(S.far), map: null });
+    for (const [name, K] of Object.entries(KITS.things)) if (K.model && kit.shapes.has(K.model)) kit.shapes.set(name, kit.shapes.get(K.model)); // (a thing drawn with another's model: a road's fence)
   }, e => (console.warn('the kit\'s models did not load:', e && e.message), (kit.failed = true)));
   const others = Object.entries(own).map(([name, file]) => new GLTFLoader().loadAsync(file).then(g => {
     const near = /** @type {any} */ (g.scene.getObjectByName(name)), far = /** @type {any} */ (g.scene.getObjectByName(name + '-far'));

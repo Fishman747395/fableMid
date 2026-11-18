@@ -3,13 +3,14 @@
 // The page's keeper (client/save.js), on a store of the test's own in place of the browser's.
 import assert from 'node:assert/strict';
 import { SLOTS, PET } from '../shared/config/bestiary.js';
+import { NO_INPUT } from '../shared/sim.js';
 import { SAVE_V, saveOf, readSave, loadSave } from '../shared/save.js';
 import { startOf } from '../shared/map.js';
 import { setClass } from '../shared/classes.js';
 import { CLASSES, CLASS_KEYS } from '../shared/config/classes.js';
 import { Saver } from '../client/save.js';
 import { setLevel, need } from '../shared/progress.js';
-import { W, test, play, flat, alone, stand, petOf, X0, Z0, run } from './lib/isle.js';
+import { W, test, play, until, flat, alone, stand, petOf, beast, input, X0, Z0, run } from './lib/isle.js';
 
 const KEY = 'gtamidfable.save';
 const copy = x => JSON.parse(JSON.stringify(x)); // (as the browser keeps it: text, read again)
@@ -170,6 +171,29 @@ test('her level and experience come back, whole at her level; a record written b
     const d = alone();
     assert.ok(!loadSave(d, { ...record, ...bad }) && d.hero.lvl === 1, `a record with ${JSON.stringify(bad)} was taken`);
   }
+});
+
+test('a record kept when a card only made taming likelier loads as it was: each card of it is one try now; the last card of a kind spent, the record holds no 0', () => {
+  // (as the game wrote it then: her cards by kind, the same words; SAVE_V is the same, the form did not change)
+  const then = { v: 1, lvl: 7, xp: 40, cards: { wolf: 12, orc: 3, dragon: 1 }, worn: SLOTS.map(() => null), pity: 0.02, pet: { kind: 'wolf', lvl: 4, xp: 2 }, cls: 'archer', quest: { i: 1, got: 5 } };
+  const sim = alone(), h = stand(sim, X0, Z0);
+  assert.ok(loadSave(sim, copy(then)), 'a record of the cards of before is refused');
+  assert.deepEqual(sim.loot.cards, then.cards, 'her cards did not come back as they were');
+  h.safe = 1e9;
+  sim.loot.random = () => 0.999; // (the kill leaves nothing but the try)
+  sim.pet.random = () => 0.999; // (the try fails: the pet she has stays)
+  for (const [kind, left] of [['wolf', 11], ['dragon', 0]]) {
+    const m = beast(sim, kind, h.x + 6, h.z);
+    sim.step(NO_INPUT);
+    sim.step(input({ tame: true }));
+    assert.ok(until(sim, PET.tame.cast + 0.1, () => sim.pet.mark === m), `a card of the record did not cast the taming at a ${kind}`);
+    sim.monsters.damage(m, 1e9, 'hero');
+    assert.equal(sim.loot.cards[kind] || 0, left, `the try at a ${kind} did not spend one card of the record`);
+    sim.monsters.loose = [];
+  }
+  const record = copy(saveOf(sim));
+  assert.ok(!('dragon' in record.cards) && record.cards.wolf === 11 && readSave(record), 'the record after the last card of a kind keeps a 0, or is refused');
+  assert.ok(loadSave(alone(), record) && record.pet.kind === 'wolf' && record.pet.lvl >= 4, 'her pet of the record is not kept through the failed tries'); // (it learnt from the kills by it)
 });
 
 run();

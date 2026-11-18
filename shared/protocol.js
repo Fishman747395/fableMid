@@ -2,10 +2,13 @@
 // the number of this tongue, her keys of a step, what a snapshot carries. One file for both ends: a change here is a
 // change of the protocol (PROTOCOL grows, and a page of another protocol is turned away).
 // Messages are JSON objects; `t` says which:
-//   page → server   {t:'in', key, sid}           first, who she is: her browser's own key (a random word it keeps:
-//                                        client/dev.js playerKey), and the session of her wallet if she signed in
-//                                        with it (dev-gate.js); the server keeps her level and experience by the
-//                                        wallet if there is one, else by the key (server/players.js), and lets her in
+//   page → server   {t:'in', v, key, sid}        first, the tongue she speaks (PROTOCOL: a page of another, an old page
+//                                        the browser kept, is turned away with 'protocol' before she is let into
+//                                        the room, and asked to load the page again), and who she is: her browser's
+//                                        own key (a random word it keeps: client/dev.js playerKey), and the session
+//                                        of her wallet if she signed in with it (dev-gate.js); the server keeps her
+//                                        level, experience and task by the wallet if there is one, else by the key
+//                                        (server/players.js), and lets her in
 //                   {t:'lv', by, sid}             the developer's level up or down by `by` (refused unless the session is hers)
 //                   {t:'i', k: Keys[], at, c}   her keys of the steps of one frame; the room's step her page drew the
 //                                        others at as she pressed them (the server puts them back there for her
@@ -28,7 +31,7 @@ import { monGrow } from './progress.js';
 import { CARS } from './config/vehicles.js';
 import { specOf } from './car.js';
 
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, the pressed ones as bits (BITS), the spell or 0].
@@ -51,8 +54,10 @@ export const PROTOCOL = 7;
  * @property {number} sh  the dungeons' seals that are shut now, a bit each (shared/dungeons.js sealBit): the room's
  *   creatures hold them, so her game is told (her page's foresees her held back by them)
  *
- * @typedef {{tick:number, hero:import('./hero.js').Hero, archer:Shots, ride:import('./garage.js').Parked}} Mine
- *   ride: the cars of her game (her own, whole: the page foresees it)
+ * @typedef {{tick:number, hero:import('./hero.js').Hero, archer:Shots, ride:import('./garage.js').Parked, quest?:QuestWire}} Mine
+ *   ride: the cars of her game (her own, whole: the page foresees it); quest: her tasks (quests.js), in the first
+ *   snapshot and whenever they have changed since the one before (a page keeps the last word: a WebSocket loses none)
+ * @typedef {[number, number]} QuestWire  [the task she is on (QUESTS: its place), the creatures of it she has felled]
  * @typedef {{id:number, name:string, max:number, hero:import('./hero.js').Hero, archer:Shots, car:RideWire | null, ev:{kind:string, [more:string]:any}[]}} Theirs
  *   max: her whole health; car: her car, or null: she has called none; ev: what she did that is seen and heard
  *   (PUBLIC), since the last snapshot

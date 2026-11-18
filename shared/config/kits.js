@@ -69,7 +69,43 @@ export const KITS = {
     rowboat: { w: [0.7, 1.9], top: 0.8, small: true, code: true, slope: 0.4 }, 'net-rack': { w: [1.45, 0.1], small: true, code: true },
     'wayside-shrine': { w: [0.42, 0.42], small: true, sq: true, code: true }, 'wall-ruin': { w: [2.6, 0.36], top: 2.7, code: true, slope: 0.4 },
     driftwood: { code: true }, scarecrow: { w: [0.1, 0.1], small: true, sq: true, code: true },
+    // a farm's fence along a road (the fence's model, turned any way: its line follows the road's bends), the gate in
+    // it where a path comes out (its posts are its walls); a pen's shelter, a trough
+    'road-fence': { foot: [[-1.03, -0.12, 1.03, 0.12]], small: true, model: 'fence', slope: 0.6 }, 'farm-gate': { foot: [[-2.2, -0.13, -1.86, 0.13], [1.86, -0.13, 2.2, 0.13]], small: true, code: true, slope: 0.6 },
+    shelter: { w: [2.15, 1.5], top: 2.6, small: true, code: true, slope: 0.25 }, trough: { w: [1.05, 0.32], top: 0.55, small: true, code: true },
+    // a town's wall and gate: turned any way (along the wall's line, across the road), their walls their `foot`
+    'town-wall': { foot: [[-3.02, -0.9, 3.02, 0.9]], code: true, slope: 0.45 }, 'gate-tower': { foot: [[-2.5, -2.5, 2.5, 2.5]], code: true, slope: 0.55 },
+    'gate-arch': { foot: [[-10, -2.2, -7.2, 2.2], [7.2, -2.2, 10, 2.2]], code: true, slope: 0.3 },
   },
+  // m: a thing turned any way (`foot`: [x0, z0, x1, z1] rectangles of its own frame, m at size 1, a wall of any
+  // height; `model`: drawn with that thing's model) is a wall of strips this wide along the map's axes
+  // (shared/island-kits.js footOf)
+  strip: 0.5,
+  // A farm's fence along a road (shared/island-fences.js roadFence): where the farm's path comes out on a road (a
+  // homestead's: when its road passes within `near` m), `reach` m of it either way, `out` m past the road's
+  // shoulder; a panel `panel` m; the gateway where the path comes out `gate` m wide
+  fence: { near: 110, reach: 36, out: 1.4, panel: 2.06, gate: 4.4 },
+  // A pen (island-fences.js pen): on land no steeper than `slope`, a gateway of `gate` m in one side
+  pen: { slope: 0.2, gate: 3.4 },
+  // The beasts (the page draws them: client/island-animals.js; the Sim has only their places, W.kits.animals): a
+  // kind: n: [least, most] in a pen or a pasture; size: m, its length (the model is fitted to it). pen: which a
+  // farm keeps in its pen [kind, how likely]; pasture: which graze a pasture by the road, and a mown field's plot
+  animals: {
+    kinds: { cow: { n: [2, 4], size: 2.3 }, horse: { n: [2, 3], size: 2.4 }, sheep: { n: [3, 6], size: 1.25 }, pig: { n: [2, 4], size: 1.35 }, llama: { n: [2, 3], size: 1.8 }, pug: { n: [1, 1], size: 0.55 } },
+    pen: [['sheep', 3], ['pig', 2.5], ['cow', 1.5], ['horse', 1], ['llama', 0.8]],
+    pasture: [['cow', 3], ['horse', 2], ['sheep', 2.5], ['llama', 0.6]],
+    pug: 0.35, // the share of the farms whose dog lies by the door
+    room: 0.9, // m: a beast stands this far from a wall of its kit at least (a pen's fence, its shelter)
+  },
+  // A town's gate and its wall (the concept's Southern Gates; shared/island-gate.js): `at` the places that have them.
+  // The gate stands across the place's road `before` m past its lot's edge on the side the road comes from (the Tract:
+  // from the start), or `step` m further on, up to `tries` times, then past the lot; its towers' middles `tower` m
+  // from the road's middle (the arch's piers stand on the shoulders: the carriageway is free). The wall runs from the
+  // tower on the lot's side out past the lot's far edge by `back` m, along it, and back to the road, a corner tower
+  // `corner` times a gate tower's size at each corner; on the road's other side a stretch of `stub` m ends in one.
+  // piece: m: a stretch of wall (its shape: client/zone-shapes.js townWall); road: m from a carriageway's edge the
+  // wall keeps (it ends there, by a corner tower)
+  gate: { at: ['gates'], before: 14, step: 8, tries: 6, tower: 12.75, back: 9, stub: 30, piece: 6, corner: 0.8, road: 8 },
   s: [0.9, 1.12], // a thing is this much smaller .. bigger than its model
   // Where a kit's thing may stand: road: m from a road's carriageway; start: m from where the game begins; pack: m
   // from a pack's home to a wall (a pack's spread and stroll: MON.clear); mid: m round a place's middle kept free (the
@@ -100,10 +136,13 @@ export const KITS = {
   // from a road's carriageway, `apart` m from another kit's middle and `place` m from a place's edge at least, on
   // land no steeper than `slope` and `over` m over the water
   // mix: the shares of a copse, a lone tree and a hedgerow among them
-  open: { every: 125, share: 0.8, mix: [0.5, 0.2, 0.3], off: 22, apart: 60, place: 35, slope: 0.22, over: 1.2 },
-  // A farm's fields lie on land no steeper than 0.14 m a metre; where it finds no room for two such, on land no steeper than `steep`
-  // mill: m: a farm with no windmill this near has one built on the highest open ground by it
-  farm: { steep: 0.22, mill: 700 },
+  open: { every: 125, share: 0.8, mix: [0.5, 0.2, 0.3], off: 22, apart: 60, place: 35, slope: 0.28, over: 1.2 },
+  // A field lies on land no steeper than `field` m a metre (a patchwork's plots: `patch`; a windmill's wheat: `mill`);
+  // a farm that finds no room for two such fields, on land no steeper than `steep`. (The hills are 1.3 times as steep
+  // as they were at first, ROLL: so are these, and as much of the meadow is a field's slope as then.)
+  // far: m: a farm with no windmill this near has one built on the highest open ground by it; lane: m: its lane runs
+  // to the nearest road this near (a farm lies 150 m to a kilometre off the ways: config/worldgen.js POI)
+  farm: { field: 0.18, patch: 0.21, mill: 0.26, steep: 0.28, far: 700, lane: 1250 },
   // A landmark by the Tract (a windmill, a tower): looked for within `far` m of the road, `near` m off it at least, one
   // about every `every` m of the Tract; the highest such ground is taken, on a top `rise` m over the road if there is
   // one (seen from afar), else the highest open ground there is (the meadows are flat: a windmill on the flat is

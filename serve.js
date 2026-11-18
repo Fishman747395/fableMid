@@ -5,21 +5,43 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DevGate } from './dev-gate.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8092;
 const INDEX = path.join(ROOT, 'index.html');
-// A name for this start of the server. The page names all its code under /v/<name>/..., so after every restart the code
-// has addresses nobody has seen, and nothing kept from before (a browser's cache, a proxy's) can be served in its place.
-const BUILD = Date.now().toString(36);
+// The page names all its code under /v/<name>/...: the name is the code's own (buildOf: every file the page may fetch
+// under it, its size and the time it was written). The same code, the same name: a browser keeps it all from one visit
+// to the next, across the server's restarts, and asks for none of it (immutable, answer). A file changed, added or
+// removed: another name, addresses nobody has seen, and nothing kept from before (a browser's cache, a proxy's: the
+// public server's Cloudflare) can be served in its place.
+const CODE = ['client', 'shared', 'vendor'];
+/** The name of the code as it is now (a word of 12 letters). @param root  the game's folder (a test gives another) */
+export function buildOf(root = ROOT) {
+  const hash = crypto.createHash('sha1');
+  const walk = dir => {
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const file = path.join(dir, f.name);
+      if (f.isDirectory()) walk(file);
+      else if (TYPES[path.extname(f.name)]) {
+        const st = fs.statSync(file);
+        hash.update(`${path.relative(root, file)}\0${st.size}\0${st.mtimeMs}\n`);
+      }
+    }
+  };
+  for (const dir of CODE) walk(path.join(root, dir));
+  return BigInt('0x' + hash.digest('hex').slice(0, 15)).toString(36);
+}
+let named = ''; // the name the last page was given: the code under it is kept by the browser (answer)
 
-/** The page, with its code named by this build, and told whether the game is online only here (onlineOnly). */
-export const page = (build = BUILD, env = process.env) => fs.readFileSync(INDEX, 'utf8').replaceAll('__BUILD__', build).replaceAll('__ONLINE__', onlineOnly(env) ? '1' : '').replaceAll('__MAP__', mapName(env));
+/** The page, with its code named by the build, and told whether the game is online only here (onlineOnly). */
+export const page = (build = buildOf(), env = process.env) => fs.readFileSync(INDEX, 'utf8').replaceAll('__BUILD__', build).replaceAll('__ONLINE__', onlineOnly(env) ? '1' : '').replaceAll('__MAP__', mapName(env));
 /**
  * The map the game is played on here: the island, or the old world where the server is started with MAP=world
- * (start-world.bat). One word for the page and for the room: both build the map of this name (shared/island.js mapOf).
+ * (start-world.bat). One word for the page and for the room: both build the map of this name (shared/island.js loadMap).
  */
 export const mapName = (env = process.env) => (env.MAP === 'world' ? 'world' : 'island');
 const PUBLIC = ['/client/', '/shared/', '/vendor/', '/assets/']; // the game's code, three.js, the models and pictures
@@ -160,7 +182,12 @@ export function answer(req, res) {
   // (no-cache: the browser may keep a file but asks before every use of it; nosniff: it must take a file for what we
   // say it is, never guess)
   const head = { 'Content-Type': TYPES[path.extname(file)], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
-  if (file === INDEX) return res.writeHead(200, head).end(page()); // (the page is small and names the build: always sent)
+  if (file === INDEX) return res.writeHead(200, head).end(page((named = buildOf()))); // (the page is small and names the build: always sent)
+  // The code under the name the last page was given is that code for good: the browser keeps it and never asks again
+  // (a year; immutable: not even when the page is reloaded). Under another name (an old page's, opened before the code
+  // changed) or none, and whatever is not of the code (a model, a picture: the name does not change with them), as
+  // before: asked for again at every use.
+  if (named && CODE.some(dir => req.url.startsWith(`/v/${named}/${dir}/`))) head['Cache-Control'] = 'public, max-age=31536000, immutable';
   fs.stat(file, (err, stat) => {
     if (err || !stat.isFile()) return res.writeHead(404).end('not found');
     // The browser keeps each file with the mark we give it and asks «still this one?». If it is: 304 and not a byte
@@ -198,8 +225,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // whoever plays, on the public server only her wallet's session)
   if (isOnline())
     Promise.all([import('./server/net.js'), import('./shared/island.js')])
-      .then(([{ goOnline }, { mapOf }]) => {
-        const on = goOnline(server, mapOf(mapName()), { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir() });
+      .then(async ([{ goOnline }, { loadMap }]) => {
+        const on = goOnline(server, await loadMap(mapName()), { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir() });
         // (stopped, by Ctrl+C or by its service at a deploy: every player's progress is written first)
         const bye = () => (on.save(), process.exit(0));
         process.once('SIGINT', bye);

@@ -4,7 +4,8 @@
 // Nothing here uses luck. (The forest's own rules: tools/forest-test.js.)
 import assert from 'node:assert/strict';
 import { TICK, HERO, TREES, FOREST } from '../shared/config/core.js';
-import { buildMap, isFree } from '../shared/map.js';
+import { isFree } from '../shared/map.js';
+import { buildMap } from '../shared/old-map.js';
 import { carCircles } from '../shared/car.js';
 import { walk } from '../shared/monsters.js';
 import { W, test, run, play, until, input, alone, stand, go, FIELD } from './lib/creatures.js';

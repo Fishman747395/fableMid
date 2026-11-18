@@ -2,25 +2,23 @@
 // creatures, an invasion, her pet and the police after her, the places, the dungeons' doors and the landmarks. Like
 // the rest of the page it decides nothing: it reads the world (shared/world.js, shared/island.js: its lands, water,
 // roads, places) and the Sim's state, and draws.
-// The world is painted once into one picture of MAP.px pixels, while the game stands (the start screen, the pause:
-// a quarter of a second nobody feels there), or else the first time the map is opened; while the map is open each
-// frame lays the piece of that picture under the view on the screen and draws the marks and the names over it.
-// (Painting the roads and the cities' houses every frame would cost more than the frame has.)
+// The world is painted into pictures (client/map-paint.js), never in the map's frame: the old world into one, the
+// island into a pyramid of them, its coarsest while the game stands (the start screen, the pause), its finer ones a
+// few ms a frame for the squares the view shows near; while the map is open each frame lays the pictures under the
+// view on the screen and draws the marks and the names over them.
 // It is looked at as in GTA: while it is open the mouse is the map's (client/input.js lets the pointer go and takes it
 // back when the map shuts; the game runs on). The left button drags it (the world's point under the cursor follows
 // the cursor), the wheel zooms smoothly to the point under the cursor, + and − by the steps of MAP.zoom, Space or the
 // middle button bring it back to her; a mark under the cursor gives a small card of what it is (client/map-cards.js).
-// A real city (Warsaw on the old map: shared/home.js) lies past the world's edge and is a picture of its own, painted
-// the same way from its own map (OpenStreetMap's shapes: shared/world/real-city.js): its lawns and squares, its water,
-// its streets by their kind, its railways, its houses. Only the pictures the view reaches are painted.
+// A real city (Warsaw on the old map: shared/home.js) lies past the world's edge and is a picture of its own
+// (map-paint.js paintCity). Only the pictures the view reaches are painted.
 // Where nothing can be drawn (the page's test in Node) everything is still worked out, and nothing is shown.
 import { TIERS, LOOT } from '../shared/config/bestiary.js';
 import { sees } from '../shared/progress.js';
 import { placesOf, campsOf, campName, cardOf, homeKey, paintCard, paintLegend } from './map-cards.js';
+import { PAINT, IslePictures, paintWorld, paintCity } from './map-paint.js';
 
-// The map's own numbers (the picture's, not the game's).
-// px: the side of the world's picture (the island's 19.8 km in 4096 px: 4.8 m a pixel); cell: m of one sample of
-// the lands' tint; soft: px of the picture its borders are blurred over (a sample's square is 5.6 px of it)
+// The map's own numbers (the picture's, not the game's; how the world is painted: map-paint.js PAINT).
 // zoom: m across the screen's shorter side, from the nearest to the farthest the map may be; opened at the one
 // numbered `start` the first time (then as it was left); + and − step from one to the next
 // ease: s, the zoom's time constant (it is all but there in three: ~0.15 s); wheel: times nearer or further a notch of
@@ -28,14 +26,12 @@ import { placesOf, campsOf, campName, cardOf, homeKey, paintCard, paintLegend } 
 // mark: px of a mark; big: her arrow is `big` times a mark's size; scale: the packs' and the landmarks' marks are
 // (MAP.zoom[start] / the span)^0.25 times their size, within these (smaller far off, where hundreds are in view)
 export const MAP = {
-  px: 4096, cell: 27, soft: 3,
-  zoom: [600, 1300, 3000, 7000, 15000], start: 2,
+  zoom: [300, 600, 1300, 3000, 7000, 15000], start: 3,
   ease: 0.05, wheel: 1.4, hover: 12,
   mark: 6, big: 1.5, scale: [0.6, 1.3],
-  land: { fields: '#9cb86a', forest: '#3d6a34', taiga: '#4a7246', steppe: '#c9b97a', swamp: '#5e7a56', hills: '#87a45d', mountains: '#8f8b82', canyon: '#b8714a', desert: '#dcc58e', coast: '#d8cf9c', sea: '#3d6f9e' },
-  water: '#4a80b3',
-  ground: { walk: '#bdb8ad', plaza: '#cbc4b4', grass: '#7ea65a', path: '#b9a888', lot: '#8f8c86', yard: '#a8a291', dirt: '#a38c68' },
-  house: '#6d6965', road: '#efe9dc', highway: '#ffd98a', wide: 14, // m: a road this wide or wider is drawn as a highway
+  // paint: ms a frame the island's pictures may take while the game stands (the start screen, the pause) and while
+  // the map is open (a step of a picture at least: the coarser pictures show meanwhile)
+  paint: { still: 40, open: 4 },
   her: '#ffffff', car: '#4aa3ff', pet: '#7dffa0', raid: '#ff8a1a', cops: ['#ff3030', '#3a6bff'],
   player: '#ff5ad1', // online: another player (shared/rivals.js)
   quest: '#ffd76a', // where her task leads (shared/quests.js)
@@ -45,11 +41,8 @@ export const MAP = {
   // written (the big places' always); a landmark's mark is drawn from `mark` m in
   near: { village: 7000, door: 7000, mark: 3000, camp: 1300 },
   rim: ['#000000d0', 0.4], // the dark rim round the map: its colour at the corners, and where it begins (a share of the half-diagonal)
-  // a real city's picture: its bare ground, its footways, its railways; the m a line of each is wide at least
-  // (a footway 2 m wide is under two pixels of the picture); tower: the name of the tower she starts by
-  city: { ground: '#b3ada0', foot: '#d6cfbf', rail: '#6f6b66', footWide: 2.5, railWide: 2, stream: 4, tower: 'Дворец культуры' },
+  tower: 'Дворец культуры', // the name of the tower she starts by in a real city
 };
-const FOOT = ['footway', 'path', 'cycleway', 'steps', 'crossing', 'pedestrian']; // the ways of a real city's map that no car takes
 const tierColor = tier => LOOT.colors[TIERS.indexOf(tier) + 1]; // (a creature's tier wears the colour of a thing of its tier)
 
 /** Where a place of the world is on the screen, for a view {cx, cz: the world's point in the middle, s: px a metre, w, h}. */
@@ -92,96 +85,6 @@ export function marksOf(sim) {
   return out;
 }
 
-const rgb = hex => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-
-// The world painted once: the lands' tint, the water, the cities' grounds and houses, the roads. Null where there is
-// nothing to paint with.
-function paintWorld(W) {
-  const pic = document.createElement('canvas'), px = MAP.px;
-  pic.width = pic.height = px;
-  const g = pic.getContext('2d');
-  if (!g) return null;
-  const E = W.edge, k = px / (2 * E), at = v => (v + E) * k;
-  // the lands: one sample a cell into a small picture, laid over the whole and smoothed (their borders are soft)
-  const n = Math.round((2 * E) / MAP.cell), small = document.createElement('canvas');
-  small.width = small.height = n;
-  const sg = small.getContext('2d'), img = sg.createImageData(n, n), tint = {};
-  for (const b in MAP.land) tint[b] = rgb(MAP.land[b]);
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const c = tint[W.biomeAt(-E + (i + 0.5) * MAP.cell, -E + (j + 0.5) * MAP.cell)] || tint.fields;
-      img.data.set([c[0], c[1], c[2], 255], (j * n + i) * 4);
-    }
-  sg.putImageData(img, 0, 0);
-  g.imageSmoothingEnabled = true;
-  g.filter = `blur(${MAP.soft}px)`; // (a sample's square, magnified, would be a step on every border)
-  g.drawImage(small, 0, 0, px, px);
-  g.filter = 'none';
-  // the water: ponds and rivers (the sea is a land of its own)
-  g.fillStyle = g.strokeStyle = MAP.water;
-  for (const p of W.ponds) (g.beginPath(), g.arc(at(p.x), at(p.z), Math.max(1.5, (p.wr || p.r) * k), 0, Math.PI * 2), g.fill());
-  const line = (pts, w, closed = false) => {
-    g.lineWidth = Math.max(1.2, w * k);
-    g.beginPath();
-    pts.forEach(([x, z], i) => (i ? g.lineTo(at(x), at(z)) : g.moveTo(at(x), at(z))));
-    if (closed) g.closePath();
-    g.stroke();
-  };
-  g.lineCap = g.lineJoin = 'round';
-  for (const r of W.rivers) line(r.pts, r.w);
-  // the cities: their grounds, then their houses
-  for (const o of W.urb) {
-    if (o.t !== 'g' && o.t !== 'b') continue;
-    g.fillStyle = o.t === 'b' ? MAP.house : MAP.ground[o.k] || MAP.ground.walk;
-    g.fillRect(at(o.x - o.w / 2), at(o.z - o.d / 2), Math.max(1, o.w * k), Math.max(1, o.d * k));
-  }
-  // the roads, the narrow first: a highway lies over the streets it crosses
-  const roads = [...W.roads].sort((a, b) => a.w - b.w);
-  for (const r of roads) (g.strokeStyle = r.w >= MAP.wide ? MAP.highway : MAP.road), line(r.pts, r.w, r.closed);
-  return pic;
-}
-
-// A real city painted once (m: one of W.realCities; its map in decimetres, x east, y north). Null where there is
-// nothing to paint with.
-function paintCity(m) {
-  const pic = document.createElement('canvas'), px = MAP.px, D = m.map, C = MAP.city;
-  pic.width = pic.height = px;
-  const g = pic.getContext('2d');
-  if (!g) return null;
-  const k = px / (2 * m.half), X = v => (v / 10 + m.half) * k, Y = v => (m.half - v / 10) * k;
-  const trace = l => {
-    g.moveTo(X(l[0]), Y(l[1]));
-    for (let i = 2; i < l.length; i += 2) g.lineTo(X(l[i]), Y(l[i + 1]));
-  };
-  // a shape with its holes; a line w m wide
-  const shape = (rings, fill) => {
-    g.beginPath();
-    for (const r of rings) (trace(r), g.closePath());
-    g.fillStyle = fill;
-    g.fill('evenodd');
-  };
-  const line = (l, w, stroke) => {
-    g.beginPath();
-    trace(l);
-    g.lineWidth = Math.max(1.2, w * k);
-    g.strokeStyle = stroke;
-    g.stroke();
-  };
-  g.lineCap = g.lineJoin = 'round';
-  g.fillStyle = C.ground;
-  g.fillRect(0, 0, px, px);
-  for (const a of D.areas) shape(a.slice(1), MAP.ground.plaza);
-  for (const p of D.green) shape(p.slice(1), MAP.ground.grass);
-  for (const w of D.water) shape(w, MAP.water);
-  for (const l of D.streams) line(l, C.stream, MAP.water);
-  // the ways: the footways first, then the streets, the narrow under the wide; the railways over them
-  const ways = D.r.map(([w, kind, l]) => ({ w: w / 10, l, foot: FOOT.includes(D.roadKinds[kind]) })).sort((a, b) => Number(b.foot) - Number(a.foot) || a.w - b.w);
-  for (const r of ways) line(r.l, r.foot ? Math.max(C.footWide, r.w) : r.w, r.foot ? C.foot : r.w >= MAP.wide ? MAP.highway : MAP.road);
-  for (const [, l] of D.rail) line(l, C.railWide, C.rail);
-  for (const b of D.b) shape(b.slice(3), MAP.house);
-  return pic;
-}
-
 /**
  * The pictures a view reaches: 'world' (the old world's square) and the ids of the real cities.
  * @param W  the world @param {{cx:number, cz:number, s:number, w:number, h:number}} v  the view @returns {string[]}
@@ -198,7 +101,8 @@ export class WorldMap {
     this.el = el;
     this.W = W;
     this.g = el.getContext('2d');
-    this.world = null; // the world's picture, painted the first time the map is to show it
+    this.world = null; // the old world's picture, painted the first time the map is to show it
+    this.isle = W.island ? new IslePictures(W) : null; // the island's pyramid of pictures (map-paint.js)
     /** The real cities' pictures, each painted the first time the map is to show it, by the city's id. @type {Map<string, any>} */
     this.cities = new Map();
     this.places = placesOf(W); // what it marks besides the Sim's marks: the places, the doors, the landmarks
@@ -330,9 +234,11 @@ export class WorldMap {
     }
     if (this.pin && !this.grab && this.ls === this.lsTo) this.pin = null;
     const v = (this.view = { cx: this.cx, cz: this.cz, s, w, h });
-    // (the pictures this view reaches, each painted once: now if the map is asked for, or while the game stands)
+    // (the pictures this view reaches, each painted once: now if the map is asked for, or while the game stands; the
+    // island's base whole before it is first shown, its finer pictures a few ms a frame)
     const seen = open || still ? picturesOf(W, v) : [];
-    if (!this.world && seen.includes('world')) this.world = paintWorld(W) || 'none';
+    if (this.isle && seen.length) this.isle.want(v, r), this.isle.work(open ? MAP.paint.open : MAP.paint.still, open);
+    else if (!this.world && seen.includes('world')) this.world = paintWorld(W) || 'none';
     for (const m of W.realCities || []) if (!this.cities.has(m.id) && seen.includes(m.id)) this.cities.set(m.id, paintCity(m) || 'none');
     if (!open) return;
     this.t += dt;
@@ -343,13 +249,15 @@ export class WorldMap {
     if (g) {
       g.setTransform(r, 0, 0, r, 0, 0);
       // the pieces of the pictures under the view (past their edges: the sea's colour)
-      g.fillStyle = MAP.land.sea;
+      g.fillStyle = this.isle ? PAINT.isle.water.deep : PAINT.land.sea;
       g.fillRect(0, 0, w, h);
       g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
       // (a picture of `size` m from (x0, z0): its piece under this view; what of the view is past the picture's edge, the canvas leaves as it is)
       const hw = w / 2 / v.s, hh = h / 2 / v.s;
-      const lay = (pic, x0, z0, size) => pic && pic !== 'none' && g.drawImage(pic, ((v.cx - hw - x0) * MAP.px) / size, ((v.cz - hh - z0) * MAP.px) / size, (2 * hw * MAP.px) / size, (2 * hh * MAP.px) / size, 0, 0, w, h);
-      if (seen.includes('world')) lay(this.world, -W.edge, -W.edge, 2 * W.edge);
+      const lay = (pic, x0, z0, size) => pic && pic !== 'none' && g.drawImage(pic, ((v.cx - hw - x0) * PAINT.px) / size, ((v.cz - hh - z0) * PAINT.px) / size, (2 * hw * PAINT.px) / size, (2 * hh * PAINT.px) / size, 0, 0, w, h);
+      if (this.isle) this.layIsle(g, v, r);
+      else if (seen.includes('world')) lay(this.world, -W.edge, -W.edge, 2 * W.edge);
       for (const m of W.realCities || []) if (seen.includes(m.id)) lay(this.cities.get(m.id), m.x0, m.z0, 2 * m.half);
       this.rim(g, v);
       this.drawPlaces(g, v);
@@ -359,6 +267,17 @@ export class WorldMap {
       paintLegend(g, v, TIERS.filter(t => sees(sim, t)), MAP, tierColor);
     }
     this.cost = performance.now() - t0;
+  }
+
+  // the island's pictures under the view, each on the whole device pixels it covers (no seam between two of them)
+  layIsle(g, v, r) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (const p of this.isle.want(v, r)) {
+      const ax = Math.round((v.w / 2 + (p.x0 - v.cx) * v.s) * r), ay = Math.round((v.h / 2 + (p.z0 - v.cz) * v.s) * r);
+      const bx = Math.round((v.w / 2 + (p.x0 + p.T - v.cx) * v.s) * r), by = Math.round((v.h / 2 + (p.z0 + p.T - v.cz) * v.s) * r);
+      if (bx > 0 && by > 0 && ax < v.w * r && ay < v.h * r) g.drawImage(p.pic, ax, ay, bx - ax, by - ay);
+    }
+    g.setTransform(r, 0, 0, r, 0, 0);
   }
 
   // the map opened or shut: opened, it is on her again (at the zoom it was left at); the rest of the screen's lines
@@ -492,7 +411,7 @@ export class WorldMap {
     if (span <= MAP.near.camp) for (const m of this.marks) if (m.k === 'pack' && this.camps.has(homeKey(m.x, m.z))) say(campName(this.camps, m), m.x, m.z, MAP.name.small, -(M + MAP.name.small * 0.8), '#ffe0d0');
     for (const c of this.W.realCities || []) say(c.name, c.x, c.z, MAP.name.city);
     const T = this.W.home && this.W.home.tower; // (the tower she starts by: the landmark one finds the way by)
-    if (T && span <= MAP.zoom[MAP.start]) say(MAP.city.tower, T.x, T.z, MAP.name.village);
+    if (T && span <= MAP.zoom[MAP.start]) say(MAP.tower, T.x, T.z, MAP.name.village);
   }
 
   drawMarks(g, v) {

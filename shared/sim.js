@@ -5,7 +5,7 @@
 import { TICK, HERO, SLASH, DUMMY, SEAT, MASS, CRASH } from './config/core.js';
 import { CAR_SHAPE } from './config/vehicles.js';
 import { floorAt, footWall, isFree, outOfCircle, pushOut, startOf, carStartOf } from './map.js';
-import { mapOf } from './island.js';
+import { buildIsland } from './island.js';
 import { newHero, stepHero, turnTo } from './hero.js';
 import { newCar, stepCar, carCircles, hitWalls, specOf } from './car.js';
 import { carsMeet } from './crash.js';
@@ -45,7 +45,7 @@ import { Garage } from './garage.js';
  * @property {number} roll  Ctrl with A or D: a roll to her left (1) or her right (-1), across her aim; 0: none (spells.js)
  * @property {string | null} spell  the spell of her class she casts in this step (config/classes.js CLASSES: the right button, E, R, 1 to 4)
  * @property {boolean} swap  C: her car is called to her side (garage.js), alone and online
- * @property {boolean} tame  T: a try to tame the beaten creature by her (pet.js)
+ * @property {boolean} tame  T: the taming cast at the creature by her she holds a card of (pet.js)
  * @property {{x:number, y:number, z:number, dx:number, dy:number, dz:number} | null} order  Ctrl + click: her order to the pet, as the ray from the camera through the middle of the screen (from where, and its way, a unit)
  *
  * @typedef {{x:number, y:number, z:number, hp:number, hit:number, down:number, dir:number}} Dummy
@@ -57,8 +57,11 @@ export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, a
 const PARKED = Object.freeze({ throttle: 0, steer: 0, handbrake: true }); // nobody at the wheel: the handbrake is on
 
 export class Sim {
-  /** @param world  the map (island.js mapOf: the island, unless another is given). It is only read: several games may share one (the tests do) */
-  constructor(world = mapOf()) {
+  /**
+   * @param {ReturnType<typeof buildIsland> | ReturnType<typeof import('./old-map.js').buildMap>} [world]  the map (island.js
+   * loadMap: the island, unless another is given). It is only read: several games may share one (the tests do)
+   */
+  constructor(world = buildIsland()) {
     this.world = world;
     const W = world, at = startOf(W);
     this.hero = newHero({ x: at.x, z: at.z, yaw: at.yaw, y: W.surfaceAt(at.x, at.z) });

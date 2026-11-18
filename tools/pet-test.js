@@ -4,7 +4,8 @@
 // city, and the island has none yet: those tests are played in the old world's Mid-City (OLD: tools/lib/creatures.js).
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH } from '../shared/config/core.js';
-import { MON, SPECIES, TIER, TIERS, FIGHT, PET, RAID, LOOT, SLOTS, AFFIX, AIL, AILS } from '../shared/config/bestiary.js';
+import { MON, SPECIES, TIER, TIERS, FIGHT, PET, RAID, LOOT, SLOTS, AFFIX, AIL, AILS, CARDS } from '../shared/config/bestiary.js';
+import { BANDS } from '../shared/config/progress.js';
 import { KITS, PETS } from '../shared/config/pets.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { kindsOf, slamR } from '../shared/monsters.js';
@@ -12,90 +13,237 @@ import { hurtHero } from '../shared/life.js';
 import { xpFor } from '../shared/pet.js';
 import { ownOf, giftsOf } from '../shared/pet-skills.js';
 import { levelShare, itemName } from '../shared/loot.js';
-import { W, test, input, play, until, flat, alone, stand, beast, go, cutAt, X0, Z0, petOf, rayAt, run } from './lib/isle.js';
+import { W, test, input, play, until, flat, alone, stand, beast, go, cutAt, X0, Z0, HOUSE, petOf, rayAt, run } from './lib/isle.js';
+
+const pc = v => (v * 100).toFixed(1) + '%';
 import * as OLD from './lib/creatures.js';
 
 // ---- 3. the cards ----
-test('a creature\'s card drops now and then: the rarer the creature the rarer its card; a leader\'s always', () => {
-  const sim = alone(), kills = 400, fell = (kind, o) => sim.monsters.damage(beast(sim, kind, X0, Z0, o), 1e9, 'hero');
-  sim.loot.take = () => false; // (no thing is worn: a thing «of the collector» would make the cards likelier)
-  for (let i = 0; i < kills; i++) fell('wolf'), fell('unicorn'), fell('dragon');
-  const { wolf, unicorn, dragon = 0 } = sim.loot.cards;
-  assert.ok(Math.abs(wolf / kills - TIER.D.card) < 0.06 && Math.abs(unicorn / kills - TIER.C.card) < 0.04 && dragon / kills < 0.03, `of ${kills} kills each: ${wolf} cards of the wolf, ${unicorn} of the unicorn, ${dragon} of the dragon`);
-  assert.ok(wolf > unicorn && unicorn > dragon, 'a rarer creature\'s card is not rarer');
-  assert.equal(sim.events.filter(e => e.kind === 'card').at(-1).n, sim.loot.cards[Object.keys(SPECIES).find(k => SPECIES[k].name === sim.events.filter(e => e.kind === 'card').at(-1).name)], 'the card told of is not the card counted');
-  const had = sim.loot.cards.djinn || 0;
-  fell('djinn', { boss: true });
-  assert.equal(sim.loot.cards.djinn, had + 1, 'a leader left no card');
+test('a card drops now and then from any creature, a stronger one the oftener; mostly of its tier or under, seldom over; a leader\'s always, of its kind', () => {
+  const kills = 3000, tiers = {};
+  // which card: by the table, of the creature's own kind as often as `own` says
+  for (const kind of ['wolf', 'unicorn', 'naga', 'dragon']) {
+    const sim = alone(), m = beast(sim, kind, X0, Z0), ti = TIERS.indexOf(SPECIES[kind].tier), n = (tiers[kind] = [0, 0, 0, 0, 0]);
+    let own = 0;
+    for (let i = 0; i < kills; i++) {
+      const k = sim.loot.cardOf(m);
+      n[TIERS.indexOf(SPECIES[k].tier)]++;
+      own += k === kind ? 1 : 0;
+    }
+    const share = n.map(c => c / kills);
+    for (let t = 0; t < TIERS.length; t++) assert.ok(Math.abs(share[t] - CARDS.of[ti][t]) < 0.03, `from ${kind}: ${pc(share[t])} of the cards are of tier ${TIERS[t]}, the table says ${pc(CARDS.of[ti][t])}`);
+    assert.ok(share.slice(0, ti + 1).reduce((a, b) => a + b, 0) > 0.84, `from ${kind} the cards are not mostly of its tier or under: ${share.map(pc)}`);
+    const mine = CARDS.of[ti][ti] * (CARDS.own + (1 - CARDS.own) / kindsOf(SPECIES[kind].tier).length);
+    assert.ok(Math.abs(own / kills - mine) < 0.03, `${own} of ${kills} cards from ${kind}s are of its own kind (the table: ${pc(mine)})`);
+  }
+  assert.ok(tiers.wolf[0] / kills > 0.8 && tiers.wolf[1] > 0 && tiers.dragon[4] > tiers.wolf[4], `a wolf leaves no card over its tier, or a dragon no rarer ones: ${tiers.wolf} / ${tiers.dragon}`);
+  // how often: as the table says, the stronger the oftener; the card told with its kind's tier
+  for (const [kind, ti] of [['wolf', 0], ['dragon', 4]]) {
+    const sim = alone();
+    sim.loot.take = () => false; // (no thing is worn: a thing «of the collector» would make the cards likelier)
+    for (let i = 0; i < kills; i++) {
+      sim.monsters.damage(beast(sim, kind, X0, Z0), 1e9, 'hero');
+      sim.monsters.loose = [];
+    }
+    const n = Object.values(sim.loot.cards).reduce((a, b) => a + b, 0), told = sim.events.filter(e => e.kind === 'card');
+    assert.ok(Math.abs(n / kills - CARDS.drop[ti]) < 0.025, `of ${kills} ${kind}s ${n} left a card`);
+    assert.ok(told.length && told.every(e => SPECIES[Object.keys(SPECIES).find(k => SPECIES[k].name === e.name)].tier === e.tier && e.has >= 1), `a card is told without its tier`);
+  }
+  assert.ok(CARDS.drop.every((d, i) => !i || d > CARDS.drop[i - 1]), 'a stronger creature does not leave a card the oftener');
+  // a leader: always one card, of its own kind
+  const sim = alone();
+  sim.loot.take = () => false;
+  sim.monsters.damage(beast(sim, 'djinn', X0, Z0, { boss: true }), 1e9, 'hero');
+  assert.deepEqual(sim.loot.cards, { djinn: 1 }, 'a leader left no card of its kind, or more');
+});
+
+test('a card of a tier her level has not opened never drops (that tier is not there for her); its share goes to the others', () => {
+  const sim = alone(), m = beast(sim, 'wolf', X0, Z0), seen = new Set();
+  sim.levels = true; // (a game with levels: the page's)
+  for (const [lvl, top] of [[1, 'D'], [BANDS.C[0], 'C'], [BANDS.B[0], 'B'], [BANDS.S[0], 'S']]) {
+    sim.hero.lvl = lvl;
+    seen.clear();
+    for (let i = 0; i < 6000; i++) seen.add(SPECIES[sim.loot.cardOf(m)].tier);
+    const most = Math.max(...[...seen].map(t => TIERS.indexOf(t)));
+    assert.equal(TIERS[most], top, `at level ${lvl} a wolf left cards of tiers ${[...seen]}`);
+  }
 });
 
 // ---- 4. the taming ----
-test('a creature can be tamed only beaten down, from near, and tried once; a leader never', () => {
-  const sim = alone(), h = stand(sim, X0, Z0), wolf = beast(sim, 'wolf', X0 + 3, Z0), E = input({ tame: true });
-  const last = () => sim.events.at(-1).kind;
-  h.safe = 1e9; // (nobody hurts her meanwhile)
-  sim.pet.random = () => 0.999; // (the luck of this test: no try works)
-  sim.step(E);
-  assert.ok(last() === 'tameNone' && !wolf.tried && !sim.pet.it, 'a whole creature could be tried');
-  wolf.hp = wolf.max * PET.tameAt - 1;
-  stand(sim, X0 - 10, Z0);
-  sim.step(E);
-  assert.ok(last() === 'tameNone' && !wolf.tried, 'it could be tried from 13 m');
-  stand(sim, wolf.x - 2, wolf.z);
-  sim.step(E);
-  assert.ok(last() === 'tameFail' && wolf.tried && !sim.pet.it && !wolf.gone, 'a try that failed is not told, or tamed it');
-  sim.pet.random = () => 0;
-  sim.step(E);
-  assert.ok(last() === 'tameNone' && !sim.pet.it, 'the same creature could be tried twice');
-  const boss = beast(sim, 'wolf', h.x + 2, h.z + 2, { boss: true });
-  boss.hp = 1;
-  sim.step(E);
-  assert.ok(last() === 'tameNone' && !sim.pet.it, 'a leader could be tamed');
-});
-
-test('a tamed creature is her pet: out of the monsters with no loot, of the first level; a new pet takes the old one\'s place', () => {
-  const sim = alone(), h = stand(sim, X0, Z0), orc = beast(sim, 'orc', X0 + 2, Z0);
-  h.safe = 1e9;
-  sim.pet.random = () => 0;
-  orc.hp = 10;
+/** She casts the taming at a creature and stands the cast out (she holds `cards` cards of its kind). */
+function markIt(sim, m, cards = 1) {
+  sim.loot.cards[m.kind] = cards;
   sim.step(input({ tame: true }));
-  const p = sim.pet.it;
-  assert.ok(p && p.kind === 'orc' && p.lvl === 1 && p.hp === p.max && flat(p, orc) < 0.01, 'the tamed orc is not her pet');
-  assert.ok(sim.events.at(-1).kind === 'tamed' && sim.events.at(-1).name === 'Орк');
+  assert.equal(sim.pet.cast && sim.pet.cast.m, m, `the taming was not cast at the ${m.kind}: ${sim.events.at(-1).kind}`);
+  assert.ok(until(sim, PET.tame.cast + 0.1, () => sim.pet.mark === m), 'the cast did not mark it');
+}
+
+test('the taming: T by a creature she holds a card of casts it, the creature at full health too; standing 3 s, it marks the creature', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), wolf = beast(sim, 'wolf', X0 + 5, Z0), T = input({ tame: true }), last = () => sim.events.at(-1);
+  h.safe = 1e9; // (nobody goes for her: this test is the cast's)
   sim.step(NO_INPUT);
-  assert.ok(!sim.monsters.near.includes(orc) && !sim.loot.cards.orc && !sim.events.some(e => e.kind === 'item' || e.kind === 'card'), 'the tamed one is still a monster, or left loot');
-  const naga = beast(sim, 'naga', h.x + 2, h.z);
-  naga.hp = 10;
-  sim.step(input({ tame: true }));
-  assert.ok(sim.pet.it !== p && sim.pet.it.kind === 'naga' && sim.pet.it.lvl === 1, 'the new pet did not take the old one\'s place');
+  sim.step(T);
+  assert.ok(last().kind === 'tameNoCard' && last().name === 'Волк' && !sim.pet.cast, 'with no card of its kind the taming was cast, or she is not told why not');
+  sim.loot.cards.orc = 3;
+  sim.step(T);
+  assert.ok(last().kind === 'tameNoCard' && !sim.pet.cast, 'a card of another kind cast the taming at a wolf');
+  sim.loot.cards.wolf = 1;
+  stand(sim, wolf.x - PET.tame.r - wolf.r - 1, Z0);
+  sim.step(T);
+  assert.ok(last().kind === 'tameNone' && !sim.pet.cast, `it was cast from ${PET.tame.r + 1} m`);
+  stand(sim, X0, Z0);
+  sim.step(T);
+  assert.ok(last().kind === 'tameCast' && sim.pet.cast.m === wolf && wolf.hp === wolf.max, 'the taming was not cast at a wolf at full health');
+  // a step breaks it; so do a jump, a blow, a dash, a roll (the card stays)
+  play(sim, 1);
+  sim.step(input({ mx: 1 }));
+  assert.ok(last().kind === 'tameBroke' && !sim.pet.cast && !sim.pet.mark && sim.loot.cards.wolf === 1, 'a step did not break the cast, or the card went with it');
+  for (const act of [{ jump: true }, { attack: true }, { dash: true }, { roll: 1 }]) {
+    stand(sim, X0, Z0);
+    sim.step(T);
+    sim.step(input(act));
+    assert.ok(!sim.pet.cast && last().kind === 'tameBroke', `${Object.keys(act)} did not break the cast`);
+  }
+  // the creature too far breaks it
+  play(sim, 1);
+  stand(sim, X0, Z0);
+  sim.step(T);
+  wolf.x = X0 + PET.tame.far + 2;
+  sim.step(NO_INPUT);
+  assert.ok(!sim.pet.cast && last().kind === 'tameBroke', 'the cast held on a creature 20 m away');
+  wolf.x = X0 + 5;
+  // stood out, it marks: the card is not spent yet (the kill spends it)
+  sim.step(T);
+  play(sim, PET.tame.cast - 0.1);
+  assert.ok(sim.pet.cast && !sim.pet.mark, 'the cast is done before its time');
+  play(sim, 0.12);
+  assert.ok(sim.pet.mark === wolf && !sim.pet.cast && last().kind === 'tameMark' && last().chance === CARDS.tame[0] && sim.loot.cards.wolf === 1, 'stood out, the cast did not mark the wolf');
+  sim.step(T);
+  assert.ok(!sim.pet.cast && last().kind === 'tameMarked' && last().name === 'Волк', 'the marked creature could be cast at again, or she is not told why not');
 });
 
-test('the rarer the creature, the lower the chance to tame it and the stronger the pet; its cards make it likelier, twice at most', () => {
-  const sim = alone(), P = sim.pet, of = kind => beast(sim, kind, X0, Z0);
-  for (let i = 1; i < TIERS.length; i++) {
-    const lo = kindsOf(TIERS[i - 1])[0], hi = kindsOf(TIERS[i])[0];
-    assert.ok(P.chance(of(hi)) < P.chance(of(lo)), `${hi} is not harder to tame than ${lo}`);
-    assert.ok(P.make(hi, sim.hero).max > P.make(lo, sim.hero).max && P.make(hi, sim.hero).dmg > P.make(lo, sim.hero).dmg, `a pet ${hi} is not stronger than a pet ${lo}`);
+test('a blow at her does not break the cast; a leader, a warden and the room\'s creatures are never tamed; through a wall it is not cast', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), wolf = beast(sim, 'wolf', X0 + 1.6, Z0);
+  h.safe = 0; // (the wolf goes for her)
+  sim.loot.cards.wolf = 1;
+  sim.step(NO_INPUT);
+  sim.step(input({ tame: true }));
+  assert.ok(until(sim, PET.tame.cast + 0.1, () => sim.pet.mark === wolf) && h.hp < sim.loot.hpMax, 'struck as she cast, she did not mark it, or was not struck');
+  for (const o of [{ boss: true }, { grade: 3 }, { grade: 4 }, { shared: true }]) {
+    const g = alone(), m = (stand(g, X0, Z0), Object.assign(beast(g, 'wolf', X0 + 4, Z0, o), o.shared ? o : {})); // (shared: a body of the room's creature, online)
+    g.hero.safe = 1e9;
+    g.loot.cards.wolf = 1;
+    g.step(NO_INPUT);
+    g.step(input({ tame: true }));
+    assert.ok(!g.pet.cast && g.pet.tameable() === null && m.kind === 'wolf', `a ${JSON.stringify(o)} could be tamed`);
+    if (o.shared) assert.equal(g.events.at(-1).kind, 'tameOnline', 'online she is not told that there is no taming there yet');
   }
-  assert.equal(P.chance(of('dragon')), TIER.S.tame);
-  sim.loot.cards.dragon = 5;
-  assert.ok(Math.abs(P.chance(of('dragon')) - TIER.S.tame * 1.5) < 1e-9, 'five cards do not make it half likelier');
-  sim.loot.cards.dragon = 500;
-  assert.ok(Math.abs(P.chance(of('dragon')) - TIER.S.tame * 2) < 1e-9, 'the cards have no limit');
-  // by the game's own luck: of 300 beaten wolves about half are tamed
-  let tamed = 0;
-  for (let i = 0; i < 300; i++) {
-    const wolf = beast(sim, 'wolf', sim.hero.x + 2, sim.hero.z);
-    wolf.hp = 1;
-    sim.pet.it = null;
-    sim.monsters.near = [wolf];
-    sim.pet.tame();
-    tamed += sim.pet.it ? 1 : 0;
-    wolf.gone = true;
-    sim.monsters.loose = [];
-    sim.monsters.near = [];
+  const g = alone(), m = (stand(g, HOUSE.x, HOUSE.z - HOUSE.d / 2 - 3), beast(g, 'wolf', HOUSE.x, HOUSE.z + HOUSE.d / 2 + 2));
+  g.hero.safe = 1e9;
+  g.loot.cards.wolf = 1;
+  g.step(NO_INPUT);
+  assert.ok(flat(g.hero, m) - m.r < PET.tame.r && g.pet.tameable() === null, 'the taming could be cast through a house');
+});
+
+test('the marked creature felled: its card spent, luck decides; tamed, it rises as her pet of the first level where it fell and leaves nothing; a new pet takes the old one\'s place', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), orc = beast(sim, 'orc', X0 + 6, Z0);
+  h.safe = 1e9;
+  sim.loot.random = () => 0; // (a kill that is not a taming would leave a card and a thing)
+  markIt(sim, orc);
+  sim.pet.random = () => 0; // (the luck of this test: the try works)
+  const was = sim.told;
+  sim.monsters.damage(orc, 1e9, 'hero');
+  const p = sim.pet.it, told = sim.events.filter(e => e.n > was).map(e => e.kind);
+  assert.ok(p && p.kind === 'orc' && p.lvl === 1 && p.xp === 0 && p.hp === p.max && flat(p, orc) < 0.01, 'the tamed orc is not her pet of the first level where it fell');
+  assert.ok(orc.gone && !('orc' in sim.loot.cards) && !sim.pet.mark, 'the card was not spent, or the orc is still a creature');
+  assert.ok(told.includes('tamed') && !told.includes('card') && !told.includes('item'), `the tamed one left loot: ${told}`);
+  sim.step(NO_INPUT);
+  assert.ok(!sim.monsters.near.includes(orc), 'the tamed one is still among the monsters');
+  // the next: a naga, felled by a whole pet; the new one takes the old one's place
+  const naga = beast(sim, 'naga', h.x + 6, h.z);
+  markIt(sim, naga);
+  sim.monsters.damage(naga, 1e9, 'pet');
+  assert.ok(sim.pet.it !== p && sim.pet.it.kind === 'naga' && sim.pet.it.lvl === 1, 'her pet\'s kill of the marked one did not tame it, or the new pet did not take the old one\'s place');
+});
+
+test('one card, one try: luck says no, the card is spent and the creature lies as any other; an unmarked kill spends no card', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), orc = beast(sim, 'orc', X0 + 6, Z0), last = () => sim.events.at(-1);
+  h.safe = 1e9;
+  sim.loot.random = () => 0;
+  markIt(sim, orc, 2);
+  sim.pet.random = () => 0.999; // (the luck of this test: no try works)
+  const was = sim.told;
+  sim.monsters.damage(orc, 1e9, 'hero');
+  const told = sim.events.filter(e => e.n > was);
+  // (the kill left a card too, as any: an orc's or another's, by the deck)
+  const more = told.filter(e => e.kind === 'card' && e.name === 'Орк').length;
+  assert.ok(!sim.pet.it && orc.dead > 0 && !orc.gone && sim.loot.cards.orc === 1 + more, 'the try that failed tamed it, or did not spend its card');
+  assert.ok(told[0].kind === 'tameFail' && told[0].left === 1 && told.some(e => e.kind === 'card') && told.some(e => e.kind === 'item'), `the failed try is not told first, or the orc left no loot: ${told.map(e => e.kind)}`);
+  const left = sim.loot.cards.orc;
+  const other = beast(sim, 'orc', h.x + 6, h.z);
+  sim.loot.random = () => 0.999; // (no loot: the count is the card's alone)
+  sim.monsters.damage(other, 1e9, 'hero');
+  assert.equal(sim.loot.cards.orc, left, 'a kill of an unmarked orc spent a card');
+  // the last card spent, she has none to cast
+  const third = beast(sim, 'orc', h.x + 6, h.z);
+  markIt(sim, third, 1);
+  sim.monsters.damage(third, 1e9, 'hero');
+  assert.ok(!('orc' in sim.loot.cards), 'the last card is still there');
+  const fourth = beast(sim, 'orc', h.x + 6, h.z);
+  sim.step(NO_INPUT);
+  sim.step(input({ tame: true }));
+  assert.ok(!sim.pet.cast && last().kind === 'tameNoCard' && fourth.hp === fourth.max, 'with no card left the taming was cast');
+});
+
+test('her mark: on one creature at a time; it fades, her card kept, when the creature lets her go or is gone unfelled', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), a = beast(sim, 'wolf', X0 + 6, Z0 + 2), b = beast(sim, 'wolf', X0 + 9, Z0 - 2), last = () => sim.events.at(-1);
+  h.safe = 1e9;
+  sim.loot.random = () => 0.999; // (no loot)
+  markIt(sim, a, 2);
+  stand(sim, b.x - 3, b.z);
+  sim.step(input({ tame: true }));
+  assert.ok(until(sim, PET.tame.cast + 0.1, () => sim.pet.mark === b), 'the second creature was not marked');
+  sim.monsters.damage(a, 1e9, 'hero');
+  assert.ok(sim.loot.cards.wolf === 2 && !sim.events.some(e => e.kind === 'tameFail' || e.kind === 'tamed'), 'the creature marked before kept the mark, or spent a card');
+  Object.assign(b, { back: true, home: { x: b.x + 30, z: b.z } }); // (it lets her go: it walks home, and is whole there)
+  sim.step(NO_INPUT);
+  assert.ok(!sim.pet.mark && last().kind === 'tameLost' && last().name === 'Волк' && sim.loot.cards.wolf === 2, 'the mark did not fade from a creature that let her go, or took the card');
+  const c = beast(sim, 'wolf', h.x + 4, h.z);
+  markIt(sim, c, 2);
+  c.gone = true; // (an invasion's creature that left, a pack's that is no more)
+  sim.step(NO_INPUT);
+  assert.ok(!sim.pet.mark && last().kind === 'tameLost' && sim.loot.cards.wolf === 2, 'the mark did not fade from a creature gone unfelled');
+});
+
+test('the chance is the card\'s tier\'s: the rarer, the smaller (a dragon\'s very small); «of the tamer» makes it likelier; by the game\'s own luck it is what it says', () => {
+  const sim = alone(), P = sim.pet;
+  stand(sim, X0, Z0);
+  for (let i = 0; i < TIERS.length; i++) {
+    const kind = kindsOf(TIERS[i])[0];
+    assert.equal(P.chance(kind), CARDS.tame[i], `the chance of a card of ${kind}`);
+    if (i) assert.ok(P.chance(kind) < P.chance(kindsOf(TIERS[i - 1])[0]) && P.make(kind, sim.hero).max > P.make(kindsOf(TIERS[i - 1])[0], sim.hero).max, `a card of ${kind} is not rarer to tame, or its pet not stronger`);
   }
-  assert.ok(Math.abs(tamed / 300 - TIER.D.tame) < 0.08, `of 300 tries ${tamed} worked`);
+  assert.ok(CARDS.tame[4] <= 0.03 && CARDS.tame[0] > 0.5, 'a dragon\'s card tames too often, or a wolf\'s too seldom');
+  // the tamer's things
+  sim.loot.take({ slot: 5, tier: 3, lv: 10, v: 1, af: [{ k: 'tame', v: 0.2 }] });
+  assert.ok(Math.abs(P.chance('dragon') - CARDS.tame[4] * 1.2) < 1e-9, '«of the tamer» does not make it likelier');
+  sim.loot.worn = SLOTS.map(() => null);
+  sim.loot.sum();
+  // by the game's own luck: of so many marked wolves and dragons felled, about as many as the chance says are tamed
+  for (const [kind, tries] of [['wolf', 400], ['dragon', 1500]]) {
+    let tamed = 0;
+    for (let i = 0; i < tries; i++) {
+      const m = beast(sim, kind, X0 + 3, Z0);
+      sim.loot.cards[kind] = 1;
+      P.mark = m; // (marked: as the cast leaves it)
+      P.it = null;
+      sim.monsters.damage(m, 1e9, 'hero');
+      tamed += P.it ? 1 : 0;
+      sim.monsters.loose = [];
+    }
+    const want = CARDS.tame[TIERS.indexOf(SPECIES[kind].tier)];
+    assert.ok(Math.abs(tamed / tries - want) < 4 * Math.sqrt((want * (1 - want)) / tries), `of ${tries} marked ${kind}s ${tamed} were tamed`);
+  }
 });
 
 // ---- 5. the pet ----
@@ -578,12 +726,11 @@ test('she wears the better of two; what she wears works: the blade, the helm, th
   assert.ok(h.hp - before > took * 0.1 - 0.5 && h.hp - before < took * 0.1 + 6, 'her blade\'s thirst does not heal her');
 });
 
-test('the pet\'s things: «of the leader» adds to its blow, «of the tamer» to the chance to tame', () => {
-  const sim = alone(), h = stand(sim, X0, Z0), p = petOf(sim, 'orc'), yeti = beast(sim, 'yeti', X0 + 3, Z0), chance = sim.pet.chance(yeti);
+test('the pet\'s things: «of the leader» adds to its blow', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), p = petOf(sim, 'orc'), yeti = beast(sim, 'yeti', X0 + 3, Z0);
   h.safe = 1e9;
   p.gap = 1e9; // (a plain blow: no skill)
   sim.loot.take({ slot: 5, tier: 3, lv: 10, v: 1, af: [{ k: 'pet', v: 0.5 }, { k: 'tame', v: 0.2 }] });
-  assert.ok(Math.abs(sim.pet.chance(yeti) - chance * 1.2) < 1e-9);
   sim.step(input({ order: rayAt(sim, yeti.x, yeti.z) }));
   until(sim, 5, () => yeti.hp < yeti.max);
   assert.ok(Math.abs(yeti.max - yeti.hp - p.dmg * 1.5) < 0.01, `the pet's blow took ${yeti.max - yeti.hp}`); // (p.dmg has its own skills in it; the thing adds a half)

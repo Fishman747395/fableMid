@@ -28,7 +28,10 @@ bay instead of the twelve rivers. Task file: `tools/worldgen/STAGE3-TASK.md`.
    and measures the time to level 10 and 20; a test of how long a road goes with nothing worth stopping for.
 2. The talk as a scene «as in GTA San Andreas»: the camera on the two of them, bars top and bottom, the lines. — **built 17 Nov** (`client/talk-scene.js`; the elder's own model `assets/models/npc/elder.glb` by `tools/hf/npc.py`; the owner has not looked yet)
 3. The village of Hope alive: the elder (a rigged model), the other would-be heroes about (LORE.md), signs.
-4. The tasks online (the room counts the kills; needs the owner's yes: it touches the server).
+4. The tasks online (the room counts the kills; needs the owner's yes: it touches the server). — **built 17 Nov**
+   (the room begins them as she comes in, counts a kill for each player who struck it, keeps them with her level in
+   `DATA`; PROTOCOL 8: `me.quest` when it changes, a page of another tongue turned away at the door; `tools/quests-test.js`;
+   the owner has not played it yet)
 5. The zone filled by the route: packs by level, places worth stopping for, landmarks seen from afar, the first
    dungeon (Бобруйск).
    — **dressed 17 Nov, first pass** (`tools/worldgen/ZONE1-TASK.md`): MegaKit houses in the places, 22 kinds of
@@ -41,8 +44,12 @@ bay instead of the twelve rivers. Task file: `tools/worldgen/STAGE3-TASK.md`.
    cards. Left: pictures on the hills (`zone-shots` camp-path, patchwork, circle, strand, crossing, woodcut), the ring
    seen from the start, fences by farms, animals in the fields, the meadow's grass and the trees' look, the island's
    houses and fields painted on the map, gl-probe with the far plane on the owner's card.
+   — **evening 17 Nov** (four agents: `tools/worldgen/AGENTS-17NOV-EVENING.md`; WORLD): the hills 1.3 times as steep
+   (fields' slopes with them: as many farms), the Southern Gates (an arch across the Tract, towers, a wall round the
+   town), fences along the roads by farms with gates, pens with a shelter, pastures, the beasts' places (their drawer
+   waits for Quaternius' «Farm Animals»), the view from the start to МИД's spire (no forest in a wedge towards it).
 
 ## C. Later
 
-The cards (pets that are tamed, cars to ride and collect, AI agents' cards: LORE.md) and the new taming (LORE.md: cards of any tier from any creature, a 3 s cast, then the kill decides; it replaces today's E at a third of health); the other lands one by one;
+The cards (pets that are tamed, cars to ride and collect, AI agents' cards: LORE.md); the new taming is built (17 Nov: cards of any tier from any creature, a 3 s cast, then the kill decides; README «Приручение и карты»), not yet played by the owner; the other lands one by one;
 the look polished last.

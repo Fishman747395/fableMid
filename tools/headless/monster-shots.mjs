@@ -1,6 +1,6 @@
 // Pictures of the creatures for an agent with no browser of the owner's (see shots.mjs for how a headless Chrome draws
 // the game): all eighteen kinds in three rows on the old world's runway (flat tarmac, nothing in the way), a fight with a pack, the look of a blow, her pet and the list of
-// her things, her chain and her three spells, an invasion with its leader (stunned too), her fall.  shot-<name>.jpg in the folder given (or the current one).
+// her things, the taming (its cast and its mark), her chain and her three spells, an invasion with its leader (stunned too), her fall.  shot-<name>.jpg in the folder given (or the current one).
 //   1. the game's server:   MAP=world node serve.js            (in the game's folder)
 //      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/monster-shots.mjs [folder] [a part of the pictures' names: only those]
@@ -19,7 +19,7 @@ await page.waitForFunction(() => window.game, null, { timeout: 180000 });
 await page.evaluate(() => {
   const g = window.game, s = g.sim, W = s.world, F = W.decor.airfield;
   g.input.locked = true;
-  document.head.appendChild(document.createElement('style')).textContent = '#start { visibility: hidden }'; // (a picture of a stopped game shows the game, not the words over it)
+  document.head.appendChild(document.createElement('style')).textContent = '#start, #keys { visibility: hidden }'; // (a picture of a stopped game shows the game, not the words over it: neither the start's nor the keys' help)
   s.raid.next = Infinity;
   s.life = Infinity;
   // she stands on the runway, the camera looks along +z
@@ -66,6 +66,12 @@ const shots = [
       const p = (s.pet.it = s.pet.make('cerberus', { x: x + 2.5, y: s.hero.y, z: z + 3, yaw: 2 })); p.lvl = 42; s.pet.grow(p); p.hp = p.max * 0.7;
       for (let i = 0; i < 12; i++) s.loot.take(s.loot.roll(1 + (i % 3), 10 + i * 4));
       s.loot.cards = { wolf: 4, orc: 2, dragon: 1, unicorn: 3 }; g.input.bag = true; }, 4],
+  // the taming: a card of the wolf's kind, T by it (at full health, calm), the picture taken in the middle of the cast
+  // (the circle under it, the thread, the bar over her); then the mark the cast leaves on it
+  ['tame-cast', () => { const g = window.game, s = g.sim; g.input.locked = true; g.input.bag = false; s.pet.it = null; s.monsters.loose = []; const x = window.F.x + 30, z = window.F.z; window.put(x, z, 0.55, 0.42);
+      const m = s.monsters.add('wolf', x + 2.2, z + 3.6, { home: { x: x + 2.2, z: z + 3.6 } }); m.yaw = Math.PI + 0.5; m.stroll = 1e9; window.foe = m; s.loot.cards = { wolf: 2, orc: 1, dragon: 1 }; window.press('KeyT', () => s.monsters.near.includes(m)); }, 0.2,
+    () => { const c = window.game.sim.pet.cast; return !!c && c.t > 1.8 && !(window.game.input.locked = false); }],
+  ['tame-mark', () => { window.game.input.locked = true; }, 0.3, () => { const s = window.game.sim; return s.pet.mark === window.foe && s.pet.mark.hp === s.pet.mark.max && !(window.game.input.locked = false); }],
   ['raid', () => { const g = window.game, s = g.sim, W = s.world; g.input.bag = false; s.pet.it = null; window.put(W.spawn.x, W.spawn.z, Math.PI, 0.1); s.hero.safe = 0; s.raid.next = 0; }, 3],
   // (the leader's circle: she is put by it, the camera looks down at it from behind her; the picture is taken as the blow is wound up)
   ['raid-slam', () => { const g = window.game, s = g.sim, R = s.raid.on, h = s.hero; if (!R) return; const b = R.boss; Object.assign(h, { x: b.x + 5, z: b.z + 5, hp: s.loot.hpMax, safe: 0 }); b.slamCd = 0; g.cam.yaw = Math.atan2(b.x - h.x, b.z - h.z); g.cam.pitch = 0.5; }, 0.3,

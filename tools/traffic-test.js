@@ -1,13 +1,13 @@
 // The old world's streets, checked in Node with no browser:  node tools/traffic-test.js
 // What the island has not yet (W.street === false there: no drivers, so no crimes and no police): the street's life,
 // the drivers, the police, and the two things only the old city has to drive and walk on, a kerb and a stunt ramp.
-// Played on THE OLD MAP (shared/map.js buildMap: kept behind MAP=world), on its own traffic the drivers were tuned on.
+// Played on THE OLD MAP (shared/old-map.js buildMap: kept behind MAP=world), on its own traffic the drivers were tuned on.
 // The game's rules themselves (her moves, a car, a crash, a hill, a bridge) are tools/sim-test.js, on the island.
 // Nothing here uses luck: the only random is seeded.
 import assert from 'node:assert/strict';
 import { TICK, DRIVERS, POLICE } from '../shared/config/core.js';
 import { CARS, RAMP } from '../shared/config/vehicles.js';
-import { buildMap } from '../shared/map.js';
+import { buildMap } from '../shared/old-map.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { forwardSpeed, specOf } from '../shared/car.js';
 import { roadsOf } from '../shared/roads.js';

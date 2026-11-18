@@ -27,8 +27,8 @@ import { sin, cos, atan2, hypot, PI } from './worldgen/det.js';
 const S = ISLE.sites;
 const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-// a road as a line to walk along: the place s m along it, its way there, its height, whether a deck
-function along(rd, s) {
+/** A road as a line to walk along: the place s m along it, its way there, its height, whether a deck. */
+export function along(rd, s) {
   const len = rd.len, n = len.length;
   let i = 1;
   while (i < n - 1 && len[i] < s) i++;
@@ -61,6 +61,11 @@ export function houseAt(kind, x, z, q, s) {
   const box = [Math.min(...walls.map(w => w[0])), Math.min(...walls.map(w => w[1])), Math.max(...walls.map(w => w[2])), Math.max(...walls.map(w => w[3]))];
   const [dx, dz] = turn(H.door[0], H.door[1]);
   return { kind, x, z, q, yaw: (q * PI) / 2, s, w: box[2] - box[0], d: box[3] - box[1], h: H.top * s, walls, box, door: { x: dx, z: dz, nx: n, nz: c } };
+}
+// m from a point to the stretch between two points
+function offLine(x, z, a, b) {
+  const sx = b[0] - a[0], sz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * sx + (z - a[1]) * sz) / (sx * sx + sz * sz || 1)));
+  return hypot(x - a[0] - sx * t, z - a[1] - sz * t);
 }
 /** The quarter turn (0..3) that looks most nearly along (dx, dz). */
 export const quarterTo = (dx, dz) => (Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 0 : 2);
@@ -206,15 +211,21 @@ export function settleSites(W) {
       const q = along(rd, Math.max(0, Math.min(total, s.s + past * s.side)));
       return { x: q.x - q.tz * s.side * off, z: q.z + q.tx * s.side * off, tx: q.tx * s.side, tz: q.tz * s.side, nx: -q.tz * s.side, nz: q.tx * s.side };
     };
-    // the board: by the road before the lot, across the way (both ways read it); its two posts are walls
-    const b = beside(-B.before, s.half + B.off + B.w / 2);
+    // (a thing by the road keeps `P.clear` m off any other road's carriageway: a road that meets this one there)
+    const clear = (q, pad = 0) => W.roads.every(o => o.id === s.road || o.pts.every((a, i) => i === 0 || offLine(q.x, q.z, o.pts[i - 1], a) > o.w / 2 + P.clear + pad));
+    // the board: by the road before the lot, across the way (both ways read it), or further along the road from the
+    // lot where another road meets this one; its two posts are walls
+    let b = beside(-B.before, s.half + B.off + B.w / 2);
+    for (let k = 1; k <= 8 && !clear(b, B.w / 2); k++) b = beside((k % 2 ? -1 : 1) * (B.before + 12 * Math.ceil(k / 2)), s.half + B.off + B.w / 2);
     s.sign = { x: b.x, z: b.z, yaw: atan2(b.tx, b.tz), nx: b.nx, nz: b.nz, name: s.name };
     for (const e of [-1, 1]) {
       const px = b.x + (b.nx * e * B.w) / 2, pz = b.z + (b.nz * e * B.w) / 2;
       W.solids.add({ minX: px - B.post / 2, maxX: px + B.post / 2, minZ: pz - B.post / 2, maxZ: pz + B.post / 2, small: true });
     }
-    // the waiting car: on the shoulder past the lot's middle, along the road
-    const c = beside(P.past, s.half + P.off);
+    // the waiting car: on the shoulder past the lot's middle, along the road (or further along it, either way, where
+    // another road meets this one there)
+    let c = beside(P.past, s.half + P.off);
+    for (let k = 1; k <= 8 && !clear(c); k++) c = beside(P.past * (k % 2 ? -1 : 1) * Math.ceil((k + 1) / 2), s.half + P.off);
     s.car = T.car ? { type: T.car, color: S.colors[k % S.colors.length], x: c.x, z: c.z, yaw: atan2(c.tx, c.tz) } : null;
     if (s.car) W.cars.push(s.car);
     // she rises in the lot's middle, looking at the road (at the start: where the game begins)

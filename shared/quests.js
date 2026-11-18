@@ -6,6 +6,10 @@
 // The people of the places (config/quests.js NPCS) are spots of the map: where each stands is worked out from the map
 // alone (npcAt), so every game on the same map, the page's and a server's, has him in the same place; the page draws
 // him there (client/npc-view.js). In a game with tasks she does not walk through him.
+// Online (server/room.js) her tasks are the room's word, as her level is: the server begins them in her game as she
+// comes in, counts every creature of the room that falls to her (herd.js, progress.js killed), and keeps where she is
+// in them with her level (server/players.js); her page takes them from its snapshots (client/link.js) and foresees
+// only what her own keys do (she walks up to the elder: the talk begins at once).
 import { QUESTS, ARRIVE, NPCS } from './config/quests.js';
 import { HERO } from './config/core.js';
 import { floorAt, freeSpot, outOfCircle } from './map.js';
@@ -32,13 +36,30 @@ export function npcAt(W, key) {
   return all.get(key);
 }
 
+const GOT = 1e6; // the most creatures of a task a record may say she has felled (more is no record the game wrote)
+/**
+ * Where she is in her tasks as a record keeps it ({i, got}: the browser's, shared/save.js; the server's,
+ * server/players.js): a clean copy, or null (it is not what the game could have written).
+ * @param {unknown} q @returns {{i:number, got:number} | null}
+ */
+export function readQuest(q) {
+  const o = /** @type {any} */ (q);
+  return o && typeof o === 'object' && Number.isInteger(o.i) && o.i >= 0 && o.i <= QUESTS.length && Number.isInteger(o.got) && o.got >= 0 && o.got <= GOT ? { i: o.i, got: o.got } : null;
+}
+/**
+ * Where a record kept before there were tasks begins her: a heroine who has played already (a level, or experience)
+ * knows the way to the town, and her first kills are the wolves'; a new one begins at the first task.
+ * @param {unknown} lvl @param {unknown} xp @returns {{i:number, got:number}}
+ */
+export const firstQuest = (lvl, xp) => ({ i: /** @type {number} */ (lvl) > 1 || /** @type {number} */ (xp) > 0 ? 1 : 0, got: 0 });
+
 export class Quests {
   /** @param {import('./sim.js').Sim} sim */
   constructor(sim) {
     this.sim = sim;
     this.i = 0; // the task she is on (QUESTS.length: all done)
     this.got = 0; // how many of the task's creatures she has felled
-    this.given = false; // the game has begun giving tasks (begin): the page's game alone; online not yet (her kills there are the room's)
+    this.given = false; // the game has begun giving tasks: begin() (the page's game alone; online the server's), or the room's word (client/link.js)
   }
   /** The task she is on, or null (none, or all done). */
   get now() {
@@ -75,7 +96,10 @@ export class Quests {
     const s = this.target();
     if (s && (s.x - h.x) ** 2 + (s.z - h.z) ** 2 <= q.r * q.r) this.done();
   }
-  /** A creature fell to her or to her pet (progress.js killed). @param {{kind:string}} m */
+  /**
+   * A creature fell to her or to her pet (progress.js killed); online, one of the room's she struck (every player who
+   * struck it counts it, as each gets its experience: server/room.js). @param {{kind:string}} m
+   */
   felled(m) {
     const q = this.now;
     if (!q || !q.kill || !q.kill.includes(m.kind)) return;

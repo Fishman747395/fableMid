@@ -1,7 +1,7 @@
 // The game's home: the real city it is played in (HOME.city: Warsaw, laid past the west edge of the copied world by
 // shared/world/real-city.js, one to one from OpenStreetMap: a house there is a house's size beside her). The copied
 // map knows the city's ground, its houses, bridges and streets; this file finds in it what the GAME needs there, once,
-// when the map is built (map.js buildMap), the same from the same seed:
+// when the map is built (old-map.js buildMap), the same from the same seed:
 //   W.home.city    the city (one of W.realCities)
 //   W.home.tower   the tallest house by the city's square, the Palace of Culture: {x, z, h: m from the ground to its top}
 //   W.home.start   where she comes into the world, and rises: {x, z, yaw, name}: on the square, free ground, facing the tower

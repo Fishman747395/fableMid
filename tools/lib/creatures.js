@@ -2,7 +2,7 @@
 // its forest and trees): the map, built once; a game with nobody about; her, a creature and a pet put at a place;
 // the places the tests are played at; the list of tests and its run. The game's own map is the island: the tests of
 // the game's rules are played there, with the same helpers (tools/lib/isle.js).
-import { buildMap } from '../../shared/map.js';
+import { buildMap } from '../../shared/old-map.js';
 import { kit } from './kit.js';
 
 export { test, run } from './run.js';

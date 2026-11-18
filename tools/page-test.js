@@ -26,10 +26,11 @@ const renderer = {
 const canvas = document.getElementById('view'), hud = new Hud();
 
 const starting = startGame({ renderer, scene, camera, sun }, canvas, hud);
-// (it waits for frames between its long steps: give them until it is built)
+// (it waits for frames between its long steps: give them until it is built; and for the old world's map and drawers,
+// which the page imports only on that map as it starts (shared/old-map.js): while none is asked for, real time passes)
 let game = null, t = 0;
 starting.then(g => (game = g));
-for (let i = 0; i < 400 && !game; i++) t = await runFrames(1, 16, t);
+for (let i = 0; i < 400 && !game; i++) t = await runFrames(1, 16, t), frames.length || (await new Promise(done => setTimeout(done, 50)));
 await starting; // (an error in the build is thrown here)
 assert.ok(game && frames.length === 1, 'the game did not start its frames');
 const { sim, input, carViews, cam } = game;
@@ -146,7 +147,8 @@ assert.ok([...carViews.views.keys()].every(id => sim.cars.some(c => c.id === id 
 assert.ok(Math.hypot(camera.position.x - A.x, camera.position.z - A.z) < 20 && Number.isFinite(cam.dist), 'the camera did not come with her');
 console.log(`  ok  kilometres away: ${carViews.views.size} cars drawn there, ${drawn} frames in all, nothing thrown`);
 
-// the creatures: one by her is drawn where it is and named on the screen; her health is shown; tamed, it is her pet
+// the creatures: one by her is drawn where it is and named on the screen; her health is shown; tamed (a card of its
+// kind, T, 3 s standing, then the kill and luck), it is her pet
 const { monsterViews } = game, { hurtHero } = await import('../shared/life.js'), text = id => (document.getElementById(id).hidden ? '' : document.getElementById(id).textContent);
 const h = sim.hero;
 sim.raid.next = Infinity;
@@ -158,13 +160,22 @@ const orcView = monsterViews.views.get(orc.id);
 assert.ok(orcView && Math.hypot(orcView.root.position.x - orc.x, orcView.root.position.z - orc.z) < 0.5, 'the creature by her is not drawn where it is');
 assert.ok(text('foe').startsWith('Орк [D]') && text('hpText') === '500 / 500', `the screen says «${text('foe')}» and «${text('hpText')}»`);
 hurtHero(sim, 120);
-orc.hp = 20;
+sim.loot.cards.orc = 1; // (a card of its kind: the taming can be cast at it, at full health)
 sim.pet.random = () => 0; // (the luck of this test: the try works)
 t = await runFrames(2, 16, t);
-assert.ok(text('hint').startsWith('T — приручить: Орк') && text('hpText') === '380 / 500', `beaten down by her, the screen says «${text('hint')}», her health «${text('hpText')}»`);
+assert.ok(text('hint').startsWith('T — приручить: Орк (карт 1') && text('hpText') === '380 / 500', `with a card of its kind, the screen says «${text('hint')}», her health «${text('hpText')}»`);
 input.pressed.add('KeyT');
 t = await runFrames(30, 16, t);
-assert.ok(sim.pet.it && monsterViews.views.has('pet') && !monsterViews.views.has(orc.id), 'tamed, the creature is not drawn as her pet');
+assert.ok(sim.pet.cast && /^Приручение: Орк — ▰+▱+ \(стой на месте\)$/.test(text('hint')), `casting, the screen says «${text('hint')}»`);
+const { tameFx } = game; // (the circle under it, the thread to it; then the light over the marked one: client/tame-fx.js)
+assert.ok(tameFx.circle.visible && tameFx.thread.visible && !tameFx.sign.visible && tameFx.pic.material.opacity > 0, 'the cast is not drawn: no circle under the creature, or no thread to it');
+for (let i = 0; i < 40 && sim.pet.mark !== orc; i++) t = await runFrames(10, 16, t);
+assert.ok(sim.pet.mark === orc && text('hint').startsWith('Метка приручения: Орк') && text('foe').includes('метка приручения'), `the cast stood out, the screen says «${text('hint')}» and «${text('foe')}»`);
+t = await runFrames(2, 16, t);
+assert.ok(tameFx.circle.visible && !tameFx.thread.visible && tameFx.sign.visible && Math.hypot(tameFx.sign.position.x - orc.x, tameFx.sign.position.z - orc.z) < 0.6, 'the mark is not drawn over the creature');
+sim.monsters.damage(orc, 1e9, 'hero');
+t = await runFrames(90, 16, t); // (and the kill's sparks and number are gone: the blow's part below counts its own)
+assert.ok(sim.pet.it && monsterViews.views.has('pet') && !monsterViews.views.has(orc.id) && !('orc' in sim.loot.cards) && !tameFx.circle.visible && !tameFx.sign.visible, 'tamed, the creature is not drawn as her pet, its card is not spent, or its mark is still drawn');
 assert.ok(text('pet').startsWith('Орк · ур. 1') && hud.lines.some(l => l.text.startsWith('Приручено: Орк')), `the pet's line says «${text('pet')}»`);
 // an order (the middle button, or Ctrl + the left one): the ray from the camera meets the ground before her, the pet is sent there; Tab lists her things
 input.pressed.add('Order');
@@ -174,7 +185,7 @@ input.bag = true;
 t = await runFrames(2, 16, t);
 assert.ok(text('bag').includes('ПИТОМЕЦ: Орк') && text('bag').includes('Двойной удар') && text('bag').includes('Связь'), 'Tab does not list her pet');
 input.bag = false;
-console.log(`  ok  the creatures: drawn, named, tamed with T, ordered with the middle button; the screen shows her health and her pet`);
+console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered with the middle button; the screen shows her health, the cast and her pet`);
 
 // the creatures' looks (client/monster-looks.js): a kind that has a model is drawn from it once it has come, in one
 // piece; one that has none stays in plain shapes; the look is changed in turn (V), between the models only, and a
@@ -217,9 +228,10 @@ yeti.dmg = 0;
 cam.yaw = 0; // (the blade is aimed where the camera looks: at it)
 input.pressed.add('Mouse0');
 let sawTrail = false;
-for (let i = 0; i < 40 && sim.monsters.struck === 0; i++) (t = await runFrames(1, 16, t)), (sawTrail = sawTrail || bladeFx.trail.visible);
+const struckBlade = sim.monsters.struck; // (the blows before: the taming's kill)
+for (let i = 0; i < 40 && sim.monsters.struck === struckBlade; i++) (t = await runFrames(1, 16, t)), (sawTrail = sawTrail || bladeFx.trail.visible);
 let sawStop = fightFx.stop > 0, shook = fightFx.trauma;
-assert.ok(sim.monsters.struck === 1 && sawTrail, 'her blade did not land on the creature before her, or left no trail');
+assert.ok(sim.monsters.struck === struckBlade + 1 && sawTrail, 'her blade did not land on the creature before her, or left no trail');
 const still = camera.position.clone();
 for (let i = 0; i < 6; i++) (t = await runFrames(1, 16, t)), (sawStop = sawStop || fightFx.stop > 0), (shook = Math.max(shook, fightFx.trauma));
 assert.ok(fightFx.sparks.length >= 5 && fightFx.cloud.geometry.drawRange.count === fightFx.sparks.length, `${fightFx.sparks.length} sparks fly`);
@@ -230,6 +242,7 @@ assert.ok(game.sound.played.includes('swing') && game.sound.played.includes('cut
 assert.ok(fightFx.cloud.visible && fightFx.cloud.parent === game.glow.root && game.glow.root.parent === scene && !game.glow.on, 'the sparks are not among the things that glow, or a page with no video card glows');
 t = await runFrames(120, 16, t);
 assert.ok(!fightFx.sparks.length && !fightFx.cloud.visible && !fightFx.numbers.length && fightFx.trauma === 0 && fightFx.stop === 0 && !bladeFx.trail.visible, 'two seconds on, the look of the blow is still there');
+const killsWas = game.kills.n; // (the kills before: the taming's)
 yeti.hp = 1;
 sim.monsters.damage(yeti, 5, 'hero');
 t = await runFrames(2, 16, t);
@@ -241,7 +254,7 @@ console.log('  ok  the look of a blow: the trail, the sparks, the number, the sh
 // and where it comes down); her plunge; the arrows' streaks; the player's choice turns the holding and the shaking off
 {
   const { juice, kills, heroView } = game, killsEl = document.getElementById('kills');
-  assert.ok(kills.n === 1 && !killsEl.hidden && kills.num.textContent === '1' && juice.stars.some(o => o.left > 0 || o.mesh.visible), `the kill is not counted (${kills.n}), or her blow left no star`);
+  assert.ok(kills.n === killsWas + 1 && !killsEl.hidden && kills.num.textContent === String(killsWas + 1) && juice.stars.some(o => o.left > 0 || o.mesh.visible), `the kill is not counted (${kills.n}), or her blow left no star`);
   t = await runFrames(40, 16, t);
   const wolf = sim.monsters.add('wolf', h.x, h.z + 3, { home: { x: h.x, z: h.z + 3 }, hp: 50 });
   wolf.dmg = 0;
@@ -613,7 +626,8 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   assert.ok(trees.nearR >= 60, `whole trees are drawn only ${trees.nearR} m from the camera`);
   cellsNear(trees.nearR + 10, tr => Math.hypot(tr.x - camera.position.x, tr.z - camera.position.z) < trees.nearR - 1 && !shown.has(tr.x, tr.z) && missing++);
   assert.ok(whole.length >= 3 && drawn > 1000 && ghosts === 0 && missing === 0, `${whole.length} blocks of trees are drawn whole round her, ${drawn} trunks, ${ghosts} of them not the Sim's, ${missing} of the Sim's near her not drawn`);
-  assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.trunks.count > 200 && k.crowns.count === k.trunks.count * 3) && b.floor && b.floor.count > 200), 'a block near her has no crowns or no leaves on the ground');
+  const golds = b => b.trees.filter(tr => tr.kind === 'gold'), clusters = b => trees.clustersOf('gold', golds(b)); // (a forest's tree: its clusters of leaves, two more at the forest's edge)
+  assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.trunks.count > 200 && k.crowns.count === clusters(b) && k.crowns.count >= k.trunks.count * 3) && b.floor && b.floor.count > 200), 'a block near her has no crowns or no leaves on the ground');
   // a far tree is the near tree seen from afar, and one takes the other's place by the distance, a dot at a time:
   // every block in sight draws its far trees in one call (a crown and a stem each, every tree of it this near), a
   // block with its near things lets them come in where the near ones go out, another draws them whole
@@ -640,7 +654,7 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   trees.setQuality({ ...quality, plainTrees: true });
   t = await runFrames(600, 16, t);
   const plain = [...trees.blocks.values()], near = plain.filter(b => b.whole);
-  assert.ok(near.length >= 3 && near.every(b => !b.far.visible && !b.part && b.kinds.some(k => k.kind === 'gold' && k.crowns.count === k.trunks.count * 3)), 'the plain picture: a block near her is not whole, or its far trees are drawn with it');
+  assert.ok(near.length >= 3 && near.every(b => !b.far.visible && !b.part && b.kinds.some(k => k.kind === 'gold' && k.crowns.count === clusters(b) && k.crowns.count >= k.trunks.count * 3)), 'the plain picture: a block near her is not whole, or its far trees are drawn with it');
   assert.ok(plain.some(b => !b.whole && b.far.visible && b.far.children.length === 1 && b.far.children[0].geometry === trees.blob) && F.near.value.x > 1e8 && F.near.value.z > 1e8, 'the plain picture: no far block is stems and blobs, or something thins out by its distance');
   trees.setQuality(quality);
   t = await runFrames(600, 16, t);
@@ -824,7 +838,7 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   // no nearer than the nearest step, no further than the farthest; + and − by the steps
   for (let i = 0; i < 9; i++) worldMap.wheel(-300, 400, 300);
   t = await runFrames(40, 16, t);
-  assert.ok(worldMap.span === MAP.zoom[0], `the wheel took the map nearer than its nearest: ${worldMap.span} m across`);
+  assert.ok(Math.abs(worldMap.span - MAP.zoom[0]) < 1e-6, `the wheel took the map nearer than its nearest: ${worldMap.span} m across`);
   worldMap.zoom(+1);
   t = await runFrames(40, 16, t);
   assert.ok(Math.abs(worldMap.span - MAP.zoom[1]) < 1e-6, `+/− did not step to the next zoom: ${worldMap.span} m across`);
@@ -842,7 +856,7 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   for (let i = 0; i < MAP.zoom.length; i++) worldMap.zoom(-1);
   t = await runFrames(40, 16, t);
   const [hx, hy] = toScreen(worldMap.view, h.x, h.z);
-  assert.ok(worldMap.follow && near([hx, hy], [worldMap.view.w / 2, worldMap.view.h / 2], 1e-6) && worldMap.span === MAP.zoom[0], 'Space did not bring the map back to her');
+  assert.ok(worldMap.follow && near([hx, hy], [worldMap.view.w / 2, worldMap.view.h / 2], 1e-6) && Math.abs(worldMap.span - MAP.zoom[0]) < 1e-6, 'Space did not bring the map back to her');
   // the cursor over the pack's mark: its card names its camp (a kit at its home: on the island an orc camp stands
   // there, tools/headless/map-shots.mjs; this old map has none, so one is said to stand there), its creatures and
   // their level, how many are alive; off every mark, no card
@@ -874,6 +888,54 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   assert.ok(el.hidden && !input.playing && sim.tick === tick1 && !start.hidden, 'Esc on the map did not pause the game');
   input.locked = true;
   console.log(`  ok  the map of the world (M): the mouse is the map's and the game runs on; she in its middle, the packs that stand, an invasion, the car, the pet and the police as the Sim has them; a drag, the wheel to the cursor, the steps, the bounds; the card of a camp; M gives the mouse back, Esc pauses`);
+}
+
+// the island's pictures for the map (client/map-paint.js IslePictures), on a small island made up here (the real one is
+// built by tools/island-page-test.js): its base is painted first, a step at a time, and whole before the map is first
+// shown; a view near asks only for its own level's pictures, the one under the screen's middle first, and lays the
+// base meanwhile, then its own alone; a level magnifies its pictures on the screen at most `over` times (but the
+// finest); the cache lets the least lately seen go, never one in view; every layer and every kind of thing is painted
+{
+  const { IslePictures, PAINT } = await import('../client/map-paint.js'), { MAP } = await import('../client/world-map.js');
+  const P = PAINT.isle, E = 2000, thing = (kind, x, z, q = 0) => ({ kind, x, z, q, s: 1, yaw: 0.3 });
+  const W = {
+    edge: E, island: {},
+    biomeW: x => ({ forest: x > 0 ? 0.8 : 0, fields: x > 0 ? 0.2 : 0.7, coast: x > 0 ? 0 : 0.3 }),
+    heightAt: (x, z) => 10 + 5 * Math.sin(x / 100) * Math.cos(z / 80),
+    waterAt: (x, z) => (z > 1500 ? 14 : -Infinity),
+    roads: [{ w: 10, kind: 'tract', pts: [[-1900, 0], [0, 50], [1900, 0]], deck: [0, 1, 0] }, { w: 4.5, kind: 'rail', rail: true, pts: [[-1900, 300], [1900, 320]], deck: [0, 0] }],
+    dress: { list: [{ t: 'rect', kind: 'wheat', x0: -300, z0: -300, x1: -250, z1: -260, rows: 'x' }, { t: 'rect', kind: 'tilled', x0: -240, z0: -300, x1: -200, z1: -260 }, { t: 'disc', kind: 'cobble', x: -180, z: -120, r: 12 }, { t: 'path', kind: 'earth', pts: [[-260, -260], [-200, -100]], w: 2 }, { t: 'disc', kind: 'lush', x: 0, z: 0, r: 20 }] },
+    kits: {
+      list: ['cottage', 'farmhouse', 'windmill', 'tent-a', 'tent-bell', 'campfire', 'haystack', 'hay-bale', 'fence', 'well', 'pier', 'menhir', 'totem', 'banner', 'stakes', 'scarecrow', 'rowboat', 'log', 'wagon', 'barrel'].map((k, i) => thing(k, -220 + (i % 5) * 25, -160 + Math.floor(i / 5) * 25, i % 4)),
+      trees: [{ x: -100, z: -100, kind: 'oak', size: 0.5 }, { x: -90, z: -100, kind: 'birch' }],
+    },
+    props: { list: [{ x: -150, z: -60, kind: 'boulder', s: 2 }, { x: -140, z: -60, kind: 'crystals', s: 1 }] },
+  };
+  const isle = new IslePictures(W), view = (cx, cz, span) => ({ cx, cz, s: 720 / span, w: 1280, h: 720 }), far = view(0, 0, 4 * E);
+  assert.ok(!isle.ready && isle.level(far) === P.base, 'a view of the whole island is not drawn by the base');
+  assert.deepEqual(isle.want(far), [], 'a picture is laid before it is painted');
+  assert.equal(isle.queue.length, 4 ** P.base, 'the base is not asked for whole');
+  isle.work(0);
+  assert.ok(isle.painted === 0 && isle.queue[0].job, 'a frame with no ms to spare paints more than a step of a picture');
+  isle.work(0, true);
+  assert.ok(isle.ready && isle.painted === 4 ** P.base && isle.want(far).length === 4 ** P.base, 'the base is not painted whole when the map is first shown');
+  // (each level magnifies its pictures at most `over` times on the screen; the finest as much as the nearest zoom needs)
+  for (const span of [...MAP.zoom, 120, 60]) {
+    const v = view(-200, -150, span), L = isle.level(v), dense = (P.tile * 2 ** L) / (2 * E);
+    assert.ok((L === P.top || dense * P.over >= v.s) && (L === P.base || (dense / 2) * P.over < v.s), `at ${span} m across the map is drawn at level ${L}: ${dense.toFixed(2)} px a metre for ${v.s.toFixed(2)} on the screen`);
+  }
+  const near = view(-200, -150, 60), L = isle.level(near), laid = isle.want(near), first = isle.queue[0];
+  assert.ok(L > P.base && laid.length && laid.every(p => p.L === P.base) && isle.queue.every(t => t.L === L), 'a view near does not lay the base while its own pictures are painted');
+  assert.ok(first.x0 <= near.cx && near.cx < first.x0 + first.T && first.z0 <= near.cz && near.cz < first.z0 + first.T, 'the picture under the screen\'s middle is not painted first');
+  isle.work(1e9);
+  const own = isle.want(near);
+  assert.ok(own.length && own.every(p => p.L === L && p.done), 'a view near whose pictures are painted does not lay them alone');
+  // (many views far apart: the cache keeps `keep` of the finer pictures, the ones in view among them)
+  for (let k = 0; k < 30; k++) isle.want(view(-1800 + k * 120, -1800 + k * 120, 60));
+  const last = view(1700, 1700, 60);
+  isle.want(last);
+  assert.ok(isle.tiles.size <= P.keep && isle.queue.every(t => isle.tiles.get(t.key) === t), `the cache holds ${isle.tiles.size} pictures (at most ${P.keep}), or lost one in view`);
+  console.log(`  ok  the island's pictures for the map: the base first and whole (${4 ** P.base}), a view near its own level's from its middle out (level ${L} at 60 m across), the base meanwhile; ${isle.painted} painted in ${isle.spent.toFixed(0)} ms here; the cache holds ${isle.tiles.size}`);
 }
 
 // (played last: its second and a half would shift every scene after it)

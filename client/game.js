@@ -13,16 +13,13 @@
 // this game's own.
 import { TICK, NET } from '../shared/config/core.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
-import { mapOf } from '../shared/island.js';
+import { loadMap } from '../shared/island.js';
 import { turnTo } from '../shared/hero.js';
 import { forwardSpeed } from '../shared/car.js';
 import { buildScene } from './scene.js';
 import { FarCull } from './far-cull.js';
-import { CityChunks, cityUniforms } from './city-chunks.js';
-import { farMountain } from './farmountain.js';
 import { mapName, buildIslandView, SEEN } from './island.js';
 import { islandHaze } from './island-haze.js';
-import { buildStadium } from './stadium.js';
 import { Terrain } from './terrain.js';
 import { TreesView } from './trees.js';
 import { ForestView } from './forest.js';
@@ -32,12 +29,10 @@ import { chosenLook, mountLooks, clockAt } from './look.js';
 import { DayClock } from './day-clock.js';
 import { NightLights } from './night-lights.js';
 import { Grass, dressLand } from './grass.js';
+import { Birds, Fireflies } from './birds.js';
 import { dressFigure } from './paint.js';
-import { buildGtaScene } from './gta-scene.js';
+import { setPictures } from './real-city-pics.js';
 import { buildDungeons } from './dungeon-scene.js';
-import { buildHq } from './hq-view.js';
-import { buildRealCities } from './real-city-scene.js';
-import { buildLandmarks } from './landmarks.js';
 import { prewarm } from './prewarm.js';
 import { FirstSight, FIRST } from './first-sight.js';
 import { DayNight, DAY } from './daynight.js';
@@ -53,6 +48,7 @@ import { BladeFx } from './blade-fx.js';
 import { ArcherFx } from './archer-fx.js';
 import { AssassinFx } from './assassin-fx.js';
 import { HealerFx } from './healer-fx.js';
+import { TameFx } from './tame-fx.js';
 import { Sound } from './sound.js';
 import { ClassPick } from './class-pick.js';
 import { Glow } from './glow.js';
@@ -64,6 +60,7 @@ import { WorldMap } from './world-map.js';
 import { QuestView } from './quest-view.js';
 import { TalkScene } from './talk-scene.js';
 import { NpcViews } from './npc-view.js';
+import { HopeVillage } from './hope-village.js';
 import { isDeveloper, devLine } from './dev.js';
 import { Online, isOnline, onlineOnly } from './online.js';
 import { openClasses } from '../shared/classes.js';
@@ -87,6 +84,7 @@ const CITY_ASKS = 300;
 const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: 'Выбери героя и кликни, чтобы играть', again: 'Кликни в окно игры, чтобы снова управлять' };
 
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
+const QUIET = { update() {}, setQuality() {} }; // (a drawer of the old map's on the island: nothing to draw)
 
 /**
  * Builds the game on a stage and starts its frames.
@@ -101,19 +99,24 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   if (mapName() === 'island') islandHaze(); // (the island's haze lies low: worded into the shaders after the look's, before any is built)
   mountLooks(document.getElementById('look'), atmo.key);
   const day = new DayClock(!!atmo.look.cycle); // the hour (client/day-clock.js): the room's online, the Sim's alone; `low`'s stands
+  // her models and the cars' (and which look the creatures are drawn in, and their models) are fetched while the map is
+  // built: the network works while the processor builds (megabytes on a first visit); awaited where they are needed
+  const modelsComing = loadModels(), looksComing = loadLooks();
+  modelsComing.catch(() => {}); // (one that fails is told where it is awaited, not as a promise nobody waited for)
   await say(TEXT.world);
-  const sim = new Sim(mapOf(mapName())), W = sim.world; // (the map this page's server names: client/island.js)
+  const sim = new Sim(await loadMap(mapName())), W = sim.world; // (the map this page's server names: client/island.js; the old world's code and data are fetched only for it)
   const old = !W.island; // the old map's own things (its houses and signs, its mountain, its stadium, its decor, the HQ's sign): the island has none
+  const view = old ? await import('./old-world-view.js') : null; // (and their drawers: fetched only for it)
   sim.levels = true; // (her level counts: what she earns, the creatures she sees, the spells she has: shared/progress.js)
   // the game online (?online: client/online.js): her game is the arena's, and the server's word puts it right
   const net = isOnline() ? new Online(sim) : null;
   // (the start screen's way to the other game: alone → online, online → alone; a click on it is no click into the game)
   // (where the game is online only, the public server, there is no other game to go to)
-  Object.assign(document.getElementById('mode'), { href: net ? './' : './?online', textContent: net ? 'Одиночная игра' : 'Играть онлайн — с другими игроками', hidden: onlineOnly(), onclick: e => e.stopPropagation() });
+  Object.assign(document.getElementById('mode'), { href: net ? (onlineOnly() ? './?solo' : './') : './?online', textContent: net ? 'Одиночная игра' : 'Играть онлайн — с другими игроками', hidden: false, onclick: e => e.stopPropagation() });
   // her things, her cards and her pet, kept in this browser between visits (not online: there nothing of hers is hers yet)
   const saver = net ? null : new Saver(sim);
   if (saver) saver.load(), addEventListener('pagehide', () => saver.flush());
-  if (!net) sim.quests.begin(); // her tasks (shared/quests.js): alone only for now; a new heroine stands out of the town
+  if (!net) sim.quests.begin(); // her tasks (shared/quests.js); a new heroine stands out of the town (online the server begins them: link.js takes its word)
   // the classes a player may be; the developer (client/dev.js: her wallet, or her own computer) may be DEV_CLASSES
   // (online the server's: NET.classes); online the developer sees the wire's numbers
   if (!net) openClasses(sim, OPEN);
@@ -125,16 +128,18 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   await say(TEXT.scene);
   const { outer, buildingMats } = old ? buildScene(scene, W) : { outer: null, buildingMats: [] };
   const farCull = new FarCull(scene); // what stands past the haze is not drawn
-  const city = new CityChunks(scene, W); // the cities and the roadsides, in squares round the camera
-  const farMt = old ? farMountain(scene, W) : buildIslandView(scene, W); // (what stands past the loaded land: the old map's mountain; the island whole, and its water)
+  const city = view ? new view.CityChunks(scene, W) : QUIET; // the cities and the roadsides, in squares round the camera
+  const farMt = view ? view.farMountain(scene, W) : buildIslandView(scene, W); // (what stands past the loaded land: the old map's mountain; the island whole, and its water)
   camera.far = old ? 9000 : SEEN; // the mountain stands on the horizon from anywhere; on the island, the half-ring of mountains
   camera.updateProjectionMatrix();
-  if (old) buildStadium(scene, W);
+  if (view) view.buildStadium(scene, W);
   const land = new Terrain(scene, W); // the land, its trees and grass, in squares round the camera
   const trees = new TreesView(scene, W, renderer); // every tree of the map, tall: the fields', the cities', the forest's
   const forest = new ForestView(scene, W, sun, trees); // the forest's own: the leaves on its ground, its haze, its falling leaves
   const grass = atmo.look.paint ? new Grass(scene, W, atmo.look.paint.grass, land) : null; // the painted look's grass in the wind
   if (grass) dressLand(land.mat, atmo.look.paint.grass); // (and its waves on the meadows past the blades)
+  const birds = atmo.look.paint ? new Birds(scene, W) : null; // (and birds over the open land by day)
+  const flies = atmo.look.paint ? new Fireflies(scene, W) : null; // (fireflies over the grass by night)
   let fogK = 1, haze = scene.fog.far; // (haze: the open land's own far edge, m; in the forest the fog is nearer)
   atmo.box(sun); // (how far the sun's shadows reach, before the graphics setting fits their edge to it)
   const gfx = new Gfx(renderer, sun); // Low / Medium / High / Ultra: how the map is drawn, never what it is
@@ -152,12 +157,13 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   gfx.add(forest);
   if (!old) gfx.add(/** @type {any} */ (farMt)); // (the island's own things, the lands' and the kits': how far they are drawn)
   if (grass) gfx.add(grass);
-  const decor = old ? buildGtaScene(scene, W, W.decor) : { update() {} }; // the sign on the hill, the pier, the airfield, the stunt ramps
+  const decor = view ? view.buildGtaScene(scene, W, W.decor) : QUIET; // the sign on the hill, the pier, the airfield, the stunt ramps
   // (the portals inside a real city are not drawn: the game starts in Warsaw now, and a portal there leads nowhere — the
   // copied dungeon-scene.js draws what it is given, so it is given the map with those left out)
   const dungeons = buildDungeons(scene, Object.create(W, { portals: { value: W.portals.filter(p => !W.realCityAt(p.x, p.z)) } }), () => sim.dungeons.shut); // (the seals: the Sim's word, online the room's)
-  if (old) buildHq(scene, W); // the sign over the Defenders' HQ in МИД, where she starts
-  const realCities = buildRealCities(scene, W); // Minsk and Warsaw, each built when the camera comes into it
+  if (view) view.buildHq(scene, W); // the sign over the Defenders' HQ in МИД, where she starts
+  gfx.add({ setQuality: q => setPictures(q.pics) }); // the pictures of the land and of the real cities: none on «Низкие» (real-city-pics.js), on either map
+  const realCities = view ? view.buildRealCities(scene, W) : QUIET; // Minsk and Warsaw, each built when the camera comes into it
   gfx.add(realCities);
   gfx.apply();
   gfx.mount(document.getElementById('gfx'));
@@ -172,13 +178,14 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   for (let i = 0; i < CITY_ASKS; i++) realCities.update(sim.hero); // (not a tile at a time before her eyes as the game begins)
 
   await say(TEXT.models);
-  const models = await loadModels();
+  const models = await modelsComing;
   const npcs = await NpcViews.load(scene, W); // the people of the places (the elder of Hope): in the scene from the first frame
-  await loadLooks(); // which look the creatures are drawn in, and the models there are for it
+  await looksComing; // which look the creatures are drawn in, and the models there are for it
   atmo.dress(models.cars);
   dressFigure(models.hero); // (the painted look: her figure's rim and its light at night)
   const night = atmo.look.lights ? new NightLights(scene, W, atmo.look.lights, models.cars) : null; // the city's lights (and her headlights: a light the shaders are built with from the first frame)
   const heroView = new HeroView(scene, models.hero);
+  const hopeVillage = new HopeVillage(scene, W, models.hero); // the village of Hope alive: its would-be heroes, its board and signpost
   const carViews = new CarViews(scene, models.cars);
   const dummyViews = sim.dummies.map(d => new DummyView(scene, d));
   const monsterViews = new MonsterViews(scene);
@@ -195,6 +202,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   gfx.add(assassinFx);
   const healerFx = new HealerFx(glow.root, sim, W, heroView, (x, y, z, text, kind) => fightFx.number(x, y, z, text, kind)); // the healer's bolts, heals, shields and sanctuary
   gfx.add(healerFx);
+  const tameFx = new TameFx(glow.root, W, monsterViews); // the taming: the circle under the creature, the thread to it, her mark
   const juice = new JuiceFx(glow.root, sim, heroView, fightFx); // a blow felt: its star, the shock rings, the ribbons, the picture held a moment
   juice.mount(document.getElementById('jolt')); // (the player's choice: the picture held and shaken, or not)
   const kills = new Kills(document.getElementById('kills'), sim); // the creatures she has felled since the page was opened
@@ -276,6 +284,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     sim.dummies.forEach((d, i) => dummyViews[i].update(d, moved));
     if (!juice.holding) monsterViews.update(sim, camera.position, lively, t);
     npcs.update(moved, hero, talk.speaker);
+    hopeVillage.update(moved, (net ? dayStep() : sim.tick + part) * TICK, hero); // (the people's step is the game's: the room's online)
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
     const feet = mine ? { x: mine.at.x, y: carViews.of(mine.c).y, z: mine.at.z } : { x: hero.x, y: heroView.y, z: hero.z };
     const yawWas = cam.yaw, distWas = cam.dist, look = input.look();
@@ -289,6 +298,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     archerFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved, camera);
     assassinFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     healerFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
+    tameFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved);
     juice.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, dt, moved);
     if (net) net.update(moved, camera, hero); // (her keys go; the others are drawn, heard, named)
     sound.update(sim);
@@ -314,11 +324,13 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     forest.update(eye, feet, dt, moved, t, sky.night); // (after the sky and the dungeons have set the light and the haze: it blends its own in)
     trees.update(eye, dt); // (after the forest's haze: what stands behind it is not drawn)
     if (grass) grass.update(eye);
+    if (birds) birds.update(eye, t, dt, sky.night);
+    if (flies) flies.update(eye, t, sky.night);
     sound.air('forestAir', forest.deep);
     if (night) night.update(sky.night, eye, scene.fog.far, dt, cars, carViews, mine && { at: mine.at, view: carViews.of(mine.c) });
     warm(time);
     dungeons.warm(renderer, camera); // (once: what the map hides while it is far, the portals and the dungeons, has its shaders built now)
-    cityUniforms.uNight.value = sky.night;
+    if (view) view.cityUniforms.uNight.value = sky.night;
 
     hud.update(sim, dt, input.bag);
     progressHud.update(dt);
@@ -339,7 +351,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const lock = () => input.capture();
   for (const el of [canvas, document.getElementById('start')]) el.addEventListener('click', lock);
   requestAnimationFrame(frame);
-  const landmarks = buildLandmarks(scene, W); // (the city's known buildings: they come when they come, nobody waits)
+  const landmarks = view ? view.buildLandmarks(scene, W) : null; // (the city's known buildings: they come when they come, nobody waits)
 
   // the F8 log's line a second: where she is and what the camera does (client/rec.js)
   if (window.REC) window.REC.mouse = from => input.trace.since(from); // (the mouse frame by frame: client/mouse-trace.js)
@@ -355,7 +367,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { clock: atmo.clock(NOON), day, night, grass, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame };
+  const game = { clock: atmo.clock(NOON), day, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame };
   Object.assign(window, { game });
   return game;
 }

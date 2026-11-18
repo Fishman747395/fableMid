@@ -255,7 +255,8 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
         if (!W.trees.cell(Math.floor(at.x / W.VC), Math.floor(at.z / W.VC)).trees.some(tr => Math.hypot(tr.x - at.x, tr.z - at.z) < 0.01)) ghosts++;
       }
   assert.ok(whole.length >= 3 && drawn > 1000 && ghosts === 0 && onRoad === 0, `${whole.length} blocks of trees are drawn whole round her, ${drawn} trunks, ${ghosts} of them not the Sim's, ${onRoad} on the road`);
-  assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.crowns.count === k.trunks.count * 3)) && whole.some(b => b.floor && b.floor.count > 200), 'a block near her has no crowns, or no block has leaves on the ground');
+  const golds = b => b.trees.filter(tr => tr.kind === 'gold'), clusters = b => trees.clustersOf('gold', golds(b)); // (a forest's tree: its clusters of leaves, two more at the forest's edge)
+  assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.crowns.count === clusters(b) && k.crowns.count >= k.trunks.count * 3)) && whole.some(b => b.floor && b.floor.count > 200), 'a block near her has no crowns, or no block has leaves on the ground');
   // (every tree of a block near her is also its far tree, a crown and a stem, which comes in where the near one goes out: client/trees.js)
   assert.ok(whole.every(b => b.far.visible && b.part.im.count === b.trees.length * 2 && b.part.im.material === trees.farNear), 'a block near her does not draw its far trees');
   assert.ok(forest.deep > 0.98 && scene.fog.far < 260, `deep in the forest: ${forest.deep.toFixed(2)}, the haze ends at ${scene.fog.far.toFixed(0)} m`);

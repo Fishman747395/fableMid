@@ -1,17 +1,22 @@
 // Pictures of the map of the world (M, client/world-map.js) as a player uses it, by the mouse and the keys of a real
 // page: M opens it on her, a drag moves it, the wheel at a camp zooms to the camp, the cursor over the camp's mark
 // gives its card, the farthest zoom shows the island, M shuts it:  map-<name>.jpg in the folder given; it fails if
-// the card does not name the camp and its creatures. It also counts what a frame of the open map costs.
+// the card does not name the camp and its creatures. Then the views the map's picture is judged by: Город Надежды,
+// the farm and the orc camp nearest her, each far, in the middle and near (map-<place>-<zoom>.jpg; on the island
+// each once its pictures are painted: map-paint.js). It also counts what a frame of the open map costs, and what
+// painting the island's pictures costs.
 // For an agent with no browser of the owner's at hand: a headless Chrome draws the game by software (SwiftShader), a
 // frame a second or so. What it COUNTS is true, what it TIMES is not (the map's own ms are printed for comparison).
 //   1. the game's server:   PORT=8201 node serve.js
 //   2. this script:   URL=http://127.0.0.1:8201/ PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/map-shots.mjs [folder]
+// (CANVAS2D=soft: the page's 2D canvases drawn without the software GL: a big picture with a filter on it may crash
+// the page's renderer there)
 import fs from 'node:fs';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';
 const OUT = process.argv[2] || 'tools/headless/out/map';
 fs.mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', ...(process.env.CANVAS2D === 'soft' ? ['--disable-accelerated-2d-canvas'] : [])] });
 const page = await browser.newPage({ viewport: { width: Number(process.env.W || 1280), height: Number(process.env.H || 720) } });
 const errs = [];
 page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ReadPixels')) errs.push(m.text().slice(0, 300)); });
@@ -21,7 +26,7 @@ const t0 = Date.now();
 await page.goto(URL, { waitUntil: 'load' });
 await page.waitForFunction(() => window.game, null, { timeout: 300000 });
 console.log('the game is built in', Date.now() - t0, 'ms');
-const shot = async name => (await page.screenshot({ path: `${OUT}/map-${name}.jpg`, quality: 85 }), console.log('  shot', name));
+const shot = async name => (await page.screenshot({ path: `${OUT}/map-${name}.jpg`, quality: 85, timeout: 180000 }), console.log('  shot', name)); // (a frame of a headless page may take long while the machine is busy)
 const state = () => page.evaluate(() => { const g = window.game, m = g.worldMap, i = g.input; return { open: m.open, locked: i.locked, onMap: i.onMap, back: i.back, playing: i.playing, span: Math.round(m.span), follow: m.follow, cx: Math.round(m.view.cx), cz: Math.round(m.view.cz), card: m.card, tick: g.sim.tick }; });
 const frames = (n = 3) => page.waitForFunction(k => (window.__f = (window.__f || 0) + 1) && false, null, { timeout: 1 }).catch(() => {}).then(() => page.waitForTimeout(n * 1100));
 
@@ -100,20 +105,49 @@ const cardAt = async (name, find) => {
   return c;
 };
 await cardAt('town', () => { const g = window.game, s = g.sim.world.sites.find(q => q.kind === 'start'); g.worldMap.home(); return { x: s.x, z: s.z }; });
-// (the doors stand kilometres apart: from further off)
-for (let k = 0; k < 2; k++) await page.keyboard.press('Minus');
+// (the doors stand kilometres apart: from further off, 7 km across)
+for (let k = 0; k < 3; k++) await page.keyboard.press('Minus');
 await cardAt('door', () => {
   const g = window.game, m = g.worldMap, h = g.sim.hero, doors = m.places.filter(p => p.k === 'door').sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
   m.home();
   return doors[0];
 });
 // the open map's frame: ms of its own update (the page's counter), over some frames
-const cost = await page.evaluate(async () => {
+const costs = () => page.evaluate(async () => {
   const m = window.game.worldMap, out = [];
   for (let k = 0; k < 8; k++) (await new Promise(r => requestAnimationFrame(r)), out.push(m.cost));
   return out;
 });
+const cost = await costs();
 console.log('  the open map\'s own ms a frame (software 2D here):', cost.map(c => c.toFixed(2)).join(' '));
+// the views the picture is judged by: the start town, the farm and the orc camp nearest her; far, middle, near (and
+// nearer, where the map goes nearer)
+const spots = await page.evaluate(() => {
+  const g = window.game, W = g.sim.world, h = g.sim.hero;
+  const nearest = kind => ((W.kits && W.kits.sets) || []).filter(s => s.kind === kind).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+  const town = (W.sites || []).find(s => s.kind === 'start');
+  return [['town', town], ['farm', nearest('farm')], ['camp', nearest('orc-camp')]].filter(([, p]) => p).map(([name, p]) => ({ name, x: Math.round(p.x), z: Math.round(p.z) }));
+});
+const near = await page.evaluate(() => { const m = window.game.worldMap; for (let k = 0; k < 9; k++) m.zoom(-1); return Math.round(Math.exp(m.lsTo)); }); // (the nearest the map goes)
+const views = [['far', 7000], ['middle', 1300], ['near', 600], ...(near < 600 ? [['nearest', near]] : [])];
+for (const s of spots)
+  for (const [zoom, span] of views) {
+    await page.evaluate(([x, z, span]) => { const m = window.game.worldMap; m.follow = false; m.pin = null; m.cx = x; m.cz = z; m.ls = m.lsTo = Math.log(span); }, [s.x, s.z, span]);
+    await frames(1);
+    // (the island's pictures this view wants, painted now whole: a headless page has a frame a second, the map paints a few ms of one)
+    const painting = await page.evaluate(() => {
+      const P = window.game.worldMap.isle;
+      if (!P) return null;
+      const n = P.painted, ms = P.spent, t0 = performance.now();
+      while (P.queue.length) P.work(1000);
+      return { pictures: P.painted - n, ms: Math.round(P.spent - ms), wall: Math.round(performance.now() - t0) };
+    });
+    await frames(1);
+    const shown = await costs();
+    console.log(`  ${s.name} ${zoom} (${span} m across, ${s.x}, ${s.z}): painted`, JSON.stringify(painting), '— then a frame of the open map', (shown.reduce((a, b) => a + b, 0) / shown.length).toFixed(2), 'ms');
+    await shot(`${s.name}-${zoom}`);
+  }
+await page.evaluate(() => window.game.worldMap.home());
 // M again: the map shuts and the mouse is asked back for the game
 await page.keyboard.press('KeyM');
 await frames(2);

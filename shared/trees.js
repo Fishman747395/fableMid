@@ -3,7 +3,7 @@
 // map only has to hand over a list (W.trees.plant, below).
 //   W.trees.cell(ix, iz)   the trees of a 64 m cell (the cells of the map's own plants, W.VC), made when asked for,
 //                          the same from the same seed in any order
-//   W.trees.plant(list)    more trees, while the map is being built (map.js buildMap): [{x, z, kind, s?, y?, own?}]
+//   W.trees.plant(list)    more trees, while the map is being built (old-map.js buildMap): [{x, z, kind, s?, y?, own?}]
 // A tree: {x, z, r: its trunk's radius at the ground m (its wall: a square of side 2r), h: its height m, k: 0..1,
 // its own number for the picture, kind: a key of TREES.kinds, c: m from its trunk to the edge of its crown,
 // y: the height it stands at, only where that is not the ground's (a pavement)}.

@@ -2,7 +2,7 @@
 // a height-mapped mesh with land colours, plus the trees, rocks, shrubs and reeds of the chunk as instanced meshes.
 // Everything comes from the shared world functions, so it matches what the simulation collides with.
 import * as THREE from 'three';
-import { MESH_STEP } from '../shared/world.js';
+import { MESH_STEP } from '../shared/world/util.js';
 import { farShapes, nearPlants } from './plants.js';
 import { groundOf } from './island-ground.js';
 

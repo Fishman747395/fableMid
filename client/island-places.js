@@ -7,9 +7,13 @@
 // (far-cull.js) and all of it has gone to the video card before she turns to it (first-sight.js).
 import * as THREE from 'three';
 import { ISLE } from '../shared/config/island.js';
+import { baseOf } from './island-kits.js';
 
 // cell: px: a name's place in the boards' picture [w, h]
 export const PLACES = { cell: [512, 128] };
+// a gate's name over its arch (client/zone-shapes.js gateArch): its foot's height over the arch's foot, its width
+// and height, m; out: m in front of the arch's face (its ring of stones stands 0.06 out of it)
+const GATE = { y: 8.75, w: 6.4, h: 1.6, out: 2.32 };
 const COL = { post: 0x5a5148 };
 // the boards' picture: every place's name in a cell of its own, two cells a row
 function namesTexture(names) {
@@ -110,5 +114,25 @@ export function buildIslandPlaces(scene, W) {
     scene.add(sign);
     things.push(mesh, sign);
   });
+  // a town's gate (shared/island-gate.js) wears its name over its arch, on both faces, bigger than a board by the road
+  for (const p of W.kits ? W.kits.list.filter(q => q.kind === 'gate-arch') : []) {
+    const k = sites.findIndex(s => s.key === W.kits.sets[p.set].at);
+    if (k < 0) continue;
+    const u0 = (k % 2) / 2, v1 = 1 - Math.floor(k / 2) / rows, v0 = v1 - 1 / rows, pos = [], uv = [], nor = [], c = Math.cos(p.yaw), sn = Math.sin(p.yaw), y = baseOf(W, p) + GATE.y;
+    for (const face of [1, -1]) {
+      const fx = sn * face, fz = c * face, ox = p.x + fx * GATE.out, oz = p.z + fz * GATE.out, wx = c * face, wz = -sn * face; // (its width runs across the road, read from its face)
+      const at = (side, yy, u, v) => (pos.push(ox + (wx * side * GATE.w) / 2, yy, oz + (wz * side * GATE.w) / 2), uv.push(u, v), nor.push(fx, 0, fz));
+      at(-1, y, u0, v0), at(1, y, u0 + 0.5, v0), at(1, y + GATE.h, u0 + 0.5, v1);
+      at(-1, y, u0, v0), at(1, y + GATE.h, u0 + 0.5, v1), at(-1, y + GATE.h, u0, v1);
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const sign = new THREE.Mesh(bg, board);
+    sign.name = 'island-gate-board';
+    scene.add(sign);
+    things.push(sign);
+  }
   return { things };
 }

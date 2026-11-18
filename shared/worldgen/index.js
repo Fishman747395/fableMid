@@ -12,7 +12,7 @@ import { cover } from './cover.js';
 import { settle, scatter } from './places.js';
 import { buildRoads } from './roads.js';
 
-export { gloomAt } from './cover.js';
+export { gloomAt, viewAt } from './cover.js';
 export { reachOf } from './roads.js';
 export { heightAt, tractOf } from './places.js';
 export { riftAt } from './terrain.js';

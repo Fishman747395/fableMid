@@ -1,6 +1,6 @@
 // What lies on the land: how wet the ground is, what it is by its height and wetness inside its land (BIOME), where
 // the thick forests stand; and the darkness by the distance to МИД, for the look to read later.
-import { GEN, STREAM, ISLAND, LAND, LANDS, BIOME, GROUND, FOREST, GLOOM, fromMid } from '../config/worldgen.js';
+import { GEN, STREAM, ISLAND, LAND, LANDS, BIOME, GROUND, FOREST, GLOOM, PLACES, MID, fromMid } from '../config/worldgen.js';
 import { hypot, clamp } from './det.js';
 import { sample, spread } from './grid.js';
 import { waves, onSalt } from './terrain.js';
@@ -13,6 +13,19 @@ export function gloomAt(x, z) {
 }
 
 const BARE = new Set([LAND.rim, LAND.pass, LAND.rift]); // rock whatever grows elsewhere
+
+// the view from the start (FOREST.view): its line from the place towards МИД
+const V = FOREST.view, [VX, VZ] = PLACES.find(q => q.key === V.from).at, VL = hypot(MID[0] - VX, MID[1] - VZ), VU = [(MID[0] - VX) / VL, (MID[1] - VZ) / VL];
+/**
+ * How far into the view from the start a point lies (FOREST.view): 1 and more on its line, 0 at its edge (its plain
+ * edge, not wandering), below 0 outside it (in its own widths). Nothing tall stands where this is over 0.
+ */
+export function viewAt(x, z) {
+  const t = (x - VX) * VU[0] + (z - VZ) * VU[1];
+  if (t < 0 || t > V.len) return -Infinity;
+  const half = V.w[0] + V.w[1] * t;
+  return 1 - Math.abs((x - VX) * VU[1] - (z - VZ) * VU[0]) / half;
+}
 
 /** W.slope (how steep each cell is, m a metre), W.wet (0..1), W.biome (BIOME), W.forest (0: none .. 255: the thickest). */
 export function cover(W, seed) {
@@ -55,6 +68,14 @@ export function cover(W, seed) {
   });
   for (let i = 0; i < N; i++) {
     if (!liking[i] || liking[i] - 2 < least[land[i]]) continue;
+    // the view from the start: none in it, thinner by it (its edge wanders by the forests' own noise). Taken out after
+    // the forests are chosen: the forest elsewhere is as it was, the land a little less wooded
+    const x = (i % n) * g.cell - g.half, z = Math.floor(i / n) * g.cell - g.half, t = (x - VX) * VU[0] + (z - VZ) * VU[1];
+    if (t >= 0 && t <= V.len) {
+      const half = V.w[0] + V.w[1] * t, p = sample(coarse, nc, (i % n) / GEN.coarse, Math.floor(i / n) / GEN.coarse);
+      const past = Math.abs((x - VX) * VU[1] - (z - VZ) * VU[0]) - half * (1 + V.wander * 2 * p); // (m past its wandering edge)
+      if (past < 0 || liking[i] - 2 - least[land[i]] < clamp(1 - past / V.soft, 0, 1) * FOREST.edge * 2) continue;
+    }
     forest[i] = Math.round(255 * (0.35 + 0.65 * clamp((liking[i] - 2 - least[land[i]]) / FOREST.edge, 0, 1)));
     biome[i] = BIOME.forest;
   }

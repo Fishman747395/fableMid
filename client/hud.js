@@ -3,7 +3,7 @@
 // The page is touched only when a text really changes: writing the same text every frame makes the browser lay it out again.
 import { TICK } from '../shared/config/core.js';
 import { CLASSES, ARCHER, ASSASSIN, HEALER, WARLOCK, spellOf } from '../shared/config/classes.js';
-import { SPECIES, FIGHT, PET, LOOT, SLOTS, AFFIX, TIER, RAID } from '../shared/config/bestiary.js';
+import { SPECIES, FIGHT, PET, LOOT, SLOTS, AFFIX, TIER, TIERS, RAID } from '../shared/config/bestiary.js';
 import { xpFor } from '../shared/pet.js';
 import { KITS, PETS } from '../shared/config/pets.js';
 import { bondOf } from '../shared/pet-skills.js';
@@ -83,7 +83,15 @@ const SAY = {
   rideNoRoom: () => 'Здесь машине нет места: отойди от стен и машин и нажми C ещё раз',
   loaded: e => `Сохранение загружено: вещей ${e.things}, видов карт ${e.cards}${e.pet ? `, питомец ${e.pet} ур. ${e.lvl}` : ''}`,
   rose: e => `Возродилась: ${e.place}`,
-  tameNone: () => `Некого приручать: ослабь монстра до ${Math.round(PET.tameAt * 100)}% здоровья и подойди ближе`,
+  // the taming (shared/pet.js): a card of a kind, T by a creature of it, a cast standing, then the kill decides
+  tameNone: () => `Некого приручать: подойди к монстру ближе ${PET.tame.r} м`,
+  tameNoCard: e => `${e.name}: нет карты этого вида (карты падают с монстров)`,
+  tameMarked: e => `${e.name} уже под меткой приручения: убей его`,
+  tameOnline: () => 'В онлайне приручения пока нет',
+  tameCast: e => `Приручение: ${e.name} (${e.s} с)`,
+  tameBroke: e => `Приручение сорвалось: ${e.name}`,
+  tameMark: e => `Метка приручения: ${e.name} (шанс ${pct(e.chance)})`,
+  tameLost: e => `Метка приручения сошла: ${e.name} (карта цела)`,
   noMana: () => 'Не хватает маны',
   noFoe: () => 'Рядом нет врагов для «Призрачного натиска»',
   class: e => `Герой: ${CLASSES[e.cls].name}`,
@@ -123,7 +131,7 @@ const SAY = {
   howl: e => `${e.name} воет: на тебя идут все, кто рядом, и они быстрее`,
   raidOpen: () => `Защита главаря пробита! Он оглушён на ${RAID.guard.open} с: бей`,
   raidStage: e => `Главарь в ярости (${e.stage} из ${RAID.stages.length}): бьёт чаще`,
-  tameFail: e => `${e.name}: приручить не вышло (второй попытки нет)`,
+  tameFail: e => `${e.name}: приручить не вышло, карта потрачена${e.left ? ` (осталось ${e.left})` : ''}`,
   tamed: e => `Приручено: ${e.name}. Теперь это твой питомец`,
   petLvl: e => `Питомец: уровень ${e.lvl}`,
   petSkill: e => `Питомец освоил навык «${e.name}»`,
@@ -135,10 +143,13 @@ const SAY = {
   raid: e => `Нашествие на ${e.city}! Главарь: ${e.name}`,
   raidWon: e => `Главарь повержен! ${e.city} спасён`,
   raidGone: e => `Нашествие ушло. Главарь (${e.name}) уцелел`,
-  card: e => `Карта: ${e.name} (всего ${e.n})`,
+  card: e => `Карта приручения: ${e.name} [${e.tier}] (всего ${e.has})`,
   item: e => `${e.worn ? 'Надето' : 'Выпало, но хуже надетого'}: ${e.name} (${LOOT.tiers[e.tier]})`,
 };
 const pct = v => Math.round(v * 100) + '%';
+// a card of a tier in the colour of a thing as rare (C green, B blue, A red, S gold); D as any line
+const cardColor = tier => (tier && tier !== 'D' ? LOOT.colors[TIERS.indexOf(tier) + 1] : '');
+const BAR = 10; // the cast's bar: its marks
 const STAT = { dmg: v => `+${v} урон`, hp: v => `+${v} здоровье`, armor: v => `−${v}% урона по ней`, speed: v => `+${v}% скорость`, crit: v => `${v}% крит`, regen: v => `+${v} здоровья/с` };
 
 const $ = id => document.getElementById(id);
@@ -193,7 +204,7 @@ export class Hud {
     for (const e of sim.events) {
       if (e.n <= this.seen || !SAY[e.kind] || (e.kind === 'item' && !e.worn && e.tier < LOOT.told)) continue; // (a common thing she left lying is no news)
       window.REC?.note('монстры', SAY[e.kind](e)); // (the F8 log: client/rec.js)
-      this.lines.push({ text: SAY[e.kind](e), color: e.kind === 'item' && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind.startsWith('raid') ? '#ffb347' : e.kind === 'lvlUp' ? '#ffd76a' : '', left: FEED.each });
+      this.lines.push({ text: SAY[e.kind](e), color: e.kind === 'item' && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind === 'card' ? cardColor(e.tier) : e.kind.startsWith('raid') ? '#ffb347' : e.kind === 'lvlUp' ? '#ffd76a' : '', left: FEED.each });
     }
     this.seen = sim.told;
     for (const l of this.lines) l.left -= dt;
@@ -213,10 +224,11 @@ export class Hud {
   bag(sim) {
     const L = sim.loot, p = sim.pet.it, out = ['ВЕЩИ (надевается лучшая, худшая остаётся лежать)'];
     L.worn.forEach((it, i) => out.push(it ? `  ${itemName(it)} · ${LOOT.tiers[it.tier]}, ур. ${it.lv} · ${STAT[SLOTS[i].k](it.v)}${it.af.map(a => `, +${pct(a.v)} ${AFFIX[a.k].what}`).join('')}` : `  — (${SLOTS[i].names[1].toLowerCase()} и лучше)`));
-    const cards = Object.keys(L.cards).sort((a, b) => TIER[SPECIES[b].tier].lv - TIER[SPECIES[a].tier].lv);
-    out.push('', `КАРТЫ: ${cards.length} из ${Object.keys(SPECIES).length} видов (карта повышает шанс приручить свой вид)`);
-    if (cards.length) out.push('  ' + cards.map(k => `${SPECIES[k].name} [${SPECIES[k].tier}] ×${L.cards[k]}`).join(' · '));
-    out.push('', p ? `ПИТОМЕЦ: ${SPECIES[p.kind].name} [${SPECIES[p.kind].tier}], уровень ${p.lvl} из ${PET.maxLvl} · ${KITS[p.kind].role}` : 'ПИТОМЕЦ: нет. Ослабь монстра и нажми T рядом с ним');
+    // (the rarest first; each with its chance: one card, one try)
+    const cards = Object.keys(L.cards).sort((a, b) => TIER[SPECIES[b].tier].lv - TIER[SPECIES[a].tier].lv || SPECIES[a].name.localeCompare(SPECIES[b].name));
+    out.push('', `КАРТЫ ПРИРУЧЕНИЯ: ${cards.length} из ${Object.keys(SPECIES).length} видов. T у монстра этого вида: ${PET.tame.cast} с стоя, потом убей его. Одна карта — одна попытка`);
+    if (cards.length) out.push('  ' + cards.map(k => `${SPECIES[k].name} [${SPECIES[k].tier}] ×${L.cards[k]}, шанс ${pct(sim.pet.chance(k))}`).join(' · '));
+    out.push('', p ? `ПИТОМЕЦ: ${SPECIES[p.kind].name} [${SPECIES[p.kind].tier}], уровень ${p.lvl} из ${PET.maxLvl} · ${KITS[p.kind].role}` : 'ПИТОМЕЦ: нет. Нужна карта приручения: T у монстра её вида');
     if (p) {
       const K = KITS[p.kind], mark = lvl => (p.lvl >= lvl ? '✔' : '·');
       out.push(`  ✔ Связь (растёт с уровнем): ${gifts(bondOf(p))}`, `  ${mark(PETS.belt)} ур. ${PETS.belt}: Дар — ${gifts(K.belt)}`);
@@ -225,11 +237,23 @@ export class Hud {
     return out.join('\n');
   }
 
+  // the taming's line over her: the cast under way (a bar; she must stand), the creature that bears her mark, the
+  // creature she could cast it at (her cards of its kind, the chance; a pet she has would be replaced), or ''
+  tameHint(sim) {
+    const P = sim.pet, c = P.cast, L = sim.loot;
+    if (c) {
+      const k = Math.min(BAR, Math.floor((c.t / PET.tame.cast) * BAR));
+      return `Приручение: ${SPECIES[c.m.kind].name} — ${'▰'.repeat(k)}${'▱'.repeat(BAR - k)} (стой на месте)`;
+    }
+    if (P.mark) return `Метка приручения: ${SPECIES[P.mark.kind].name} — убей его (шанс ${pct(P.chance(P.mark.kind))})`;
+    const m = P.tameable();
+    return m ? `T — приручить: ${SPECIES[m.kind].name} (карт ${L.cards[m.kind]}, шанс ${pct(P.chance(m.kind))})${P.it ? ' · заменит питомца' : ''}` : '';
+  }
+
   /** @param {import('../shared/sim.js').Sim} sim  @param {boolean} bag  the list of her things is open */
   update(sim, dt, bag = false) {
     const inCar = sim.hero.inCar, h = sim.hero, el = this.el;
-    const tame = sim.pet.tameable();
-    this.show(el.hint, tame ? `T — приручить: ${SPECIES[tame.kind].name} (шанс ${pct(sim.pet.chance(tame))})` : HINTS[sim.canUse()] || '');
+    this.show(el.hint, this.tameHint(sim) || HINTS[sim.canUse()] || '');
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
     this.show(el.kmh, inCar ? String(Math.round(Math.hypot(sim.car.vx, sim.car.vz) * 3.6)) : '0');
     el.speed.hidden = !inCar;
@@ -284,7 +308,7 @@ export class Hud {
       if (!m.dead && !m.gone && d < fd) (fd = d), (foe = m);
     }
     if (foe && foe.player) this.show(el.foe, `${foe.name} · ур. ${foe.lvl || 1} · ${Math.ceil(foe.hp)}/${Math.round(foe.max)}`);
-    else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || SPECIES[foe.kind].name} [${foe.tier}]${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${!foe.boss && !foe.shared && foe.hp <= foe.max * PET.tameAt ? (foe.tried ? ' · приручить не вышло' : ' · можно приручить') : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
+    else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || SPECIES[foe.kind].name} [${foe.tier}]${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${foe === sim.pet.mark ? ' · метка приручения' : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
     this.feed(sim, dt);
     this.show(el.bag, bag ? this.bag(sim) : '');
 

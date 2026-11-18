@@ -22,7 +22,6 @@ import { crownMaterial, barkMaterial, fallingLeaves } from './real-city-wood.js'
 import { signs, SIGNS } from './real-city-signs.js';
 import { cityUniforms } from './city-chunks.js';
 import { rng } from '../shared/noise.js';
-import { setPictures } from './real-city-pics.js';
 
 const ROAD_COLOR = { primary: 0x3b3f45, primary_link: 0x3b3f45, secondary: 0x45494f, secondary_link: 0x45494f, tertiary: 0x4d5157,
   tertiary_link: 0x4d5157, residential: 0x55595e, unclassified: 0x55595e, living_street: 0x5a5e62, service: 0x62666a, pedestrian: 0xb9b2a4 };
@@ -97,9 +96,9 @@ export function buildRealCities(scene, W) {
   const look = { trees: 1 };
   let frame = 0;
   return {
-    // the graphics settings (client/gfx.js): the pictures or the painted look, how many of the trees
+    // the graphics settings (client/gfx.js): how many of the trees (whether the cities wear their pictures or their
+    // painted look is thrown for every map by the page: game.js, real-city-pics.js)
     setQuality(q) {
-      setPictures(q.pics);
       look.trees = q.trees;
     },
     // cam: the camera's position. The city the camera is in is drawn round it; one it has left is freed whole

@@ -10,6 +10,77 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The zone's look (17 Nov, evening): the owner's items 5, 6, 9, built by an agent (LOOK) while she was away
+
+Her words: «луг не должен выглядеть как газон» (the grass, its colour, the ground's small unevenness); «бледные
+берёзы, кроны слишком высоко»; «птицы, зона ночью, мягкий вечерний свет вместо полуденного». Her target: the concept
+of 17 Nov (the southern meadows: grass in layers of greens and golds with seed heads, flowers in drifts, round full
+oaks, a warm low sun, blue haze, birds). All of it is the page's: the Sim, the map and its print are untouched.
+
+- **A wild meadow, not a lawn** (`client/island-ground.js LOOK.wild`, `client/grass.js`, `client/look.js paint.grass.wild`).
+  One field of patches (two waves of smooth noise, 13 and 37 m) over the green grounds: under it lush hollows (the
+  ground darker, the blades taller, their tips deep green), over it dry patches (the ground towards straw, the blades
+  tallest, their tips gold: seed heads in the sun). The land's points and the blades read the same field, so a blade
+  is of the ground it stands on. A third noise (23 m) gives drifts of flowers: there a third of the far band's tufts
+  (20-75 m, past the kit's own flowers) have yellow or white tips. Tufts are lighter and darker one by one (0.78..1.14),
+  their roots darker (0.42 of the ground's colour). Why not more blades or a second grass mesh: the same two calls and
+  the same triangles; the patches cost nothing a frame (they are written as a tile is filled).
+- **Hope's land wears the meadow's picture** (long grass, buttercups) in its own colours: the turf's own picture is a
+  mown lawn with daisies (`LOOK.grounds.turf.pic`). A picture of Higgsfield's of a wild turf would be better; none could
+  be fetched from the cloud (the owner's `hf-fetch.bat`).
+- **The ground's unevenness in the light** (`LOOK.bump`): the land's normal is bent by hummocks of 2.6 m (16 cm) and a
+  grain of 0.9 m (5 cm), the bottom of a hollow up to 11 % darker; it fades out where a pixel is wider than 6..50 cm
+  (no shimmer). Not in the Sim's ground: her feet, a car's wheels and every test stand where they stood.
+- **Trees** (`client/trees.js LOOK`, `WOOD.crown`). An oak's crown begins at a third of its height (six clusters,
+  was four from a half), a birch's at 0.4 (five, was three from 0.58), both wider; a lone tree's lowest cluster is
+  0.62 as light as its colour, its highest 1.06 (round, lit on top: the far crown's picture is drawn of the same
+  clusters, so it is so far off too). The birch wears its own bark (`assets/tex/bark-birch.jpg`, laid 14 times up it:
+  white with black marks; was the forest's dark bark lit eightfold, pink-grey) and greener crowns. The forest's trees
+  at its edge carry two clusters more under the roof (`gold.low`, `edge`: none from half the forest's depth): from
+  the meadows the forest is a wall of leaves, not a row of poles with crowns on top. **Not changed: the trees'
+  heights** (`TREES.kinds`: they are the map's, in its print, and the owner's rule «never the height of a person»;
+  `trees-test` asks 75 % of 18..31 m). If «crowns too tall» meant the trees themselves, that is a choice of hers: oak
+  and birch lower (e.g. 14..22 m) is one line of `TREES.kinds` and `world-same-test --save`.
+- **The light** (`client/look.js CYCLE`): the sun climbs to 37° at most (`way.top` 0.64, was 1.0 = 57°): the whole
+  day is a soft afternoon's (long shadows, a warm low light), the evening as it was. Why not a fixed hour or a clock
+  of the look's: the hour is the room's, the same for every player (shared/daytime.js); a softer noon keeps it so.
+  The day's light warmer (`sun` 0xffd09a at noon), its sky's light a little less (1.12), the horizon's haze paler,
+  the grade less full (saturation 1.14, was 1.24: the greens were neon) and warmer in the lights.
+- **The night**: a navy sky (the zenith 0x0c1442, the horizon 0x26355e: was an electric blue) over a moonlit land: the
+  moon 0.6 (was 0.4: its shadows are seen), the sky's light 0.6 (was 0.75: a meadow and a crown lit from above by a
+  strong blue sky were a day under a blue glass, their green bright).
+- **Birds by day, fireflies by night** (`client/birds.js`, new): four flocks of 4-8 over open land 90-260 m round
+  the camera, wheeling, banked into their turn (gulls white over the beach), wings beaten in the vertex shader with
+  glides; none at night or in a dungeon. Seventy fireflies over the grass 6-42 m round her by night, blinking, their
+  light added (no lamp, no glow pass). One call each, made with the game and drawn from its first frame; by day the
+  fireflies, by night the birds are of no size (nothing is built when the hour turns).
+
+Measured (headless Chrome, High, 960×540, the same cameras before and after: `tools/headless/zone-shots.mjs` with
+`SPOTS_IN`): draw calls 146 → 150 on the meadows at noon, 145 → 147 on the path to the camp, 168 → 178 by Hope at noon
+and 175 → 184 at night (the birds and the fireflies are one call each; the rest is the wider crowns: more of them in the
+sun's box and the camera's; a second run by Hope gave 199: the count moves by some twenty from run to run as blocks are
+still being built); triangles within 1 % (1.446 → 1.456 M, 1.314 → 1.315 M, 1.188 → 1.190 M); by a farm at the
+forest's edge 177 → 210 calls and 1.29 → 1.41 M triangles, measured while every tree of the forest still had its two
+low clusters, of no size deep in it (they are not drawn now: a deep tree is the base's own, three clusters); shaders
+94 → 96 (the birds', the fireflies'), built with the game. Not measured: `gl-probe.mjs` (the machine's one headless
+Chrome was taken). Pictures before and after: `tools/headless/out/look-17nov/sheet.jpg`.
+
+Not done, and why:
+- The forest stays autumn gold: every tree of the forest, on any map and in any land, is the kind `gold`
+  (`shared/forest.js`), drawn with the forest's golden crown picture (`assets/tex/forest-crown.png`) and orange tints
+  (`client/trees.js LOOK.gold`), golden fallen leaves (`client/forest.js FLOOR`) and a golden air (`forest-air.js AIR`).
+  The concept's is a summer green; the gold forest is the forest the owner liked, so a green one is her call. The way,
+  the page's alone (the colour of leaves is nothing to the Sim, so no new kind and no new map print): a `summer` look
+  beside `gold` in `trees.js LOOK` (a green crown picture: Higgsfield's, cut out by `tools/hf/cutout.py`; the oak's
+  would stand in), chosen for a forest tree by the land it stands in (the first zone's: hope, meadows, bay), one more
+  row of the far crowns' picture, and the floor's and the air's tints by the same land. No new shader (the same
+  materials, another picture), one call more a block where the two meet.
+- Up close a crown is still flat pieces of leaves, and at 90-120 m a near tree turns into its far picture in dots
+  (the band is seen on a lone tree against the sky).
+- The flowers of the meadow are the kit's (`shared/island-flora.js`, WORLD's placement): more drifts of them near her
+  is a change of the placement; the grass's own drifts are only seen from 20 m on.
+- Hope's turf wears the meadow's picture until a picture of a wild turf comes from Higgsfield.
+
 ## A blow that is felt (15 Nov): thrown creatures, air blows and the plunge, stars, rings, ribbons, the held picture, numbers, the count of kills
 
 The owner's reference video; NOT constant hordes: the packs and raids stay as they are. Built by two agents (the first
@@ -1182,9 +1253,16 @@ What is built:
   four yetis stands among the three portals, 47 m from her (`MON.portals`). Known: no street is near the airfield,
   so no drivers come there, the police's cars cannot come for her there, and an invasion begins only once she is in
   a city; the yetis are back only when she is 70 m away.
-- **Cards**: a creature's card drops at 20% (D) down to 1% (S); a leader's always.
-- **Taming** (T): a creature beaten down to 35% of its health, from 4.5 m, one try a creature; the chance 50% (D) down
-  to 2% (S). A leader cannot be tamed.
+- **Cards** (rebuilt 17 Nov by the owner's rules, LORE.md): a card is a card of a kind and one try at taming it. Any
+  creature may leave a card of any tier, the weaker mostly a weaker one (`CARDS.of`: a wolf's are 85% D, 12% C...; a
+  card of its own tier is half the time of its own kind); a card of a tier her level has not opened never drops. A
+  creature leaves one at 15% (D) up to 35% (S); a leader always, of its kind.
+- **Taming** (T, rebuilt 17 Nov): by a creature she holds a card of, 12 m at most, in sight, at any health: a 3 s cast
+  standing (her step, jump, blow, spell or car breaks it; a blow at her does not); cast, the creature bears her mark
+  (one at a time; it fades, the card kept, when the creature walks home or is gone). Felled by her or her pet while
+  marked: the card is spent and luck by the card's tier decides, 60% (D), 35%, 18%, 8%, 2% (S); tamed, it rises as
+  her pet of the first level and leaves nothing. A leader, a dungeon's warden or master cannot be tamed; online none.
+  The picture: `client/tame-fx.js` (the healer's circle of leaves under it, a thread, a light over the marked one).
 - **The pet**: at her heel, in her car with her, fights what fights her or it; an order (the middle button, or
   Ctrl + the left) is the camera's ray: on a creature — attack, on the ground — go there and hold. Levels 1–100 by the
   kills near it; its kind's skills open with its levels («The pets' skills», above).
@@ -1202,9 +1280,9 @@ What the agent decided for the owner (each is a number or a few lines; say which
    browser closes the tab (Ctrl+W: no page can stop it). So: the middle button does the same (the right one is the
    lunge's), every other key with Ctrl is kept from the browser, and the browser asks before it closes a game that
    is on.
-2. **T tames** (E is the storm's); one try a creature; a new pet takes the old one's place** (with its levels: a rare creature at level 1
-   or the old friend at level 40 is her choice). **A card makes taming its kind likelier** (+10% a card, twice at
-   most): the cards were asked for with no use named.
+2. **T tames** (E is the storm's); a new pet takes the old one's place** (with its levels: a rare creature at level 1
+   or the old friend at level 40 is her choice; the hint over T says it will). (The cards' use, asked for later: one
+   card, one try: «Cards», «Taming» above.)
 3. **She has no levels.** Her growth is what she wears and her pet. (The owner asked for health, damage, death.)
 4. **At the wheel she is not safe, and her car is a weapon**: the creatures strike her in the car; her car, going,
    hurts them (14 a m/s). They do not stop a car, and the street's drivers go through them (no rule for that yet).

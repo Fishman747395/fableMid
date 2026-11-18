@@ -1,6 +1,6 @@
 // The Defenders' headquarters, in МИД (Mid-City, the first city of the old world): where the game begins and where she
 // rises after a fall (map.js startOf), alone and online. Found in the map by what a place is, once, when the map is built
-// (map.js buildMap), the same from the same seed:
+// (old-map.js buildMap), the same from the same seed:
 //   W.hq.tower   the HQ: the tallest tower of the city's old middle (its core blocks: shared/world/city.js) that one of its
 //                parks looks at with no house between: {x, z, w, d, h}
 //   W.hq.start   where she comes into the world: {x, z, yaw, name}: in the nearest such park, on its

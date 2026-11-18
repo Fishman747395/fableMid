@@ -22,6 +22,7 @@ import { buildIslandRoads } from './island-roads.js';
 import { buildIslandPlaces } from './island-places.js';
 import { IslandProps } from './island-props.js';
 import { IslandKits } from './island-kits.js';
+import { IslandAnimals } from './island-animals.js';
 import { IslandDress } from './island-dress.js';
 import { IslandFlora } from './island-flora.js';
 import { IslandSmoke } from './island-smoke.js';
@@ -151,7 +152,7 @@ function fresh(scene, W) {
 /**
  * The island's own things on the stage: the far land and the water.
  * @param scene @param W  the island (shared/island.js buildIsland)
- * @returns {{group: import('three').Group, spire: any, roads: any, places: any, props: any, kits: any, dress: any, flora: any, smoke: any, setQuality: (q: any) => void, update: (cam: {x:number, z:number}, loaded: number, t?: number, night?: number) => void}}
+ * @returns {{group: import('three').Group, spire: any, roads: any, places: any, props: any, kits: any, dress: any, flora: any, smoke: any, animals: any, setQuality: (q: any) => void, update: (cam: {x:number, z:number}, loaded: number, t?: number, night?: number) => void}}
  *   update: every frame, with where the camera is, how far round it the real land is loaded, m, the page's time, s,
  *   and the night (0 by day .. 1)
  */
@@ -169,6 +170,7 @@ export function buildIslandView(scene, W) {
   const dress = new IslandDress(scene, W); // (the ground the kits wear: trodden squares, paths, fields)
   const flora = new IslandFlora(scene, W, kits.kit); // (what grows round her feet: flowers, tall grass, bushes, a field's wheat)
   const smoke = new IslandSmoke(scene, W, p => kits.baseOf(p)); // (the hearths' smoke, the camps' fires)
+  const animals = new IslandAnimals(scene, W); // (the beasts of the pens and the pastures, near the camera)
   return {
     group,
     spire,
@@ -179,6 +181,7 @@ export function buildIslandView(scene, W) {
     dress,
     flora,
     smoke,
+    animals,
     /** The graphics setting, for every part that takes one. */
     setQuality(q) {
       props.setQuality(q);
@@ -195,6 +198,7 @@ export function buildIslandView(scene, W) {
       dress.update(cam, loaded);
       flora.update(cam);
       smoke.update(t, night);
+      animals.update(cam, t);
     },
   };
 }

@@ -3,7 +3,7 @@
 // (shared/island-places.js: a level lot by the road, houses, the name's board, a waiting car; safe), where she rises
 // (the nearest place, alone and online), the six dungeons' doors at the plan's places and the dungeons past the
 // island's edge (shared/island-doors.js), the portal to Warsaw's stone (its way not open yet), the packs by their
-// lands' tiers (shared/island-packs.js; the game's alone and the room's herd). Every place is found by what it is
+// lands' tiers and the first zone's own (shared/island-packs.js; the game's alone and the room's herd). Every place is found by what it is
 // (the generator's G.places by key and kind); nothing here uses luck.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +12,8 @@ import { ISLE } from '../shared/config/island.js';
 import { KITS, HOUSES } from '../shared/config/kits.js';
 import { houseAt } from '../shared/island-places.js';
 import { LANDS, PLACES, DOORS, RIM, fromMid } from '../shared/config/worldgen.js';
-import { SPECIES, MON, FIGHT, TIER } from '../shared/config/bestiary.js';
+import { SPECIES, MON, FIGHT, TIER, WILDS } from '../shared/config/bestiary.js';
+import { ARRIVE } from '../shared/config/quests.js';
 import { BANDS } from '../shared/config/progress.js';
 import { DUNGEONS, DUNGEON } from '../shared/config/dungeon.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
@@ -338,7 +339,8 @@ test('the portal to Warsaw stands at the plan\'s place by Порт Рассве�
 
 // ------------------------------------------------------------------ 4. the packs
 test('the packs are the generator\'s, by their lands: a land\'s kinds and tier, levels in the land\'s and in the tier\'s band, rising along the player\'s way', () => {
-  assert.ok(W.packs.length >= G.packs.length - 8 && W.packs.length > 250 && W.packsLeft === G.packs.length - W.packs.length, `${W.packs.length} packs of the generator's ${G.packs.length}`);
+  const gen = W.packs.filter(p => !p.layer); // (the first zone's own layers: the next test)
+  assert.ok(gen.length >= G.packs.length - 8 && gen.length > 250 && W.packsLeft === G.packs.length - gen.length && W.packs.slice(0, gen.length).every(p => !p.layer), `${gen.length} packs of the generator's ${G.packs.length}, or not first in the list`);
   const byLand = new Map();
   for (const p of W.packs) {
     const L = LANDS.find(l => l.key === p.city), c = Math.round((p.x + G.g.half) / G.g.cell) + Math.round((p.z + G.g.half) / G.g.cell) * G.g.n;
@@ -354,6 +356,44 @@ test('the packs are the generator\'s, by their lands: a land\'s kinds and tier, 
   assert.ok(nearest.lv <= 4 && Math.max(...hope.map(p => p.lv)) >= 8, `the pack nearest the start is of level ${nearest.lv}`);
 });
 
+test('the first zone has packs of its own: young ones of levels 1–2 round the village of Hope off her first way (a lone one in sight of it), and more between the generator\'s, a pack near wherever she stands, the levels rising along her way', () => {
+  const F = ISLE.packs.first, Z = ISLE.packs.zone, home = siteOf(ISLE.start.place), S0 = W.start;
+  const young = W.packs.filter(p => p.layer === 'first'), zone = W.packs.filter(p => p.layer === 'zone');
+  // the young: round the village, weak, small, wolves the most (the first task: 15 wolves)
+  assert.equal(young.length, F.n, `${young.length} young packs`);
+  const arrive = { x: S0.x + Math.sin(S0.yaw) * ARRIVE.far, z: S0.z + Math.cos(S0.yaw) * ARRIVE.far };
+  const offWay = p => { const dx = home.x - arrive.x, dz = home.z - arrive.z, t = Math.max(0, Math.min(1, ((p.x - arrive.x) * dx + (p.z - arrive.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(p.x - arrive.x - dx * t, p.z - arrive.z - dz * t); };
+  for (const p of young) {
+    const d = flat(p, home);
+    assert.ok(d >= F.ring[0] - 1 && d <= F.ring[1] + 1 && p.lv <= 2 && p.size >= 1 && p.size <= 2 && F.kinds.includes(p.kind) && p.city === 'hope', `a young ${p.kind} of level ${p.lv} ×${p.size} ${d.toFixed(0)} m from the village`);
+    assert.ok(offWay(p) > F.way, `a young ${p.kind} ${offWay(p).toFixed(0)} m from her first way`);
+  }
+  assert.ok(young[0].size === 1 && offWay(young[0]) < F.seen, `no lone one in sight of her first way (the nearest ${offWay(young[0]).toFixed(0)} m off it)`);
+  assert.ok(young.filter(p => p.kind === 'wolf').length >= F.n / 2, 'the young are not mostly wolves');
+  // the zone's: only in its lands, out of the young ones' ring, their kinds the land's, no wall within a pack's spread and stroll
+  for (const p of zone) {
+    assert.ok(p.city in Z.lands && flat(p, home) > F.ring[1] && LANDS.find(L => L.key === p.city).kinds.some(k => k[0] === p.kind), `a ${p.kind} of the zone in ${p.city}, ${flat(p, home).toFixed(0)} m from the village`);
+    assert.ok(isFree(W, p.x, p.z, WILDS.clear, W.groundAt(p.x, p.z) + 0.5), `a wall by the home of a ${p.kind} of the zone`);
+  }
+  // a pack near wherever she stands on the zone's open land: points every 200 m, the nearest pack's home (before: ~800 m apart)
+  const near = [];
+  for (let x = -W.edge; x < W.edge; x += 200)
+    for (let z = -W.edge; z < W.edge; z += 200) {
+      const L = LANDS[G.land[Math.round((x + G.g.half) / G.g.cell) + Math.round((z + G.g.half) / G.g.cell) * G.g.n]];
+      if (!L || !(L.key in Z.lands) || W.seaAt(x, z) || W.waterAt(x, z) > W.groundAt(x, z) || W.zoneAt(x, z) === 'village') continue;
+      near.push(Math.min(...W.packs.map(p => flat(p, { x, z }))));
+    }
+  near.sort((a, b) => a - b);
+  const median = near[near.length >> 1], p90 = near[Math.floor(near.length * 0.9)];
+  assert.ok(median < 260 && p90 < 420, `the nearest pack: ${median.toFixed(0)} m at the median, ${p90.toFixed(0)} m for nine in ten`);
+  // the levels rise along her way: by the km from the start, the mean level of the zone's lands' packs
+  const byKm = [];
+  for (const p of W.packs) if (p.city in Z.lands) (byKm[Math.floor(flat(p, S0) / 1000)] ||= []).push(p.lv);
+  const mean = byKm.map(a => (a ? a.reduce((s, v) => s + v, 0) / a.length : 0)).filter(Boolean);
+  assert.ok(mean.every((m, i) => i === 0 || m > mean[i - 1]) && mean[0] < 3 && mean.at(-1) > 17, `the levels by km from the start: ${mean.map(m => m.toFixed(1)).join(' ')}`);
+  console.log(`      (${young.length} young packs, ${zone.length} of the zone; the nearest pack ${median.toFixed(0)} m at the median, ${p90.toFixed(0)} m for nine in ten; levels by km: ${mean.map(m => m.toFixed(0)).join(' ')})`);
+});
+
 test('a pack stands where it may: in no place, off the roads, out of the water, all on one bank, on no wall nor steep land, apart from the others; in the game its creatures stand round it', () => {
   const sim = new Sim(W), P = ISLE.packs;
   assert.equal(sim.monsters.packs.length, W.packs.length);
@@ -363,7 +403,7 @@ test('a pack stands where it may: in no place, off the roads, out of the water, 
     assert.ok(Math.abs(p.x) < W.edge - 60 && Math.abs(p.z) < W.edge - 60 && !W.dunAt(p.x, p.z));
     for (const q of W.packs.slice(i + 1)) assert.ok(flat(p, q) > 2 * MON.leash, `two packs ${flat(p, q).toFixed(0)} m apart`);
     const g = sim.monsters.packs[i], T = TIER[p.tier].pack;
-    assert.ok(g.x === p.x && g.z === p.z && g.kind === p.kind && g.lv === p.lv && g.members.length >= T[0] && g.members.length <= T[1], 'the game\'s pack is not the map\'s');
+    assert.ok(g.x === p.x && g.z === p.z && g.kind === p.kind && g.lv === p.lv && (p.size ? g.members.length === p.size : g.members.length >= T[0] && g.members.length <= T[1]), 'the game\'s pack is not the map\'s');
     for (const m of g.members) {
       assert.ok(m.lv === p.lv && m.kind === p.kind && flat(m, p) < MON.spread + MON.room + 1 && W.waterAt(m.x, m.z) < W.groundAt(m.x, m.z) + ISLE.wade, `a ${m.kind} of ${p.city} stands ${flat(m, p).toFixed(1)} m from its pack's place, or in deep water`);
       const r = W.riverAt(m.x, m.z, 40), home = W.riverAt(p.x, p.z, 40);

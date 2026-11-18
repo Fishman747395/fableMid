@@ -30,6 +30,14 @@ console.log('both are in:', await a.evaluate(() => window.game.net.link.name), '
 for (const p of [a, b]) await wait(p, () => window.game.net.drawn.size === 1 && [...window.game.net.drawn.values()][0].hero.root.visible);
 console.log('each draws the other');
 
+// her task, the room's word (shared/quests.js): its line on the screen, as alone; the elder stands in the online world
+const task = p => p.evaluate(() => { const g = window.game, box = document.getElementById('quest'), q = g.sim.quests; return { line: box.hidden ? '' : box.textContent, task: q.now && q.now.id, got: q.got, given: q.given, wire: g.net.link.quest, elder: !!(g.npcs.people && g.npcs.people.elder) }; });
+for (const p of [a, b]) await wait(p, () => !document.getElementById('quest').hidden);
+const [ta, tb] = [await task(a), await task(b)];
+console.log('her task: a', JSON.stringify(ta), 'b', JSON.stringify(tb));
+console.log(ta.line && tb.line && ta.task === 'hope' && ta.elder ? 'ok: both pages show her task, the elder stands' : 'NO TASK LINE, or no elder');
+await a.screenshot({ path: `${OUT}/duel-task-a.jpg`, type: 'jpeg', quality: 75 });
+
 // the first walks a few metres off and turns to the second; then shoots, again and again
 const state = p => p.evaluate(() => { const s = window.game.sim, o = [...window.game.net.link.others.values()][0]; return { me: [s.hero.x, s.hero.z].map(v => +v.toFixed(1)), hp: Math.round(s.hero.hp), other: o && [o.at.x, o.at.z].map(v => +v.toFixed(1)), otherHp: o && Math.round(o.view.hero.hp), hits: s.monsters.hits.length, fixes: window.game.net.link.stats.fixes, line: window.game.net.shown }; });
 await a.evaluate(() => { window.game.input.locked = true; window.game.input.held.add('KeyS'); });

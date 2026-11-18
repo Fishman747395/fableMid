@@ -35,3 +35,24 @@ Measured from the island as built (`buildIsland(1)`) and the game's numbers (`sh
    distance along the Tract from the start (the way she goes).
 4. Then the bot: plays the route (the village, the wolves, the meadows' orcs) with the fight's real rules and
    measures the minutes to level 10 and 21; its numbers replace the estimates above.
+
+## Measured (17 Nov, evening): the bot that plays it
+
+`node tools/pace-bot.js` plays a new archer by the Sim's inputs (the elder, the talk, the task's gold mark, then the
+pack worth the most experience for the way to it; rests, flees at a quarter of her health, waits for a fallen pack out
+of its sight). The minutes of game on island 1 (the game's), archer:
+
+| | the elder | 15 wolves | lvl 5 | lvl 10 | lvl 15 | lvl 20 | deaths | running / fighting / waiting |
+|---|---|---|---|---|---|---|---|---|
+| before (the generator's packs only) | 0.7 | 11.7 | 11.7 | 45.3 | 92.6 | 167 | 0 | 48 % / 3 % / 48 % |
+| after | 0.7 | 6.5 | 10.9 | 32.9 | 68.5 | 111.5 | 0 | 76 % / 6 % / 18 % |
+
+(A small change of the layout moves these minutes by ±20 %: a run before the last one had level 20 at 86 min. Islands 2
+and 3, after: lvl 10 at 36 and 31 min, lvl 20 at 100 and 101.) What changed: 1–3 above are done
+(`shared/island-packs.js zonePacks`: 8 young packs of levels 1–2 round the village, a lone wolf in sight of her first
+way; the zone's own packs between the generator's, a square of 420 m in the first land and 480 m in the meadows;
+the levels of both lands by the distance from the start), and the experience: a level takes `34 × lvl × 1.05^lvl`
+(was 30), a kill gives `10 + 1.6 × its level` (was 2). The aim: the bot plays without a miss, a player is ~1.3–1.6
+times slower: level 10 in 40–50 min, level 20 in 2–3 h, as an MMO's first zone. Left: the archer kills a pack of
+her level in seconds, so fights are a small share of the time even with packs ~250 m apart; tougher creatures or
+denser packs (and less experience a kill) would make the zone a fight more than a walk: the owner's choice.

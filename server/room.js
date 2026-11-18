@@ -16,9 +16,13 @@
 // experience here, and a creature of a tier her level has not opened is not there for her at all (not sent, not in
 // her game). Her level and experience are kept on the server's disk by who she is (server/players.js): read as she
 // comes in, written every few seconds when they change and as she leaves.
+// So are her tasks (shared/quests.js): begun in her game as she comes in (a new heroine stands out of the town, as
+// alone), a creature that falls counted for each player who struck it (as its experience), kept with her level, and
+// sent to her page when they change (her snapshot's `me.quest`). What her own keys do of them (she walks up to the
+// elder) her page foresees; a kill comes to it as news.
 import { TICK, NET, RIDE, HERO } from '../shared/config/core.js';
 import { KEEP } from '../shared/config/progress.js';
-import { opens, gainXp, killXp, setLevel } from '../shared/progress.js';
+import { opens, killed, setLevel } from '../shared/progress.js';
 import { FIGHT, MON, SPECIES } from '../shared/config/bestiary.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { startOf, isFree } from '../shared/map.js';
@@ -53,7 +57,8 @@ import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, ride
  * @property {{kind:string, [more:string]:any}[]} ev  what she did that the others see and hear, since the last snapshot
  * @property {Map<number, string>} sent  the creatures she has been sent and that are in her sight, each as it was sent last (a snapshot carries only what has changed)
  * @property {string | null} record  whose record her progress is kept in (server/players.js recordOf); null: kept nowhere
- * @property {{lvl:number, xp:number}} kept  her level and experience as they were last read or written
+ * @property {import('./players.js').Kept} kept  her level, experience and task as they were last read or written
+ * @property {string} quest  her task as her page was last sent it (protocol.js QuestWire, joined; '': not yet)
  */
 
 const APART = 1e-3; // m: two players nearer than this are one place (walk)
@@ -62,6 +67,9 @@ const still = inp => ({ ...NO_INPUT, aim: inp.aim });
 // keys that do something (a page on its start screen sends keys too, pressing nothing)
 const busy = inp => inp.mx !== 0 || inp.mz !== 0 || inp.jump || inp.attack || inp.dash || !!inp.roll || !!inp.spell || inp.swap || inp.use || !!inp.throttle || !!inp.steer;
 const RIDES = Math.ceil(1 / TICK / NET.snap); // snapshots' cars kept: a second of them (the newest one a page has is older by the wire's time there and back)
+// what of her game is kept on the server's disk (server/players.js): her level, her experience, her task
+const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got } });
+const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.quest.i === b.quest.i && a.quest.got === b.quest.got;
 
 export class Room {
   /**
@@ -85,7 +93,8 @@ export class Room {
   }
 
   /**
-   * A player comes in: her game is made (her level and experience as they were kept) and she is told her number.
+   * A player comes in: her game is made (her level, experience and task as they were kept; her tasks begun) and she
+   * is told her number.
    * The same player in the room already (another page of hers): that page is let go first. Null: the room is full.
    * @param {(msg:object) => void} send  how she is told something @param {() => void} [close]  how her page is let go
    * @param {string | null} [record]  whose record her progress is (server/players.js recordOf); none: kept nowhere
@@ -100,31 +109,43 @@ export class Room {
     const id = this.nextId++, sim = arena(new Sim(this.world));
     sim.hero.safe = FIGHT.safe; // (she has just come into the world: nothing hurts her for a while, as after rising)
     const h = Object.assign(sim.hero, this.entry());
-    const kept = (record && this.store && (this.store.read(record) || (o.from && this.store.read(o.from)))) || { lvl: 1, xp: 0 };
+    const kept = (record && this.store && (this.store.read(record) || (o.from && this.store.read(o.from)))) || { lvl: 1, xp: 0, quest: { i: 0, got: 0 } };
     h.lvl = kept.lvl;
     h.xp = kept.xp;
     h.hp = sim.loot.hpMax; // (whole, at her level)
     h.mp = sim.loot.mpMax;
     sim.garage.color = RIDE.colors[(id - 1) % RIDE.colors.length];
+    // her tasks, where she was in them: a new heroine is put out of the town, facing it, as alone (quests.js begin);
+    // with somebody there already, she comes in beside her (no two come into one spot). The task given is told to
+    // her page in her first snapshot (news: `seen` is from before it)
+    const told = sim.told, at = { x: h.x, z: h.z };
+    Object.assign(sim.quests, kept.quest).begin();
+    if ((h.x !== at.x || h.z !== at.z) && !this.free(h)) Object.assign(h, this.entry(h));
     /** @type {Player} */
-    const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: sim.told, news: [], ev: [], sent: new Map(), record, kept: { ...kept } };
+    const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, kept: keptOf(sim), quest: '' };
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
     this.players.set(id, p);
     send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '' });
     return p;
   }
 
-  // Where a player comes in: where the game begins (map.js startOf), or, with somebody standing there, the free
-  // place nearest to it where she stands in nobody: rings of NET.entry m round it, six places more in each. No two
-  // come into one spot.
-  entry() {
-    const W = this.world, at = startOf(W), here = [...this.players.values()].map(p => p.sim.hero);
+  // Where a player comes in: where the game begins (map.js startOf), or another place `at` (a new heroine's, out of
+  // the town: quests.js begin), or, with somebody standing there, the free place nearest to it where she stands in
+  // nobody: rings of NET.entry m round it, six places more in each. No two come into one spot.
+  entry(at = startOf(this.world)) {
+    const W = this.world;
     for (let k = 0; k <= NET.players; k++)
       for (let i = 0; i < Math.max(1, 6 * k); i++) {
         const a = at.yaw + (i * Math.PI) / (3 * k || 1), x = at.x + Math.sin(a) * k * NET.entry, z = at.z + Math.cos(a) * k * NET.entry, y = W.surfaceAt(x, z);
-        if (isFree(W, x, z, HERO.r, y) && here.every(o => Math.hypot(o.x - x, o.z - z) >= 2 * HERO.r)) return { x, y, z };
+        if (isFree(W, x, z, HERO.r, y) && this.free({ x, z })) return { x, y, z };
       }
     return { x: at.x, y: W.surfaceAt(at.x, at.z), z: at.z };
+  }
+
+  // nobody of the room stands at the place (two bodies' radii from it)
+  free(at) {
+    for (const p of this.players.values()) if (Math.hypot(p.sim.hero.x - at.x, p.sim.hero.z - at.z) < 2 * HERO.r) return false;
+    return true;
   }
 
   /** She is gone (her page was closed, or said nothing too long): her progress is written. */
@@ -136,11 +157,11 @@ export class Room {
     for (const o of this.players.values()) o.sim.tell('left', { name: p.name });
   }
 
-  /** Her level and experience are written, if they have changed since they were last. @param {Player} p */
+  /** Her level, experience and task are written, if they have changed since they were last. @param {Player} p */
   keep(p) {
-    const h = p.sim.hero;
-    if (!this.store || !p.record || (p.kept.lvl === h.lvl && p.kept.xp === h.xp)) return;
-    if (this.store.write(p.record, h)) p.kept = { lvl: h.lvl, xp: h.xp };
+    const now = keptOf(p.sim);
+    if (!this.store || !p.record || sameKept(p.kept, now)) return;
+    if (this.store.write(p.record, now)) p.kept = now;
   }
 
   /**
@@ -234,8 +255,9 @@ export class Room {
   }
 
   // What the creatures' step has left: the blows that landed on them (each told to its striker's game, as a blow to a
-  // player is, and to those near), whom they fell to (each who struck one gets its experience, by her own level), and
-  // what they did that is seen and heard, told to those near whose level has opened its tier.
+  // player is, and to those near), whom they fell to (each who struck one gets its experience, by her own level, and
+  // counts it for her task: progress.js killed), and what they did that is seen and heard, told to those near whose
+  // level has opened its tier.
   afterHerd(list) {
     const H = this.herd, near = (a, h) => Math.abs(a.x - h.x) <= NET.sight && Math.abs(a.z - h.z) <= NET.sight;
     for (const b of H.hits) {
@@ -252,7 +274,7 @@ export class Room {
       this.players.get(f.who)?.sim.tell('felled', { name: SPECIES[f.kind].name });
       for (const id of f.all) {
         const p = this.players.get(id);
-        if (p) gainXp(p.sim, killXp(p.sim.hero.lvl, f));
+        if (p) killed(p.sim, f);
       }
     }
     for (const t of H.told) for (const p of list) if (near(t, p.sim.hero) && opens(p.sim.hero.lvl, t.tier)) p.sim.tell(t.kind, t.data);
@@ -307,9 +329,9 @@ export class Room {
   }
 
   /**
-   * What she is sent: her game as it is after her last keys taken, the others as they are, the creatures in her sight
-   * that have changed, the blows near her, the news. A creature of a tier her level has not opened is not sent, nor
-   * what it shoots, nor a blow that lands on it.
+   * What she is sent: her game as it is after her last keys taken (her task only when it has changed), the others as
+   * they are, the creatures in her sight that have changed, the blows near her, the news. A creature of a tier her
+   * level has not opened is not sent, nor what it shoots, nor a blow that lands on it.
    * @param {Player} p @param {Player[]} list @param {Map<object, {a:number[], s:string}>} [packed]  the creatures
    *   as they go on the wire, worked out once for all the players of this snapshot @returns {object}
    */
@@ -326,9 +348,11 @@ export class Room {
       mons.push(w.a);
     }
     for (const id of p.sent.keys()) if (!seen.has(id)) (gone.push(id), p.sent.delete(id));
+    const Q = p.sim.quests, quest = /** @type {import('../shared/protocol.js').QuestWire} */ ([Q.i, Q.got]), was = p.quest;
+    p.quest = quest.join();
     return {
       t: 's', k: this.tick, a: p.ack, q: p.keys.length,
-      me: { tick: p.sim.tick, hero: p.sim.hero, archer: shotsOf(p.sim), ride: p.sim.garage.state() },
+      me: { tick: p.sim.tick, hero: p.sim.hero, archer: shotsOf(p.sim), ride: p.sim.garage.state(), ...(p.quest !== was && { quest }) },
       them: list.filter(o => o !== p).map(o => ({ id: o.id, name: o.name, max: o.sim.loot.hpMax, hero: o.sim.hero, archer: shotsOf(o.sim), car: o.rides[o.rides.length - 1].car, ev: o.ev })),
       mons, gone, shots: H.shots.filter(s => near(s) && opens(h.lvl, SPECIES[s.kind].tier)).map(packShot),
       hits: this.hits.filter(b => (b.who === p.id || near(b)) && (!b.tier || opens(h.lvl, b.tier))), news: p.news, sh: this.seals,

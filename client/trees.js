@@ -48,10 +48,14 @@ export const WOOD = {
   // eye: m in front of the camera: nearer than the first a trunk is not drawn, from there to the second it thins out
   // in dots (the camera goes through trunks, and one between it and her would hide her)
   trunk: { tilt: 0.04, sink: 0.5, tile: 5, round: 2, plain: 0x4b3b40, lit: 2, shadow: 2, eye: [1.2, 5] },
+  skin: { tile: 14, round: 2 }, // (a bark picture of a kind's own, a birch's: laid so many times up its trunk and round it)
   // the crowns: cut: how clear a point of the picture may be and still be drawn; shade: in a crown's shadow its
   // picture is this many times smaller, so the sun comes through between the clusters and lies on the ground in
-  // patches (whole, they roof the forest and all under them is shade)
-  crown: { cut: 0.35, shade: 1.8 },
+  // patches (whole, they roof the forest and all under them is shade); under: a lone tree's crown (shape `ball`):
+  // its lowest cluster is drawn this many times as light as its colour, its highest `over` (those between in between):
+  // lit on its top and dark under it, it reads round and full, not as flat pieces of one light (the far crown's
+  // picture is drawn of the same clusters, so it is the same far off)
+  crown: { cut: 0.35, shade: 1.8, under: 0.62, over: 1.06 },
   // a far tree. Its stem: top: its width at the top in its widths at the ground (a trunk's own, about); bark: what
   // the bark's picture comes to from afar, as light is counted (its mean: a far stem is of its trunk's colour times
   // this, with no picture); sun: the share of the sun's own light it takes (it stands under its crown).
@@ -64,28 +68,36 @@ export const WOOD = {
 };
 // The kinds of trees (shared/config/core.js TREES.kinds), as they are drawn.
 //   trunk  its shape (tree-shapes.js); bark: its colour over the bark's picture, from the darkest to the lightest
-//          (as light is counted, not as it looks: twice the number is far from twice as light)
+//          (as light is counted, not as it looks: twice the number is far from twice as light); skin: a bark picture
+//          of its own in the place of the forest's ({pic, mean: its mean colour as light is counted, lit: how much
+//          lighter it is drawn, plain: its colour with no picture}: a birch's white with its black marks)
 //   c      m from the trunk to the crown's edge of a tree that has no `c` of its own (the forest's)
 //   shape  its cluster of leaves (tree-shapes.js)
 //   at     its clusters of leaves, at these shares of its height; w: each this share of `c` from its middle to its
 //          edge at most, `vary` of that less at the least; off: up to this share of `c` aside of the trunk (the top
 //          one `tip` of that); pic: the cluster's picture; plain: its colour with no picture; tints: a tree is of one
-//          of these colours
+//          of these colours (the highest of them is the top one); low, edge: the last `low` clusters are drawn only at
+//          a forest's edge, smaller the deeper a tree stands (W.forest.depth), none from `edge` on (they come last in
+//          a tree's stream of numbers: a tree deep in the forest is drawn as it was, of no more clusters)
 //   far    the blob of a plain far tree (the lowest graphics): at this share of its height, `wide` of `c` to its
 //          sides, `tall` of its height up and down; color; share: of the trees that many are drawn far away (the
 //          forest's blobs are wide: through the haze it is as thick)
-const LOOK = {
+export const LOOK = {
+  // (the forest's: deep in it a roof high over the trunks; at its edge, `low` clusters more under that roof, the
+  // fewer the deeper: from the open land the forest is a wall of leaves, not a row of poles with crowns on top)
   gold: {
-    trunk: 'bent', bark: [[0.78, 0.76, 0.8], [1.15, 1.13, 1.18]], c: 5.4, shape: 'roof',
-    at: [0.76, 0.88, 0.98], w: [0.93, 0.93, 0.93], vary: 0.32, off: 0.44, tip: 0.35, pic: 'assets/tex/forest-crown.png', plain: 0xe0b040,
+    trunk: 'bent', bark: [[0.78, 0.76, 0.8], [1.15, 1.13, 1.18]], c: 5.4, shape: 'roof', low: 2, edge: 0.5,
+    at: [0.76, 0.88, 0.98, 0.42, 0.58], w: [0.93, 0.93, 0.93, 0.9, 0.95], vary: 0.32, off: 0.44, tip: 0.35, pic: 'assets/tex/forest-crown.png', plain: 0xe0b040,
     tints: [0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xfff0c0, 0xffd9a0, 0xffbe80, 0xff8f66, 0xe8ffb0],
     far: { at: 0.86, wide: 0.9, tall: 0.1, color: 0xe8bc50, share: 0.6 },
   },
+  // (an oak and a birch stand alone in the open land: their crowns begin low on a short trunk, broad and round, as
+  // the concept's are; high on a long bare pole a crown reads as a poplar's column)
   oak: {
     trunk: 'oak', bark: [[0.7, 0.6, 0.52], [1, 0.86, 0.72]], c: 7, shape: 'ball',
-    at: [0.52, 0.66, 0.8, 0.93], w: [0.85, 1, 0.9, 0.62], vary: 0.2, off: 0.28, tip: 0.3, pic: 'assets/tex/tree-crown-oak.png', plain: 0x4f8a34,
+    at: [0.34, 0.46, 0.58, 0.7, 0.82, 0.94], w: [0.8, 1, 1.08, 1.04, 0.88, 0.56], vary: 0.2, off: 0.34, tip: 0.3, pic: 'assets/tex/tree-crown-oak.png', plain: 0x4f8a34,
     tints: [0xffffff, 0xffffff, 0xf0ffd8, 0xe4f2c4, 0xfff6c8],
-    far: { at: 0.72, wide: 0.9, tall: 0.27, color: 0x86b84a, share: 1 },
+    far: { at: 0.64, wide: 1, tall: 0.34, color: 0x86b84a, share: 1 },
   },
   pine: {
     trunk: 'mast', bark: [[0.95, 0.62, 0.5], [1.25, 0.84, 0.66]], c: 4.2, shape: 'roof',
@@ -94,11 +106,12 @@ const LOOK = {
     far: { at: 0.68, wide: 0.62, tall: 0.31, color: 0x3c8560, share: 1 },
   },
   birch: {
-    // (its bark is the same dark picture, lit so much that only its darkest strokes are left: a birch's marks)
-    trunk: 'bent', bark: [[6, 6, 5.8], [8.5, 8.5, 8.2]], c: 4.5, shape: 'ball',
-    at: [0.58, 0.76, 0.93], w: [0.9, 1, 0.65], vary: 0.25, off: 0.3, tip: 0.3, pic: 'assets/tex/tree-crown-birch.png', plain: 0xa6cc48,
-    tints: [0xffffff, 0xffffff, 0xf6ffd0, 0xfff4b0, 0xffe890],
-    far: { at: 0.76, wide: 0.85, tall: 0.24, color: 0xb6d858, share: 1 },
+    // (its own bark: white with its black marks, a little warm or cool a tree; its crown's yellow-green picture is
+    // taken towards a deeper green, so a birch is a fresh tree among the oaks, not a pale one)
+    trunk: 'birch', bark: [[0.86, 0.86, 0.84], [1.05, 1.04, 1]], skin: { pic: 'assets/tex/bark-birch.jpg', mean: [0.745, 0.796, 0.826], lit: 1, plain: 0xd8d6cc }, c: 4.5, shape: 'ball',
+    at: [0.4, 0.53, 0.66, 0.79, 0.92], w: [0.86, 1.06, 1.1, 0.96, 0.62], vary: 0.25, off: 0.36, tip: 0.3, pic: 'assets/tex/tree-crown-birch.png', plain: 0x86b440,
+    tints: [0x98bc7c, 0x8cb470, 0xa4c486, 0x84ac6a, 0xa8c284],
+    far: { at: 0.68, wide: 0.95, tall: 0.3, color: 0x96c450, share: 1 },
   },
   palm: {
     trunk: 'palm', bark: [[1.05, 0.9, 0.74], [1.4, 1.2, 1]], c: 4.5, shape: 'roof',
@@ -146,11 +159,14 @@ export class TreesView {
 
     const T = WOOD.trunk, C = WOOD.crown;
     this.kinds = Object.keys(LOOK);
-    this.trunks = trunkShapes(T.tile, T.round);
+    this.trunks = trunkShapes(T.tile, T.round, WOOD.skin);
     this.clusters = crownShapes();
     this.blob = farShape();
     this.piece = farPiece(WOOD.far.top);
     this.bark = fadesFar(new THREE.MeshLambertMaterial({ color: T.plain }), this.fade.near, 'tree-trunk', T.eye);
+    // (a kind of a bark picture of its own: a material of the same shader, its own picture)
+    this.skins = {};
+    for (const k in LOOK) if (LOOK[k].skin) this.skins[k] = fadesFar(new THREE.MeshLambertMaterial({ color: LOOK[k].skin.plain }), this.fade.near, 'tree-trunk', T.eye);
     this.farMat = new THREE.MeshLambertMaterial();
     // the shadows: a trunk's is wider than the trunk; a crown's is its picture drawn smaller about its middle (three.js
     // cuts a shadow out by the thing's own picture), so the sun comes through between the clusters. One a kind of
@@ -198,12 +214,14 @@ export class TreesView {
         this.pending--;
       }, undefined, () => void this.pending--);
     };
-    get(BARK, tex => {
+    const bark = (m, lit) => tex => {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      this.bark.map = tex;
-      this.bark.color.setScalar(WOOD.trunk.lit);
-      this.bark.needsUpdate = true;
-    });
+      m.map = tex;
+      m.color.setScalar(lit);
+      m.needsUpdate = true;
+    };
+    get(BARK, bark(this.bark, WOOD.trunk.lit));
+    for (const k in this.skins) get(LOOK[k].skin.pic, bark(this.skins[k], LOOK[k].skin.lit));
     for (const k in this.crowns) {
       const K = this.crowns[k];
       get(LOOK[k].pic, tex => {
@@ -241,7 +259,7 @@ export class TreesView {
     return im;
   }
   trunksOf(kind, n) {
-    return this.thing(this.trunks[LOOK[kind].trunk], this.bark, n, true, true, this.trunkShadow);
+    return this.thing(this.trunks[LOOK[kind].trunk], this.skins[kind] || this.bark, n, true, true, this.trunkShadow);
   }
   crownsOf(kind, n) {
     const K = this.crowns[kind];
@@ -291,17 +309,32 @@ export class TreesView {
   // The crowns of the trees of a kind into their thing: a tree's clusters of leaves, of one colour (one of
   // `tints`), each a little apart.
   crownsInto(im, kind, list, tints = this.crowns[kind].tints) {
-    const L = LOOK[kind], per = L.at.length;
-    list.forEach((t, i) => {
-      const R = this.trunkOf(t, L), y = this._y, c = t.c ?? L.c, hue = tints[(R() * tints.length) | 0];
-      L.at.forEach((share, k) => {
-        const a = R() * TAU, off = R() * L.off * c * (k === per - 1 ? L.tip : 1), r = c * L.w[k] * mix(1 - L.vary, 1, R());
+    const L = LOOK[kind], per = L.at.length, C = WOOD.crown, round = L.shape === 'ball' && per > 1; // (a lone tree's crown, seen from its side, is dark under it; the forest's roof is not)
+    const lo = Math.min(...L.at), hi = Math.max(...L.at), top = L.at.indexOf(hi);
+    let n = 0;
+    for (const t of list) {
+      const R = this.trunkOf(t, L), y = this._y, c = t.c ?? L.c, hue = tints[(R() * tints.length) | 0], edge = this.edgeOf(t, L);
+      for (let k = 0; k < per; k++) {
+        if (k >= per - (L.low || 0) && edge <= 0) break; // (deep in the forest: no low clusters)
+        const share = L.at[k], a = R() * TAU, off = R() * L.off * c * (k === top ? L.tip : 1), r = c * L.w[k] * mix(1 - L.vary, 1, R()) * (k >= per - (L.low || 0) ? edge : 1);
         _q.setFromEuler(_e.set((R() * 2 - 1) * 0.2, R() * TAU, (R() * 2 - 1) * 0.2, 'YXZ'));
-        im.setMatrixAt(i * per + k, _m.compose(_v.set(t.x + Math.cos(a) * off, y + t.h * share, t.z + Math.sin(a) * off), _q, _s.set(r, r, r)));
-        im.setColorAt(i * per + k, _c.copy(hue).multiplyScalar(mix(0.84, 1.12, R())));
-      });
-    });
+        im.setMatrixAt(n, _m.compose(_v.set(t.x + Math.cos(a) * off, y + t.h * share, t.z + Math.sin(a) * off), _q, _s.set(r, r, r)));
+        im.setColorAt(n++, _c.copy(hue).multiplyScalar(mix(0.84, 1.12, R()) * (round ? mix(C.under, C.over, (share - lo) / (hi - lo)) : 1)));
+      }
+    }
     return im;
+  }
+  // How much of its low clusters a tree has (LOOK low, edge): all at a forest's edge (1), none deep in it (0), and
+  // a picture's tree (`whole`) all.
+  edgeOf(t, L) {
+    return !L.low || t.whole ? 1 : 1 - Math.min(1, (this.W.forest ? this.W.forest.depth(t.x, t.z) : 1) / L.edge);
+  }
+  // how many clusters of leaves the trees of a kind have in all
+  clustersOf(kind, list) {
+    const L = LOOK[kind], per = L.at.length;
+    let n = 0;
+    for (const t of list) n += per - (L.low && this.edgeOf(t, L) <= 0 ? L.low : 0);
+    return n;
   }
   // Some far trees (from `from` to `to` of the list) into their thing, two things a tree: its crown, a piece about
   // the crown's middle as wide and as tall as the near crown is (its picture is one of its kind's `canon` trees:
@@ -309,13 +342,13 @@ export class TreesView {
   // tree's own tint, half of them the other way round (a bare tree: nothing); and its stem, the trunk's own place,
   // lean and colour, given as less than nothing (tree-shapes.js farLook).
   farInto(im, list, from, to) {
-    const B = WOOD.far.bark, lit = -WOOD.trunk.lit, N = WOOD.far.of.length;
+    const N = WOOD.far.of.length;
     for (let i = from; i < to; i++) {
-      const t = list[i], L = LOOK[t.kind], K = this.crowns[t.kind], R = this.trunkOf(t, L);
+      const t = list[i], L = LOOK[t.kind], K = this.crowns[t.kind], R = this.trunkOf(t, L), B = L.skin ? L.skin.mean : WOOD.far.bark, lit = -(L.skin ? L.skin.lit : WOOD.trunk.lit);
       im.setMatrixAt(i * 2 + 1, _m);
       im.setColorAt(i * 2 + 1, _c.setRGB(_c.r * B[0] * lit, _c.g * B[1] * lit, _c.b * B[2] * lit));
       if (K) {
-        const C = K.canon, c = t.c ?? L.c, lo = this._y + t.h * L.at[0] - c * C.down, hi = this._y + t.h * L.at[L.at.length - 1] + c * C.up, hue = K.tints[(R() * K.tints.length) | 0];
+        const C = K.canon, c = t.c ?? L.c, lo = this._y + t.h * Math.min(...L.at) - c * C.down, hi = this._y + t.h * Math.max(...L.at) + c * C.up, hue = K.tints[(R() * K.tints.length) | 0];
         im.setMatrixAt(i * 2, _m.compose(_v.set(t.x, (lo + hi) / 2, t.z), LEVEL, _s.set(c * C.wide * (R() < 0.5 ? -1 : 1), (hi - lo) / 2, 1 + K.row * N + ((R() * N) | 0))));
         im.setColorAt(i * 2, hue);
       } else {
@@ -330,7 +363,7 @@ export class TreesView {
   // one thing (`im`), side by side as the pictures lie in the kind's row.
   canonOf(kind) {
     const L = LOOK[kind], K = TREES.kinds[kind], h = (K.h[0] + K.h[1]) / 2, c = L.c, shape = this.clusters[L.shape], at = shape.attributes.position, of = WOOD.far.of;
-    const crowns = place => this.crownsInto(new THREE.InstancedMesh(shape, null, L.at.length * of.length), kind, of.map((k, i) => ({ r: TREES.trunk, h, c, k, x: place * i, z: 0, y: 0 })), [WHITE]);
+    const crowns = place => this.crownsInto(new THREE.InstancedMesh(shape, null, L.at.length * of.length), kind, of.map((k, i) => ({ r: TREES.trunk, h, c, k, x: place * i, z: 0, y: 0, whole: true })), [WHITE]);
     let wide = 0, lo = Infinity, hi = -Infinity;
     const im = crowns(0);
     for (let i = 0; i < im.count; i++) {
@@ -342,7 +375,7 @@ export class TreesView {
         hi = Math.max(hi, _v.y);
       }
     }
-    return { im: crowns(wide * 2), wide: wide / c, down: (h * L.at[0] - lo) / c, up: (hi - h * L.at[L.at.length - 1]) / c, box: [-wide, wide * (of.length * 2 - 1), lo, hi] };
+    return { im: crowns(wide * 2), wide: wide / c, down: (h * Math.min(...L.at) - lo) / c, up: (hi - h * Math.max(...L.at)) / c, box: [-wide, wide * (of.length * 2 - 1), lo, hi] };
   }
   // A kind's far crowns into their row of the far trees' picture: its `canon` trees' crowns seen from their side,
   // drawn once when the kind's own picture has come (the very leaves of the near crown, unlit: a far tree's material
@@ -425,7 +458,7 @@ export class TreesView {
     b.kinds = [];
     for (const kind in by) {
       const list = by[kind], per = LOOK[kind].at.length;
-      const trunks = this.put(this.trunksInto(this.trunksOf(kind, list.length), kind, list)), crowns = per ? this.put(this.crownsInto(this.crownsOf(kind, list.length * per), kind, list)) : null;
+      const trunks = this.put(this.trunksInto(this.trunksOf(kind, list.length), kind, list)), crowns = per ? this.put(this.crownsInto(this.crownsOf(kind, this.clustersOf(kind, list)), kind, list)) : null;
       b.kinds.push({ kind, trunks, crowns });
     }
   }

@@ -156,8 +156,8 @@ export const EXACT = {
     'In a car: W/S — gas and brake · A/D — steer · Space — handbrake · F — get out · Esc — pause · M — map (drag it with the mouse, wheel — zoom) · N — sound',
   'C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон':
     'C — call your car (it appears next to you, facing where you look; once in 5 s) · online, players’ cars collide, and one hit by a car takes damage',
-  'Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)':
-    'Monsters: T — tame a weakened one · middle mouse button or Ctrl+LMB — order your pet (at an enemy — attack, at the ground — go there) · Tab — gear, cards, pet · V — monsters’ look (low-poly or detailed models)',
+  'Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)':
+    'Monsters: T — tame (you need a card of its kind: 3 s standing, then kill it) · middle mouse button or Ctrl+LMB — order your pet (at an enemy — attack, at the ground — go there) · Tab — gear, cards, pet · V — monsters’ look (low-poly or detailed models)',
 
   // ---------- the classes (shared/config/classes.js, client/class-pick.js)
   Клинок: 'Blade',
@@ -268,8 +268,9 @@ export const EXACT = {
   обновление: 'renew',
   'держит место': 'holding its ground',
   'атакует по приказу': 'attacking on your order',
-  'приручить не вышло': 'taming failed',
-  'можно приручить': 'can be tamed',
+  'метка приручения': 'taming mark', // (the taming: hud.js, the creature by her and the hint)
+  'заменит питомца': 'replaces your pet',
+  'В онлайне приручения пока нет': 'No taming online yet',
   'метка смерти': 'death mark',
   // what a creature can be laid with (hud.js AILING)
   оглушение: 'stun',
@@ -305,7 +306,7 @@ export const EXACT = {
   'Выпало, но хуже надетого': 'Dropped, but worse than what you wear',
   // the bag (Tab)
   'ВЕЩИ (надевается лучшая, худшая остаётся лежать)': 'GEAR (the best is worn, the worse is left lying)',
-  'ПИТОМЕЦ: нет. Ослабь монстра и нажми T рядом с ним': 'PET: none. Weaken a monster and press T next to it',
+  'ПИТОМЕЦ: нет. Нужна карта приручения: T у монстра её вида': 'PET: none. You need a taming card: T by a monster of its kind',
   // what a pet's skill does: the pieces its line is made of (hud.js skillText), found inside the line
   удар: 'hit',
   'удара подряд': 'hits in a row',
@@ -584,6 +585,13 @@ export const EXACT = {
   '● Лог сохранён (видео ещё не готово)': '● Log saved (the video is not ready yet)',
   '● Лог сохранён (видео выключено, F9)': '● Log saved (video is off, F9)',
   '«Загрузки»': '«Downloads»',
+
+  // ---------- the village of Hope's notice board and signpost (client/hope-village.js LOOK.notices; the places' names stay as their boards say them)
+  'Ищем героев! Волки у деревни — спросить старосту': 'Heroes wanted! Wolves near the village: ask the elder',
+  'Орки в Южных лугах. Награда тому, кто прогонит': 'Orcs in the Southern Meadows. A reward to whoever drives them off',
+  'Собираю отряд в МИД. Сильных зову — Кира': 'Gathering a party for MID. The strong are welcome. Kira',
+  'Пропала белая коза. Видевших прошу к колодцу': 'A white goat is lost. If you saw her, come to the well',
+  'км': 'km',
 };
 
 /** Templates: a piece with holes ({0}: a number or a name, itself translated), its English with the same holes. */
@@ -632,7 +640,6 @@ export const TPL = [
   ['игроков {0}', 'players {0}'],
   ['существ {0}', 'creatures {0}'],
   // the HUD: the hint, her bar, what holds on her
-  ['T — приручить: {0} (шанс {1})', 'T — tame: {0} (chance {1})'],
   ['Ты пала. Возрождение на площади через {0} с', 'You fell. Respawning at the square in {0} s'],
   ['НЕВИДИМА {0} с', 'INVISIBLE {0} s'],
   ['яд на кинжалах {0} с', 'poisoned daggers {0} s'],
@@ -665,7 +672,16 @@ export const TPL = [
   ['Сохранение загружено: вещей {0}, видов карт {1}', 'Save loaded: {0} items, {1} kinds of cards'],
   ['питомец {0} ур. {1}', 'pet {0} lv. {1}'],
   ['Возродилась: {0}', 'Respawned: {0}'],
-  ['Некого приручать: ослабь монстра до {0}% здоровья и подойди ближе', 'Nothing to tame: weaken a monster to {0}% health and come closer'],
+  ['Некого приручать: подойди к монстру ближе {0} м', 'Nothing to tame: come within {0} m of a monster'],
+  ['{0}: нет карты этого вида (карты падают с монстров)', '{0}: you hold no card of its kind (cards drop from monsters)'],
+  ['{0} уже под меткой приручения: убей его', '{0} already bears your taming mark: kill it'],
+  ['Приручение: {0} ({1} с)', 'Taming: {0} ({1} s)'],
+  ['Приручение сорвалось: {0}', 'The taming broke off: {0}'],
+  ['Метка приручения: {0} (шанс {1})', 'Taming mark: {0} (chance {1})'],
+  ['Метка приручения сошла: {0} (карта цела)', 'The taming mark faded: {0} (the card is kept)'],
+  ['Приручение: {0} — {1} (стой на месте)', 'Taming: {0} — {1} (stand still)'],
+  ['Метка приручения: {0} — убей его (шанс {1})', 'Taming mark: {0} — kill it (chance {1})'],
+  ['T — приручить: {0} (карт {1}, шанс {2})', 'T — tame: {0} ({1} cards, chance {2})'],
   ['Герой: {0}', 'Hero: {0}'],
   ['Стрелы: {0}', 'Arrows: {0}'],
   ['Кинжалы отравлены на {0} с', 'Daggers poisoned for {0} s'],
@@ -692,7 +708,8 @@ export const TPL = [
   ['{0} воет: на тебя идут все, кто рядом, и они быстрее', '{0} howls: everyone nearby comes at you, and faster'],
   ['Защита главаря пробита! Он оглушён на {0} с: бей', 'The leader’s guard is broken! It is stunned for {0} s: strike'],
   ['Главарь в ярости ({0} из {1}): бьёт чаще', 'The leader is enraged ({0} of {1}): it strikes more often'],
-  ['{0}: приручить не вышло (второй попытки нет)', '{0}: taming failed (there is no second try)'],
+  ['{0}: приручить не вышло, карта потрачена', '{0}: the taming failed, the card is spent'],
+  ['{0}: приручить не вышло, карта потрачена (осталось {1})', '{0}: the taming failed, the card is spent ({1} left)'],
   ['Приручено: {0}. Теперь это твой питомец', 'Tamed: {0}. It is your pet now'],
   ['Питомец: уровень {0}', 'Pet: level {0}'],
   ['Питомец освоил навык «{0}»', 'Your pet learned «{0}»'],
@@ -703,7 +720,7 @@ export const TPL = [
   ['Нашествие на {0}! Главарь: {1}', 'Invasion of {0}! Leader: {1}'],
   ['Главарь повержен! {0} спасён', 'The leader is defeated! {0} is saved'],
   ['Нашествие ушло. Главарь ({0}) уцелел', 'The invasion is over. The leader ({0}) survived'],
-  ['Карта: {0} (всего {1})', 'Card: {0} ({1} in all)'],
+  ['Карта приручения: {0} [{1}] (всего {2})', 'Taming card: {0} [{1}] ({2} in all)'],
   ['Надето: {0} ({1})', 'Equipped: {0} ({1})'],
   ['Выпало, но хуже надетого: {0} ({1})', 'Dropped, but worse than what you wear: {0} ({1})'],
   // the bag (Tab): a thing (its name and its property's «of», its tier and level, what it gives), the cards, the pet
@@ -722,7 +739,8 @@ export const TPL = [
   ['{0}% крит', '{0}% crit'],
   ['+{0} здоровья/с', '+{0} health/s'],
   ['— ({0} и лучше)', '— ({0} or better)'],
-  ['КАРТЫ: {0} из {1} видов (карта повышает шанс приручить свой вид)', 'CARDS: {0} of {1} kinds (a card raises the chance to tame its kind)'],
+  ['КАРТЫ ПРИРУЧЕНИЯ: {0} из {1} видов. T у монстра этого вида: {2} с стоя, потом убей его. Одна карта — одна попытка', 'TAMING CARDS: {0} of {1} kinds. T by a monster of that kind: {2} s standing, then kill it. One card, one try'],
+  ['{0} [{1}] ×{2}, шанс {3}', '{0} [{1}] ×{2}, chance {3}'],
   ['{0} [{1}] ×{2}', '{0} [{1}] ×{2}'],
   ['ПИТОМЕЦ: {0} [{1}], уровень {2} из {3}', 'PET: {0} [{1}], level {2} of {3}'],
   ['✔ Связь (растёт с уровнем): {0}', '✔ Bond (grows with its level): {0}'],

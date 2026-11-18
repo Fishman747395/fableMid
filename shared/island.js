@@ -2,7 +2,7 @@
 // v7, fallen МИД on a peak at the top in the middle, behind a half-ring of mountains with one pass, the start in
 // Город Надежды in the south-west) made to answer what the game asks a map (map.js: the hero's and a car's
 // questions; the Sim's systems; the page's drawers), as the old map does (world.js). The game's map: the default of
-// the switch (mapOf); the old one is kept behind it (MAP=world).
+// the switch (loadMap); the old one is kept behind it (MAP=world), fetched only when it is asked for (old-map.js).
 //   W.island             the generated world itself (its grids, lakes, ways, places): the page's far mesh and
 //                        water are drawn from it (client/island*.js); the old map has none
 //   W.start, W.carStart  where the game begins and her car waits (map.js startOf): in Город Надежды
@@ -20,7 +20,7 @@ import { generate } from './worldgen/index.js';
 import { atan2, sin, cos } from './worldgen/det.js';
 import { LAND, LANDS, BIOME } from './config/worldgen.js';
 import { SparseGrid, Collision } from './grid.js';
-import { buildMap, freeSpot } from './map.js';
+import { freeSpot } from './map.js';
 import { growForest } from './forest.js';
 import { growTrees } from './trees.js';
 import { land } from './island-land.js';
@@ -28,7 +28,8 @@ import { water } from './island-water.js';
 import { roads } from './island-roads.js';
 import { sites, settleSites } from './island-places.js';
 import { doors } from './island-doors.js';
-import { packs } from './island-packs.js';
+import { packs, zonePacks } from './island-packs.js';
+import { settleHope } from './hope-village.js';
 import { props } from './island-props.js';
 import { kits } from './island-kits.js';
 import { ISLE } from './config/island.js';
@@ -162,16 +163,21 @@ export function buildIsland(seed = ISLE.seed) {
   packs(W, G); // (the packs by their lands' tiers, where the land as it is now lets them stand)
   doors(W, G); // (the six dungeons past the east edge, their doors at the plan's places)
 
-  // ---- the game's own layers over a map, as on the old one (map.js buildMap): the forest (tall trees where the
+  // ---- the game's own layers over a map, as on the old one (old-map.js buildMap): the forest (tall trees where the
   // generator's forest map says: never on a way, in water, on rock, on a wall) and the trees
   growForest(W);
   growTrees(W);
   kits(W, G); // (the zone's dress: the places' props, farms, camps, dens, ruins, piers, what stands by the roads: their walls, ground and trees)
   props(W, G); // (the lands' own things: hoodoos, crystals, skulls, dead trees, columns: clear of all the rest, so last)
+  settleHope(W); // (the village of Hope's notice board and signpost: clear of its dress, so after it)
+  zonePacks(W, G); // (the first zone's own packs, round the village and between the generator's: no camp at their homes, so after the dress)
   return W;
 }
 
 /** The names of the maps the game may be played on; the first is the default. */
 export const MAPS = ['island', 'world'];
-/** The map of a name (MAPS; any other word: the default): the page and its server build the same one. */
-export const mapOf = (name, seed) => (name === 'world' ? buildMap(seed) : buildIsland(seed));
+/**
+ * The map of a name (MAPS; any other word: the default), built: the page and its server build the same one. The old
+ * world's code and its real cities' maps (7.6 MB) are fetched only when it is asked for: never by the island's page.
+ */
+export const loadMap = async (name, seed) => (name === 'world' ? (await import('./old-map.js')).buildMap(seed) : buildIsland(seed));

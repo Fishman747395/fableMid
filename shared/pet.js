@@ -1,15 +1,18 @@
-// The taming and the pet. A creature beaten down to a third of its health can be tamed (E, once a creature): the
-// rarer its tier, the smaller the chance and the stronger the pet. She has one pet: a new one takes the old one's place.
+// The taming and the pet. She tames with a card of the creature's kind (loot.js drops them): T by it casts the taming,
+// `PET.tame.cast` s standing (a creature at full health too); cast, the creature bears her mark; felled by her or her
+// pet while it bears it, the card is spent and luck by the card's tier decides (CARDS.tame: the rarer, the smaller the
+// chance): tamed, it rises as her pet where it fell; not, it lies as any other. One card, one try.
+// She has one pet: a new one takes the old one's place.
 // The pet walks at her heel and fights by itself what fights her or it. An order (Ctrl + click) is a ray from the
 // camera: on a creature, the pet goes for that one; on the ground, it goes there and holds the place.
 // It grows by the kills made near it, level 1 to 100; its skills are its kind's own and open with its levels
 // (config/pets.js has them, pet-skills.js does them), and while it is on its feet it gives her its bond and its auras.
 // A fallen pet is not lost: it stands up by her after a while.
 import { rng } from './noise.js';
-import { PET, SPECIES, TIER, MON } from './config/bestiary.js';
+import { PET, SPECIES, TIER, MON, CARDS } from './config/bestiary.js';
 import { floorAt, freeSpot } from './map.js';
 import { turnTo } from './hero.js';
-import { goTo } from './monsters.js';
+import { goTo, tierIndex } from './monsters.js';
 import { KITS, PETS } from './config/pets.js';
 import { giftsOf, ownOf, readyOf, attackOf, cast, plain, tick } from './pet-skills.js';
 
@@ -64,6 +67,10 @@ export class Pet {
     this.luck = rng(sim.world.seed ^ 0x51c11);
     /** Her pet, or null. @type {PetBody | null} */
     this.it = null;
+    /** The taming she casts: at which creature, s into it; null: none. @type {{m:import('./monsters.js').Mon, t:number} | null} */
+    this.cast = null;
+    /** The creature that bears her mark (one at a time), or null. @type {import('./monsters.js').Mon | null} */
+    this.mark = null;
   }
 
   /** What her pet gives her now (loot.js sums it with what she wears): nothing while it lies. */
@@ -88,35 +95,91 @@ export class Pet {
     return true;
   }
 
-  /** The chance that taming this creature works: its tier's, likelier with its cards and with what she wears. */
-  chance(m) {
-    const L = this.sim.loot, cards = Math.min(PET.cardMax, (L.cards[m.kind] || 0) * PET.cardK);
-    return Math.min(1, TIER[m.tier].tame * (1 + cards) * (1 + L.bonus.tame));
+  /** The chance that a card of this kind tames: its tier's (CARDS.tame), likelier with what she wears. */
+  chance(kind) {
+    return Math.min(1, CARDS.tame[tierIndex(SPECIES[kind].tier)] * (1 + this.sim.loot.bonus.tame));
   }
 
-  /** The creature she could try to tame now: beaten down, by her, never tried; or null. */
+  /** A creature she could cast the taming at now: of a kind she holds a card of, near her, in her sight, not hers already; or null. */
   tameable() {
-    const h = this.sim.hero;
-    let best = null, bd = PET.tameR;
+    const h = this.sim.hero, cards = this.sim.loot.cards;
+    let best = null, bd = PET.tame.r;
     if (h.dead || h.inCar) return null;
     for (const m of this.sim.monsters.near) {
-      if (m.dead || m.gone || m.boss || m.tried || m.shared || m.hp > m.max * PET.tameAt) continue; // (shared: the room's creature online, nobody's to tame yet)
+      if (!this.mayTame(m) || !cards[m.kind] || m === this.mark) continue;
       const d = flat(m, h) - m.r;
-      if (d < bd) (bd = d), (best = m);
+      if (d < bd && this.sees(m)) (bd = d), (best = m);
     }
     return best;
   }
 
-  // E: one try at the creature by her
-  tame() {
-    const sim = this.sim, m = this.tameable();
-    if (!m) return void sim.tell('tameNone');
-    m.tried = true;
-    if (this.random() >= this.chance(m)) return void sim.tell('tameFail', { name: SPECIES[m.kind].name });
-    m.gone = true; // (hers now: out of the monsters, with no loot)
+  // a creature that may be tamed at all: alive and not walking home (done with her: whole there), not a leader nor a
+  // dungeon's warden or master (they keep their posts), not the room's (online: shared, nobody's to tame yet)
+  mayTame(m) {
+    return !m.dead && !m.gone && !m.back && !m.boss && !m.shared && (m.grade || 0) < 3;
+  }
+
+  // nothing stands between her and it
+  sees(m) {
+    const h = this.sim.hero, d = flat(m, h) || 1e-6;
+    return this.sim.world.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d - m.r) >= d - m.r;
+  }
+
+  // T: the taming begins at the creature by her she holds a card of; none, she is told why
+  begin() {
+    const sim = this.sim, h = sim.hero, m = this.tameable();
+    if (m) return (this.cast = { m, t: 0 }), void sim.tell('tameCast', { name: SPECIES[m.kind].name, s: PET.tame.cast });
+    // (why not: the creature by her bears her mark already, or she holds no card of its kind; or nobody is by her, in her sight)
+    let near = null, bd = PET.tame.r;
+    for (const o of h.dead || h.inCar ? [] : sim.monsters.near) if (this.mayTame(o) && flat(o, h) - o.r < bd) (bd = flat(o, h) - o.r), (near = o);
+    // (online the creatures by her are the room's: nobody's to tame yet)
+    if (!near && sim.monsters.near.some(o => o.shared && !o.dead && flat(o, h) - o.r < PET.tame.r)) return void sim.tell('tameOnline');
+    const why = !near ? 'tameNone' : near === this.mark ? 'tameMarked' : !sim.loot.cards[near.kind] ? 'tameNoCard' : 'tameNone';
+    sim.tell(why, near ? { name: SPECIES[near.kind].name } : {});
+  }
+
+  /** The cast goes on while she stands and the creature is near; done, the creature bears her mark. @param {import('./sim.js').Input} inp */
+  casting(inp, dt) {
+    const c = this.cast, sim = this.sim, h = sim.hero, m = c.m, name = SPECIES[m.kind].name;
+    const moved = inp.mx || inp.mz || inp.jump || inp.attack || inp.dash || inp.roll || inp.spell || inp.use || inp.swap;
+    if (moved || h.dead || h.inCar || !this.mayTame(m) || !sim.loot.cards[m.kind] || flat(m, h) - m.r > PET.tame.far) {
+      this.cast = null;
+      return void sim.tell('tameBroke', { name });
+    }
+    if ((c.t += dt) < PET.tame.cast) return;
+    this.cast = null;
+    this.mark = m; // (one at a time: the one marked before is let go, its card kept)
+    sim.tell('tameMark', { name, chance: this.chance(m.kind) });
+  }
+
+  /**
+   * A creature fell (loot.js drop, from monsters.js damage): if it bore her mark, its card is spent and luck decides.
+   * Tamed, it is out of the monsters, her pet of the first level where it fell. @returns {boolean} tamed
+   * @param {import('./monsters.js').Mon} m
+   */
+  tames(m) {
+    if (m !== this.mark) return false;
+    const sim = this.sim, name = SPECIES[m.kind].name;
+    this.mark = null;
+    sim.loot.spend(m.kind);
+    if (this.random() >= this.chance(m.kind)) {
+      sim.tell('tameFail', { name, left: sim.loot.cards[m.kind] || 0 });
+      return false;
+    }
+    m.gone = true; // (hers now: no corpse, no loot)
     this.it = this.make(m.kind, m);
     sim.loot.sum(); // (its bond is hers from now)
-    sim.tell('tamed', { name: SPECIES[m.kind].name });
+    sim.tell('tamed', { name });
+    return true;
+  }
+
+  // her mark fades from a creature that let her go (it walks home, whole there), is gone unfelled, or is no longer
+  // where she is (MON.wake): the card is still hers
+  fade() {
+    const m = this.mark;
+    if (!m || !(m.gone || m.back || flat(m, this.sim.hero) > MON.wake)) return;
+    this.mark = null;
+    this.sim.tell('tameLost', { name: SPECIES[m.kind].name });
   }
 
   /** A new pet of a kind, of the first level, where `at` is. @returns {PetBody} */
@@ -145,7 +208,7 @@ export class Pet {
   /** A kill near the pet (hers or its own): it learns, and may grow a level, and with a level may come a skill. */
   gain(m) {
     const p = this.it, sim = this.sim;
-    if (!p || p.down || p.lvl >= PET.maxLvl || flat(p, m) > PET.xp.share) return;
+    if (!p || p.down || p.lvl >= PET.maxLvl || m.gone || flat(p, m) > PET.xp.share) return; // (gone as it fell: it was tamed, it is this pet)
     p.xp += TIER[m.tier].xp * (m.boss ? PET.xp.boss : 1);
     while (p.lvl < PET.maxLvl && p.xp >= xpFor(p.lvl)) {
       p.xp -= xpFor(p.lvl);
@@ -224,9 +287,11 @@ export class Pet {
     return best;
   }
 
-  /** One step: her keys for it (E, an order), then the pet itself. @param {import('./sim.js').Input} inp */
+  /** One step: the taming (T), her order, then the pet itself. @param {import('./sim.js').Input} inp */
   step(inp, dt) {
-    if (inp.tame) this.tame();
+    if (inp.tame && !this.cast) this.begin();
+    else if (this.cast) this.casting(inp, dt); // (T again goes on with it)
+    this.fade();
     if (inp.order) this.command(inp.order);
     const p = this.it, sim = this.sim, h = sim.hero;
     if (!p) return;

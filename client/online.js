@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { HERO, NET } from '../shared/config/core.js';
 import { Link } from './link.js';
+import { PROTOCOL } from '../shared/protocol.js';
 import { HeroView } from './views.js';
 import { ArcherFx } from './archer-fx.js';
 import { playerKey, session } from './dev.js';
@@ -26,7 +27,9 @@ const SAY = {
 /** Is the game here online only? (the public server says so in the page: serve.js onlineOnly) */
 export const onlineOnly = () => typeof document !== 'undefined' && document.body?.dataset?.online === '1';
 /** Is this page the game online? (?online in its address, or a server where it is online only) */
-export const isOnline = () => onlineOnly() || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('online'));
+// (?solo: the game alone even where the server is online only: a player may play with no network once the page is in)
+const asked = k => typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
+export const isOnline = () => (onlineOnly() && !asked('solo')) || asked('online');
 // «3 игрока»: the word's form by the number
 const players = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'игрока' : 'игроков'}`;
 
@@ -62,9 +65,13 @@ export class Online {
    */
   connect() {
     const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`));
-    // (her first word: who she is, her wallet's session or this browser's own key; her level is kept by it: server/players.js)
-    ws.onopen = () => this.link.say({ t: 'in', key: playerKey(), sid: session() });
-    ws.onmessage = e => this.inbox.push(e.data);
+    // (her first word: the tongue this page speaks, and who she is, her wallet's session or this browser's own key; her
+    // level and task are kept by it: server/players.js. A server of another tongue turns her away: SAY.protocol)
+    ws.onopen = () => this.link.say({ t: 'in', v: PROTOCOL, key: playerKey(), sid: session() });
+    // (her number is taken as it comes, not at the next frame: the page may be building the world for many seconds
+    // more, and the timer's pings that keep her in the room meanwhile (NET.quiet) go only once she is in; waiting for
+    // its first frame, a slow computer's page would be let go as silent and load itself again, and again)
+    ws.onmessage = e => (this.link.id || this.link.why ? this.inbox.push(e.data) : this.link.take(e.data));
     // (let go because she came in from another page: not loaded again, or the two pages would push each other out for ever)
     ws.onclose = () => ((this.link.why ||= 'closed'), this.link.why !== 'elsewhere' && this.back());
     setInterval(() => this.link.flush(), KEEP_ALIVE * 1000);

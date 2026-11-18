@@ -74,11 +74,17 @@ function trunk(stem, branches, tile, round) {
   }
   return b.done(false);
 }
-/** The trunks, by their name (trees.js LOOK). */
-export function trunkShapes(tile, round) {
+/**
+ * The trunks, by their name (trees.js LOOK). tile, round: the bark's picture is laid so many times up a trunk and
+ * round it; skin: the same for a trunk of a bark picture of its own (a birch's marks are short, laid more often)
+ */
+export function trunkShapes(tile, round, skin = { tile, round }) {
+  const BENT = [[0, 1, 0, 0], [0.5, 0.74, 0.45, 0.2], [1, 0.32, -0.3, 0.4]], TWO = [[0.6, 0.6, 9, 0.13, 0.3], [0.72, 3.5, 7.5, 0.11, 0.3]];
   return {
-    // it bends a little, and carries two bare branches high up (the forest's tree; a birch)
-    bent: trunk([[0, 1, 0, 0], [0.5, 0.74, 0.45, 0.2], [1, 0.32, -0.3, 0.4]], [[0.6, 0.6, 9, 0.13, 0.3], [0.72, 3.5, 7.5, 0.11, 0.3]], tile, round),
+    // it bends a little, and carries two bare branches high up (the forest's tree)
+    bent: trunk(BENT, TWO, tile, round),
+    // a birch: the same, in its own bark
+    birch: trunk(BENT, TWO, skin.tile, skin.round),
     // stout, with heavy boughs into its crown
     oak: trunk([[0, 1, 0, 0], [0.42, 0.82, 0.3, -0.2], [0.75, 0.5, -0.2, 0.3], [1, 0.16, 0.2, 0.1]], [[0.42, 0.4, 11, 0.2, 0.42], [0.5, 2.5, 12, 0.17, 0.4], [0.58, 4.4, 9, 0.2, 0.34], [0.7, 1.4, 7, 0.14, 0.26]], tile, round),
     // straight as a mast

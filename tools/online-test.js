@@ -249,6 +249,7 @@ test('the room\'s creatures are the game alone\'s: the same packs of the same ki
   assert.equal(JSON.stringify(far.members), was, 'a pack far from everybody was stepped');
   assert.ok(bodies.length >= 18 && bodies.every(m => m.shared && Math.abs(m.x - h.x) <= NET.sight && Math.abs(m.z - h.z) <= NET.sight), `her game holds ${bodies.length} creatures`);
   bodies[0].hp = 1;
+  ps[0].sim.loot.cards[bodies[0].kind] = 1; // (a card of its kind: no other reason keeps her from it)
   assert.equal(ps[0].sim.pet.tameable(), null, 'a creature of the room can be tamed');
   // (a player comes near the far pack: it lives)
   put(ps[1].sim.hero, far.x + 30, far.z);
@@ -407,7 +408,7 @@ test('her level is kept on the server: back with the same key she has it; anothe
   assert.equal(saw[0].kept, 'browser');
   gainXp(p.sim, need(1) + need(2) + 5);
   steps(room, [p], Math.round(KEEP.every / TICK));
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'k1.json'), 'utf8')), { v: 1, lvl: 3, xp: 5 }, 'her progress was not written within KEEP.every s');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'k1.json'), 'utf8')), { v: 1, lvl: 3, xp: 5, quest: { i: 0, got: 0 } }, 'her progress was not written within KEEP.every s'); // (her task too: this map gives none, it stays as it was: tools/quests-test.js)
   gainXp(p.sim, 2);
   room.leave(p.id);
   const q = room.join(() => {}, () => {}, 'k1');
@@ -425,6 +426,18 @@ test('her level is kept on the server: back with the same key she has it; anothe
   const w = room.join(() => {}, () => {}, 'w1', { from: 'k1', by: 'wallet' });
   assert.ok(w.sim.hero.lvl === 3 && w.sim.hero.xp === 8, 'her wallet\'s new record does not begin with her browser\'s');
   fs.rmSync(dir, { recursive: true });
+});
+
+test('a page of another protocol is asked to load the page again: the server\'s word of another tongue is not taken, she is not let in, her keys do not go', () => {
+  const sent = [], page = new Link(new Sim(W), s => sent.push(s));
+  page.take({ t: 'hi', v: PROTOCOL - 1, id: 1, name: 'Игрок 1', kept: '' });
+  page.step(input({ mx: 1 }));
+  page.flush();
+  assert.ok(page.why === 'protocol' && !page.id && !sent.length, 'a page took the word of a server of another tongue, or sent it her keys');
+  // (and turned away at the door: server/net.js, tools/serve-test.js)
+  const door = new Link(new Sim(W), () => {});
+  door.take({ t: 'no', why: 'protocol' });
+  assert.equal(door.why, 'protocol');
 });
 
 test('a pack felled is gone from the pages, and back whole after its tier\'s wait, but not before a player\'s eyes', () => {

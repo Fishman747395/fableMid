@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { BRIDGE } from '../shared/config/world.js';
 import { SPECIES } from '../shared/config/bestiary.js';
 import { DUNGEONS } from '../shared/config/dungeon.js';
-import { GEN, LAND, LANDS, BIOME, WAYS, RIM, PASS, PEAK, WANDER, PLACE, PLACES, DOORS, POI, PROOF, ROUTE, LAKES, BAY, MID, fromMid } from '../shared/config/worldgen.js';
-import { generate, printOf, reachOf, heightAt, gloomAt, tractOf } from '../shared/worldgen/index.js';
+import { GEN, LAND, LANDS, BIOME, WAYS, RIM, PASS, PEAK, WANDER, PLACE, PLACES, DOORS, POI, PROOF, ROUTE, LAKES, BAY, MID, FOREST, fromMid } from '../shared/config/worldgen.js';
+import { generate, printOf, reachOf, heightAt, gloomAt, tractOf, viewAt } from '../shared/worldgen/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tests = [], test = (name, fn) => tests.push({ name, fn });
@@ -140,6 +140,19 @@ test('the first zone rolls: the meadows\' squares of 400 m rise and fall, here a
     assert.ok(median(spread[LAND.hope]) < median(meadows), `${at}the coast of Hope rolls as much as the meadows`);
     assert.ok(gentle / open >= PROOF.field[1], `${at}of the open meadow ${((100 * gentle) / open).toFixed(0)}% is a field's slope`);
     console.log(`      ${at}a square of 400 m rises by (the median): Hope ${median(spread[LAND.hope]).toFixed(0)} m, the meadows ${median(meadows).toFixed(0)} m (by ${PROOF.roll[0]} m or more: ${(100 * rolling).toFixed(0)}%, at most ${Math.max(...meadows).toFixed(0)} m), the bay ${median(spread[LAND.bay]).toFixed(0)} m; the open meadow no steeper than ${PROOF.field[0]} on ${((100 * gentle) / open).toFixed(0)}%`);
+  });
+});
+
+test('the view from the start: no forest on the line from Город Надежды towards МИД, as wide as FOREST.view says', () => {
+  each((W, at) => {
+    let cells = 0;
+    for (let c = 0; c < W.land.length; c++) {
+      const x = (c % W.g.n) * W.g.cell - W.g.half, z = Math.floor(c / W.g.n) * W.g.cell - W.g.half;
+      if (viewAt(x, z) <= 1 - FOREST.view.wander * 1.2) continue; // (its edge wanders: the middle of it is open whatever the noise)
+      cells++;
+      assert.equal(W.forest[c], 0, `${at}forest in the view at ${x}, ${z}`);
+    }
+    assert.ok(cells > 1000, `${at}${cells} cells of the view`);
   });
 });
 

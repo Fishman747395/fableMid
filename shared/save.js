@@ -10,11 +10,12 @@ import { CLASSES } from './config/classes.js';
 import { setClass } from './classes.js';
 import { freeSpot, floorAt } from './map.js';
 import { readProgress } from './progress.js';
-import { QUESTS } from './config/quests.js';
+import { readQuest, firstQuest } from './quests.js';
 
 /**
  * The record's form. A change an older reader cannot take is a new number (and a way from the old one here). (Her
- * level came later as two words more, `lvl` and `xp`: a record without them is of level 1, so the number stayed.)
+ * level came later as two words more, `lvl` and `xp`: a record without them is of level 1, so the number stayed. Her
+ * cards are kept as they always were, so many of each kind: each of them is a try at taming its kind now.)
  */
 export const SAVE_V = 1;
 
@@ -63,9 +64,9 @@ export function readSave(data) {
   if (!data || typeof data !== 'object' || data.v !== SAVE_V) return null;
   const { cards, worn, pity, pet } = data;
   const cls = data.cls === undefined ? 'blade' : data.cls; // (a record kept before there were classes: she was the blade)
-  // (a record kept before there were tasks: a heroine who has played already knows the way to the town; her first kills are the wolves')
-  const quest = data.quest === undefined ? { i: data.lvl > 1 || data.xp > 0 ? 1 : 0, got: 0 } : data.quest;
-  if (!quest || typeof quest !== 'object' || !int(quest.i, 0, QUESTS.length) || !int(quest.got, 0, 1e6)) return null;
+  // (a record kept before there were tasks: begun by what she has done: quests.js firstQuest)
+  const quest = data.quest === undefined ? firstQuest(data.lvl, data.xp) : readQuest(data.quest);
+  if (!quest) return null;
   if (!has(CLASSES, cls)) return null;
   // (a record kept before there were levels: she was of the first, with nothing towards the next)
   const level = data.lvl === undefined && data.xp === undefined ? { lvl: 1, xp: 0 } : readProgress(data);

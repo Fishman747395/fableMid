@@ -5,6 +5,9 @@
 // foresee, a push), she is put where she is. The others are drawn NET.behind steps in the past, between the two
 // snapshots round that moment (interpolation): a little late, but smooth, and a late snapshot is no jerk. So are the
 // room's creatures (shared/herd.js): nothing of them is foreseen here, they are drawn as the server had them.
+// Her tasks (shared/quests.js) are the room's word as her level is: each snapshot puts them where the server has them
+// (`quest`: sent when they change), and her keys played over it again foresee what they do (she walks up to the
+// elder: the talk begins at once, not a snapshot later); a creature felled for a task comes as news.
 // Her car (C: shared/garage.js) is of her own game: foreseen and put right as she is. The others' cars are cars of
 // her game too, given to it before every step (`rides`): not in the past as the others on foot are, but where each
 // should be by now, rolled on by its speed from the newest snapshot to the room's step her keys will be stepped at
@@ -114,6 +117,8 @@ export class Link {
     this.id = 0; // her number in the room; 0: not in yet
     this.name = '';
     this.kept = ''; // what her progress is kept by on the server ('wallet', 'browser'; '': nowhere): protocol.js 'hi'
+    /** Her tasks as the server last said them (null: not yet): each snapshot's word is put back before her keys are played again. @type {import('../shared/protocol.js').QuestWire | null} */
+    this.quest = null;
     this.why = ''; // why she was not let in ('full', 'protocol'), or why she is out ('closed')
     this.seq = 0; // the number of her last keys
     /** Her keys sent and not yet stepped by the server, each with the others' bodies and cars as her game had them then. @type {{seq:number, inp:import('../shared/sim.js').Input, near:any[], rides:import('../shared/garage.js').Ride[]}[]} */
@@ -209,6 +214,9 @@ export class Link {
     A.rains = s.me.archer.rains;
     sim.tick = s.me.tick;
     if (s.sh !== undefined) sim.dungeons.shut = s.sh; // (the dungeons' seals: the room's word, as its creatures are)
+    // (her tasks: given by the server as she came in; where she is in them, the server's last word)
+    if (s.me.quest) this.quest = s.me.quest;
+    if (this.quest) Object.assign(sim.quests, { given: true, i: this.quest[0], got: this.quest[1] });
     // (each step with the others as they were in it the first time: as the server has them for it, NET.rewind)
     const near = sim.monsters.near;
     sim.tell = () => {};

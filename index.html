@@ -137,14 +137,14 @@
     <span data-cls="warlock">Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)<br></span>
     В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук<br>
     C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон<br>
-    Монстры: T — приручить ослабленного · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)
+    Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)
   </div>
 </div>
 <div id="start"><div><h1>GTA MID Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="dev"></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div></div></div>
 
-<!-- __BUILD__ is put in by serve.js: every start of the server names the code by a new address, so no browser and no
-     cache on the way (Cloudflare keeps .js for 4 hours) can hand out the code of the last deploy. This page itself is
-     never kept. -->
+<!-- __BUILD__ is put in by serve.js: the code's own name (buildOf: its files as they are). The same code keeps its
+     address, and the browser keeps it between visits without asking; changed code has a new address, so no browser
+     and no cache on the way (Cloudflare) can hand out the code of the last deploy. This page itself is never kept. -->
 <!-- F8: the developer's replay, 10–20 s of video and a log (client/rec.js, GTA MID's own file). It asks its server whether
      the session it finds in this browser is the developer's (dev-gate.js: her Phantom wallet signs on the start screen,
      client/dev.js). With no session yet the page leaves a word in its place: serve.js says yes to it on the developer's

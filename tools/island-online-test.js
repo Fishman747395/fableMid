@@ -4,7 +4,7 @@
 // on the old map: a room with its players, and two pages against a room over a made-up network, seeded. No luck.
 import assert from 'node:assert/strict';
 import { TICK, NET, HERO } from '../shared/config/core.js';
-import { NO_INPUT } from '../shared/sim.js';
+import { Sim, NO_INPUT } from '../shared/sim.js';
 import { floorAt, startOf } from '../shared/map.js';
 import { packInput } from '../shared/protocol.js';
 import { printOf } from '../shared/worldgen/index.js';
@@ -105,13 +105,15 @@ test('the page and the room build one forest and one water: the same trees in th
   console.log(`      ${trees} trees in ${cells.length} cells, ${I.island.lakes.length} lakes: the same`);
 });
 
-test('a room on the island: players come in by its start, each on the ground and in nobody; the room has the island\'s packs and dungeons, and steps them by their keys', () => {
-  const room = new Room(I), got = [];
-  const ps = Array.from({ length: 4 }, (_, i) => ((got[i] = []), room.join(m => got[i].push(JSON.parse(JSON.stringify(m))))));
-  assert.ok(room.herd.packs.length === I.packs.length && room.herd.dens.length === 6 && room.herd.near.length === 0, 'the room has not the island\'s packs and dungeons, or a pack lives by the start');
+test('a room on the island: new players come in where a new heroine stands alone (out of the town, facing it: her first task, shared/quests.js), each on the ground and in nobody; the room has the island\'s packs and dungeons, and steps them by their keys', () => {
+  const room = new Room(I), got = [], alone = new Sim(I);
+  alone.levels = true;
+  alone.quests.begin();
+  const A = alone.hero, ps = Array.from({ length: 4 }, (_, i) => ((got[i] = []), room.join(m => got[i].push(JSON.parse(JSON.stringify(m))))));
+  assert.ok(room.herd.packs.length === I.packs.length && room.herd.dens.length === 6 && room.herd.near.length === 0, 'the room has not the island\'s packs and dungeons, or a pack lives where they come in');
   for (const p of ps) {
     const h = p.sim.hero;
-    assert.ok(p.sim.world === I && Math.hypot(h.x - S.x, h.z - S.z) < NET.entry * 3 && Math.abs(h.y - I.groundAt(h.x, h.z)) < 0.01, 'a player is not by the start, on the ground');
+    assert.ok(p.sim.world === I && Math.hypot(h.x - A.x, h.z - A.z) < NET.entry * 3 && Math.hypot(A.x - S.x, A.z - S.z) > 100 && Math.abs(h.y - I.groundAt(h.x, h.z)) < 0.01 && p.sim.quests.now?.id === 'hope', 'a new player is not where a new heroine stands alone, out of the town, on the ground, on her first task');
     for (const q of ps) if (q !== p) assert.ok(Math.hypot(q.sim.hero.x - h.x, q.sim.hero.z - h.z) >= 2 * HERO.r - 1e-6, 'two came into one place');
   }
   const was = ps.map(p => ({ x: p.sim.hero.x, z: p.sim.hero.z }));

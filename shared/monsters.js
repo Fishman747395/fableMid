@@ -289,7 +289,7 @@ export class Monsters {
     this.random = rng(this.sim.world.seed ^ 0x15_1e);
     const packs = list.map(s => {
       /** @type {Pack} */
-      const p = { ...s, size: Math.round(this.between(TIER[s.tier].pack)), members: [], wait: 0 };
+      const p = { ...s, size: s.size || Math.round(this.between(TIER[s.tier].pack)), members: [], wait: 0 }; // (a map's pack may say its size: the island's young ones)
       this.fill(p);
       return p;
     });

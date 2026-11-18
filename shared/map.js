@@ -1,35 +1,14 @@
-// The map, as the Sim asks it. The map itself is the copied world (world.js builds it from a seed: the land, the roads,
-// the cities, the bridges, every wall) with its decor (gta/decor.js: the stunt ramps, the airfield, the pier), this
-// game's own forest over its forest land (forest.js), every tree of it made a tall one (trees.js), and the places of
-// the game in the real city it is played in (home.js); before it is built, the real cities' towers that hung in the air
-// are stood on the ground in their maps (floors.js). This file turns
-// that big world into the few questions the hero and the cars ask:
+// The map, as the Sim asks it: the island (island.js) or the old world (old-map.js buildMap), built from a seed. This
+// file turns either into the few questions the hero and the cars ask:
 //   a car:  the land under its wheels (the ground or a bridge's deck), a wall of the land, a circle out of the walls
 //           (carLand: the engine's Land, core/car.js), a bridge's rails;
 //   she:    the floor under her feet (the ground with its kerbs, a deck, a low thing she stands on), a wall of the land
 //           to her feet, a circle out of the walls.
+// It imports nothing of the old world's building (old-map.js): every module of the game asks the map here, and the
+// island's page must not fetch the old world through it (tools/load-test.js).
 // Plain functions of the world: no DOM, no three.js, no Math.random, no clock.
-import { buildWorld } from './world.js';
-import { buildDecor } from './gta/decor.js';
-import { growForest } from './forest.js';
-import { growTrees } from './trees.js';
-import { settle } from './home.js';
-import { settleHq } from './hq.js';
-import { groundFloors } from './floors.js';
 import { CORE_CAR, SLOPE } from './config/vehicles.js';
 import { HERO, HQ } from './config/core.js';
-
-/** The world the game is played in: the same from the same seed. */
-export function buildMap(seed) {
-  groundFloors(); // (first: the real cities' towers stand on the ground in the maps the world is built from)
-  const W = buildWorld(seed);
-  buildDecor(W, {});
-  growForest(W); // (after the map: its trees keep clear of everything built before them)
-  growTrees(W); // (every tree of the map, the forest's too, is one kind of thing from here on)
-  settle(W); // (where the game is played in Warsaw, found in the map as it stands)
-  settleHq(W); // (last: the Defenders' headquarters in МИД, where the game begins)
-  return W;
-}
 
 /**
  * Where she comes into the world, and back after a fall: in МИД (Mid-City), by the Defenders' headquarters (hq.js), on

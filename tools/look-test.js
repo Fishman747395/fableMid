@@ -263,7 +263,21 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   assert.ok(s1.off === 0 && s1.n < p1.n, `on the square ${s1.n} tufts, ${s1.off} where the map has no grass`);
   assert.ok(grass.bands.every((B, i) => B.attrs.aPos.array === arrays[i]) && scene.children.filter(o => o.name === 'grass').length === 2, 'the grass made new buffers as the camera went');
   const tris = grass.bands.reduce((t, B) => t + B.mesh.geometry.instanceCount * B.mesh.geometry.index.count / 3, 0);
-  console.log(`  ok  «low» paints nothing; the painted looks: the soft light in the shaders, the water mirrors the sky, her figure's rim; ${a.length} clouds all round the sky, the same every time; the grass on a meadow (${m1.n} tufts round her), in a park of ${W.home.city.name} (${p1.n}), on МИД's lawns, never on its square, a road, a pond or the runway (high: ${Math.round(tris / 1000)} K triangles, 2 draw calls)`);
+  // the life of the air (client/birds.js): over the meadow birds by day and none at night, fireflies at night and none by
+  // day, each one thing of the stage; the same from the same frames
+  const { Birds, Fireflies } = await import('../client/birds.js'), air = new THREE.Scene(), birds = new Birds(air, W), flies = new Fireflies(air, W), eye = { x: meadow.x, y: W.groundAt(meadow.x, meadow.z) + 2, z: meadow.z };
+  for (let i = 0; i < 30; i++) birds.update(eye, i / 60, 1 / 60, 0), flies.update(eye, i / 60, 0);
+  const byDay = [birds.shown, flies.shown];
+  birds.update(eye, 1, 1 / 60, 1);
+  flies.update(eye, 1, 1);
+  const fly = new THREE.Matrix4(), flyAt = new THREE.Vector3();
+  let low = 0;
+  for (let i = 0; i < flies.mesh.count; i++) {
+    flyAt.setFromMatrixPosition((flies.mesh.getMatrixAt(i, fly), fly));
+    if (flyAt.y > -100 && flyAt.y - W.groundAt(flyAt.x, flyAt.z) < 3 && Math.hypot(flyAt.x - eye.x, flyAt.z - eye.z) < 60) low++;
+  }
+  assert.ok(byDay[0] >= 8 && byDay[1] === 0 && birds.shown === 0 && flies.shown > 40 && low === flies.shown && air.children.length === 2, `over a meadow ${byDay[0]} birds and ${byDay[1]} fireflies by day, ${birds.shown} and ${flies.shown} at night (${low} of them low round her)`);
+  console.log(`  ok  «low» paints nothing; the painted looks: the soft light in the shaders, the water mirrors the sky, her figure's rim; ${a.length} clouds all round the sky, the same every time; the grass on a meadow (${m1.n} tufts round her), in a park of ${W.home.city.name} (${p1.n}), on МИД's lawns, never on its square, a road, a pond or the runway (high: ${Math.round(tris / 1000)} K triangles, 2 draw calls); over the meadow ${byDay[0]} birds by day, ${flies.shown} fireflies at night`);
 }
 
 {
@@ -282,7 +296,8 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   const starting = startGame({ renderer, scene, camera, sun }, document.getElementById('view'), new Hud());
   let game = null, t = 0;
   starting.then(g => (game = g));
-  for (let i = 0; i < 400 && !game; i++) t = await runFrames(1, 16, t);
+  // (and real time while it asks no frame: the old world's map and drawers come by import() as it starts, shared/old-map.js)
+  for (let i = 0; i < 400 && !game; i++) t = await runFrames(1, 16, t), frames.length || (await new Promise(done => setTimeout(done, 50)));
   await starting;
   assert.ok(game && frames.length === 1, 'the game did not start its frames in the look «ultra»');
   game.input.locked = true;
@@ -305,12 +320,16 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   t = await runFrames(10, 16, t);
   assert.ok(game.look.sky.night === 1 && N.root.visible && N.glows.material.opacity === 1 && N.glows.geometry.drawRange.count > 50 && N.pools.count > 20, `at midnight the city's lamps are not lit (${N.glows.geometry.drawRange.count} glows, ${N.pools.count} pools)`);
   assert.ok(N.beam.intensity > 0 && [...game.carViews.views.values()].every(v => v.lamps && v.lamps.visible), 'at midnight her headlights or the cars\' lamps are out');
+  const birdsAtNight = game.birds.shown, fliesAtNight = game.flies.shown;
   game.day.fixed = 12;
   await runFrames(10, 16, t);
   assert.ok(game.look.sky.night === 0 && !N.root.visible && N.beam.intensity === 0 && spot[0].parent === game.scene, 'at noon the lights of the night are on, or her headlights\' light has left the scene');
   // the painted look's things: on the stage from the first frame (their shaders built with the game), the same at night
   assert.ok(game.grass && game.scene.getObjectByName('clouds') && game.scene.children.filter(o => o.name === 'grass').length === 2 && game.look.paint, 'the painted look\'s clouds or grass are not on the stage');
-  console.log(`  ok  the game is built and played in the look «ultra» on a renderer that draws nothing: ${game.sim.tick} steps, the day going by them; at midnight ${N.glows.geometry.drawRange.count} lamps round her lit and her headlights on, at noon out`);
+  // (birds: on the stage from the first frame, flying by day, none at night: client/birds.js)
+  assert.ok(game.birds && game.scene.getObjectByName('birds') && game.birds.shown > 0 && birdsAtNight === 0, `${game.birds && game.birds.shown} birds fly at noon, ${birdsAtNight} at midnight`);
+  assert.ok(game.flies && game.scene.getObjectByName('fireflies') && game.flies.shown === 0, `${game.flies && game.flies.shown} fireflies at noon`);
+  console.log(`  ok  the game is built and played in the look «ultra» on a renderer that draws nothing: ${game.sim.tick} steps, the day going by them; at midnight ${N.glows.geometry.drawRange.count} lamps round her lit and her headlights on, at noon out; ${game.birds.shown} birds by day, none at night; no firefly by day (${fliesAtNight} at midnight on Warsaw's square: none in a city)`);
 }
 
 console.log('\nall 8 passed');

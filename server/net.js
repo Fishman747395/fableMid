@@ -3,11 +3,13 @@
 // ws (npm, the one dependency of the server): a WebSocket server with no server of its own (`noServer`), so it shares
 // the page's port and its tunnel; a message is JSON, compressed on the way (permessage-deflate: a snapshot is much
 // like the one before it).
-// A page's first word is who she is ({t:'in'}: shared/protocol.js): her wallet's session, or her browser's own key;
-// by it her level and experience are kept (server/players.js). Only then is she let into the room.
+// A page's first word is the tongue she speaks and who she is ({t:'in'}: shared/protocol.js): her wallet's session, or
+// her browser's own key; by it her level, experience and task are kept (server/players.js). Only then is she let
+// into the room; a page of another tongue (an old one the browser kept) never is: told so, it loads itself again.
 import { WebSocketServer } from 'ws';
 import { TICK, NET } from '../shared/config/core.js';
 import { Room } from './room.js';
+import { PROTOCOL } from '../shared/protocol.js';
 import { Players, recordOf } from './players.js';
 
 // who connects: behind the Cloudflare tunnel every connection comes from this computer, and then (only then) its header names the visitor
@@ -55,10 +57,11 @@ export function goOnline(server, world, o = {}) {
       } catch {}
       if (!m || typeof m !== 'object') return;
       if (!p) {
-        // (her first word says who she is; a page that says anything else first speaks another tongue)
+        // (her first word says who she is, in this tongue; a page that says anything else first, or says it in
+        // another, speaks another tongue)
         if (asked) return;
         asked = true;
-        if (m.t !== 'in') return void (send({ t: 'no', why: 'protocol' }), ws.close(1008, 'protocol'));
+        if (m.t !== 'in' || m.v !== PROTOCOL) return void (send({ t: 'no', why: 'protocol' }), ws.close(1008, 'protocol'));
         const wallet = o.gate ? o.gate.session(m.sid) : null, mine = recordOf({ key: m.key });
         p = room.join(send, () => ws.close(4000, 'out'), recordOf({ wallet, key: m.key }), { from: wallet ? mine : null, by: wallet ? 'wallet' : 'browser' });
         if (!p) ws.close(1013, 'full');

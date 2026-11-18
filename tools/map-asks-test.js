@@ -1,5 +1,5 @@
 // «A map answers what the game asks», on BOTH maps:  node tools/map-asks-test.js ["a part of a test's name"]
-// The game has two maps: the old world (shared/map.js buildMap) and the island (shared/island.js buildIsland). The Sim,
+// The game has two maps: the old world (shared/old-map.js buildMap) and the island (shared/island.js buildIsland). The Sim,
 // the room and the page ask a map by the names of its members (`W.groundAt`, `W.roads`, ...). This holds both maps to
 // the same answers:
 //   1. every member the game's code reads of a map is there on both, of one kind (a function, a list, a number), or
@@ -13,8 +13,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TICK, HERO } from '../shared/config/core.js';
-import { buildMap, startOf, carStartOf, carLand, floorAt, footWall, pushOut, isFree, freeSpot } from '../shared/map.js';
-import { buildIsland, mapOf, MAPS } from '../shared/island.js';
+import { startOf, carStartOf, carLand, floorAt, footWall, pushOut, isFree, freeSpot } from '../shared/map.js';
+import { buildMap } from '../shared/old-map.js';
+import { buildIsland, loadMap, MAPS } from '../shared/island.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { Room } from '../server/room.js';
 
@@ -51,6 +52,7 @@ const ISLE_ONLY = {
   packs: 'a map that says where its packs stand (island-packs.js): monsters.js place() asks `W.packs` first (the old map lays them round its cities)',
   packsLeft: 'how many of the generator\'s packs found no free place: island-packs.js writes it for the tests',
   street: 'false on the island: no traffic lives on its roads yet; traffic.js streetLife asks `=== false` (the old map says nothing: its street lives)',
+  hope: 'the village of Hope\'s notice board and signpost (hope-village.js settleHope, their walls in W.solids as every wall): its people and the page ask `W.hope ?` (client/hope-village.js)',
 };
 // Names read of another thing a file calls W (the warlock's state, a look's table, the car's Land), not of the map.
 const NOT_THE_MAP = ['js', 'aimed', 'on', 'lay', 'plain', 'leech', 'curses', 'landAt', 'landWall', 'pushOut', 'sun', 'moon', 'texture', 'wider', 'outer', 'deep', 'size', 'speed', 'ripple', 'mirror', 'glint'];
@@ -81,9 +83,10 @@ test('every member the game reads of a map is on both maps, of one kind; or it i
   for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
 });
 
-test('the maps have their names: the first is the default, and each is built by its name', () => {
+test('the maps have their names: the first is the default, and each is built by its name', async () => {
   assert.deepEqual(MAPS, ['island', 'world']);
-  assert.ok(!mapOf('island').start === false && mapOf('island').island && !mapOf('world').island && mapOf(undefined).island && mapOf('nonsense').island);
+  const [isle, world, none, nonsense] = await Promise.all(['island', 'world', undefined, 'nonsense'].map(name => loadMap(name)));
+  assert.ok(isle.start && isle.island && !world.island && world.hq && none.island && nonsense.island);
   assert.ok(new Sim().world.island, 'a game given no map is not on the island');
 });
 
@@ -179,9 +182,11 @@ for (const name of MAPS) {
     for (const part of [sim.hero, sim.cars, sim.events, sim.monsters.near, sim.dummies]) assert.doesNotThrow(() => JSON.parse(JSON.stringify(part)));
   });
 
-  test(`${name}: a room is played on it: a player comes in where the game begins and is stepped by her keys`, () => {
-    const room = new Room(W), got = [], p = room.join(m => got.push(m)), h = p.sim.hero;
-    assert.ok(p.sim.world === W && Math.hypot(h.x - at.x, h.z - at.z) < 30 && num(h.y));
+  test(`${name}: a room is played on it: a player comes in where the game begins (a new one where a new heroine stands alone: her first task, shared/quests.js) and is stepped by her keys`, () => {
+    const room = new Room(W), got = [], p = room.join(m => got.push(m)), h = p.sim.hero, alone = new Sim(W);
+    alone.levels = true;
+    alone.quests.begin();
+    assert.ok(p.sim.world === W && Math.hypot(h.x - alone.hero.x, h.z - alone.hero.z) < 30 && num(h.y));
     for (let i = 0; i < 2 / TICK; i++) room.step();
     assert.ok(got.some(m => m.t === 'hi') && got.some(m => m.t === 's') && num(h.x) && num(h.y));
   });
@@ -192,7 +197,7 @@ const only = process.argv[2];
 for (const { name, fn } of tests) {
   if (only && !name.includes(only)) continue;
   try {
-    fn();
+    await fn();
     console.log('  ok  ' + name);
   } catch (e) {
     failed++;

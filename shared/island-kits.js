@@ -8,6 +8,8 @@
 //                        model's), k: 0..1, its own number for the picture, set: its kit's number, q?: its quarter
 //                        turns (a thing turned by quarters only), lit?: it smokes (a hearth, a camp's fire)}
 //   W.kits.trees         the trees the kits planted: {x, z, kind, size} (they are trees of W.trees like any other)
+//   W.kits.animals       the beasts of the pens and the pastures: {x, z, yaw, kind: a key of KITS.animals.kinds, k:
+//                        0..1, r: m it may stray from its place, set} (the page's to draw: nothing of the Sim asks for them)
 //   W.kits.cell(ix, iz)  the things of a square of KITS.cell m (the page draws a square's things together)
 //   W.dress.list         the ground the kits wear: {t: 'disc', kind, x, z, r} | {t: 'rect', kind, x0, z0, x1, z1, rows?}
 //                        | {t: 'path', kind, pts, w}; kind: 'earth', 'cobble', 'trod', 'ash', 'tilled', 'crop',
@@ -30,9 +32,10 @@ import { KITS, HOUSES } from './config/kits.js';
 import { LAND } from './config/worldgen.js';
 import { Collision } from './grid.js';
 import { rng } from './noise.js';
-import { atan2, hypot, PI, TAU } from './worldgen/det.js';
+import { atan2, hypot, sin, cos, PI, TAU } from './worldgen/det.js';
 import { houseAt } from './island-places.js';
 import { layKits } from './island-kit-plans.js';
+import { viewAt } from './worldgen/index.js';
 
 const C = KITS.clear, T = KITS.things, HASH = 32; // m: the squares the laid ground is looked for in
 const FIELDS = new Set(['wheat', 'crop', 'tilled', 'rape', 'flax', 'hay']); // (a field's kinds of ground)
@@ -43,15 +46,71 @@ const mix = (r, k) => r[0] + (r[1] - r[0]) * k;
 export function wallsOf(p) {
   const K = T[p.kind];
   if (K.house) return houseAt(p.kind, p.x, p.z, p.q, p.s).walls;
+  if (K.foot) return footOf(p);
   if (!K.w) return [];
   const odd = !K.sq && p.q & 1, hx = (odd ? K.w[1] : K.w[0]) * p.s, hz = (odd ? K.w[0] : K.w[1]) * p.s;
   return [[p.x - hx, p.z - hz, p.x + hx, p.z + hz]];
+}
+/**
+ * The walls of a thing that stands any way it is turned (a town's wall along its line, a gate across its road): each
+ * of its foot's rectangles (its own frame: +z its front, `foot` [x0, z0, x1, z1] m at size 1), turned by its yaw,
+ * filled with strips KITS.strip m wide across its longer side (as a real city's house: a wall askew is many thin
+ * boxes along the map's axes; a body walks along it as along steps of a few centimetres). Turned by quarters: one box each.
+ */
+function footOf(p) {
+  const c = cos(p.yaw), sn = sin(p.yaw), out = [], G = KITS.strip;
+  for (const [x0, z0, x1, z1] of T[p.kind].foot) {
+    // (a point of the frame on the map: the frame's +x is the map's (cos, -sin), its +z (sin, cos), as a model turned by yaw)
+    const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, b]) => [p.x + (a * c + b * sn) * p.s, p.z + (-a * sn + b * c) * p.s]);
+    const lo = [Math.min(...pts.map(q => q[0])), Math.min(...pts.map(q => q[1]))], hi = [Math.max(...pts.map(q => q[0])), Math.max(...pts.map(q => q[1]))];
+    if (Math.abs(c * sn) < 1e-6) {
+      out.push([lo[0], lo[1], hi[0], hi[1]]);
+      continue;
+    }
+    // strips along the axis the rectangle's longer side runs nearer to (its ends: the polygon's reach across each strip)
+    const long = Math.abs(x1 - x0) >= Math.abs(z1 - z0) ? Math.abs(c) >= Math.abs(sn) : Math.abs(sn) > Math.abs(c), u = long ? 0 : 1, v = 1 - u;
+    const n = Math.max(1, Math.ceil((hi[u] - lo[u]) / G)), step = (hi[u] - lo[u]) / n;
+    for (let i = 0; i < n; i++) {
+      const a = lo[u] + i * step, b = a + step;
+      let vmin = Infinity, vmax = -Infinity;
+      for (let e = 0; e < 4; e++) {
+        const P = pts[e], Q = pts[(e + 1) % 4];
+        if (P[u] >= a && P[u] <= b) (vmin = Math.min(vmin, P[v])), (vmax = Math.max(vmax, P[v]));
+        for (const cut of [a, b])
+          if ((P[u] - cut) * (Q[u] - cut) < 0) {
+            const t = (cut - P[u]) / (Q[u] - P[u]), w = P[v] + (Q[v] - P[v]) * t;
+            (vmin = Math.min(vmin, w)), (vmax = Math.max(vmax, w));
+          }
+      }
+      // (each strip a centimetre into the next: no seam between two of them that a point falls through)
+      if (vmax > vmin) out.push(u === 0 ? [a - 0.01, vmin, b + 0.01, vmax] : [vmin, a - 0.01, vmax, b + 0.01]);
+    }
+  }
+  return out;
 }
 /** How far a thing reaches from its middle, m (its wall's half diagonal; a thing with no wall: a step). */
 export function reachOf(p) {
   const K = T[p.kind];
   if (K.house) return Math.max(...HOUSES[p.kind].walls.map(w => hypot(Math.max(-w[0], w[2]), Math.max(-w[1], w[3])))) * p.s;
+  if (K.foot) return Math.max(...K.foot.map(w => hypot(Math.max(-w[0], w[2]), Math.max(-w[1], w[3])))) * p.s;
   return K.w ? hypot(K.w[0], K.w[1]) * p.s : 0.4;
+}
+
+/** The nearest point of a road within `far` m that is no railway (W.roadNear's answer, or one looked for past the railway), or null. */
+function roadBy(W, x, z, far) {
+  const by = W.roadNear(x, z, far);
+  if (!by || !by.road.rail) return by;
+  let best = null;
+  for (const rd of W.roads) {
+    if (rd.rail) continue;
+    for (let i = 1; i < rd.pts.length; i++) {
+      const a = rd.pts[i - 1], b = rd.pts[i];
+      if (Math.min(a[0], b[0]) > x + far || Math.max(a[0], b[0]) < x - far || Math.min(a[1], b[1]) > z + far || Math.max(a[1], b[1]) < z - far) continue;
+      const sx = b[0] - a[0], sz = b[1] - a[1], ll = sx * sx + sz * sz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * sx + (z - a[1]) * sz) / ll)), px = a[0] + sx * t, pz = a[1] + sz * t, d = hypot(x - px, z - pz);
+      if (d <= far && (!best || d < best.d)) best = { d, x: px, z: pz, tx: sx / Math.sqrt(ll), tz: sz / Math.sqrt(ll), road: rd, edge: d - rd.w / 2 };
+    }
+  }
+  return best;
 }
 
 /** A kit being laid: its own frame (its middle; `q` quarter turns: its front looks along +z unturned, +x at 1), its luck. */
@@ -66,17 +125,21 @@ export class Kit {
     this.R = rng(seed);
     /** @type {any[]} What it puts: things, their walls, patches of ground, trees. */
     this.parts = [];
-    /** @type {number[][]} */
+    /** @type {{minX: number, minZ: number, maxX: number, maxZ: number, small?: boolean, top?: number}[]} Its walls as W.solids keeps them. */
     this.walls = [];
     /** @type {any[]} */
     this.patches = [];
     /** @type {any[]} */
     this.trees = [];
+    /** @type {any[]} Its beasts' places (island-fences.js beasts). */
+    this.animals = [];
     this.failed = false;
     /** The place it dresses (its lot is its own), if any. */
     this.place = o.place || null;
     /** What it stands at (a point of the plan, a pack's home), told in its set. */
     this.at0 = o.at || null;
+    /** The place it belongs to without being its dress (a town's gate and wall: island-gate.js): it stands by the place's lot. */
+    this.town = o.town || null;
     this.far = 0;
     this.c = [1, 0, -1, 0][this.q];
     this.n = [0, 1, 0, -1][this.q];
@@ -164,7 +227,7 @@ export class Kit {
    */
   rect(kind, a0, b0, a1, b1, o = {}) {
     const [xa, za] = this.at(a0, b0), [xb, zb] = this.at(a1, b1), x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), z0 = Math.min(za, zb), z1 = Math.max(za, zb);
-    if (!this.env.fit(this, x0, z0, x1, z1, o.slope ?? 0.14)) return false;
+    if (!this.env.fit(this, x0, z0, x1, z1, o.slope ?? KITS.farm.field)) return false;
     const rows = (this.q & 1) === (o.across ? 0 : 1) ? 'x' : 'z';
     this.patches.push({ t: 'rect', kind, x0, z0, x1, z1, rows });
     this.far = Math.max(this.far, hypot(xa - this.x, za - this.z), hypot(xb - this.x, zb - this.z));
@@ -176,19 +239,26 @@ export class Kit {
   }
   /**
    * A path from (a, b) of its frame to the nearest road within `far` m, bending a little on its way (ending at the
-   * carriageway's edge). False: no road so near.
+   * carriageway's edge); `via`: first through these points of its frame (a farm's lane out of its yard between its
+   * fields). False: no road so near, or the way to it lies over water or a field.
    */
-  pathToRoad(kind, a, b, far, w = KITS.dress.path) {
-    const [x, z] = this.at(a, b), by = this.env.W.roadNear(x, z, far);
-    if (!by || by.road.rail) return false;
+  pathToRoad(kind, a, b, far, w = KITS.dress.path, via = []) {
+    const lead = [this.at(a, b), ...via.map(([va, vb]) => this.at(va, vb))], [x, z] = lead[lead.length - 1], by = roadBy(this.env.W, x, z, far);
+    if (!by) return false;
     const d = by.d, ex = by.x + ((x - by.x) / (d || 1)) * (by.road.w / 2 - 0.5), ez = by.z + ((z - by.z) / (d || 1)) * (by.road.w / 2 - 0.5);
-    const pts = [[x, z]], n = Math.max(1, Math.round(d / 14)), bend = this.luck(-0.16, 0.16) * d, px = -(ez - z) / (d || 1), pz = (ex - x) / (d || 1);
+    const pts = [...lead], n = Math.max(1, Math.round(d / 14)), bend = this.luck(-0.16, 0.16) * d, px = -(ez - z) / (d || 1), pz = (ex - x) / (d || 1);
     for (let i = 1; i < n; i++) {
       const t = i / n, off = bend * 4 * t * (1 - t);
       pts.push([x + (ex - x) * t + px * off, z + (ez - z) * t + pz * off]);
     }
     pts.push([ex, ez]);
-    if (pts.some(([qx, qz]) => !this.env.dry(qx, qz))) return false;
+    // (dry all the way, and across no field, another kit's or its own: a field's crop does not grow on a path)
+    const own = (qx, qz) => this.patches.some(p => p.t === 'rect' && FIELDS.has(p.kind) && qx > p.x0 - 1 && qx < p.x1 + 1 && qz > p.z0 - 1 && qz < p.z1 + 1);
+    for (let i = 1; i < pts.length; i++)
+      for (let t = 0, l = hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); t <= l; t += 3) {
+        const qx = pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * t) / (l || 1), qz = pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * t) / (l || 1);
+        if (!this.env.dry(qx, qz) || this.env.inField(qx, qz) || own(qx, qz)) return false;
+      }
     this.patches.push({ t: 'path', kind, pts, w });
     return true;
   }
@@ -203,6 +273,8 @@ export class Kit {
   /** Lays the kit: its things, walls, ground and trees go to the map. Returns its record, or null: it failed, or is empty. */
   commit() {
     if (this.failed || !(this.parts.length + this.trees.length)) return null;
+    // (a beast never stands in a wall: one whose place a thing of its own kit has taken is left out)
+    this.animals = this.animals.filter(a => !this.walls.some(w => a.x > w.minX - 0.6 && a.x < w.maxX + 0.6 && a.z > w.minZ - 0.6 && a.z < w.maxZ + 0.6));
     return this.env.lay(this);
   }
 }
@@ -240,7 +312,7 @@ export function kits(W, G) {
       }
     return false;
   };
-  const sets = [], list = [], patches = [], trees = [];
+  const sets = [], list = [], patches = [], trees = [], animals = [];
   // (the trees and the kits laid so far, kept by where they are: asked for at every tree and every kit that is tried)
   const treeAt = new Map(), setAt = new Map(), TREE = 8, SET = 128;
   const treeBy = (x, z, r) => {
@@ -275,7 +347,7 @@ export function kits(W, G) {
     free(kit, p, o) {
       const K = T[p.kind], reach = reachOf(p), x = p.x, z = p.z, pier = p.kind === 'pier';
       if (!pier && !env.dry(x, z, o.low)) return false;
-      if (kit.place ? hypot(x - kit.place.x, z - kit.place.z) + Math.min(reach, 3) > kit.place.r + (o.out || 0) : W.placeBy(x, z) < reach + 2) return false;
+      if (kit.place ? hypot(x - kit.place.x, z - kit.place.z) + Math.min(reach, 3) > kit.place.r + (o.out || 0) : !kit.town && W.placeBy(x, z) < reach + 2) return false;
       const bs = wallsOf(p);
       if (!o.near && (bs.length ? bs.some(markedBox) : marked(x, z, 0))) return false;
       // the roads: a house keeps a house's distance from a carriageway, a thing its own
@@ -334,7 +406,7 @@ export function kits(W, G) {
     },
     /** May a tree stand here: dry land, off the roads, three metres from every wall, out of the places' lots? */
     treeFits(kit, x, z) {
-      if (!env.dry(x, z) || !W.roadClear(x, z, 4.5) || marked(x, z, 2)) return false;
+      if (!env.dry(x, z) || !W.roadClear(x, z, 4.5) || marked(x, z, 2) || viewAt(x, z) > 0) return false; // (none in the view from the start)
       if (W.sites.some(s => s !== kit.place && hypot(x - s.x, z - s.z) < s.r + 1.5)) return false; // (a place's own dress plants on its lot)
       const near = q => q.maxX > x - 3 && q.minX < x + 3 && q.maxZ > z - 3 && q.minZ < z + 3;
       if (walls.near(x - 3, z - 3, x + 3, z + 3, near) || kit.walls.some(near)) return false;
@@ -372,20 +444,21 @@ export function kits(W, G) {
       let wood = false;
       for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) wood = wood || W.forest.depth(kit.x + a * kit.far, kit.z + b * kit.far) > 0;
       if (wood && !kit.place) {
-        for (const p of kit.parts) if (T[p.kind].w || T[p.kind].house) W.clearVeg({ minX: p.x - reachOf(p) - 3.5, maxX: p.x + reachOf(p) + 3.5, minZ: p.z - reachOf(p) - 3.5, maxZ: p.z + reachOf(p) + 3.5 });
+        for (const p of kit.parts) if (T[p.kind].w || T[p.kind].house || T[p.kind].foot) W.clearVeg({ minX: p.x - reachOf(p) - 3.5, maxX: p.x + reachOf(p) + 3.5, minZ: p.z - reachOf(p) - 3.5, maxZ: p.z + reachOf(p) + 3.5 });
         for (const p of kit.patches) {
           if (p.t === 'disc') W.clearVeg({ minX: p.x - p.r, maxX: p.x + p.r, minZ: p.z - p.r, maxZ: p.z + p.r });
           else if (p.t === 'rect') W.clearVeg({ minX: p.x0 - 2, maxX: p.x1 + 2, minZ: p.z0 - 2, maxZ: p.z1 + 2 });
           else for (const [x, z] of p.pts) W.clearVeg({ minX: x - p.w, maxX: x + p.w, minZ: z - p.w, maxZ: z + p.w });
         }
       }
+      for (const a of kit.animals) animals.push({ ...a, set: sets.length });
       for (const t of kit.trees) {
         trees.push(t);
         const key = Math.floor(t.x / TREE) * 8192 + Math.floor(t.z / TREE);
         (treeAt.get(key) || treeAt.set(key, []).get(key)).push(t);
       }
       sets.push(set);
-      if (!set.dress && kit.kind !== 'trail') { // (a trail's middle is no place another kit keeps away from)
+      if (!set.dress && kit.kind !== 'trail' && kit.kind !== 'gate') { // (a trail's middle, a town's wall's, is no place another kit keeps away from: their walls are)
         const key = Math.floor(set.x / SET) * 8192 + Math.floor(set.z / SET);
         (setAt.get(key) || setAt.set(key, []).get(key)).push(set);
       }
@@ -401,7 +474,7 @@ export function kits(W, G) {
     const key = Math.floor(p.x / CELL) * 4096 + Math.floor(p.z / CELL);
     (cells.get(key) || cells.set(key, []).get(key)).push(p);
   }
-  W.kits = { sets, list, trees, cell: (ix, iz) => cells.get(ix * 4096 + iz) || NONE };
+  W.kits = { sets, list, trees, animals, cell: (ix, iz) => cells.get(ix * 4096 + iz) || NONE };
   W.dress = dress(patches);
 }
 

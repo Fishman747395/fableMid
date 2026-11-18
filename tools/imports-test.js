@@ -1,6 +1,8 @@
 // Every import names a thing its module exports: node tools/imports-test.js
 // The browser's modules cannot be run in Node (three.js, the DOM), so a wrong name there only shows as a broken page. This reads
-// every module of client/, shared/ and tools/ and checks each `import { name } from './…'` against what that file exports.
+// every module of client/, shared/ and tools/ and checks each `import { name } from './…'` against what that file exports,
+// and that a module imported later, where it is needed (`import('./…')`: the old world, island.js loadMap), is there.
+// (What the island's page fetches as it starts, and what never: tools/load-test.js.)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +48,19 @@ const exportsOf = (f, seen = new Set()) => {
   return out;
 };
 
-let fails = 0, checked = 0;
+/** The addresses a module imports later, `import('./…')` (not a type in a comment: the code's own). */
+const laterOf = ast => {
+  const out = [];
+  const walk = n => {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'ImportExpression' && n.source.type === 'Literal' && String(n.source.value).startsWith('.')) out.push(n.source.value);
+    for (const k in n) for (const v of [n[k]].flat()) if (v && typeof v === 'object') walk(v);
+  };
+  walk(ast);
+  return out;
+};
+
+let fails = 0, checked = 0, later = 0;
 for (const f of files) {
   const ast = parse(f);
   if (ast.error) {
@@ -75,5 +89,14 @@ for (const f of files) {
     }
   }
 }
-console.log(fails ? `\n${fails} FAILED` : `  ok   ${checked} imports in ${files.length} files: every name is exported\n\nall ok`);
+for (const f of files) {
+  const ast = parse(f);
+  for (const to of ast.error ? [] : laterOf(ast)) {
+    later++;
+    if (fs.existsSync(path.resolve(path.dirname(f), to.replace(/[?#].*/, '')))) continue; // (a query names the module anew: the same file)
+    console.log(`  FAIL ${path.relative(ROOT, f)}: import('${to}') does not exist`);
+    fails++;
+  }
+}
+console.log(fails ? `\n${fails} FAILED` : `  ok   ${checked} imports in ${files.length} files: every name is exported; ${later} imported later, each there\n\nall ok`);
 process.exit(fails ? 1 : 0);

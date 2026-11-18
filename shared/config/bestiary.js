@@ -9,14 +9,14 @@ export const TIERS = /** @type {const} */ (['D', 'C', 'B', 'A', 'S']);
 /**
  * A tier. share: of a city's packs (every tier has one pack at least); pack: how many stand together [least, most];
  * respawn: s after the last of a pack fell until it is back; lv: the level of a thing it drops (1..100);
- * xp: what a kill gives the pet; card: the chance its card drops; tame: the chance a try to tame it works.
+ * xp: what a kill gives the pet. (Its cards and the taming: CARDS.)
  */
 export const TIER = {
-  D: { share: 0.5, pack: [2, 4], respawn: 90, lv: 10, xp: 20, card: 0.2, tame: 0.5 },
-  C: { share: 0.26, pack: [2, 3], respawn: 120, lv: 30, xp: 60, card: 0.1, tame: 0.25 },
-  B: { share: 0.14, pack: [1, 2], respawn: 180, lv: 50, xp: 150, card: 0.05, tame: 0.12 },
-  A: { share: 0.07, pack: [1, 1], respawn: 300, lv: 75, xp: 400, card: 0.025, tame: 0.05 },
-  S: { share: 0.03, pack: [1, 1], respawn: 600, lv: 100, xp: 1200, card: 0.01, tame: 0.02 },
+  D: { share: 0.5, pack: [2, 4], respawn: 90, lv: 10, xp: 20 },
+  C: { share: 0.26, pack: [2, 3], respawn: 120, lv: 30, xp: 60 },
+  B: { share: 0.14, pack: [1, 2], respawn: 180, lv: 50, xp: 150 },
+  A: { share: 0.07, pack: [1, 1], respawn: 300, lv: 75, xp: 400 },
+  S: { share: 0.03, pack: [1, 1], respawn: 600, lv: 100, xp: 1200 },
 };
 
 /**
@@ -154,9 +154,12 @@ export const FIGHT = { hp: 500, calm: 5, regen: 0.04, down: 4, safe: 10, flash: 
 
 // The taming and the pet (pet.js).
 export const PET = {
-  tameAt: 0.35, // a creature can be tamed with this share of its health left, or less
-  tameR: 4.5, // m: from this near (E)
-  cardK: 0.1, cardMax: 1, // every card of its kind makes taming it this share likelier, by `cardMax` at most (twice as likely)
+  // The taming: T by a creature of a kind she holds a card of (CARDS), `r` m at most from its body's edge, in her
+  // sight; she casts `cast` s standing. Her step, jump, blow, spell or car breaks it, and the creature `far` m away;
+  // a blow at her does not (a creature at full health is in a fight with her). Cast, the creature bears her mark: one
+  // at a time (a new one takes the old one's place); it fades, her card kept, when the creature lets her go (walks
+  // home) or is gone unfelled.
+  tame: { cast: 3, r: 12, far: 18 },
   hp: 1.6, dmg: 1.2, // the pet's health and blow: its kind's, times these (it fights packs)
   perLvl: 0.03, // and this much more of both for each level over the first
   maxLvl: 100,
@@ -218,6 +221,32 @@ export const LOOT = {
   tiers: ['', 'белая', 'зелёная', 'синяя', 'красная', 'золотая'],
   colors: ['', '#e6e9f0', '#6ee58c', '#4aa3ff', '#ff5a5a', '#ffd24a'],
   told: 3, // a thing of this tier or over is told of on the screen in its colour
+};
+
+// The cards (loot.js drops them, pet.js spends them). A card is a card of a kind: it tames that kind, and its tier is
+// its kind's. A creature that bore her mark (PET.tame) and is felled by her or her pet spends its card, and luck by the
+// card's tier says whether it rises as her pet (leaving nothing) or lies as any other: one card, one try.
+// drop: the chance a creature of a tier D..S leaves a card at all (a leader: always, of its own kind): the stronger,
+//   the rarer and the longer to fell, the oftener.
+// of: by the creature's tier (a row, D..S), the share of each tier of card (D..S): mostly its own tier or under, now and
+//   then over («the weaker the creature, the weaker the card, as a rule»). A tier her level has not opened is not
+//   there for her in any form (progress.js sees): its share goes to the others.
+// own: a card of the creature's own tier is of its own kind this often (wolves leave wolves' cards); else, and in every
+//   other tier, of any kind of that tier, each as likely.
+// tame: by the card's tier D..S, the chance the felled creature is tamed. A try costs a card, a cast and a whole kill,
+//   so the common cards tame more often than not; the rare ones seldom, a dragon's very seldom: a pet of a tier takes
+//   about 1.7, 2.9, 5.6, 12.5 and 50 cards of its kind.
+export const CARDS = {
+  drop: [0.15, 0.18, 0.22, 0.27, 0.35],
+  of: [
+    [0.85, 0.12, 0.025, 0.004, 0.001],
+    [0.4, 0.45, 0.12, 0.025, 0.005],
+    [0.2, 0.3, 0.38, 0.1, 0.02],
+    [0.1, 0.2, 0.3, 0.33, 0.07],
+    [0.05, 0.15, 0.25, 0.3, 0.25],
+  ],
+  own: 0.5,
+  tame: [0.6, 0.35, 0.18, 0.08, 0.02],
 };
 
 /**

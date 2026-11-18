@@ -1,14 +1,17 @@
-// What a kill leaves her: the creature's card, now and then, and a thing to wear.
-// The cards: every kind has its own; the rarer the creature, the rarer its card. A card makes taming its kind likelier.
+// What a kill leaves her: a card now and then, and a thing to wear; or, if the creature bore her mark of taming and
+// luck says so, the creature itself, as her pet (pet.js tames).
+// The cards: a card is a card of a kind, and one try at taming that kind (pet.js). Any creature may leave a card of any
+// kind, the weaker creature mostly a weaker card (config/bestiary.js CARDS); a card of a tier her level has not opened
+// never drops (that tier is not there for her). Their luck is a stream of its own: the things' numbers are what they were.
 // The things, as in MID (mid.now): six slots, five tiers by colour (white, green, blue, red, gold), the level of the
 // creature the thing fell from; its stat is its slot's by tier, a share of it by level; it carries as many random
 // properties as its tier. She wears the better of two at once (the other is left). What is done differently here, and
 // why: config/bestiary.js LOOT.
 import { rng } from './noise.js';
 import { SLASH, MANA } from './config/core.js';
-import { FIGHT, LOOT, SLOTS, AFFIX, TIER, SPECIES } from './config/bestiary.js';
-import { tierIndex } from './monsters.js';
-import { grow } from './progress.js';
+import { FIGHT, LOOT, SLOTS, AFFIX, TIER, TIERS, SPECIES, CARDS } from './config/bestiary.js';
+import { tierIndex, kindsOf } from './monsters.js';
+import { grow, sees } from './progress.js';
 
 /**
  * @typedef {{slot:number, tier:number, lv:number, v:number, af:{k:string, v:number}[]}} Item
@@ -35,7 +38,9 @@ export class Loot {
   constructor(sim) {
     this.sim = sim;
     this.random = rng(sim.world.seed ^ 0x1007);
-    /** The cards she has: a kind → how many. @type {Record<string, number>} */
+    /** Which card a creature leaves (its tier, its kind): a stream of its own. */
+    this.deck = rng(sim.world.seed ^ 0xcad5);
+    /** The cards she has: a kind → how many (never 0: a kind she has none of is not there). @type {Record<string, number>} */
     this.cards = {};
     /** What she wears, by slot. @type {(Item | null)[]} */
     this.worn = SLOTS.map(() => null);
@@ -59,15 +64,34 @@ export class Loot {
     return { dmg: (SLASH.dmg * grow(this.sim.hero.lvl, 'dmg') + B.dmg) * (1 + B.dmK) * (crit ? FIGHT.crit : 1), crit };
   }
 
-  /** A creature fell to her or to her pet: its card, a thing. @param {import('./monsters.js').Mon} m */
+  /** A creature fell to her or to her pet: tamed, nothing; else now and then a card, a thing. @param {import('./monsters.js').Mon} m */
   drop(m) {
+    if (this.sim.pet.tames(m)) return; // (it bore her mark and luck tamed it: it rises as her pet, and leaves nothing)
     const ti = tierIndex(m.tier);
-    if (m.boss || this.random() < TIER[m.tier].card * (1 + this.bonus.card)) {
-      this.cards[m.kind] = (this.cards[m.kind] || 0) + 1;
-      this.sim.tell('card', { name: SPECIES[m.kind].name, n: this.cards[m.kind] });
-    }
+    if (m.boss || this.random() < CARDS.drop[ti] * (1 + this.bonus.card)) this.card(m.boss ? m.kind : this.cardOf(m));
     if (m.boss) this.take(this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1))), TIER[m.tier].lv));
     else if (this.random() < LOOT.item[ti]) this.take(this.roll(this.tier(ti), TIER[m.tier].lv));
+  }
+
+  /** The kind of the card a creature leaves: the card's tier by the creature's (CARDS.of, of the tiers she sees), then a kind of that tier. @param {import('./monsters.js').Mon} m */
+  cardOf(m) {
+    const ti = tierIndex(m.tier), w = CARDS.of[ti].map((share, i) => (sees(this.sim, TIERS[i]) ? share : 0));
+    let x = this.deck() * w.reduce((a, b) => a + b, 0), t = w.findIndex(share => (x -= share) < 0);
+    if (t < 0) t = ti; // (the very top of the roll, by rounding)
+    if (t === ti && this.deck() < CARDS.own) return m.kind;
+    const kinds = kindsOf(TIERS[t]);
+    return kinds[Math.floor(this.deck() * kinds.length)];
+  }
+
+  /** A card of a kind is hers. */
+  card(kind) {
+    this.cards[kind] = (this.cards[kind] || 0) + 1;
+    this.sim.tell('card', { name: SPECIES[kind].name, tier: SPECIES[kind].tier, has: this.cards[kind] }); // (never `n`: that is the event's own number)
+  }
+
+  /** A card of a kind is spent (a try at taming: pet.js). */
+  spend(kind) {
+    if (!(--this.cards[kind] > 0)) delete this.cards[kind]; // (none left: the kind is not in her list; a record never keeps 0)
   }
 
   // the colour of a drop from a creature of a tier (0..4: D..S). Under blue, the next is a little likelier blue.

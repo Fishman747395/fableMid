@@ -10,6 +10,8 @@
 // a thing's wall is no bigger than its shape). A shape stands on 0 with its middle over 0, 0, looking along +z.
 // `<name>-far`: what is seen of it from afar (its small parts left out); a kind with none is gone past the near reach.
 
+import { MORE_SHAPES, MORE_FAR } from './zone-shapes-more.js'; // (the second filling's shapes: the forest's, the shores', the meadows' stories)
+
 const TAU = Math.PI * 2;
 // sRGB hex → [r, g, b] bytes as light is counted (a point's colour is multiplied by its picture's, linear)
 const lin = hex => [16, 8, 0].map(s => Math.round(255 * Math.pow(((hex >> s) & 255) / 255, 2.2)));
@@ -28,6 +30,11 @@ const C = {
   pole: lin(0x5a4330), bark: lin(0x7a5c3e), cut: lin(0xdcbc8c), red: lin(0xc83c2c), redDark: lin(0x8e2a1f), bone: lin(0xeee6d2),
   paint: lin(0x6f9aa2), tar: lin(0x4a3a2c), plank: lin(0xb8996e), stone: lin(0xc2bbaa), moss: lin(0x7f8f55), net: lin(0x4d463a),
   white: lin(0xf2ece0), drift: lin(0xd6ccb8), straw: lin(0xd9bd6a), coat: lin(0x5b6a8a),
+  // a town's wall and gate (the concept's Southern Gates): grey stone, darker at its foot, the arch's ring lighter; a
+  // tower's timbered storey, its slate roof; the town's blue banners with a gold sign
+  wall: lin(0xa7a296), wallLow: lin(0x77736a), wallTop: lin(0xbcb7aa), ring: lin(0xcfc8b8), beam: lin(0x4a3626),
+  slate: lin(0x4b4f58), slateLow: lin(0x3a3d44), blue: lin(0x2d4f9a), blueDark: lin(0x223c78), gold: lin(0xd9b24c), iron: lin(0x2b2b2e),
+  water: lin(0x4d6f7a),
 };
 
 /** A shape being made: its points and triangles, in the arrays kit.glb's meshes have. */
@@ -270,10 +277,137 @@ function scarecrow(S) {
   S.tube([0, 2.12, 0], [0, 2.42, 0], 0.36, 0.02, 10, 'straw', C.straw, { caps: C.straw, tile: 0.6 });
 }
 
+// ---- a town's wall and its gate (Южные Врата; shared/island-gate.js lays them): stone in courses, a foot that goes
+// on down into the ground (a stretch stands on the lowest of the land under it), battlements along its top
+const STONE = 3.2; // m: the stone's picture on a wall (its blocks as big as the concept's)
+const course = y => mixC(C.wallLow, C.wall, Math.max(0, Math.min(1, (y + 0.5) / 1.6))); // (darker at the foot: earth and moss)
+// a block of wall: x0..x1 along it, z0..z1 across it, from y0 up to y1, its six faces but the foot (stone)
+function block(S, x0, x1, z0, z1, y0, y1, top = C.wallTop) {
+  const P = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+  for (const f of [[3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4]]) S.poly(f.map(i => P[i]), '~stone', f.map(i => course(P[i][1])), STONE);
+  S.poly([P[7], P[6], P[5], P[4]], '~stone', top, STONE);
+}
+// merlons along a wall's top from x0 to x1 on both its edges (z: its half thickness)
+function merlons(S, x0, x1, z, y) {
+  const n = Math.max(1, Math.round((x1 - x0) / 1.6)), w = (x1 - x0) / n;
+  for (let i = 0; i < n; i++) for (const e of [-1, 1]) block(S, x0 + i * w + w * 0.2, x0 + i * w + w * 0.8, e > 0 ? z - 0.42 : -z, e > 0 ? z : -z + 0.42, y, y + 1.05);
+}
+// a banner of the town: blue cloth hung flat on a face (at z, looking along `face`: +1 or -1), a gold shield on it
+function banner(S, x, y, z, face, h = 3.4) {
+  const w = 0.62, pts = [[x - w, y, z], [x - w, y - h + 0.4, z], [x, y - h, z], [x + w, y - h + 0.4, z], [x + w, y, z]], col = [C.blue, C.blueDark, C.blueDark, C.blueDark, C.blue];
+  S.poly(face > 0 ? pts : pts.slice().reverse(), '~plaster', face > 0 ? col : col.slice().reverse(), 1.2);
+  const sh = [[x - 0.3, y - 0.8, z + face * 0.01], [x - 0.3, y - 1.5, z + face * 0.01], [x, y - 1.85, z + face * 0.01], [x + 0.3, y - 1.5, z + face * 0.01], [x + 0.3, y - 0.8, z + face * 0.01]];
+  S.poly(face > 0 ? sh : sh.slice().reverse(), '~plaster', C.gold, 1.2);
+  S.tube([x - w - 0.12, y + 0.05, z + face * 0.06], [x + w + 0.12, y + 0.05, z + face * 0.06], 0.045, 0.045, 5, 'planks', C.pole);
+}
+// A stretch of the town's wall, 6 m along x, 1.8 m thick, its walk 6 m up, battlements on both edges
+function townWall(S, near) {
+  const L = 3.02, T = 0.9, H = 6;
+  block(S, -L, L, -T, T, -2, H);
+  if (near) merlons(S, -L, L, T, H);
+  else block(S, -L, L, -T, T, H, H + 0.8);
+}
+// A gate tower: a stone foot, a timbered storey that juts out a little over it, a steep roof of slate, a pennant
+function gateTower(S, near) {
+  const R = 2.5, F = 8.2, J = 0.3, U = 12, E = 0.55, top = 19.5;
+  block(S, -R, R, -R, R, -2, F);
+  // the timbered storey: white plaster, dark beams at its corners, along its foot and its top, braces between
+  const r = R + J;
+  for (let k = 0; k < 4; k++) {
+    const turn = (k * Math.PI) / 2, c = Math.cos(turn), sn = Math.sin(turn), P = (a, y, b) => [a * c + b * sn, y, -a * sn + b * c];
+    S.poly([P(-r, F, r), P(r, F, r), P(r, U, r), P(-r, U, r)], '~plaster', C.white, 1.4);
+    S.poly([P(-r, F, r), P(-r, F, r - J - 0.02), P(r, F, r - J - 0.02), P(r, F, r)], '~stone', C.wallLow, STONE); // (its underside, where it juts out)
+    S.poly([P(-0.55, F + 1.2, r + 0.02), P(0.55, F + 1.2, r + 0.02), P(0.55, F + 2.9, r + 0.02), P(-0.55, F + 2.9, r + 0.02)], 'flat', C.door);
+    // (the stone foot's arrow slit)
+    S.poly([P(-0.16, 3.6, R + 0.02), P(0.16, 3.6, R + 0.02), P(0.16, 5.4, R + 0.02), P(-0.16, 5.4, R + 0.02)], 'flat', C.door);
+    if (!near) continue;
+    for (const [a0, y0, a1, y1] of [[-r, F, r, F + 0.22], [-r, U - 0.22, r, U], [-r, F, -r + 0.22, U], [r - 0.22, F, r, U], [-1.3, F, -1.08, U], [1.08, F, 1.3, U]])
+      S.poly([P(a0, y0, r + 0.05), P(a1, y0, r + 0.05), P(a1, y1, r + 0.05), P(a0, y1, r + 0.05)], 'planks', C.beam, 1);
+    for (const e of [-1, 1]) S.tube(P(e * 1.3, F + 0.2, r + 0.06), P(e * r * 0.95, U - 0.25, r + 0.06), 0.09, 0.09, 4, 'planks', C.beam);
+  }
+  // the roof: four steep slopes from the eaves to a point, a pennant on its pole
+  const e = r + E, eaves = U - 0.15, low = [[-e, eaves, e], [e, eaves, e], [e, eaves, -e], [-e, eaves, -e]];
+  for (let k = 0; k < 4; k++) S.poly([low[k], low[(k + 1) % 4], [0, top, 0]], '~tiles', [C.slateLow, C.slateLow, C.slate], 1.4);
+  S.poly([[-e, eaves, -e], [e, eaves, -e], [e, eaves, e], [-e, eaves, e]], 'planks', C.beam, 1.2);
+  S.tube([0, top - 0.3, 0], [0, top + 2.4, 0], 0.06, 0.04, 5, 'iron', C.iron);
+  S.poly([[0, top + 2.35, 0.02], [0, top + 1.6, 0.02], [1.5, top + 2.0, 0.02]], '~plaster', C.blue, 1.2);
+  S.poly([[0, top + 1.6, -0.02], [0, top + 2.35, -0.02], [1.5, top + 2.0, -0.02]], '~plaster', C.blue, 1.2);
+  if (near) banner(S, 0, F - 0.5, R + 0.06, 1, 3.6);
+}
+// The gate's arch: the road runs through it along z. Its gateway 14.8 m wide under a round arch (8.4 m at its
+// crown), a pier of stone either side, a ring of lighter stones round the arch, battlements along its top, its two
+// wooden leaves swung open against the piers, banners on its faces
+function gateArch(S, near) {
+  const A = 7.4, P = 10, D = 2.2, H = 10.5, spring = 5.2, crown = 8.4, R = (A * A + (crown - spring) * (crown - spring)) / (2 * (crown - spring)), cy = crown - R, n = 14;
+  const arc = Array.from({ length: n + 1 }, (_, i) => {
+    const x = -A + (2 * A * i) / n;
+    return [x, cy + Math.sqrt(R * R - x * x)];
+  });
+  for (const e of [-1, 1]) block(S, e > 0 ? A : -P, e > 0 ? P : -A, -D, D, -1.6, H);
+  // the span over the road: its two faces from the arch up to the top, its top, and the arch's underside
+  for (const z of [-D, D])
+    for (let i = 0; i < n; i++) {
+      const [x0, y0] = arc[i], [x1, y1] = arc[i + 1], q = [[x0, y0, z], [x1, y1, z], [x1, H, z], [x0, H, z]];
+      S.poly(z > 0 ? q : q.slice().reverse(), '~stone', [C.wall, C.wall, C.wallTop, C.wallTop], STONE);
+      // (the ring of lighter stones round the arch, a little out of the face)
+      const t = 0.75 / R, o0 = [x0 * (1 + t), cy + (y0 - cy) * (1 + t)], o1 = [x1 * (1 + t), cy + (y1 - cy) * (1 + t)], zz = z + Math.sign(z) * 0.06;
+      const ring = [[x0, y0, zz], [x1, y1, zz], [o1[0], o1[1], zz], [o0[0], o0[1], zz]];
+      S.poly(z > 0 ? ring : ring.slice().reverse(), '~stone', C.ring, 1.2);
+    }
+  S.poly([[-P, H, D], [P, H, D], [P, H, -D], [-P, H, -D]], '~stone', C.wallTop, STONE);
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = arc[i], [x1, y1] = arc[i + 1];
+    S.poly([[x0, y0, -D], [x1, y1, -D], [x1, y1, D], [x0, y0, D]], '~stone', C.wallLow, STONE);
+  }
+  if (near) merlons(S, -P, P, D, H);
+  else block(S, -P, P, -D, D, H, H + 0.8);
+  // the leaves: swung open, flat against the piers' inner faces; planks, two iron bands
+  for (const e of [-1, 1]) {
+    const x = e * (A - 0.1);
+    S.box([x, 2.6, 0], [0.1, 2.6, 1.8], 'planks', C.pole, C.pole, 0, 1);
+    if (!near) continue;
+    for (const y of [1.0, 4.0]) S.box([x - e * 0.1, y, 0], [0.03, 0.09, 1.82], 'flat', C.iron, C.iron);
+  }
+  if (!near) return;
+  for (const z of [-D - 0.04, D + 0.04]) for (const e of [-1, 1]) banner(S, e * (A + 1.3), H - 0.6, z, Math.sign(z), 4);
+}
+
+// ---- a farm's beasts' things (shared/island-fences.js)
+// A lean-to shelter for a pen's beasts: four posts, a roof of planks sloping to the back, a back wall of planks, its
+// front open (it looks along +z)
+function shelter(S, near) {
+  const W = 2.1, D = 1.45, hi = 2.55, lo = 1.9;
+  for (const [x, z, h] of [[-W, D, hi], [W, D, hi], [-W, -D, lo], [W, -D, lo]]) S.tube([x, 0, z], [x, h + 0.1, z], 0.09, 0.08, 6, 'planks', C.pole);
+  for (const s of [1, -1]) S.poly(s > 0 ? [[-W - 0.3, lo - 0.05, -D - 0.4], [W + 0.3, lo - 0.05, -D - 0.4], [W + 0.3, hi + 0.1, D + 0.45], [-W - 0.3, hi + 0.1, D + 0.45]] : [[-W - 0.3, hi + 0.06, D + 0.45], [W + 0.3, hi + 0.06, D + 0.45], [W + 0.3, lo - 0.09, -D - 0.4], [-W - 0.3, lo - 0.09, -D - 0.4]], '~planks', s > 0 ? C.bark : C.pole, 1.2);
+  S.poly([[W, 0, -D], [-W, 0, -D], [-W, lo, -D], [W, lo, -D]], '~planks', C.plank, 1.2);
+  S.poly([[-W, 0, -D + 0.02], [W, 0, -D + 0.02], [W, lo, -D + 0.02], [-W, lo, -D + 0.02]], '~planks', C.bark, 1.2);
+  if (!near) return;
+  for (const s of [-1, 1]) S.poly(s < 0 ? [[-W, 0, -D], [-W, 0, D * 0.2], [-W, lo + 0.3, D * 0.2], [-W, lo, -D]] : [[W, 0, D * 0.2], [W, 0, -D], [W, lo, -D], [W, lo + 0.3, D * 0.2]], '~planks', C.plank, 1.2);
+  S.box([0.6, 0.35, -D + 0.5], [0.5, 0.35, 0.4], 'straw', C.straw, C.straw, 0, 0.6);
+}
+// A trough: a long box of planks, water in it
+function trough(S) {
+  const L = 1.0, Wd = 0.3, H = 0.5;
+  S.box([0, H / 2, 0], [L, H / 2, Wd], '~planks', C.plank, C.bark, 0, 0.9);
+  S.poly([[-L + 0.06, H - 0.08, Wd - 0.06], [L - 0.06, H - 0.08, Wd - 0.06], [L - 0.06, H - 0.08, -Wd + 0.06], [-L + 0.06, H - 0.08, -Wd + 0.06]], 'flat', C.water);
+}
+// A farm's gate in its fence by the road: two stout posts, a beam over them, its leaf swung open towards +z
+function farmGate(S, near) {
+  for (const s of [-1, 1]) S.tube([s * 2.03, 0, 0], [s * 2.03, 1.75, 0], 0.11, 0.1, 6, 'planks', C.pole);
+  S.tube([-2.2, 1.68, 0], [2.2, 1.68, 0], 0.08, 0.08, 6, 'planks', C.pole);
+  // (the leaf: hinged on the right post, three rails and a brace)
+  const x = 1.9, L = 1.85;
+  for (const y of [0.3, 0.7, 1.1]) S.box([x, y, L / 2], [0.04, 0.06, L / 2], '~planks', C.plank, C.plank, 0, 0.9);
+  if (!near) return;
+  S.box([x, 0.7, 0.05], [0.05, 0.48, 0.05], '~planks', C.plank, C.plank);
+  S.box([x, 0.7, L - 0.05], [0.05, 0.48, 0.05], '~planks', C.plank, C.plank);
+  S.tube([x, 0.32, 0.1], [x, 1.08, L - 0.1], 0.04, 0.04, 4, '~planks', C.plank);
+}
+
 /** The shapes, by the name of their kind. */
-const MAKE = { 'tent-a': tentA, 'tent-bell': tentBell, totem, log, woodpile, rowboat, 'net-rack': netRack, 'wayside-shrine': shrine, 'wall-ruin': wallRuin, driftwood, scarecrow };
+const MAKE = { 'tent-a': tentA, 'tent-bell': tentBell, totem, log, woodpile, rowboat, 'net-rack': netRack, 'wayside-shrine': shrine, 'wall-ruin': wallRuin, driftwood, scarecrow, 'town-wall': townWall, 'gate-tower': gateTower, 'gate-arch': gateArch, shelter, trough, 'farm-gate': farmGate };
 /** Which shapes have a far look (what is seen across the meadow; a small thing is gone past the near reach). */
-const FAR = new Set(['tent-a', 'tent-bell', 'totem', 'wall-ruin', 'net-rack', 'rowboat']);
+const FAR = new Set(['tent-a', 'tent-bell', 'totem', 'wall-ruin', 'net-rack', 'rowboat', 'town-wall', 'gate-tower', 'gate-arch', 'shelter', 'farm-gate']);
 export const CODE_SHAPES = Object.keys(MAKE);
 
 /**
@@ -282,11 +416,11 @@ export const CODE_SHAPES = Object.keys(MAKE);
  */
 export function codeShapes(layerOf) {
   const out = new Map();
-  for (const [name, make] of Object.entries(MAKE)) {
-    const near = new Shape(layerOf), far = new Shape(layerOf);
+  for (const [name, make] of Object.entries({ ...MAKE, ...MORE_SHAPES })) {
+    const near = new Shape(layerOf), far = new Shape(layerOf), seen = FAR.has(name) || MORE_FAR.has(name);
     make(near, true);
-    if (FAR.has(name)) make(far, false);
-    out.set(name, { near: near.done(), far: FAR.has(name) ? far.done() : null });
+    if (seen) make(far, false);
+    out.set(name, { near: near.done(), far: seen ? far.done() : null });
   }
   return out;
 }

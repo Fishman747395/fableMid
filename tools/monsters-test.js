@@ -56,7 +56,7 @@ test('the higher the tier the stronger the creature, the fewer its packs and the
     assert.ok(power(hi) > power(lo) * 1.5, `tier ${hi} is not stronger than ${lo}`);
     assert.ok(of(hi).length < of(lo).length, `tier ${hi} has ${of(hi).length} packs, ${lo} has ${of(lo).length}`);
     assert.ok(mean(of(hi).map(p => p.out)) > mean(of(lo).map(p => p.out)), `tier ${hi} stands nearer to the cities than ${lo}`);
-    assert.ok(TIER[hi].card < TIER[lo].card && TIER[hi].tame < TIER[lo].tame && TIER[hi].xp > TIER[lo].xp);
+    assert.ok(TIER[hi].xp > TIER[lo].xp); // (its cards and the taming: tools/pet-test.js)
   }
   assert.ok(of('S').length >= W.cities.length && of('D').length > P.length * 0.4);
 });

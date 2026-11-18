@@ -1,6 +1,6 @@
 // Our map stays our map: node tools/world-same-test.js  (after a change of the map made on purpose:
 // node tools/world-same-test.js --save, and say so)
-// The map is built from a seed, the same every time (shared/map.js buildMap: the world, its decor, the forest, the
+// The map is built from a seed, the same every time (shared/old-map.js buildMap: the world, its decor, the forest, the
 // trees, the city the game is played in). This compares what matters for the players with the print saved in this
 // repository, tools/lib/world-print.json: the height of the ground on a grid, the roads, the buildings, the camps, the
 // villages, the bridges, the cars standing about, the real cities (their buildings, streets, water, parks, bridges),
@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { buildMap } from '../shared/map.js';
+import { buildMap } from '../shared/old-map.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'lib', 'world-print.json');
 const r1 = v => Math.round(v * 10) / 10;

@@ -3,7 +3,7 @@
 // leave its outline out. Where the pieces do not reach the ground (a tower mapped from its 5th storey up, its lower
 // floors known by the outline only: the InterContinental of Warsaw), the house hung in the air with nothing under it,
 // and, not a wall for the game, she walked under it. This pass, run once over a map before the world is built
-// (map.js buildMap), stands such a piece on what is under it:
+// (old-map.js buildMap), stands such a piece on what is under it:
 //   a raised piece (its base FLOORS.min m up or more) RESTS where another house under it reaches its base (within
 //   FLOORS.gap m), that house itself on the ground or resting. A piece that rests under less than FLOORS.rest of its
 //   footprint FLOATS, and is carried down: to the ground, or to the roof under it. It is a wall from then on.

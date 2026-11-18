@@ -2,17 +2,19 @@
 // gives, what a death costs, what a level gives her, her rank, and from which level each tier of creatures is there
 // for her at all. Units: levels, points of experience (XP), shares of 1.
 // Why these numbers (tools/progress-test.js checks the shape): hunting creatures of her own level, the first levels
-// take a few kills each and level 22 (rank C) ~370 kills (the first evenings); level 60 (rank A, the dragons) ~3000;
-// level 100 ~17 000, each of the last ones ~500-800 kills of the strongest creatures there are (a long goal).
+// take a few kills each and level 22 (rank C) ~440 kills (the first evenings); level 60 (rank A, the dragons) ~4000;
+// level 100 ~24 000, each of the last ones ~600-1000 kills of the strongest creatures there are (a long goal).
+// The first zone measured by a bot that plays it (tools/pace-bot.js; its packs: shared/island-packs.js): level 10 in
+// ~30 min, level 20 in ~1.5–2 h of a play without a miss (a player: ~1.3–1.6 times that), as an MMO's first zone.
 
 /** The highest level. */
 export const MAX_LEVEL = 100;
 
 /**
  * The experience from one level to the next: base × level × grow^level (it grows with every level, and faster and
- * faster: level 1 → 2 takes 32, level 50 → 51 takes ~17 000, level 99 → 100 ~370 000).
+ * faster: level 1 → 2 takes 36, level 50 → 51 takes ~19 500, level 99 → 100 ~420 000).
  */
-export const NEED = { base: 30, grow: 1.05 };
+export const NEED = { base: 34, grow: 1.05 };
 
 /**
  * A kill (shared/progress.js killXp): (base + per × the creature's level) × its tier's own share (a stronger tier is a
@@ -21,7 +23,7 @@ export const NEED = { base: 30, grow: 1.05 };
  * `gray` levels under her it gives the share `least` (almost nothing: the weak are no way up).
  * Her pet's kill is hers. Online every player who struck the creature gets it whole (the room's: server/room.js).
  */
-export const KILL = { base: 10, per: 2, tier: { D: 1, C: 1.25, B: 1.5, A: 1.8, S: 2.2 }, up: 0.06, over: 5, under: 0.1, gray: 10, least: 0.02 };
+export const KILL = { base: 10, per: 1.6, tier: { D: 1, C: 1.25, B: 1.5, A: 1.8, S: 2.2 }, up: 0.06, over: 5, under: 0.1, gray: 10, least: 0.02 };
 
 /**
  * Her fall costs the share `share` of the experience of her current level (not of all she has: at level 90 that would

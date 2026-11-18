@@ -124,16 +124,16 @@ const round = (x, y, r) => ({ at: p(x, y), r: r * KM });
  * land (13..15). lv: the levels it is for; tier: its creatures' (config/bestiary.js TIER); kinds: [a kind of SPECIES,
  * where: 'coast' by the sea, 'foot' on its upland (BIOME.high), none: anywhere]; where: where it lies (above); inside:
  * within the crater (the heart: all within the rift);
- * hilly: how hilly (HILLS.h times it); roll: m: how high its rolling hills are (ROLL); forest: the share of it under thick forest; damp: how wet its ground is by
+ * hilly: how hilly (HILLS.h times it); roll: m: how high its rolling hills are (ROLL; the owner's choice: 1.3 times the first hills' 9, 15, 11 m); forest: the share of it under thick forest; damp: how wet its ground is by
  * itself, 0..1; soft: how easily water cuts it (1: as everywhere); lift: m its ground lies higher (a plateau);
  * high: m above which its ground is its upland; wreck: m between two wrecked cars on its paved roads;
  * poi: [bosses, races, side quests, landmarks]; farm, ghost, odd, spring: how many of each.
  */
 export const LANDS = [
   { key: 'sea', name: 'Море' },
-  { key: 'hope', name: 'Берег Надежды', lv: [1, 10], tier: 'D', kinds: [['wolf'], ['wispBlue'], ['wispRed'], ['kraken', 'coast']], where: box(0, 7.3, 13.2, 20), roll: 9, hilly: 0.6, forest: 0.3, damp: 0.25, high: 45, wreck: 4000, poi: [1, 2, 3, 3], farm: 4 },
-  { key: 'meadows', name: 'Южные луга', lv: [10, 21], tier: 'D', kinds: [['orc'], ['skeleton'], ['yeti', 'foot']], where: box(7.3, 12.8, 13.2, 20), roll: 15, hilly: 1.0, forest: 0.24, damp: 0.2, high: 60, wreck: 3500, poi: [1, 2, 3, 3], farm: 4, ghost: 1, spring: 1 },
-  { key: 'bay', name: 'Рассветная бухта', lv: [18, 24], tier: 'D', kinds: [['orc'], ['skeleton'], ['yeti', 'foot'], ['kraken', 'coast']], where: box(12.8, 20, 12.6, 20), roll: 11, hilly: 0.5, forest: 0.12, damp: 0.2, high: 45, wreck: 2500, poi: [1, 0, 2, 2], farm: 2 },
+  { key: 'hope', name: 'Берег Надежды', lv: [1, 10], tier: 'D', kinds: [['wolf'], ['wispBlue'], ['wispRed'], ['kraken', 'coast']], where: box(0, 7.3, 13.2, 20), roll: 11.7, hilly: 0.6, forest: 0.3, damp: 0.25, high: 45, wreck: 4000, poi: [1, 2, 3, 3], farm: 4 },
+  { key: 'meadows', name: 'Южные луга', lv: [10, 21], tier: 'D', kinds: [['orc'], ['skeleton'], ['yeti', 'foot']], where: box(7.3, 12.8, 13.2, 20), roll: 19.5, hilly: 1.0, forest: 0.24, damp: 0.2, high: 60, wreck: 3500, poi: [1, 2, 3, 3], farm: 4, ghost: 1, spring: 1 },
+  { key: 'bay', name: 'Рассветная бухта', lv: [18, 24], tier: 'D', kinds: [['orc'], ['skeleton'], ['yeti', 'foot'], ['kraken', 'coast']], where: box(12.8, 20, 12.6, 20), roll: 14.3, hilly: 0.5, forest: 0.12, damp: 0.2, high: 45, wreck: 2500, poi: [1, 0, 2, 2], farm: 2 },
   { key: 'canyons', name: 'Красные каньоны', lv: [22, 33], tier: 'C', kinds: [['salamander'], ['predator']], where: box(12.8, 20, 0, 12.6), hilly: 1.4, forest: 0.07, damp: 0, soft: 1.8, lift: 40, high: 85, wreck: 2000, poi: [1, 2, 3, 3], farm: 1, ghost: 2 },
   { key: 'moon', name: 'Лунный лес', lv: [33, 44], tier: 'C', kinds: [['unicorn'], ['nightmare']], where: box(0, 5.6, 0, 13.2), hilly: 0.8, forest: 0.74, damp: 0.35, high: 65, wreck: 1800, poi: [1, 2, 3, 3], farm: 1, ghost: 2, spring: 1 },
   { key: 'steppe', name: 'Янтарная степь', lv: [45, 52], tier: 'B', kinds: [['centaur']], where: box(5.6, 12.8, 0, 13.2), hilly: 0.8, forest: 0.1, damp: 0.05, high: 60, wreck: 1300, poi: [1, 2, 3, 3], ghost: 3 },
@@ -160,6 +160,11 @@ export const FOREST = {
   wet: 0.2, steep: 0.5, // the forest likes wet ground this much, and dislikes a slope this much (a slope of 1 counts as -steep)
   none: 0.7, // no forest on a slope steeper than this
   edge: 0.05, // how soft a forest's edge is (in the noise's units): from thin to thick over this
+  // The view from Город Надежды: from its place of the plan towards МИД, for `len` m, no forest grows (nor a tree of
+  // the zone's kits: island-kits.js) within `w` m [at the place, more a metre on] of the line, its edge wandering by
+  // `wander` of that (the forests' own noise) and thinning out over `soft` m past it: from the start she sees the
+  // half-ring and МИД's spire over the meadows, as in the concept (the forest of Берег Надежды hid them)
+  view: { from: 'hope', len: 3200, w: [70, 0.11], wander: 0.4, soft: 60 },
 };
 // Darkness by the distance to МИД (the look's task later): [m from МИД, darkness 0..1], straight between two of them.
 // Bright at Город Надежды, permanent dusk in the crater, night at МИД.
@@ -278,5 +283,5 @@ export const PROOF = {
   // the first zone rolls (ROLL): in the meadows at least the second share of the squares of 400 m rises and falls by
   // the first m or more (the plain of old: a third of them), and somewhere by `crest` m; of their open land at least
   // field[1] is no steeper than field[0] (a farm's field: config/kits.js)
-  roll: [10, 0.85], crest: 30, field: [0.14, 0.7],
+  roll: [10, 0.85], crest: 30, field: [0.18, 0.7],
 };

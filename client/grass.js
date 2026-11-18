@@ -23,6 +23,7 @@ const KEEP = 120000; // cells remembered at most (then forgotten all at once: th
 const TAU = Math.PI * 2;
 const TUFT = 0.11; // m: how far a tuft's blades stand from its middle (the far band's: 2.5 times: fewer tufts cover the ground)
 const lin = hex => new THREE.Color(hex); // (sRGB → as three.js keeps colours)
+const NONE = { lush: 0, dry: 0, bloom: 0 }; // (a lawn of a city: no wild patches)
 
 // one tuft: `n` blades round its middle, each of five points (root, middle, tip) bent outwards; a nominal height of 1
 // (the shader stretches it to the tuft's). aBlade: the blade's number (its own flutter) and how far up it a point is.
@@ -46,20 +47,28 @@ function tuftShape(n, wide, plain = false) {
 /** The grass's material: the ground's light (Lambert, as the land), placed and bent by its own vertex shader. @param {any} G  paint.grass */
 function grassMaterial(G) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const tip = lin(G.tip[0]), w = G.wind, dir = [Math.sin(w.way), Math.cos(w.way)], k = TAU / w.wave;
-  const f = n => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+  const tip = lin(G.tip[0]), w = G.wind, dir = [Math.sin(w.way), Math.cos(w.way)], k = TAU / w.wave, M = G.wild; // (the wild meadow's: not the map)
+  const deep = lin(M.deep[0]), gold = lin(M.gold[0]), bloom = M.bloom.colors.map(lin);
+  const f = n => (Number.isInteger(n) ? n.toFixed(1) : String(n)), v3 = c => `vec3( ${[c.r, c.g, c.b].map(f).join(', ')} )`;
   const fade = G.ring; // m: the ring, inside `near`, where the near band gives way to the far one
   m.onBeforeCompile = sh => {
     sh.uniforms.uLookTime = U.uLookTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec4 aPos; // m: where the tuft stands (x, y, z) and its turn (rad)
-attribute vec4 aLook; // its height (m: 0 none), the band (0 near, 1 far), its share (0..1: who goes first as it thins out)
+attribute vec4 aLook; // its height (m: 0 none), the band (0 near, 1 far), its share (0..1: who goes first as it thins out), its tip (Grass.tipOf)
 attribute vec3 aTint; // the ground's colour under it
 attribute vec2 aBlade; // the blade's number, how far up it a point is (0..1)
 uniform float uLookTime;
 varying float vGust;`)
-      .replace('#include <color_vertex>', `vColor = mix( aTint * ${f(1 - G.root)}, mix( aTint, vec3( ${[tip.r, tip.g, tip.b].map(f).join(', ')} ), ${f(G.tip[1])} ), aBlade.y );`)
+      .replace('#include <color_vertex>', `{
+	// (its tip: the meadow's light green; deep green in a lush patch, straw gold going to seed in a dry one; a
+	// flower's colour in a drift of flowers)
+	float lw = aLook.w;
+	vec3 tipC = lw < 0.0 ? mix( ${v3(tip)}, ${v3(deep)}, - lw ) : lw < 1.5 ? mix( ${v3(tip)}, ${v3(gold)}, lw ) : lw < 2.5 ? ${v3(bloom[0])} : ${v3(bloom[1])};
+	float tipK = lw < 0.0 ? mix( ${f(G.tip[1])}, ${f(M.deep[1])}, - lw ) : lw < 1.5 ? mix( ${f(G.tip[1])}, ${f(M.gold[1])}, lw ) : 1.0;
+	vColor = mix( aTint * ${f(1 - G.root)}, mix( aTint, tipC, tipK ), aBlade.y );
+}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 ); // (lit as the ground under it)')
       .replace('#include <begin_vertex>', `float gd = distance( aPos.xz, cameraPosition.xz );
 	// (the near band out to its edge, the far band in from there and thinning out to its own: the tufts sink into the ground)
@@ -244,14 +253,15 @@ export class Grass {
     let seed = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ (B.band ? 0x5bd1e995 : 0)) | 0;
     const r = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
     for (let k = 0; k < B.cap; k++) {
-      const x = (i + r()) * B.T, z = (j + r()) * B.T, turn = r() * TAU, share = r(), tall = r(), tone = r(), c = this.at(x, z), o = base + k;
+      // (its place as the buffer keeps it, a 32-bit number: the map is asked of the very cell it stands in)
+      const x = Math.fround((i + r()) * B.T), z = Math.fround((j + r()) * B.T), turn = r() * TAU, share = r(), tall = r(), tone = r(), c = this.at(x, z), o = base + k;
       if (!c || share > c.thick) {
         aLook.array[o * 4] = 0;
         continue;
       }
       aPos.array.set([x, Math.max(W.groundAt(x, z), c.lift), z, turn], o * 4);
-      aLook.array.set([G.high[0] + (G.high[1] - G.high[0]) * tall, B.band, share / c.thick, 0], o * 4);
-      const v = 0.86 + 0.28 * tone;
+      aLook.array.set([(G.high[0] + (G.high[1] - G.high[0]) * tall) * (1 + c.lush * G.wild.tall[0] + c.dry * G.wild.tall[1]), B.band, share / c.thick, this.tipOf(c, B.band, r())], o * 4);
+      const v = 0.78 + 0.36 * tone; // (tuft by tuft lighter and darker: no two alike, as a lawn's are)
       aTint.array.set([c.tint[0] * v, c.tint[1] * v, c.tint[2] * (0.9 + 0.2 * tone)], o * 3);
     }
     for (const [a, size] of [[aPos, 4], [aLook, 4], [aTint, 3]]) {
@@ -259,6 +269,15 @@ export class Grass {
       a.needsUpdate = true;
     }
     B.slots[s] = { i, j };
+  }
+
+  // A tuft's tip (its aLook.w, the shader's words): less than 0 lush (deep green, as far as it is under 0), 0..1 dry
+  // (gold), 2 a yellow flower, 3 a white one: in a drift of flowers (the far band only: near, the meadow's own
+  // flowers stand, client/island-flora.js), a share of its tufts flower. @param c  the cell's word @param {number} band @param {number} luck  0..1, the tuft's own
+  tipOf(c, band, luck) {
+    const B = this.G.wild.bloom;
+    if (band && c.bloom > 0 && luck < c.bloom * B.share) return luck < c.bloom * B.share * B.yellow ? 2 : 3;
+    return c.dry > c.lush ? c.dry : -c.lush;
   }
 
   // the map's word on the cell a point is in (kept)
@@ -269,7 +288,8 @@ export class Grass {
     return c;
   }
 
-  // does grass grow here: {tint: [r, g, b] linear, lift: m the ground it stands on is at least, thick: 0..1}, or null
+  // does grass grow here: {tint: [r, g, b] linear, lift: m the ground it stands on is at least, thick: 0..1, lush, dry,
+  // bloom: the wild meadow's patches there, 0..1 (island-ground.js wild)}, or null
   ask(x, z) {
     const W = this.W;
     if ((W.col && W.col.blocked(x, z)) || (W.dunAt && W.dunAt(x, z))) return null; // (a wall; a dungeon's stone floor)
@@ -288,7 +308,8 @@ export class Grass {
     // (the island's grounds say themselves how thick their grass is, none on its crust, glass, snow and sand: client/island-ground.js)
     const isle = this.land && this.land.isle, thin = isle ? isle.thin(x, z) : 0;
     if (thin >= 1) return null;
-    return { tint: this.landTint(x, z), lift: -Infinity, thick: isle ? 1 - thin : THIN[land] ?? 1 };
+    const wild = isle ? isle.wild(x, z) : NONE; // (a wild meadow's patches: island-ground.js)
+    return { tint: this.landTint(x, z), lift: -Infinity, thick: isle ? 1 - thin : THIN[land] ?? 1, lush: wild.lush, dry: wild.dry, bloom: wild.bloom };
   }
 
   // the land's own colour under a point: the vertex of its chunk nearest to it (client/terrain.js build)
@@ -318,7 +339,7 @@ export class Grass {
     if (!o) return null;
     // (the fountain in a park's middle stands in water)
     if (Math.hypot(x - o.x, z - o.z) < 5.5) return null;
-    return { tint: lin(this.G.lawn.city).toArray(), lift: o.y, thick: 1 };
+    return { tint: lin(this.G.lawn.city).toArray(), lift: o.y, thick: 1, ...NONE };
   }
 
   // a real city's greens and pitches, off its ways, its water and its squares
@@ -341,6 +362,6 @@ export class Grass {
     // (a way, and the pavement each side of a street with cars; a track's bed)
     for (const ri of bin.ways) if (lineDist(D.r[ri][2], lx, ly) < D.r[ri][0] / 20 + (WALKED.has(D.roadKinds[D.r[ri][1]]) ? 0 : m.pavement) + EDGE) return null;
     for (const si of bin.strips) if (lineDist(I.strips[si][0], lx, ly) < I.strips[si][1] + EDGE) return null;
-    return { tint: lin(wood > 0 ? this.G.lawn.wood : this.G.lawn.park).toArray(), lift: -Infinity, thick: wood > 0 ? 0.6 : 1 };
+    return { tint: lin(wood > 0 ? this.G.lawn.wood : this.G.lawn.park).toArray(), lift: -Infinity, thick: wood > 0 ? 0.6 : 1, ...NONE };
   }
 }

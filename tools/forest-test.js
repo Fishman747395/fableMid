@@ -4,7 +4,7 @@
 // what they are. Nothing here uses luck.
 import assert from 'node:assert/strict';
 import { TICK, HERO, FOREST } from '../shared/config/core.js';
-import { buildMap } from '../shared/map.js';
+import { buildMap } from '../shared/old-map.js';
 import { buildWorld } from '../shared/world.js';
 import { buildDecor } from '../shared/gta/decor.js';
 import { carCircles, forwardSpeed } from '../shared/car.js';

@@ -153,11 +153,16 @@ export function dressPlace(env, k, s) {
     put(k.R() < 0.5 ? 'bag' : 'vase', x - uz * 2.0 + ux * 0.3, z + ux * 2.0 + uz * 0.3);
   }
   // where the would-be heroes train (LORE.md): the start's dummies and a rack of weapons
+  // (the first place by the square's edge that has room for them, on the luck's side first: a lane or a yard may lie
+  // on one; with nowhere free there are none)
   if (s.kind === 'start' || s.kind === 'camp') {
-    const x = s.x - s.tx * side * (square - 1.6) - s.nx * 2, z = s.z - s.tz * side * (square - 1.6) - s.nz * 2;
-    put('dummy', x, z, { face: k.own(s.x, s.z) });
-    put('dummy', x + s.nx * 2.6, z + s.nz * 2.6, { face: k.own(s.x, s.z) });
-    put('weapons', x - s.nx * 2.8, z - s.nz * 2.8);
+    for (const [sd, back] of [[side, 2], [side, 6], [-side, 2], [-side, 6]]) {
+      const x = s.x - s.tx * sd * (square - 1.6) - s.nx * back, z = s.z - s.tz * sd * (square - 1.6) - s.nz * back;
+      if (!put('dummy', x, z, { face: k.own(s.x, s.z) })) continue;
+      put('dummy', x + s.nx * 2.6, z + s.nz * 2.6, { face: k.own(s.x, s.z) });
+      put('weapons', x - s.nx * 2.8, z - s.nz * 2.8);
+      break;
+    }
   }
   // the land's trees, in the lands that are dressed: between and behind the houses, and round the lot
   if (TREES[land]) {
@@ -172,6 +177,22 @@ export function dressPlace(env, k, s) {
     for (let a = k.luck(0, 0.5); a < TAU; a += k.luck(0.42, 0.8)) {
       const r = s.r + k.luck(3.5, 13), [ta, tb] = k.own(s.x + sin(a) * r, s.z + cos(a) * r);
       k.tree(kinds[Math.floor(k.R() * 3)], ta, tb);
+    }
+  }
+  // a fire on the start's square, three logs round it: where its would-be heroes stand of an evening (shared/hope-village.js);
+  // 3 m from what stands there, off her way from the road, out of a yard and a bed: tried round the middle, the far
+  // half (the way is on the near one) and 7 m out first. Last: nothing laid before it moves
+  if (s.kind === 'start') {
+    const spots = [];
+    for (let i = 0; i < 24; i++)
+      for (let r = 4.5; r <= square + 1; r += 0.5) spots.push([sin((i * TAU) / 24), cos((i * TAU) / 24), r, Math.abs(r - 7) + (cos((i * TAU) / 24) < 0 ? 6 : 0)]);
+    spots.sort((p, q) => p[3] - q[3]);
+    for (const [ft, fn, fr] of spots) {
+      const x = s.x + (s.tx * ft + s.nx * fn) * fr, z = s.z + (s.tz * ft + s.nz * fn) * fr;
+      const clear = k.parts.every(p => hypot(p.x - x, p.z - z) > 3.2) && k.walls.every(w => Math.max(w.minX - x, 0, x - w.maxX) ** 2 + Math.max(w.minZ - z, 0, z - w.maxZ) ** 2 > 9);
+      if (!clear || onWay(x, z, 2.5) || inYard(x, z, 2) || k.patches.some(p => p.t === 'rect' && p.kind !== 'earth' && x > p.x0 - 2 && x < p.x1 + 2 && z > p.z0 - 2 && z < p.z1 + 2) || !put('campfire', x, z, { lit: 1 })) continue;
+      for (const a of [0.6, 2.7, 4.8]) put('log', x + sin(a) * 2, z + cos(a) * 2, { face: k.own(x + sin(a + TAU / 4) * 4, z + cos(a + TAU / 4) * 4), s: 0.85, room: 0.1 });
+      break;
     }
   }
 }

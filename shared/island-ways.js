@@ -332,15 +332,37 @@ export function linesOf(G, groundAt) {
       attach(lines, boxes, li, atEnd, notes);
       boxes[li] = boxOf(lines[li]);
     }
-  // ---- the railway's embankment: up, but for where a road crosses or meets it
+  // ---- the railway's embankment: up, but down at the road's own height where it crosses or meets a road (a level
+  // crossing: the two ways' lines were laid each by its own grade over the hills, and may cross a metre apart, or
+  // aslant, one climbing as the other runs level). Where the railway is within `lo` m of a road it lies at the road's
+  // height; from there it rises to its embankment over `span` m along it, or over more where it has further to go:
+  // no steeper than the embankment's own rise
   const roads = lines.filter(L => L.kind !== 'rail'), rb = roads.map(boxOf);
   for (const L of lines) {
     if (L.kind !== 'rail') continue;
-    const [lo, span] = R.level;
-    for (let i = 0; i < L.x.length; i++) {
-      let d = lo + span;
-      roads.forEach((o, k) => by(rb[k], L.x[i], L.z[i], d) && (d = Math.min(d, nearestOn(o, L.x[i], L.z[i]).d)));
-      L.y[i] += R.rail * Math.max(0, Math.min(1, (d - lo) / span));
+    const [lo, span] = R.level, n = L.x.length, s = [0], own = L.y.slice(), at = new Array(n).fill(null), meets = [];
+    for (let i = 1; i < n; i++) s.push(s[i - 1] + hypot(L.x[i] - L.x[i - 1], L.z[i] - L.z[i - 1]));
+    roads.forEach((o, k) => {
+      let from = -1;
+      for (let i = 0; i <= n; i++) {
+        const q = i < n && by(rb[k], L.x[i], L.z[i], lo) ? nearestOn(o, L.x[i], L.z[i]) : null;
+        if (q && q.d < lo) {
+          if (from < 0) from = i;
+          if (!at[i] || q.d < at[i].d) at[i] = q;
+        } else if (from >= 0) (meets.push([from, i - 1]), (from = -1));
+      }
+    });
+    for (let i = 0; i < n; i++) {
+      if (at[i]) {
+        L.y[i] = at[i].y;
+        continue;
+      }
+      let y = own[i] + R.rail, k = 1;
+      for (const [a, b] of meets) {
+        const e = i < a ? a : b, rise = own[e] + R.rail - at[e].y, t = Math.min(1, Math.abs(s[i] - s[e]) / Math.max(span, (Math.abs(rise) * span) / R.rail));
+        if (t < k) (k = t), (y = at[e].y + (own[i] + R.rail - at[e].y) * t);
+      }
+      L.y[i] = y;
     }
   }
   // ---- a bridge whose line runs into a hillside is a road in a cut there, not a deck

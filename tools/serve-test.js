@@ -105,12 +105,13 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
 }
 
 // The game online on the wire (server/net.js): a page says who she is and comes in at /ws and is told her number (a
-// page that says anything else first speaks another tongue and is turned away); her keys move her game,
+// page that says anything else first, or says it in another tongue, an old page the browser kept, is turned away
+// before she is let into the room); her keys move her game,
 // and the snapshots say which of them were taken; another path is refused, and no more pages than NET.perIp come
 // from one address; a page that closes is out of the room. (Real sockets: each check waits until it is so.)
 {
-  const { WebSocket } = await import('ws'), { goOnline } = await import('../server/net.js'), { buildMap } = await import('../shared/map.js');
-  const { packInput } = await import('../shared/protocol.js'), { NO_INPUT } = await import('../shared/sim.js'), { NET } = await import('../shared/config/core.js');
+  const { WebSocket } = await import('ws'), { goOnline } = await import('../server/net.js'), { buildMap } = await import('../shared/old-map.js');
+  const { packInput, PROTOCOL } = await import('../shared/protocol.js'), { NO_INPUT } = await import('../shared/sim.js'), { NET } = await import('../shared/config/core.js');
   const web = http.createServer(answer);
   await new Promise(done => web.listen(0, '127.0.0.1', done));
   const on = goOnline(web, buildMap()), url = `ws://127.0.0.1:${web.address().port}`;
@@ -127,8 +128,15 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
   const old = await open();
   old.ws.send(JSON.stringify({ t: 'i', k: [], at: 0 }));
   assert.ok(await until(() => old.got.some(m => m.t === 'no' && m.why === 'protocol') && old.ws.readyState === old.ws.CLOSED), 'a page that did not say who she is was not turned away');
+  // (a page of the tongue before, which says who she is with no word of it, and one of another number)
+  for (const v of [undefined, PROTOCOL - 1]) {
+    const other = await open();
+    other.ws.send(JSON.stringify({ t: 'in', v, key: 'k'.repeat(30), sid: 'local' }));
+    assert.ok(await until(() => other.got.some(m => m.t === 'no' && m.why === 'protocol') && other.ws.readyState === other.ws.CLOSED), `a page of the protocol ${v} was not turned away`);
+    assert.ok(!other.got.some(m => m.t === 'hi') && on.room.players.size === 0, `a page of the protocol ${v} was let into the room`);
+  }
   const a = await open();
-  a.ws.send(JSON.stringify({ t: 'in', key: 'k'.repeat(30), sid: 'local' }));
+  a.ws.send(JSON.stringify({ t: 'in', v: PROTOCOL, key: 'k'.repeat(30), sid: 'local' }));
   assert.ok(await until(() => a.got.some(m => m.t === 'hi')), 'a page at /ws was not let in');
   const p = on.room.players.get(a.got.find(m => m.t === 'hi').id), x0 = p.sim.hero.x;
   for (let i = 1; i <= 20; i++) a.ws.send(JSON.stringify({ t: 'i', k: [packInput(i, { ...NO_INPUT, mx: 1, run: true })], at: 0 }));

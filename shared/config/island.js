@@ -51,7 +51,9 @@ export const ISLE = {
   // gap: m between two houses' walls at least
   // sign: the name's board by the road: m before the lot's middle along the road, m off the carriageway's edge, its
   // width, height and its foot's height, m (off: its nearer post's); post: m: a post's side (a wall to her and to a car, none to a creature)
-  // parked: the waiting car stands this many m past the lot's middle along the road, this far off the carriageway's edge
+  // parked: the waiting car stands this many m past the lot's middle along the road, this far off the carriageway's
+  // edge; `clear` m (from its middle) off another road's carriageway (a road that meets this one there: it is moved
+  // along by `past` m, either way, until it is)
   // zone: m past the lot's edge the place is still the place (W.zoneAt 'village': no tree, no creature put)
   sites: {
     kinds: {
@@ -60,7 +62,7 @@ export const ISLE = {
     },
     fade: 20, in: 0.45, search: 240, step: 10, look: 8, lift: 7, under: 25, other: 6.5, cost: [40, 12, 25], gap: 2.5,
     sign: { before: 16, off: 1.2, w: 5.2, h: 1.3, foot: 1.9, post: 0.3 },
-    parked: { past: 9, off: 3.4 },
+    parked: { past: 9, off: 3.4, clear: 4 },
     zone: 12,
     colors: [0x2f6fb0, 0xb8862e, 0x4c8c4a, 0x8a8f98, 0x7a3b2e, 0xd9d4c7], // the waiting cars' paint, taken in turn
   },
@@ -71,7 +73,21 @@ export const ISLE = {
   // The packs (island-packs.js): the generator laid them by its rule, a land's kinds and tier each; as the game's
   // they keep `clear` m from a road's carriageway, stand on land no steeper than `steep`, and one whose place is
   // taken is moved to the free place nearest to it within `move` m (rings of `ring` m), or left out
-  packs: { clear: 10, steep: 0.5, move: 160, ring: 20 },
+  packs: {
+    clear: 10, steep: 0.5, move: 160, ring: 20,
+    // The first zone's own packs over the generator's (island-packs.js zonePacks; the pace measured by tools/pace-bot.js).
+    // zone: in each land of `lands`, a square of its own m is tried at `tries` points for a pack's home `apart` m from
+    //   every other pack at least (two leashes and more: a fight never wakes the next pack) and `site` m past a place's
+    //   creatures' leash; its kind one of its land's as the generator chooses (the coast's by the sea, the foothills' on
+    //   their upland), its level by the same rule
+    // first: the young packs round the village the game begins in (the first task: 15 wolves): `n` homes on rings
+    //   `step` m apart between `ring` m from its middle, each the furthest from those taken (all round it), of `kinds`
+    //   in turn, `size` creatures in turn; `apart` m between two; none within `way` m of her way from where she
+    //   arrives to the elder (the first run is to the village), but the first: a lone one nearest to it, under `seen` m
+    //   off it (in sight on the way: the next task's promise)
+    zone: { lands: { hope: 420, meadows: 480 }, apart: 160, site: 40, tries: 12 },
+    first: { n: 8, ring: [150, 450], step: 25, size: [1, 2], kinds: ['wolf', 'wolf', 'wolf', 'wispBlue', 'wolf', 'wolf', 'wispRed', 'wolf'], way: 45, seen: 120, apart: 110 },
+  },
   // The lands' own things (island-props.js): each land's signature rocks, bones, dead trees and ruins, stood in
   // groups. Their models: assets/models/prop/<kind>.glb (tools/hf/props.py fits them: a model is as big as the middle
   // of its kind's `size`); the page draws them (client/island-props.js).
@@ -148,7 +164,7 @@ export const ISLE = {
     snap: 45, // m: a way's end this near another way is led onto it (a corner rounded at a meeting moves the meeting)
     twin: [40, 300], // m: two ways nearer than the first run side by side; a way that crosses the way it began on within the second of its end, beside it all the way there, begins at the crossing
     rail: 1, // m: the railway's embankment stands this high over its way's own line
-    level: [15, 120], // m from a road it crosses or meets: the embankment is down at the road's height this near; from there it rises over this many m
+    level: [15, 120], // m: where the railway is this near a road it crosses or meets, it lies at the road's height; from there it rises to its embankment over this many m along it (more, where it has further to go)
     sunk: 1.8, // m: where the land stands nearer than this under a bridge's line (or over it), the way is a road on its bed (a bank, a cut), not a deck: as the generator's roads go onto a deck (BRIDGE.clear)
     deck: 0.8, // m: a bridge's deck is this much wider than its road each side (the parapets)
   },

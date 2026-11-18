@@ -120,10 +120,12 @@ test('the land\'s shader is worded once, with the game: the map of the pictures 
   assert.equal(sh.fragmentShader.split('texture2D(uGMap').length - 1, 1);
   // before the pictures have come (and with none at all) it is the colours alone: nothing is read
   assert.ok(u.uGOn.value === 0 && u.uGPic.value === null);
-  // the map: a ground a cell, on the level and on a steep side, as the Sim's world has them
-  const G = islandGround(W), map = u.uGMap.value;
+  // the map: a ground a cell, on the level and on a steep side, as the Sim's world has them (the picture a ground
+  // wears: its own, or the one its look names: Hope's turf wears the meadow's long grass)
+  const G = islandGround(W), map = u.uGMap.value, PIC = GROUNDS.map((k, i) => (LOOK.grounds[k].pic ? GROUNDS.indexOf(LOOK.grounds[k].pic) : i));
+  assert.ok(PIC.every(i => i >= 0) && PIC[GROUNDS.indexOf('turf')] === GROUNDS.indexOf('meadow'));
   assert.ok(map.isDataTexture && map.image.width === n && map.image.height === n && map.format === THREE.RGFormat && map.magFilter === THREE.NearestFilter && !map.generateMipmaps);
-  for (let c = 0; c < n * n; c += 997) assert.ok(map.image.data[c * 2] === G.flat[c] && map.image.data[c * 2 + 1] === G.steep[c]);
+  for (let c = 0; c < n * n; c += 997) assert.ok(map.image.data[c * 2] === PIC[G.flat[c]] && map.image.data[c * 2 + 1] === PIC[G.steep[c]]);
   assert.ok(u.uGBox.value.x === half && u.uGBox.value.y === cell && u.uGBox.value.z === n);
   // a painted look dresses the land with the wind's waves (client/game.js): over the pictures, not in their place
   const dressed = new THREE.MeshStandardMaterial({ vertexColors: true });

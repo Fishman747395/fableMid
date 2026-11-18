@@ -25,11 +25,31 @@ import { kitMaterial, kitTint, tintOf, loadKit, kitUniforms } from './zone-kit.j
 // the haze's far edge nothing is drawn; budget: ms of a frame the making of squares may take (one step at least);
 // sink: m a thing stands in the ground, and this share of its reach more; walls: a house's plaster is of one of
 // these; tint: a thing is this much darker .. lighter than its picture; seeds: s the seeds are drawn at least,
-// seedFrames: and until each has been drawn so often, seedWait: s more they wait for the sun's shadow to draw them
+// seedFrames: and until each has been drawn so often, seedWait: s more they wait for the sun's shadow to draw them;
+// wood: a thing this deep in the forest (forest.js forestDepth) has no far look: past the near reach its trunks hide it
 export const VIEW = {
-  near: 96, band: 26, lead: 24, far: 900, edge: 80, keep: 160, hide: 60, budget: 1.2, sink: [0.02, 0.02], seeds: 6, seedFrames: 4, seedWait: 20,
+  near: 96, band: 26, lead: 24, far: 900, edge: 80, keep: 160, hide: 60, budget: 1.2, sink: [0.02, 0.02], seeds: 6, seedFrames: 4, seedWait: 20, wood: 0.5,
   walls: [0xffffff, 0xfff4dc, 0xf6e3c2, 0xfde9dc, 0xece6da, 0xfffaf0, 0xf0dcb8, 0xe6e0d0], tint: [0.86, 1.08],
 };
+/** The height a thing of the kits stands at: a house on the highest of the ground under its walls (its foot goes on down), a pier over the sea, any other on the lowest of the ground round it, a little in it. */
+export function baseOf(W, p) {
+  const K = KITS.things[p.kind];
+  if (p.kind === 'pier') return W.sea + KITS.pier.over;
+  if (K.house) {
+    let y = -Infinity;
+    for (const w of houseAt(p.kind, p.x, p.z, p.q, p.s).walls) y = Math.max(y, W.groundAt(w[0], w[1]), W.groundAt(w[2], w[1]), W.groundAt(w[0], w[3]), W.groundAt(w[2], w[3]));
+    return y;
+  }
+  if (K.foot) {
+    // (a thing turned any way: the lowest of the ground under its foot's corners and its middle; its own foot goes on down)
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    let y = W.groundAt(p.x, p.z);
+    for (const [x0, z0, x1, z1] of K.foot) for (const [a, b] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) y = Math.min(y, W.groundAt(p.x + (a * c + b * s) * p.s, p.z + (-a * s + b * c) * p.s));
+    return y - VIEW.sink[0];
+  }
+  const d = (K.w ? Math.max(K.w[0], K.w[1]) : 0.3) * p.s * 0.7;
+  return Math.min(W.groundAt(p.x, p.z), W.groundAt(p.x + d, p.z), W.groundAt(p.x - d, p.z), W.groundAt(p.x, p.z + d), W.groundAt(p.x, p.z - d)) - VIEW.sink[0] - VIEW.sink[1] * d;
+}
 const OWN = Object.fromEntries(Object.entries(KITS.things).filter(([, K]) => K.own).map(([kind, K]) => [kind, `assets/models/${K.own === 'prop' ? 'prop' : 'zone'}/${kind}.glb`]));
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _n = new THREE.Matrix3(), UP = new THREE.Vector3(0, 1, 0);
 const WALLS = VIEW.walls.map(hex => new THREE.Color(hex));
@@ -97,17 +117,9 @@ export class IslandKits {
     this.fade.far.value.set(this.nearR - VIEW.band, 1 / VIEW.band, this.farR, 1 / VIEW.edge);
   }
 
-  /** The height a thing stands at: a house on the highest of the ground under its walls (its foot goes on down), a pier over the sea, any other on the lowest of the ground round it, a little in it. */
+  /** The height a thing stands at (baseOf). */
   baseOf(p) {
-    const W = this.W, K = KITS.things[p.kind];
-    if (p.kind === 'pier') return W.sea + KITS.pier.over;
-    if (K.house) {
-      let y = -Infinity;
-      for (const w of houseAt(p.kind, p.x, p.z, p.q, p.s).walls) y = Math.max(y, W.groundAt(w[0], w[1]), W.groundAt(w[2], w[1]), W.groundAt(w[0], w[3]), W.groundAt(w[2], w[3]));
-      return y;
-    }
-    const d = (K.w ? Math.max(K.w[0], K.w[1]) : 0.3) * p.s * 0.7;
-    return Math.min(W.groundAt(p.x, p.z), W.groundAt(p.x + d, p.z), W.groundAt(p.x - d, p.z), W.groundAt(p.x, p.z + d), W.groundAt(p.x, p.z - d)) - VIEW.sink[0] - VIEW.sink[1] * d;
+    return baseOf(this.W, p);
   }
   // a thing's place and colour into _m and _c
   place(p) {
@@ -126,7 +138,7 @@ export class IslandKits {
 
   // a square's far look: one shape of all its far meshes, and one thing a kind for those with their own picture
   makeFar(b) {
-    const S = this.kit.shapes, parts = this.W.kits.cell(b.bi, b.bj), list = parts.filter(p => S.has(p.kind) && S.get(p.kind).far && !S.get(p.kind).map);
+    const S = this.kit.shapes, F = this.W.forest, parts = this.W.kits.cell(b.bi, b.bj).filter(p => !F || F.depth(p.x, p.z) <= VIEW.wood), list = parts.filter(p => S.has(p.kind) && S.get(p.kind).far && !S.get(p.kind).map);
     b.far = [];
     if (list.length) {
       let nv = 0, ni = 0;
@@ -183,7 +195,7 @@ export class IslandKits {
       im.instanceMatrix.needsUpdate = true;
       im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
-      im.castShadow = !!(K.w || K.house); // (what is a wall throws a shadow; a bag and a bucket do not)
+      im.castShadow = !!(K.w || K.house || K.foot); // (what is a wall throws a shadow; a bag and a bucket do not)
       im.receiveShadow = true;
       im.visible = false;
       this.root.add(im);

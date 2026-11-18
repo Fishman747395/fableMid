@@ -55,7 +55,9 @@ const LIGHT = { shadowBox: 160, ground: 0x6f6252, exposure: 1.0 };
 // lights come on at night (`lights`). null: the day stands at noon (the look `low`). The colours are the game's
 // painted, anime look (one light for the city and the wilds): a blue haze by day, a warm saturated gold as the sun
 // goes down, a pink and violet dusk, a deep blue night (never black) for the warm lights of the city; the shade is
-// always a colour (blue, violet), never grey.
+// always a colour (blue, violet), never grey. The night is a navy sky over a moonlit land: the moon is its light (its
+// shadows are seen), the sky's light is less (a meadow and a crown lit from above by a strong blue sky are a day
+// under a blue glass, their green still bright).
 //   keys: the day, a row a moment, each colour (sRGB) and number eased straight to the next row's:
 //     h: the hour; fog: the sky at the horizon and the haze's colour (a thing far off fades into it);
 //     band: the colour of a low sun's band over the horizon (orange → purple → the deep blue overhead), or none;
@@ -65,7 +67,8 @@ const LIGHT = { shadowBox: 160, ground: 0x6f6252, exposure: 1.0 };
 //       the high sun a little darker: a pale pavement in it keeps its colour, the noon is not washed out);
 //     glass: which picture of the sky the mirror (shine) shows: 0 the day's, 1 a low sun's, 2 the night's, or between.
 //   way: the sun's and the moon's way over the sky (x east, z south). rise, set: h the sun stands on the horizon;
-//     top: rad, how high it climbs at noon (57°); south: how far to the south it rises and sets (0 due east and west,
+//     top: rad, how high it climbs at noon (37°: never overhead, so the long day is a soft afternoon's, its shadows
+//     long and its light warm, as the concept's; a noon at 57° is flat and white); south: how far to the south it rises and sets (0 due east and west,
 //     1 as far south as at noon); low: rad, the light never comes from lower than this (a sun lower still draws its
 //     shadows in long stripes; it is all but out by then); moon, moonLow: rad, how high the moon climbs at midnight
 //     and where it rises; dist: m, how far the light stands from what it lights (its shadows' box: scene.js).
@@ -77,26 +80,26 @@ const LIGHT = { shadowBox: 160, ground: 0x6f6252, exposure: 1.0 };
 //   back: what the light from behind (client/light.js LIGHT.back) is of this table's sun.
 const CYCLE = {
   keys: [
-    { h: 0, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
-    { h: 4.9, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
-    { h: 5.5, fog: 0x5a4c8c, band: 0x6a4c90, zenith: 0x1a2466, sun: 0x9cb8ff, sunI: 0.05, sky: 0.62, skyC: 0x6a68b8, exp: 1.22, glass: 2 },
+    { h: 0, fog: 0x26355e, zenith: 0x0c1442, sun: 0xa8bce8, sunI: 0.6, sky: 0.6, skyC: 0x5a6ca8, exp: 1.3, glass: 2 },
+    { h: 4.9, fog: 0x26355e, zenith: 0x0c1442, sun: 0xa8bce8, sunI: 0.6, sky: 0.6, skyC: 0x5a6ca8, exp: 1.3, glass: 2 },
+    { h: 5.5, fog: 0x5a4c8c, band: 0x6a4c90, zenith: 0x1a2466, sun: 0xa8bce8, sunI: 0.05, sky: 0.62, skyC: 0x6a68b8, exp: 1.22, glass: 2 },
     { h: 5.95, fog: 0xe08aa0, band: 0x9a6ab0, zenith: 0x2a3c8a, sun: 0xff8a50, sunI: 0, sky: 0.75, skyC: 0x9a88cc, exp: 1.12, glass: 1.4 },
     { h: 6.3, fog: 0xffaa84, band: 0xe88aa0, zenith: 0x3450a8, sun: 0xff9a52, sunI: 0.8, sky: 0.85, skyC: 0x9e9ad8, exp: 1.05, glass: 1 },
     { h: 6.8, fog: 0xffd4b0, zenith: 0x3a70d0, sun: 0xffb070, sunI: 1.9, sky: 1.0, skyC: 0x9cb4f0, exp: 1, glass: 0.4 },
-    { h: 8, fog: 0xa8cbf0, zenith: 0x2f6fd8, sun: 0xffd8a0, sunI: 2.5, sky: 1.18, skyC: 0xa4c4ff, exp: 0.94, glass: 0 },
-    { h: 12, fog: 0xa8cbf0, zenith: 0x2f6fd8, sun: 0xffdcaa, sunI: 2.88, sky: 1.22, skyC: 0xa4c4ff, exp: 0.88, glass: 0 },
-    { h: 15.3, fog: 0xa8cbf0, zenith: 0x2f6fd8, sun: 0xffd5a0, sunI: 2.66, sky: 1.18, skyC: 0xa4c4ff, exp: 0.92, glass: 0 },
-    { h: 17.3, fog: 0xbcd0ec, zenith: 0x3068d0, sun: 0xffc888, sunI: 2.6, sky: 1.08, skyC: 0xb0b8ec, exp: 1, glass: 0.2 },
+    { h: 8, fog: 0xc0d4ec, zenith: 0x3672d4, sun: 0xffd29c, sunI: 2.5, sky: 1.12, skyC: 0xa8c0f4, exp: 0.96, glass: 0 },
+    { h: 12, fog: 0xc4d6ea, zenith: 0x3674d2, sun: 0xffd09a, sunI: 2.75, sky: 1.12, skyC: 0xa8c0f0, exp: 0.94, glass: 0 },
+    { h: 15.3, fog: 0xc8d4e6, zenith: 0x3870cc, sun: 0xffca8e, sunI: 2.65, sky: 1.08, skyC: 0xb0bce8, exp: 0.96, glass: 0.1 },
+    { h: 17.3, fog: 0xe4d6c2, zenith: 0x3c6ac8, sun: 0xffbc78, sunI: 2.65, sky: 1.0, skyC: 0xc0b8e0, exp: 0.98, glass: 0.4 },
     { h: 18.5, fog: 0xffcf8c, band: 0xffb894, zenith: 0x4a7ad4, sun: 0xffa848, sunI: 2.9, sky: 0.95, skyC: 0xecc8a8, exp: 1, glass: 1 },
     { h: 19.3, fog: 0xffaa6c, band: 0xf48c9a, zenith: 0x3a58b0, sun: 0xff8c3c, sunI: 2.3, sky: 0.92, skyC: 0xdcb0b8, exp: 1, glass: 1 },
     { h: 19.8, fog: 0xff8c64, band: 0xd8649c, zenith: 0x2e3e96, sun: 0xff6e34, sunI: 0.8, sky: 0.92, skyC: 0xbca0dc, exp: 1.04, glass: 1 },
     { h: 20.05, fog: 0xf07c84, band: 0xa85ab0, zenith: 0x26307e, sun: 0xff5c3a, sunI: 0, sky: 0.9, skyC: 0xb4a0dc, exp: 1.08, glass: 1.1 },
-    { h: 20.4, fog: 0xc06aa0, band: 0x7650a8, zenith: 0x1e2870, sun: 0x9cb8ff, sunI: 0, sky: 0.85, skyC: 0x9c94d8, exp: 1.15, glass: 1.5 },
-    { h: 20.9, fog: 0x5a4c98, band: 0x403c8c, zenith: 0x141f5a, sun: 0x9cb8ff, sunI: 0.2, sky: 0.78, skyC: 0x7884d0, exp: 1.25, glass: 2 },
-    { h: 21.6, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
-    { h: 24, fog: 0x1c2d66, zenith: 0x0b1748, sun: 0x9cb8ff, sunI: 0.4, sky: 0.75, skyC: 0x5a78cc, exp: 1.35, glass: 2 },
+    { h: 20.4, fog: 0xc06aa0, band: 0x7650a8, zenith: 0x1e2870, sun: 0xa8bce8, sunI: 0, sky: 0.85, skyC: 0x9c94d8, exp: 1.15, glass: 1.5 },
+    { h: 20.9, fog: 0x544a8a, band: 0x3c3a80, zenith: 0x121c50, sun: 0xa8bce8, sunI: 0.3, sky: 0.68, skyC: 0x7080c0, exp: 1.25, glass: 2 },
+    { h: 21.6, fog: 0x26355e, zenith: 0x0c1442, sun: 0xa8bce8, sunI: 0.6, sky: 0.6, skyC: 0x5a6ca8, exp: 1.3, glass: 2 },
+    { h: 24, fog: 0x26355e, zenith: 0x0c1442, sun: 0xa8bce8, sunI: 0.6, sky: 0.6, skyC: 0x5a6ca8, exp: 1.3, glass: 2 },
   ],
-  way: { rise: 5.95, set: 20.05, top: 1.0, south: 0.3, low: 0.06, moon: 0.75, moonLow: 0.25, dist: 250 },
+  way: { rise: 5.95, set: 20.05, top: 0.64, south: 0.3, low: 0.06, moon: 0.75, moonLow: 0.25, dist: 250 },
   night: { on: 19.4, full: 21.2, off: 5.2, out: 6.5 },
   mirror: [13, 19.4, 0],
   disc: 0.022, moonGain: 2.2, moonC: 0xdfe8ff,
@@ -173,6 +176,11 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 //     flutter; land: how much lighter and darker the waves make the green land under the blades and past them (0..1:
 //     the far meadows move too); tiles: how many tiles are filled in a frame at most; lawn: the colours (sRGB) of the city's lawns (МИД's,
 //     Warsaw's) and of a wood's floor.
+//     wild: the island's wild meadow (its patches: client/island-ground.js LOOK.wild), not a lawn: tall: how much taller
+//     a blade is in a lush patch and in a dry one (a share of its height); deep: the tip's colour (sRGB) in a lush patch
+//     and how far towards it; gold: the same going to seed in a dry one (a seed head in the sun); bloom: in a drift of
+//     flowers, the share of the far band's tufts that flower, the share of those that are yellow, the colours (yellow,
+//     white) of their tips: a drift seen from tens of metres, past the meadow's own flowers.
 //   water: the ponds, the rivers, the sea and the cities' water (client/paint.js paintWater): mirror: how much of the
 //     sky it shows straight down (0..1), all of it at a grazing look; ripple: how strongly the waves bend what it
 //     mirrors; size: m, the length of its waves; speed: m/s; glint: how bright the sun's sparkle on it is; deep: the
@@ -180,13 +188,14 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 const PAINT = {
   light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, fill: 0.12, night: 0.75 },
   haze: { density: 0.0021, curve: 1.6, height: 260, max: 0.92, blue: [0.74, 0.88, 1.12] },
-  grade: { contrast: 1.1, pivot: 0.3, saturation: 1.24, shadows: [0.92, 0.97, 1.1], lights: [1.06, 1.0, 0.92] },
+  grade: { contrast: 1.12, pivot: 0.3, saturation: 1.14, shadows: [0.9, 0.96, 1.1], lights: [1.07, 1.0, 0.9] },
   sky: { ...SKY.clouds, cover: 0.16, size: 0.6 },
   clouds: { count: 22, far: [2400, 5200], base: [0.05, 0.13], tall: [0.24, 0.42], wide: [1.3, 2.2], wind: 7, puffs: 9, belly: 0.45, rim: 1.6, haze: 0.4 },
   grass: {
-    near: 20, far: 75, fade: 18, ring: 8, tile: [8, 16], per: [8, 1.6], blades: [4, 3], high: [0.28, 0.58], wide: [0.06, 0.15],
-    tip: [0x9ccf5e, 0.45], root: 0.4, wind: { way: 0.6, speed: 5, wave: 22, lean: 0.38, sway: 0.08 }, land: 0.14, tiles: 3,
+    near: 20, far: 75, fade: 18, ring: 8, tile: [8, 16], per: [8, 1.6], blades: [4, 3], high: [0.24, 0.62], wide: [0.06, 0.15],
+    tip: [0x9cbc5a, 0.34], root: 0.58, wind: { way: 0.6, speed: 5, wave: 22, lean: 0.38, sway: 0.08 }, land: 0.14, tiles: 3,
     lawn: { city: 0x5a9048, park: 0x64984c, wood: 0x4f7a3a },
+    wild: { tall: [0.4, 0.8], deep: [0x406a2c, 0.5], gold: [0xdcc67e, 0.7], bloom: { share: 0.32, yellow: 0.72, colors: [0xf4d02a, 0xf6f2e6] } },
   },
   water: { mirror: 0.3, ripple: 0.07, size: 3.2, speed: 0.6, glint: 6, deep: 0x1f4e66 },
 };

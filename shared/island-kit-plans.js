@@ -1,4 +1,5 @@
 // Which kits are laid where, and what each is made of (island-kits.js lays them: its Kit is a kit being laid).
+//   a town of KITS.gate.at      its gate across the road and its wall (island-gate.js)
 //   every place of the island   its dress (island-kit-places.js): the trodden square, the flowers under the windows,
 //                               what stands by the doors, the well, a market's stalls, gardens, trees among the houses
 //   the plan's points (G.pois)  a farm at a `farm`; a hermit's cottage at a `quest`; a windmill, a watchtower or a
@@ -16,10 +17,13 @@
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock; only + - * / and square roots (and the
 // generator's own sin, cos, atan2).
 import { KITS } from './config/kits.js';
+import { layMore } from './island-kit-more.js';
 import { ISLE } from './config/island.js';
 import { atan2, hypot, sin, cos, PI, TAU } from './worldgen/det.js';
 import { quarterTo } from './island-places.js';
 import { dressPlace, landKey, treeOf, openTreeOf } from './island-kit-places.js';
+import { townGates } from './island-gate.js';
+import { roadFence, pen, beasts, beastOf } from './island-fences.js';
 
 const R = KITS.road;
 /** The quarter turn that looks at the nearest road within `far` m (none: by the kit's own number). */
@@ -43,7 +47,7 @@ function field(k, kind, a0, b0, a1, b1, sides = '', o = {}) {
 const CROPS = ['wheat', 'crop', 'rape', 'tilled', 'wheat', 'hay', 'crop', 'flax'];
 
 /** A farm: the house and the barn round a yard, fields about them with fences along their sides, haystacks, a wagon, a path to the road. */
-function farm(k, env, slope = 0.14) {
+function farm(k, env, slope = KITS.farm.field) {
   const m = k.R() < 0.5 ? 1 : -1; // (the barn to its right, or to its left)
   if (!k.put('farmhouse', 0, -6, { must: true, lit: 1, s: 1.08 })) return;
   k.put('barn', m * 16, k.luck(1.5, 5), { turn: m > 0 ? 1 : 3, s: 1.08 });
@@ -74,7 +78,12 @@ function farm(k, env, slope = 0.14) {
   k.tree(treeOf(k, env), -6, -15.5, 0.8);
   k.tree(treeOf(k, env, 1), 6.5, -17);
   k.tree(treeOf(k, env, 2), m * 20, -5.5);
-  if (!k.pathToRoad('earth', m * 3, 12, 520)) k.path('earth', [[m * 3, 12], [m * 4, 30], [m * 2, 48]]);
+  // the pen before the barn, its gateway towards the yard's path; the dog by the door
+  pen(k, env, m > 0 ? 12 : -27, 13, m > 0 ? 27 : -12, 25, m > 0 ? 'l' : 'r', beastOf(k, KITS.animals.pen));
+  if (k.R() < KITS.animals.pug) beasts(k, 'pug', 1.6, -1.6, 0.3, 0.2);
+  // (its lane: straight to the road, or first out of the yard past its front fields, or round them on the far side)
+  if ([[], [[m * 3, 34]], [[m * 3, 34], [-m * 52, 34]], [[m * 3, 34], [m * 68, 30]]].some(via => k.pathToRoad('earth', m * 3, 12, KITS.farm.lane, KITS.dress.path, via))) roadFence(k, env, m * 3, 12, KITS.farm.lane + 80);
+  else k.path('earth', [[m * 3, 12], [m * 4, 30], [m * 2, 48]]);
 }
 
 /** A homestead by the road: a cottage, its garden behind a fence, a haystack, what stands by a door. */
@@ -91,7 +100,14 @@ function homestead(k, env) {
   if (k.R() < 0.45) k.put('well', -m * 6.5, 5);
   k.tree(treeOf(k, env), -m * 10.5, -9);
   k.tree(treeOf(k, env, 1), m * 3, -11.5);
-  k.pathToRoad('earth', 0, 5.5, 90);
+  if (k.pathToRoad('earth', 0, 5.5, 90)) roadFence(k, env, 0, 5.5, KITS.fence.near);
+}
+/** A pasture by the road: a paddock fenced round, its gateway towards the road, a shelter, a trough, beasts grazing; a path to the road. */
+function pasture(k) {
+  const a = k.luck(13, 19), d = k.luck(18, 26);
+  if (!pen(k, k.env, -a, -2 - d, a, -2, 'f', beastOf(k, KITS.animals.pasture))) return void (k.failed = true);
+  k.pathToRoad('trod', 0, -1.4, 40, 2.2);
+  if (k.R() < 0.5) k.tree(openTreeOf(k, k.env), a + 4, -d * 0.6, k.luck(0.6, 1));
 }
 
 /**
@@ -110,7 +126,7 @@ function fields(k, env) {
     let a0 = -wide / 2;
     for (let i = 0; i < cols; i++) {
       const crop = CROPS[f++ % CROPS.length], a1 = a0 + ws[i];
-      if (k.rect(crop, a0, b0, a1, b1, { slope: 0.16, across: across !== (i % 2 === 1) })) plots.push({ crop, a0, b0, a1, b1 }), laid++;
+      if (k.rect(crop, a0, b0, a1, b1, { slope: KITS.farm.patch, across: across !== (i % 2 === 1) })) plots.push({ crop, a0, b0, a1, b1 }), laid++;
       a0 = a1 + gap;
     }
     b1 = b0 - gap;
@@ -129,7 +145,9 @@ function fields(k, env) {
   for (const [a, b] of [[-wide / 2 - 3.2, -6], [wide / 2 + 3.4, -8], [-wide / 2 - 3.6, b1 + gap + 4]]) if (k.R() < 0.7) k.put('haystack', a, b, { s: k.luck(0.75, 1) });
   for (const p of plots) {
     const ma = (p.a0 + p.a1) / 2, mb = (p.b0 + p.b1) / 2;
-    if (p.crop === 'hay') for (let i = 0; i < 5; i++) k.put('hay-bale', k.luck(p.a0 + 2, p.a1 - 2), k.luck(p.b0 + 2, p.b1 - 2), { room: 0.3 });
+    // (a mown plot: bales on it, or beasts grazing it)
+    if (p.crop === 'hay' && k.R() < 0.5) beasts(k, beastOf(k, KITS.animals.pasture), ma, mb, (p.a1 - p.a0) / 2 - 2, (p.b1 - p.b0) / 2 - 2);
+    else if (p.crop === 'hay') for (let i = 0; i < 5; i++) k.put('hay-bale', k.luck(p.a0 + 2, p.a1 - 2), k.luck(p.b0 + 2, p.b1 - 2), { room: 0.3 });
     else if ((p.crop === 'crop' || p.crop === 'wheat') && k.R() < 0.6) k.put('scarecrow', ma + k.luck(-4, 4), mb + k.luck(-4, 4), { yaw: k.luck(-0.6, 0.6) });
   }
   if (k.R() < 0.5) k.tree(openTreeOf(k, env), wide / 2 + 7, k.luck(-14, -6));
@@ -354,7 +372,7 @@ function windmill(k, env) {
   k.put('cottage', m * 15, -2, { turn: m > 0 ? 1 : 3, lit: 1 });
   k.put('haystack', -m * 9, -3);
   k.put('haystack', -m * 11.5, 2.5, { s: 0.8 });
-  field(k, 'wheat', Math.min(-m * 14, -m * 40), -22, Math.max(-m * 14, -m * 40), 8, 'f', { slope: 0.2 });
+  field(k, 'wheat', Math.min(-m * 14, -m * 40), -22, Math.max(-m * 14, -m * 40), 8, 'f', { slope: KITS.farm.mill });
   k.tree(treeOf(k, env), m * 7, -11);
   k.pathToRoad('earth', 0, 9, KITS.hill.far + 80);
 }
@@ -611,17 +629,17 @@ const AT_PACK = { orc: ['orc-camp', orcCamp], wolf: ['wolf-den', wolfDen], skele
 const OPEN = { farm: 58, windmill: 34, watch: 20 }; // m: these want open land this far round them
 // what stands by a road: [the kit, how likely] by the land; off: m from the carriageway to the kit's middle
 const BY_ROAD = {
-  hope: [['wayside', 2], ['cart', 1.5], ['shrine', 1.5], ['well', 1], ['grove', 2], ['homestead', 3], ['fields', 3], ['stones', 1], ['woodcut', 1.5], ['rocks', 2], ['resting', 2]],
-  meadows: [['wayside', 2], ['cart', 1.5], ['shrine', 1.5], ['well', 1], ['grove', 1.5], ['homestead', 2.5], ['fields', 5], ['stones', 1], ['woodcut', 1.2], ['rocks', 2], ['resting', 2]],
-  bay: [['wayside', 2], ['cart', 1.5], ['shrine', 1], ['well', 0.7], ['grove', 1.5], ['homestead', 2], ['fields', 2], ['stones', 2], ['woodcut', 1], ['rocks', 2.5], ['resting', 1.5]],
+  hope: [['wayside', 2], ['cart', 1.5], ['shrine', 1.5], ['well', 1], ['grove', 2], ['homestead', 3], ['fields', 3], ['stones', 1], ['woodcut', 1.5], ['rocks', 2], ['resting', 2], ['pasture', 1.6]],
+  meadows: [['wayside', 2], ['cart', 1.5], ['shrine', 1.5], ['well', 1], ['grove', 1.5], ['homestead', 2.5], ['fields', 5], ['stones', 1], ['woodcut', 1.2], ['rocks', 2], ['resting', 2], ['pasture', 2.2]],
+  bay: [['wayside', 2], ['cart', 1.5], ['shrine', 1], ['well', 0.7], ['grove', 1.5], ['homestead', 2], ['fields', 2], ['stones', 2], ['woodcut', 1], ['rocks', 2.5], ['resting', 1.5], ['pasture', 1.2]],
   wood: [['wayside', 2], ['cart', 2], ['shrine', 2], ['stones', 2], ['well', 1], ['homestead', 1.5], ['woodcut', 3], ['rocks', 2]], // (under the forest, whatever the land)
 };
 const ROADSIDE = {
   wayside: [wayside, 4.2, 5.5], cart: [cart, 6.5, 9], shrine: [shrine, 8, 12], well: [wellKit, 7, 10], grove: [grove, 16, 24], homestead: [homestead, 15, 26], fields: [fields, 10, 14], stones: [stones, 9, 14],
-  woodcut: [woodcut, 6, 10], rocks: [rocks, 7, 12], resting: [resting, 6.5, 9],
+  woodcut: [woodcut, 6, 10], rocks: [rocks, 7, 12], resting: [resting, 6.5, 9], pasture: [pasture, 9, 14],
 };
 // the kits a trail leads between (island-kit-plans.js trail): what is worth walking to across the meadow
-const TRAILS = new Set(['farm', 'homestead', 'fields', 'orc-camp', 'wolf-den', 'ruin', 'wisp-stones', 'windmill', 'watch', 'henge', 'hermit', 'ghost', 'circle', 'hill-ruin', 'shrine', 'well', 'grove', 'stones', 'woodcut', 'resting', 'rocks']);
+const TRAILS = new Set(['farm', 'homestead', 'fields', 'pasture', 'orc-camp', 'wolf-den', 'ruin', 'wisp-stones', 'windmill', 'watch', 'henge', 'hermit', 'ghost', 'circle', 'hill-ruin', 'shrine', 'well', 'grove', 'stones', 'woodcut', 'resting', 'rocks']);
 
 /** Lays every kit of the map. kit(kind, x, z, q, n, o): a kit to be laid (island-kits.js), n: its own number (its luck's). */
 export function layKits(env, kit) {
@@ -663,6 +681,8 @@ export function layKits(env, kit) {
       for (let pick = luck() * M.kinds.reduce((m, q) => m + Number(q[1]), 0), i = 0; i < M.kinds.length; i++) if ((pick -= Number(M.kinds[i][1])) < 0) { kind = M.kinds[i][0]; break; }
       env.ground({ t: 'disc', kind, x, z, r: kind === 'buttercups' || kind === 'daisies' ? r * 0.55 : r });
     }
+  // ---- 0b. a town's gate and its wall (before its dress: what the place puts round its lot keeps clear of them)
+  townGates(env, kit);
   // ---- 1. the places' dress, all over the island
   W.sites.forEach((s, i) => {
     const k = kit('place', s.x, s.z, quarterTo(s.nx, s.nz), 1000 + i, { place: s });
@@ -686,7 +706,7 @@ export function layKits(env, kit) {
         if (zone(x, z) && !env.taken(x, z, 70, 40) && lay('fields', fields, x, z, 2500 + i * 4 + (turn > 0 ? 1 : turn < 0 ? 2 : 0), { spots: [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]] })) break;
       }
       // and a windmill on the highest open ground near it, if none stands within sight of it yet
-      if (!env.sets.some(q => q.kind === 'windmill' && hypot(q.x - set.x, q.z - set.z) < KITS.farm.mill)) {
+      if (!env.sets.some(q => q.kind === 'windmill' && hypot(q.x - set.x, q.z - set.z) < KITS.farm.far)) {
         let best = null;
         for (let a = 0; a < 16; a++)
           for (const far of [set.r + 60, set.r + 110, set.r + 160]) {
@@ -857,6 +877,7 @@ export function layKits(env, kit) {
       }
       if (at && !env.taken(at.x, at.z, 90, 40)) lay('strand', strand, at.x, at.z, 71000 + gi * 307 + gj, { spots: [[0, 0], [6, 0], [-6, 0]], turns: [0] });
     }
+  layMore(env, kit); // ---- 6c'. the second filling: the forest's inside, the shores, the meadows' stories, the crests (island-kit-more.js)
   // ---- 6d. trails across the open land: from each kit worth walking to, to its nearest such neighbour
   const ends = env.sets.filter(q => !q.dress && TRAILS.has(q.kind) && zone(q.x, q.z)), paired = new Set();
   ends.forEach((q, i) => {

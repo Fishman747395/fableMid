@@ -102,6 +102,27 @@ const shots = [
   }],
   // 7-southern-gates: at a town's gate, its square before her
   ['town', () => { const s = window.__site('gates'); window.__at(s.qx + s.nx * (s.half + 4), s.qz + s.nz * (s.half + 4), Math.atan2(s.nx, s.nz), 0.08); }],
+  // the town's gate (KITS.gate): on its road before it, the arch, its towers and the wall ahead; and from the meadow by it
+  ['gate', () => {
+    const W = window.game.sim.world, a = W.kits.list.find(p => p.kind === 'gate-arch');
+    if (!a) return;
+    const tx = Math.sin(a.yaw), tz = Math.cos(a.yaw), s = window.__site('gates'), e = tx * (s.x - a.x) + tz * (s.z - a.z) > 0 ? 1 : -1;
+    window.__at(a.x - tx * e * 48 - tz * 2.5, a.z - tz * e * 48 + tx * 2.5, Math.atan2(tx * e, tz * e), 0.02);
+  }],
+  ['gate-side', () => {
+    const W = window.game.sim.world, a = W.kits.list.find(p => p.kind === 'gate-arch');
+    if (!a) return;
+    const tx = Math.sin(a.yaw), tz = Math.cos(a.yaw), s = window.__site('gates'), e = tx * (s.x - a.x) + tz * (s.z - a.z) > 0 ? 1 : -1, nx = -tz, nz = tx;
+    const x = a.x - tx * e * 70 - nx * 60, z = a.z - tz * e * 70 - nz * 60;
+    window.__at(x, z, window.__to(x, z, a.x + (s.x - a.x) * 0.35, a.z + (s.z - a.z) * 0.35), 0.06, 3);
+  }],
+  // a farm's pen and its beasts' places, a pasture by the road, a farm's fence along the road with its gate
+  ['pen', () => { const W = window.game.sim.world, p = W.kits.list.find(q => q.kind === 'shelter' && W.kits.sets[q.set].kind === 'farm') || W.kits.list.find(q => q.kind === 'shelter'); window.__lookAt(p.x, p.z, 22, 0.2, 0, 2); }],
+  ['pasture', () => { const k = window.__kits('pasture')[1] || window.__kits('pasture')[0]; window.__lookAt(k.x, k.z, 40, 0.14, 0, 2); }],
+  ['road-fence', () => {
+    const W = window.game.sim.world, g = W.kits.list.find(q => q.kind === 'farm-gate' && W.kits.sets[q.set].kind === 'farm') || W.kits.list.find(q => q.kind === 'farm-gate'), by = W.roadNear(g.x, g.z, 40);
+    window.__at(by.x + by.tx * 26, by.z + by.tz * 26, window.__to(by.x + by.tx * 26, by.z + by.tz * 26, g.x, g.z) + 0.25, 0.08);
+  }],
   ['town-square', () => { const s = window.__site('gates'); window.__at(s.x + s.tx * 9 - s.nx * 4, s.z + s.tz * 9 - s.nz * 4, Math.atan2(-s.tx + s.nx * 0.5, -s.tz + s.nz * 0.5), 0.1); }],
   // the kits one by one
   ['farm', () => { const k = window.__kits('farm')[3] || window.__kits('farm')[0]; window.__lookAt(k.x, k.z, 46, 0.14); }],
@@ -132,6 +153,11 @@ const shots = [
     }
     window.__at(at[0], at[1], window.__to(at[0], at[1], MID[0], MID[1]), 0.03);
   }],
+  // the view from the start (config/worldgen.js FOREST.view): where she begins, looking at МИД's spire over the half-ring
+  ['start-view', async () => {
+    const { MID } = await import('/shared/config/worldgen.js'), s = window.game.sim.world.start;
+    window.__at(s.x, s.z, window.__to(s.x, s.z, MID[0], MID[1]), 0.02);
+  }],
   ['crest', async () => {
     const { MID, LAND } = await import('/shared/config/worldgen.js'), W = window.game.sim.world, G = W.island, { n, cell, half } = G.g;
     let best = null;
@@ -159,6 +185,7 @@ const shots = [
   ['crossing', () => { const k = window.__kits('crossing')[0]; window.__lookAt(k.x, k.z, 13, 0.12); }],
   ['woodcut', () => { const k = window.__kits('woodcut')[0]; window.__lookAt(k.x, k.z, 12, 0.14); }],
 ].filter(s => s[0].includes(ONLY) || ONLY.split(',').includes(s[0]));
+for (const s of (await import('./zone-shots-more.mjs')).MORE_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the second filling's: zone-shots-more.mjs)
 const spotsIn = process.env.SPOTS_IN ? JSON.parse(fs.readFileSync(process.env.SPOTS_IN, 'utf8')) : null, spots = {};
 fs.mkdirSync(OUT, { recursive: true });
 for (const [name, put] of shots) {
