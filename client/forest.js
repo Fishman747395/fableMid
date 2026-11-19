@@ -14,7 +14,12 @@ const TAU = Math.PI * 2;
 // the leaves on the ground: a patch about every `step` m, `r` m from its middle to its edge, `up` m over the
 // ground, its middle `clear` of its size from a road's edge; at the forest's edge this share of the patches lies;
 // the map is asked about `rows` rows of them a step
-export const FLOOR = { step: 3.2, rows: 10, r: [2.6, 3.8], clear: 0.75, up: 0.1, thin: 0.3, cut: 0.35, plain: 0xd0a030, tints: [0xffffff, 0xfff2d0, 0xffe2b0, 0xf4ffc0, 0xffc8a0] };
+// summer: a patch's colours where the forest wears a land's dress (tree-wear.js, TREES.wear): the picture's golden
+// leaves drawn through greens are the low plants and the moss of a summer forest's floor
+export const FLOOR = {
+  step: 3.2, rows: 10, r: [2.6, 3.8], clear: 0.75, up: 0.1, thin: 0.3, cut: 0.35, plain: 0xd0a030, tints: [0xffffff, 0xfff2d0, 0xffe2b0, 0xf4ffc0, 0xffc8a0],
+  summer: [0x6aa84a, 0x5c9a44, 0x78b04e, 0x86a850, 0x4f8c40],
+};
 const PIC = 'assets/tex/forest-floor.png';
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -31,6 +36,7 @@ export class ForestView {
     // it thins out in dots where the near trees over it do: a block's leaves never come at once)
     this.mat = fadesFar(new THREE.MeshLambertMaterial({ color: FLOOR.plain, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), trees.fade.near, 'tree-floor');
     this.tints = FLOOR.tints.map(hex => new THREE.Color(hex));
+    this.summer = FLOOR.summer.map(hex => new THREE.Color(hex));
     trees.pending++;
     new THREE.TextureLoader().load(PIC, tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -76,8 +82,9 @@ export class ForestView {
     b.floored = true;
     b.patches = null;
     if (!list.length) return;
-    const im = this.patches(list.length), tints = this.tints;
+    const im = this.patches(list.length), wear = this.trees.wear;
     list.forEach((p, k) => {
+      const tints = wear(p.x, p.z) ? this.summer : this.tints;
       const s = W.slopeAt(p.x, p.z);
       // (level, then turned round its own middle, then tilted as the ground is)
       _q.setFromUnitVectors(UP, _n.set(-s.sx, 1, -s.sz).normalize()).multiply(_q2.setFromAxisAngle(UP, hash2(p.i, p.j, 75) * TAU));

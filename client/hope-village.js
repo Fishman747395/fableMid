@@ -11,6 +11,7 @@
 //                of the places each road leads to, and how far). Words through i18n: an English player reads English.
 import * as THREE from 'three';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { HERO } from '../shared/config/core.js';
 import { HOPE } from '../shared/config/village.js';
 import { hopefulsOf, hopefulAt } from '../shared/hope-village.js';
@@ -57,6 +58,35 @@ function noticesPic() {
     lines.slice(0, 4).forEach((l, k) => x.fillText(l, 0, -28 + k * 26));
     x.restore();
   });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+// the tavern's sign: a painted mug of ale on a board, the word under it
+function tavernPic() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 176;
+  const x = c.getContext('2d');
+  x.fillStyle = '#3d2a1c';
+  x.fillRect(0, 0, 256, 176);
+  x.fillStyle = '#7a5434';
+  x.fillRect(8, 8, 240, 160);
+  // (the mug: its body, its foam, its handle)
+  x.fillStyle = '#d9a441';
+  x.fillRect(92, 44, 60, 66);
+  x.fillStyle = '#f4ecd8';
+  for (const [cx, r] of [[100, 13], [118, 15], [138, 13], [150, 10]]) x.beginPath(), x.arc(cx, 44, r, 0, Math.PI * 2), x.fill();
+  x.strokeStyle = '#d9a441';
+  x.lineWidth = 9;
+  x.beginPath();
+  x.arc(156, 76, 17, -Math.PI / 2, Math.PI / 2);
+  x.stroke();
+  x.fillStyle = LOOK.paper;
+  x.textAlign = 'center';
+  x.font = '700 30px Georgia, serif';
+  x.fillText(tr('Корчма'), 128, 150);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -171,6 +201,25 @@ export class HopeVillage {
       post.add(arm);
     });
     this.root.add(post);
+    // the tavern's sign: an arm out of the wall over her head, the board hanging from it on two chains, its picture on
+    // both faces (its wood one shape, its faces another: two draw calls)
+    const T = HOPE.tavern, inn = S.tavern;
+    if (inn) {
+      const part = (g, x, y, z, ry = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z));
+      const by = T.h - 0.2 - T.hb / 2, out = T.arm - 0.05; // (the board's middle; its faces look along the wall)
+      const woods = [
+        part(new THREE.BoxGeometry(0.08, 0.08, T.arm + 0.1), 0, T.h, T.arm / 2),
+        ...[-1, 1].map(e => part(new THREE.BoxGeometry(0.02, 0.18, 0.02), 0, T.h - 0.1, out + (e * T.w) / 3)),
+        part(new THREE.BoxGeometry(0.04, T.hb + 0.04, T.w + 0.04), 0, by, out),
+      ];
+      const faces = [-1, 1].map(e => part(quad(T.w, T.hb, 0, 0, 1, 1), e * 0.026, by, out, (e * Math.PI) / 2));
+      const g = new THREE.Group(), wood = new THREE.Mesh(mergeGeometries(woods), dark), pic = new THREE.Mesh(mergeGeometries(faces), new THREE.MeshStandardMaterial({ map: tavernPic(), roughness: 0.9 }));
+      wood.castShadow = true;
+      g.add(wood, pic);
+      g.position.set(inn.x, inn.y, inn.z);
+      g.rotation.y = Math.atan2(inn.nx, inn.nz); // (its +z out of the wall)
+      this.root.add(g);
+    }
   }
 
   play(P, name, scale = 1) {

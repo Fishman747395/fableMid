@@ -133,3 +133,36 @@ if (!fs.existsSync(path.join(DIR, 'index.json'))) {
   for (const [name, L] of Object.entries(LANDMARKS)) if (!L.show) assert.ok(!MAPS[L.city].b.some(b => under(L, b[3])), `${name}: not shown, yet it clears houses`);
   console.log(`  ok  the landmarks: ${shown.map(([n]) => n).join(', ')} stand in their places, each its true size; fitted and not placed: ${Object.keys(LANDMARK_SIZES).join(', ')}`);
 }
+
+// The beasts of the farms' pens and pastures (client/island-animals.js; tools/blender/animals.py): every kind the map
+// places (KITS.animals.kinds) is listed as drawn and has its model, a body on bones in one piece with one paint (one
+// call to the video card a beast), its flat colours in its corners, the clips the page plays (and its walk), as long as
+// KITS says, standing on 0 over its own middle, and light.
+{
+  await import('./lib/three.js');
+  const { LOOK } = await import('../client/island-animals.js');
+  const { KITS } = await import('../shared/config/kits.js');
+  const BEAST = { tris: 2000, kb: 260, long: 0.02 };
+  const kinds = Object.keys(KITS.animals.kinds);
+  assert.deepEqual([...LOOK.have].sort(), [...kinds].sort(), 'a kind the map places is not drawn, or one drawn is not placed');
+  const sizes = [];
+  for (const kind of LOOK.have) {
+    const name = `animal/${kind}`, file = path.join(DIR, '..', 'animal', kind + '.glb');
+    assert.ok(fs.existsSync(file), `${name}: no model`);
+    const { json: g, kb } = glb(file), prims = g.meshes.flatMap(m => m.primitives);
+    assert.ok(g.meshes.length === 1 && prims.length === 1 && g.materials.length === 1 && !(g.images || []).length, `${name}: ${g.meshes.length} meshes, ${prims.length} parts, ${g.materials.length} paints, ${(g.images || []).length} pictures`);
+    assert.ok('COLOR_0' in prims[0].attributes && !(g.extensionsRequired || []).length, `${name}: no colours in its corners, or a packing the page has no reader for`);
+    assert.ok((g.skins || []).length === 1, `${name}: no skeleton, or more than one`);
+    const clips = (g.animations || []).map(a => a.name);
+    for (const [ours, tries] of Object.entries(LOOK.clips)) assert.ok(clips.some(c => tries.some(re => re.test(c))), `${name}: no clip the page plays as ${ours} among ${clips}`);
+    assert.ok(clips.includes('walk'), `${name}: no walk`);
+    for (const a of g.animations) assert.ok(a.channels.every(c => g.skins[0].joints.includes(c.target.node)), `${name}: the clip ${a.name} moves something that is not a bone`);
+    const t = g.accessors[prims[0].indices].count / 3, pos = g.accessors[prims[0].attributes.POSITION], long = pos.max[2] - pos.min[2];
+    assert.ok(t <= BEAST.tris && kb <= BEAST.kb, `${name}: ${t} triangles, ${kb.toFixed(0)} KB`);
+    assert.ok(Math.abs(pos.min[1]) < 0.01, `${name}: its feet are at ${pos.min[1].toFixed(2)} m, not on 0`);
+    assert.ok(Math.abs(long / KITS.animals.kinds[kind].size - 1) < BEAST.long, `${name}: ${long.toFixed(2)} m long, KITS says ${KITS.animals.kinds[kind].size}`);
+    assert.ok(Math.abs(pos.max[0] + pos.min[0]) < 0.02 && Math.abs(pos.max[2] + pos.min[2]) < 0.02, `${name}: it does not stand over its own middle`);
+    sizes.push(`${kind} ${t} tris ${kb.toFixed(0)} KB`);
+  }
+  console.log(`  ok  ${LOOK.have.length} beasts (${sizes.join(', ')}): bones, one paint, idle, graze and walk, on 0, as long as KITS says`);
+}

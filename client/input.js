@@ -4,7 +4,7 @@
 import { CLASSES } from '../shared/config/classes.js';
 import { MouseTrace } from './mouse-trace.js';
 
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyC', 'KeyM', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Tab', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyC', 'KeyM', 'KeyP', 'KeyI', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Tab', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
 // The keys of a class's spells, in the order of its list (config/classes.js CLASSES): which spell a key casts is the
 // class's own matter, the page only knows the key's place.
 const SPELL_KEYS = ['Mouse2', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -80,26 +80,29 @@ export class Input {
     this.locked = false; // the mouse is ours: the game runs
     this.mouse = new MouseFilter();
     this.trace = new MouseTrace(); // the mouse frame by frame, for the developer's F8 log (client/mouse-trace.js)
-    this.bag = false; // the list of her things is open (Tab)
+    this.bag = false; // her bag's window is open (I: client/inventory.js)
+    /** What she asked of her bag in its window, until a step takes it (shared/loot.js act). @type {{do:'wear' | 'off' | 'drop' | 'dropWorn', i:number} | null} */
+    this.ask = null;
     this.map = false; // the map of the world is open (M)
-    this.onMap = false; // the mouse is let go for the map: the game runs on, the pointer is the map's (client/world-map.js)
+    this.onMap = false; // the mouse is let go for the map or the bag: the game runs on, the pointer is theirs (client/world-map.js, inventory.js)
     this.back = false; // the mouse is being taken back from the map (the browser answers a moment later): still played meanwhile
     addEventListener('keydown', e => {
       if (this.playing && e.ctrlKey) e.preventDefault();
       if (!this.playing && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
       // (with the map open the pointer is free, and Esc comes to the page: it pauses the game, as it does when it lets the mouse go)
-      if (e.code === 'Escape' && this.onMap) return void this.shutMap(false);
+      if (e.code === 'Escape' && this.onMap) return void (this.bag ? this.shutBag(false) : this.shutMap(false));
       if (!GAME_KEYS.has(e.code)) return;
       e.preventDefault(); // (Space would scroll the page, Tab would leave the game)
       if (e.repeat) return;
-      if (e.code === 'Tab') this.bag = !this.bag;
+      // (Tab is kept from the browser, which would take the focus out of the game, and does nothing: the bag is I)
+      if (e.code === 'KeyI') return void this.toggleBag();
       if (e.code === 'KeyM') return void this.toggleMap();
       if (this.map && e.code === 'Space') return; // (the map's: it brings the map back to her)
       this.held.add(e.code);
       this.pressed.add(e.code);
     });
     addEventListener('keyup', e => this.held.delete(e.code));
-    addEventListener('blur', () => (this.held.clear(), this.onMap && this.shutMap(false))); // (a key let go in another window never sends its keyup; the map's game stands, as when the mouse is lost)
+    addEventListener('blur', () => (this.held.clear(), this.onMap && (this.bag ? this.shutBag(false) : this.shutMap(false)))); // (a key let go in another window never sends its keyup; the map's game stands, as when the mouse is lost)
     el.addEventListener('mousedown', e => {
       if (!this.locked) return;
       // the left button cuts, the right one is the lunge; the middle one, or Ctrl + the left, is an order to the pet
@@ -153,6 +156,23 @@ export class Input {
   }
 
   /**
+   * I: her bag's window opens and the mouse is let go for it (a cursor to point at her things), or it shuts and the
+   * mouse is taken back for the game. As with the map, the game runs on under it; paused, I does nothing.
+   */
+  toggleBag() {
+    if (this.bag) return this.shutBag(true);
+    if (!this.locked || this.map) return;
+    this.bag = this.onMap = true;
+    document.exitPointerLock?.();
+  }
+
+  /** The bag's window shut; `back`: the mouse is taken back for the game (as the map's). */
+  shutBag(back) {
+    this.bag = false;
+    this.shutMap(back);
+  }
+
+  /**
    * The map shut; `back`: the mouse is taken back for the game (refused, or no answer within MOUSE.back ms: the game
    * stands and a click takes it), else the game stands.
    */
@@ -175,10 +195,10 @@ export class Input {
    * One step's input; the presses are used up. W is "away from the camera", so the camera's yaw turns the keys into a
    * direction in the world.
    * @param {() => {x:number, y:number, z:number, dx:number, dy:number, dz:number}} [ray]  the ray from the camera through the middle of the screen (asked for only when an order is given)
-   * @param {keyof typeof CLASSES} [cls]  her class: its spells are what the spells' keys cast
+   * @param {readonly string[]} [spells]  her spells in the order of their keys (her class's and her way's: shared/spec.js spellsOf)
    * @returns {import('../shared/sim.js').Input}
    */
-  take(camYaw, ray, cls = 'blade') {
+  take(camYaw, ray, spells = CLASSES.blade.spells) {
     const on = code => this.held.has(code), once = code => this.pressed.has(code);
     const slot = SPELL_KEYS.findIndex(once);
     const ahead = +on('KeyW') - +on('KeyS'), left = +on('KeyA') - +on('KeyD');
@@ -187,10 +207,11 @@ export class Input {
       mx: sn * ahead + cs * left, mz: cs * ahead - sn * left,
       run: on('ShiftLeft') || on('ShiftRight'), jump: once('Space'), attack: once('Mouse0'), aim: camYaw, use: once('KeyF'),
       throttle: ahead, steer: left, handbrake: on('Space'),
-      dash: once('KeyQ'), roll: once('ControlLeft') || once('ControlRight') ? left : 0, spell: (slot >= 0 && CLASSES[cls].spells[slot]) || null, swap: once('KeyC'),
-      tame: once('KeyT'), order: once('Order') && ray ? ray() : null,
+      dash: once('KeyQ'), roll: once('ControlLeft') || once('ControlRight') ? left : 0, spell: (slot >= 0 && spells[slot]) || null, swap: once('KeyC'),
+      tame: once('KeyT'), pvp: once('KeyP'), order: once('Order') && ray ? ray() : null, bag: this.ask,
     };
     this.pressed.clear();
+    this.ask = null;
     return inp;
   }
 }

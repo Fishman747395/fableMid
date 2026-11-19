@@ -19,6 +19,8 @@ import { ISLE } from './config/island.js';
 import { LANDS } from './config/worldgen.js';
 import { hypot, sin, cos, TAU } from './worldgen/det.js';
 import { quarterTo } from './island-places.js';
+import { dressFace } from './settle-dress.js';
+import { dressHope } from './hope-dress.js';
 
 const D = KITS.dress, C = KITS.clear;
 /** A land's own trees (TREES.kinds). */
@@ -49,9 +51,11 @@ export function dressPlace(env, k, s) {
     const dx = s.qx - s.x, dz = s.qz - s.z, l = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - s.x) * dx + (z - s.z) * dz) / l));
     return hypot(x - s.x - dx * t, z - s.z - dz * t) <= 2.4 + pad;
   };
+  // (nor a walled thing on a garden or a bed laid before it: a haystack by a barn is not stacked on the next house's rows)
+  const onBed = (x, z, pad) => k.patches.some(p => p.t === 'rect' && p.kind !== 'earth' && x > p.x0 - pad && x < p.x1 + pad && z > p.z0 - pad && z < p.z1 + pad);
   const put = (kind, x, z, o = {}) => {
     const K = KITS.things[kind], [a, b] = k.own(x, z), pad = K.w ? hypot(K.w[0], K.w[1]) : 0;
-    return K.w && (inYard(x, z, pad) || onWay(x, z, pad)) ? null : k.put(kind, a, b, { room: 0.5, ...o });
+    return K.w && (inYard(x, z, pad) || onWay(x, z, pad) || (!K.small && onBed(x, z, pad * 0.5))) ? null : k.put(kind, a, b, { room: 0.5, ...o });
   };
   // a rectangle of the map as a patch of ground (x0 < x1, z0 < z1 whichever way it was given)
   const rect = (kind, xa, za, xb, zb, more = {}) => patch({ t: 'rect', kind, x0: Math.min(xa, xb), z0: Math.min(za, zb), x1: Math.max(xa, xb), z1: Math.max(za, zb), ...more });
@@ -59,7 +63,7 @@ export function dressPlace(env, k, s) {
   // its houses: drawn as the kits' things are (their walls are the place's: island-places.js settleSites); which hearths smoke is the place's own luck
   for (const b of s.houses) {
     const p = { x: b.x, z: b.z, kind: b.kind, yaw: b.yaw, q: b.q, s: b.s, k: b.k };
-    if (HOUSES[b.kind].chimney && k.R() < 0.75) p.lit = 1;
+    if (HOUSES[b.kind].chimney && (k.R() < 0.75 || s.kind === 'start')) p.lit = 1; // (the start: every hearth, as the concept)
     k.parts.push(p);
   }
   // the square and the way to the road
@@ -164,6 +168,8 @@ export function dressPlace(env, k, s) {
       break;
     }
   }
+  // a settlement's own face (settle-dress.js): before the trees, which keep off what it puts
+  if (s.face) dressFace(env, k, s);
   // the land's trees, in the lands that are dressed: between and behind the houses, and round the lot
   if (TREES[land]) {
     const kinds = TREES[land], laid = (x, z) => k.patches.some(p => p.kind !== 'bloom' && (p.t === 'disc' ? hypot(x - p.x, z - p.z) < p.r + 2.5 : p.t === 'rect' ? x > p.x0 - 2.2 && x < p.x1 + 2.2 && z > p.z0 - 2.2 && z < p.z1 + 2.2 : p.pts.some(q => hypot(x - q[0], z - q[1]) < p.w / 2 + 2.6)));
@@ -194,5 +200,7 @@ export function dressPlace(env, k, s) {
       for (const a of [0.6, 2.7, 4.8]) put('log', x + sin(a) * 2, z + cos(a) * 2, { face: k.own(x + sin(a + TAU / 4) * 4, z + cos(a + TAU / 4) * 4), s: 0.85, room: 0.1 });
       break;
     }
+    // last: the start's own dress (the concept's market street, smithy, tavern, fields, mill: shared/hope-dress.js)
+    dressHope(env, k, s, { put, rect, patch, onWay, square });
   }
 }

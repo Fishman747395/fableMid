@@ -7,7 +7,8 @@
 // make it, has every spell and every tier and earns nothing: what they test stays as it was.
 // No luck here, no clock: plain numbers of the Sim.
 import { MAX_LEVEL, NEED, KILL, DEATH, GROW, RANKS, BANDS, MON_GROW } from './config/progress.js';
-import { CLASSES, SPELL_AT } from './config/classes.js';
+import { CLASSES, SPELL_AT, SPECS, SPEC_AT } from './config/classes.js';
+import { specSpell } from './spec.js';
 import { GRADES } from './config/dungeon.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -65,8 +66,11 @@ export function spellAt(cls, kind) {
   return i < 0 ? Infinity : kind === C.ult ? 1 : SPELL_AT[i];
 }
 
+/** The level a spell of hers is hers from: her class's (spellAt), or her way's (spec.js: from the change of class). */
+export const spellLevel = (h, kind) => (kind && kind === specSpell(h) ? SPEC_AT : spellAt(h.cls, kind));
+
 /** May she cast this spell at her level? @param {import('./sim.js').Sim} sim @param {string} kind */
-export const spellOpen = (sim, kind) => !sim.levels || sim.hero.lvl >= spellAt(sim.hero.cls, kind);
+export const spellOpen = (sim, kind) => !sim.levels || sim.hero.lvl >= spellLevel(sim.hero, kind);
 
 // she has risen a level (or several): health and mana whole, and what it opened is told
 function rose(sim, from) {
@@ -76,6 +80,7 @@ function rose(sim, from) {
   const tier = TIER_KEYS.find(t => opens(lvl, t) && !opens(from, t)) || '';
   const spells = C.spells.filter(k => spellAt(h.cls, k) > from && spellAt(h.cls, k) <= lvl);
   sim.tell('lvlUp', { lvl, rank, tier, spells });
+  if (from < SPEC_AT && lvl >= SPEC_AT && Object.hasOwn(SPECS, h.cls) && !h.spec) sim.tell('specReady', { cls: h.cls }); // (the elder will offer her the ways: spec.js)
 }
 
 /**

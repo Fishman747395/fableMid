@@ -5,6 +5,7 @@
 import { PET, MON } from './config/bestiary.js';
 import { KITS, PETS } from './config/pets.js';
 import { healHero } from './life.js';
+import { rallyK } from './spec.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mend = (p, hp) => (p.hp = Math.min(p.max, p.hp + hp));
@@ -80,7 +81,7 @@ export function reached(sim, p, s, foe) {
 
 /** The pet uses a skill of its kit (its number there) on its foe: the skill waits again, and so do the others a moment. */
 export function cast(sim, p, i, foe) {
-  const s = KITS[p.kind].skills[i], h = sim.hero, base = p.dmg * (1 + sim.loot.bonus.pet) * (s.k || 0);
+  const s = KITS[p.kind].skills[i], h = sim.hero, base = p.dmg * (1 + sim.loot.bonus.pet) * rallyK(sim) * (s.k || 0);
   p.cds[i] = s.cd;
   p.gap = PETS.gap;
   p.fx = { kind: s.type, r: s.r || 2, tick: sim.tick }; // (for the page: a ring where it was cast)
@@ -105,7 +106,7 @@ export function cast(sim, p, i, foe) {
 /** A plain blow of the pet on its foe, with what its passive skills give its blows; after a leap, the leap's. Returns what it took. */
 export function plain(sim, p, foe) {
   const O = p.own, M = sim.monsters, luck = chance => chance > 0 && sim.pet.luck() < chance, crit = luck(O.crit);
-  const dmg = p.dmg * (1 + sim.loot.bonus.pet) * p.strong * (crit ? PETS.crit : 1);
+  const dmg = p.dmg * (1 + sim.loot.bonus.pet) * rallyK(sim) * p.strong * (crit ? PETS.crit : 1);
   p.strong = 1;
   let took = M.damage(foe, dmg, 'pet', crit);
   if (luck(O.twice)) took += M.damage(foe, dmg, 'pet', crit);

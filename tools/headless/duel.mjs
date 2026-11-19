@@ -43,6 +43,20 @@ const state = p => p.evaluate(() => { const s = window.game.sim, o = [...window.
 await a.evaluate(() => { window.game.input.locked = true; window.game.input.held.add('KeyS'); });
 await a.waitForTimeout(4000);
 await a.evaluate(() => window.game.input.held.delete('KeyS'));
+// PvP off as they come in: her arrows fly through him (rivals.js stepPvp); then both press P, and they land
+const shootAt = () => a.evaluate(() => { const s = window.game.sim, o = [...window.game.net.link.others.values()][0]; window.game.cam.yaw = Math.atan2(o.at.x - s.hero.x, o.at.z - s.hero.z); window.game.input.pressed.add('Mouse0'); });
+const peace = await state(b);
+for (let i = 0; i < 3; i++) (await shootAt(), await a.waitForTimeout(1500));
+await a.waitForTimeout(2000);
+const still = await state(b);
+console.log(still.hp === peace.hp ? 'ok: PvP off, her arrows did not hurt him' : `HURT WITH PvP OFF: ${peace.hp} -> ${still.hp}`);
+const pvp = p => p.evaluate(() => ({ line: document.getElementById('pvp').textContent, mark: [...window.game.net.drawn.values()][0].name.textContent, red: [...window.game.net.drawn.values()][0].tag.classList.contains('pvp') }));
+for (const p of [a, b]) await p.evaluate(() => { window.game.input.locked = true; window.game.input.pressed.add('KeyP'); });
+for (const p of [a, b]) await wait(p, () => { const o = [...window.game.net.link.others.values()][0]; return o && o.pv && document.getElementById('pvp').textContent.includes('вкл ·'); });
+await a.waitForTimeout(1500);
+console.log('PvP on: a', JSON.stringify(await pvp(a)), 'b', JSON.stringify(await pvp(b)));
+await a.screenshot({ path: `${OUT}/duel-pvp-a.jpg`, type: 'jpeg', quality: 75 });
+await b.screenshot({ path: `${OUT}/duel-pvp-b.jpg`, type: 'jpeg', quality: 75 });
 const before = await state(b);
 for (let i = 0; i < 12; i++) {
   await a.evaluate(() => { const s = window.game.sim, o = [...window.game.net.link.others.values()][0]; window.game.cam.yaw = Math.atan2(o.at.x - s.hero.x, o.at.z - s.hero.z); window.game.input.pressed.add('Mouse0'); });
@@ -75,6 +89,11 @@ const [ha, hb] = first ? [await hpOf(a, first.id), await hpOf(b, first.id)] : [n
 console.log('its health on the pages:', ha, hb, first && (ha === null || ha < first.max) && ha === hb ? 'ok: the creature was hit, one health on both pages' : 'CREATURE NOT HIT, or two healths');
 await a.screenshot({ path: `${OUT}/duel-beasts-a.jpg`, type: 'jpeg', quality: 75 });
 await b.screenshot({ path: `${OUT}/duel-beasts-b.jpg`, type: 'jpeg', quality: 75 });
+
+// (PvP back off for the rest: the first presses P, and it goes off after its wait)
+await a.evaluate(() => window.game.input.pressed.add('KeyP'));
+await a.waitForTimeout(1500);
+console.log('PvP going off: a', JSON.stringify(await pvp(a)));
 
 // the cars: the first calls hers with C; both pages have it and draw it; she gets in (F) and drives off: the second
 // sees it go, and her at its wheel (her model is not drawn)

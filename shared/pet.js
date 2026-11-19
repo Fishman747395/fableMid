@@ -15,6 +15,7 @@ import { turnTo } from './hero.js';
 import { goTo, tierIndex } from './monsters.js';
 import { KITS, PETS } from './config/pets.js';
 import { giftsOf, ownOf, readyOf, attackOf, cast, plain, tick } from './pet-skills.js';
+import { specK } from './spec.js';
 
 /** The experience a level takes. */
 export const xpFor = lvl => Math.round(PET.xp.base * Math.pow(lvl, PET.xp.pow));
@@ -97,7 +98,7 @@ export class Pet {
 
   /** The chance that a card of this kind tames: its tier's (CARDS.tame), likelier with what she wears. */
   chance(kind) {
-    return Math.min(1, CARDS.tame[tierIndex(SPECIES[kind].tier)] * (1 + this.sim.loot.bonus.tame));
+    return Math.min(1, CARDS.tame[tierIndex(SPECIES[kind].tier)] * (1 + this.sim.loot.bonus.tame + specK(this.sim.hero, 'tame'))); // (and the tracker's way: spec.js)
   }
 
   /** A creature she could cast the taming at now: of a kind she holds a card of, near her, in her sight, not hers already; or null. */
@@ -199,9 +200,10 @@ export class Pet {
   grow(p) {
     const S = SPECIES[p.kind], k = 1 + PET.perLvl * (p.lvl - 1), share = p.hp / p.max;
     p.own = ownOf(p);
-    p.max = Math.round(S.hp * PET.hp * k * (1 + p.own.hpK));
+    const h = this.sim.hero; // (the tracker's pet is stronger: spec.js)
+    p.max = Math.round(S.hp * PET.hp * k * (1 + p.own.hpK) * (1 + specK(h, 'petHp')));
     p.hp = p.max * share;
-    p.dmg = S.dmg * PET.dmg * k * (1 + p.own.dmK);
+    p.dmg = S.dmg * PET.dmg * k * (1 + p.own.dmK) * (1 + specK(h, 'petDmg'));
     if (this.it === p) this.sim.loot.sum();
   }
 

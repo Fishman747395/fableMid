@@ -9,10 +9,11 @@
 // their sounds and their flashes by them.
 import { HERO, DUMMY } from './config/core.js';
 import { MON } from './config/bestiary.js';
-import { ARCHER } from './config/classes.js';
+import { ARCHER, SPEC_SPELLS } from './config/classes.js';
 import { floorAt } from './map.js';
 import { turnTo } from './hero.js';
 import { healHero } from './life.js';
+import { specK, specSpell, stepSpec, SPEC_START, SPEC_STEP } from './spec.js';
 
 /**
  * @typedef {Object} Arrow
@@ -26,7 +27,7 @@ import { healHero } from './life.js';
  * @property {number} flown  m it has flown
  * @property {number} dmg  its blow, before the eagle's eye
  * @property {boolean} crit
- * @property {'arrow' | 'aimed' | 'pierce'} kind  the plain one of her bow, the aimed one, the piercing one
+ * @property {'arrow' | 'aimed' | 'pierce' | 'heart'} kind  the plain one of her bow, the aimed one, the piercing one, the sniper's to the heart (spec.js)
  * @property {'fire' | 'ice' | 'venom'} el  its element (her quiver's when it left)
  * @property {number[]} hit  the creatures a piercing one has gone through
  *
@@ -61,15 +62,16 @@ export class Archer {
   }
 
   /**
-   * An arrow leaves her bow the way she looks. A wall in its way is as far as it flies.
-   * @param {'arrow' | 'aimed' | 'pierce'} kind
+   * An arrow leaves her bow the way she looks. A wall in its way is as far as it flies. (The sniper's arrows fly
+   * further and strike harder: config/classes.js SPECS.)
+   * @param {'arrow' | 'aimed' | 'pierce' | 'heart'} kind
    */
   loose(kind) {
-    const sim = this.sim, h = sim.hero, S = kind === 'arrow' ? ARCHER.shot : ARCHER[kind];
-    const dx = Math.sin(h.yaw), dz = Math.cos(h.yaw), plain = sim.loot.blow();
+    const sim = this.sim, h = sim.hero, S = kind === 'arrow' ? ARCHER.shot : ARCHER[kind] || SPEC_SPELLS[kind];
+    const dx = Math.sin(h.yaw), dz = Math.cos(h.yaw), plain = sim.loot.blow(), far = S.far * (1 + specK(h, 'far'));
     const { dmg, crit } = kind === 'arrow' ? { dmg: plain.dmg * S.dmg, crit: plain.crit } : this.blow(S.dmg);
-    const left = Math.min(S.far, sim.world.col.ray(h.x, h.z, dx, dz, S.far));
-    this.arrows.push({ x: h.x, y: h.y, z: h.z, dx, dz, v: S.speed, left, flown: 0, dmg, crit, kind, el: ARCHER.quiver.kinds[h.quiver], hit: [] });
+    const left = Math.min(far, sim.world.col.ray(h.x, h.z, dx, dz, far));
+    this.arrows.push({ x: h.x, y: h.y, z: h.z, dx, dz, v: S.speed, left, flown: 0, dmg: dmg * (1 + specK(h, 'dmg')), crit, kind, el: ARCHER.quiver.kinds[h.quiver], hit: [] });
     sim.tell('loose', { arrow: kind });
   }
 
@@ -96,11 +98,13 @@ export class Archer {
     this.sim.tell('trapSet');
   }
 
-  // an arrow has met a creature: its blow, the harder the further it flew (the eagle's eye), and its element
+  // an arrow has met a creature: its blow, the harder the further it flew (the eagle's eye: the sniper's sees more),
+  // and its element; the shot to the heart stuns it
   strike(a, m, flown) {
-    const sim = this.sim, E = ARCHER.eye, Q = ARCHER.quiver;
-    const took = sim.monsters.damage(m, a.dmg * (1 + E.k * clamp01((flown - E.from) / (E.full - E.from))), 'hero', a.crit, a.kind);
+    const sim = this.sim, E = ARCHER.eye, Q = ARCHER.quiver, eye = E.k + specK(sim.hero, 'eye');
+    const took = sim.monsters.damage(m, a.dmg * (1 + eye * clamp01((flown - E.from) / (E.full - E.from))), 'hero', a.crit, a.kind);
     if (a.kind === 'arrow') healHero(sim, took * sim.loot.bonus.ls); // (her bow has her blade's thirst)
+    if (a.kind === 'heart') sim.monsters.afflict(m, 'stun', SPEC_SPELLS.heart.hold); // (a leader takes the blow and stands)
     if (a.el === 'fire') sim.monsters.afflict(m, 'burn', Q.fire.secs, a.dmg * Q.fire.k, 'hero');
     else if (a.el === 'ice') sim.monsters.afflict(m, 'slow', Q.ice.secs);
     else sim.monsters.afflict(m, 'soft', Q.venom.secs);
@@ -141,6 +145,7 @@ export class Archer {
   step(dt) {
     const sim = this.sim, R = ARCHER.rain, T = ARCHER.trap, near = sim.monsters.near;
     const level = (m, y, k) => Math.abs(m.y - y) < MON.level * k * m.k;
+    stepSpec(sim, dt); // (her way's: the call of the pack runs out)
     this.arrows = this.arrows.filter(a => this.fly(a, dt));
     this.rains = this.rains.filter(r => {
       r.t += dt;
@@ -199,16 +204,19 @@ const START = {
  * @param {import('./sim.js').Sim} sim @param {string} kind @param {number} aim  the yaw the camera looks along
  */
 export function castArcher(sim, kind, aim) {
-  const h = sim.hero, S = ARCHER[kind];
-  if (!START[kind] || h.cds[kind] > 0) return;
+  const h = sim.hero, way = SPEC_START[kind], S = way ? SPEC_SPELLS[kind] : ARCHER[kind];
+  if (!(START[kind] || way) || h.cds[kind] > 0) return;
+  if (way && specSpell(h) !== kind) return; // (a way's spell is hers only on that way: spec.js)
   if (h.mp < (S.mp || 0)) return void sim.tell('noMana');
+  if (way && way.can && !way.can(sim)) return;
   h.mp -= S.mp || 0;
   h.cds[kind] = S.cd;
-  START[kind](sim, h, aim);
+  (way ? way.start : START[kind])(sim, h, aim);
 }
 
 /** The steps of the archer's spells that last (spells.js steps the one she is in). */
 export const ARCHER_STEP = {
+  ...SPEC_STEP,
   // the aimed shot: she draws, turning with the camera, slow on her feet; then the arrow leaves
   aimed(sim, h, sp, inp) {
     h.yaw = inp.aim;

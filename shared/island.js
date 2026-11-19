@@ -30,6 +30,7 @@ import { sites, settleSites } from './island-places.js';
 import { doors } from './island-doors.js';
 import { packs, zonePacks } from './island-packs.js';
 import { settleHope } from './hope-village.js';
+import { settleData } from './settle-places.js';
 import { props } from './island-props.js';
 import { kits } from './island-kits.js';
 import { ISLE } from './config/island.js';
@@ -171,6 +172,7 @@ export function buildIsland(seed = ISLE.seed) {
   props(W, G); // (the lands' own things: hoodoos, crystals, skulls, dead trees, columns: clear of all the rest, so last)
   settleHope(W); // (the village of Hope's notice board and signpost: clear of its dress, so after it)
   zonePacks(W, G); // (the first zone's own packs, round the village and between the generator's: no camp at their homes, so after the dress)
+  settleData(W); // (the settlements and the quest places as the quests name them: config/settlements.js; last, the packs' levels known)
   return W;
 }
 

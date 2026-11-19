@@ -30,6 +30,7 @@ export const GEN = {
 export const STREAM = {
   rings: 1 << 20, borders: 2 << 20, shore: 3 << 20, hills: 4 << 20, rough: 5 << 20, crest: 6 << 20, forest: 7 << 20,
   lakes: 8 << 20, poi: 9 << 20, wrecks: 10 << 20, packs: 11 << 20, crag: 12 << 20, roll: 13 << 20, swell: 14 << 20,
+  peaks: 15 << 20, spurs: 16 << 20,
 };
 
 // ---------------------------------------------------------------- the island and the sea
@@ -94,6 +95,43 @@ export const PEAK = {
   heart: 30, // m: the land between the peak's foot and the rift
   sharp: 0.5, // 0: slopes rounded at both ends (steeper in the middle); 1: straight
 };
+// The half-ring's mountains (terrain.js raiseRim): its wall raised into a range of peaks once the water is done, as
+// the rolling hills are, and only inside the rim (the land beside it keeps every height and slope it had: the lands'
+// forests, ways, places and creatures are as they were). From the first zone the half-ring stands 10 to 20 km off, so
+// its crest must be high and broken to read as mountains. It is two ranges in one ring: by the pass, on the zone's
+// side, a low one (the foothills: dark, bare); far from the pass, round the north, a high one under snow. From the
+// zone the far range is seen behind the near one's ends, over it: the horizon is ridges one behind another, paler
+// the further (client/island-haze.js), and МИД's spire between them over a notch.
+//   margin: m into the rim from its edge: none of the rise nearer than the first, all of it from the second on (the
+//     crest runs about 500 m in)
+//   far: degrees round МИД from the pass: the near range up to the first, the far one from the second on (between
+//     them the one grows into the other); every [near, far] below is a number of each
+//   lift: m the crest is raised all along, its saddles too [near, far]
+//   summits: the massifs, the peaks on them and between them, the teeth on both (a height is the sum of the three).
+//     Each kind: every: degrees round МИД between two, and the share of that which is luck; tall: m it stands over
+//     the raised crest [near, far]; luck: the share of that which is luck (more or less); wide: m its flanks reach
+//     along the ring a m of its height (1: they fall at 45 degrees); sharp: how they bow (0: straight .. 1: a horn's)
+//   most: m: the highest summit's raise at most: a ring luckier than that is lowered whole, in proportion (no
+//     summit stands as high as МИД's spire, config/island.js ISLE.spire.top)
+//   spurs: its faces' ridges and gullies: m along the ring between two, m down the face a wave of them, m deep (more
+//     or less) where the crest is raised a kilometre
+//   pass: degrees from the pass's middle: from the second on the wall is raised whole, nearer than the first only
+//     its top (crown), so that the cliffs' belt and its ledges there are as gentle as they were (tools/lib/isle.js
+//     finds the tests' rock on one; the Tract's climb and the pass's own shoulders are as they were)
+//   crown: by the pass the wall's top alone is raised: none of it up to the first degrees from the pass's middle
+//     (its shoulders), all from the second; of the wall as it was, nothing under the first height m, all over the
+//     second: the summits stand right over the pass, a gate of two mountains with the spire between them
+//   gaps: where the view from a place of the plan crosses the ring towards МИД's spire: degrees either side where
+//     only `keep` of the raise is left, and from where on all of it (the spire stands over a notch in the foothills)
+export const MOUNTS = {
+  margin: [80, 470], far: [38, 100], lift: [230, 480], most: 2500,
+  summits: [
+    { every: [17, 0.5], tall: [500, 1100], luck: 0.4, wide: 1.4, sharp: 0.45 },
+    { every: [5.5, 0.6], tall: [270, 560], luck: 0.6, wide: 1, sharp: 0.5 },
+    { every: [3, 0.6], tall: [110, 230], luck: 0.7, wide: 1, sharp: 0.4 },
+  ],
+  spurs: [380, 1100, 120], pass: [14, 22], crown: [8.5, 12, 430, 540], gaps: [{ from: 'hope', half: [3, 10], keep: 0.3 }],
+};
 export const HILLS = { h: 70, wave: 1430, octaves: 3, more: 0.02 }; // m: a hill's height where a land's `hilly` is 1; the widest wave; (half the land is flat: the noise below -more)
 export const ROUGH = { h: 6, wave: 800, octaves: 3, crag: 1 }; // m: the small unevenness, its widest wave; on a mountain it is this many times as much
 // The rolling land: hills on the scale she sees round her. HILLS are kilometres wide and flat half the time, and the
@@ -153,7 +191,7 @@ export const GROUND = {
   reach: 450, // m from a lake the ground is wetter
   wet: 0.5, // wetness (0..1) from which the ground is a land's wet one
   rock: 0.75, // a slope from which it is bare rock
-  snow: 470, // m: snow lies above this
+  snow: 1600, // m: snow lies above this (on the half-ring's summits: MOUNTS)
 };
 export const FOREST = {
   wave: 2000, octaves: 4, // m: the widest wave of the forests' patches
@@ -284,4 +322,11 @@ export const PROOF = {
   // the first m or more (the plain of old: a third of them), and somewhere by `crest` m; of their open land at least
   // field[1] is no steeper than field[0] (a farm's field: config/kits.js)
   roll: [10, 0.85], crest: 30, field: [0.18, 0.7],
+  // the half-ring's mountains (MOUNTS): its crest rises to `top` m somewhere; `summits` of its summits stand `rise` m
+  // over the saddles on either side; the far range is `far` times as high as the one by the pass (their means);
+  // where the view from Город Надежды to МИД crosses it, it is `notch` m under the highest of it within 15 degrees
+  // round МИД (the spire stands over a notch); broken: any stretch of the raised crest so many degrees long rises
+  // and falls by so many m (no level top); gate: m: a summit this high on each side of the pass, within MOUNTS.pass
+  // degrees of it; spire: m МИД's spire stands over the highest summit
+  mounts: { top: 2300, summits: 8, rise: 250, far: 1.6, notch: 400, broken: [12, 250], gate: 1000, spire: 250 },
 };

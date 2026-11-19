@@ -3,7 +3,7 @@
 // the Sim does not have: a step up a kerb under her feet, the car's body on its springs.
 import * as THREE from 'three';
 import { DUMMY, HERO, JUMP, ROLL, SLASH } from '../shared/config/core.js';
-import { ARCHER, HEALER } from '../shared/config/classes.js';
+import { ARCHER, HEALER, spellOf } from '../shared/config/classes.js';
 import { CARFLY, OWN_CAR, TRAFFIC } from '../shared/config/vehicles.js';
 import { carLand } from '../shared/map.js';
 import { loadModel } from './hero-model.js';
@@ -188,7 +188,7 @@ export class HeroView {
       // a spell holds the pose of the blade's blow; in the storm she spins with it; aiming, she draws her bow as far
       // as she is into it, and gathering the great heal she lifts her sceptre so
       const a = this.play('attack'), kind = h.spell.kind;
-      const drawn = kind === 'aimed' ? Math.min(1, h.spell.t / ARCHER.aimed.time) * ARCHER.shot.at : kind === 'grace' ? Math.min(1, h.spell.t / HEALER.grace.time) * HEALER.bolt.at : SLASH.at;
+      const drawn = kind === 'aimed' || kind === 'heart' ? Math.min(1, h.spell.t / spellOf(kind).time) * ARCHER.shot.at : kind === 'grace' ? Math.min(1, h.spell.t / HEALER.grace.time) * HEALER.bolt.at : SLASH.at;
       a.paused = true;
       a.time = drawn * a.getClip().duration;
       if (h.spell.kind === 'storm') this.root.rotation.y = at.yaw + h.spell.t * SPIN;

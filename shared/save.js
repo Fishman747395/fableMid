@@ -1,27 +1,37 @@
-// What of her game is kept from one visit to the next: her level and experience, the things she wears, her cards, her
-// pet (its kind, its level, its learning), her class. Not kept: where she is, her health, her stars, the creatures: she comes into the world at the
+// What of her game is kept from one visit to the next: her level and experience, the things she wears and carries,
+// her cards, the bestiary, her pet (its kind, its level, its learning), her class. Not kept: where she is, her health, her stars, the creatures: she comes into the world at the
 // airfield, whole. The page keeps the record in the browser (client/save.js); a server will keep the same by the
 // player. A record is checked whole before a word of it is taken, and only what is known is copied out of it: a
 // broken one must never break the game. (No guard against a player who writes her own: until a server keeps the
 // records the game is hers alone.)
 import { HERO } from './config/core.js';
-import { SPECIES, SLOTS, AFFIX, LOOT, PET } from './config/bestiary.js';
+import { SPECIES, SLOTS, AFFIX, LOOT, PET, DROPS } from './config/bestiary.js';
 import { CLASSES } from './config/classes.js';
 import { setClass } from './classes.js';
 import { freeSpot, floorAt } from './map.js';
 import { readProgress } from './progress.js';
 import { readQuest, firstQuest } from './quests.js';
+import { readSide, noSide } from './side-quests.js';
+import { readLore, noLore } from './journal.js';
+import { readSpec } from './spec.js';
+import { readCubes } from './enchant.js';
+import { ENCHANT } from './config/enchant.js';
 
 /**
  * The record's form. A change an older reader cannot take is a new number (and a way from the old one here). (Her
  * level came later as two words more, `lvl` and `xp`: a record without them is of level 1, so the number stayed. Her
- * cards are kept as they always were, so many of each kind: each of them is a try at taming its kind now.)
+ * cards are kept as they always were, so many of each kind: each of them is a try at taming its kind now. Her side
+ * tasks came later as the word `side`: a record without it has taken none. Her bag and the bestiary came later as the
+words `bag` and `book`: a record without them carries nothing and has met nobody. Her journal came later as the word `lore`:
+ * a record without it has opened no note and not seen the opening film. Her way, chosen at the change of class, came
+ * later as the word `spec`: a record without it has chosen none. Enchanting came later as a thing's word `en`
+ * (none: not enchanted) and her `cubes`: a record without them has none.)
  */
 export const SAVE_V = 1;
 
 /**
  * @typedef {import('./loot.js').Item} Item
- * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES, quest:{i:number, got:number}}} Save
+ * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, bag:Item[], book:Record<string, [number, number, number]>, lore:{open:string[], intro:boolean}, spec:string, cubes:number[]}} Save
  */
 
 /** The record of her game as it is now. @param {import('./sim.js').Sim} sim @returns {Save} */
@@ -32,14 +42,22 @@ export function saveOf(sim) {
     lvl: sim.hero.lvl,
     xp: sim.hero.xp,
     cards: { ...L.cards },
-    worn: L.worn.map(it => it && { slot: it.slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })) }),
+    worn: L.worn.map(it => it && copyItem(it)),
+    bag: L.bag.map(copyItem),
+    book: Object.fromEntries(Object.entries(sim.book.kinds).map(([k, row]) => [k, [...row]])),
     pity: L.pity,
     pet: p ? { kind: p.kind, lvl: p.lvl, xp: p.xp } : null,
     cls: sim.hero.cls,
     quest: { i: sim.quests.i, got: sim.quests.got },
+    side: sim.quests.side.save(),
+    lore: sim.quests.journal.save(),
+    spec: sim.hero.spec,
+    cubes: L.enchant.save(),
   };
 }
 
+/** @param {Item} it */
+const copyItem = it => ({ slot: it.slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })), ...(it.en ? { en: it.en } : {}) });
 const num = (x, lo, hi) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
 const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
@@ -53,7 +71,30 @@ function readItem(it, slot) {
   if (!it || typeof it !== 'object' || it.slot !== slot || !int(it.tier, 1, 5) || !int(it.lv, 1, 100)) return null;
   if (!num(it.v, 0, SLOTS[slot].v[it.tier] + ROUND) || !Array.isArray(it.af) || it.af.length > it.tier) return null;
   if (!it.af.every(a => a && has(AFFIX, a.k) && num(a.v, 0, affixMost(a.k, it.tier) + ROUND))) return null;
-  return { slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })) };
+  if (it.en !== undefined && !int(it.en, 1, ENCHANT.most)) return null; // (enchanted: enchant.js)
+  return copyItem(it);
+}
+
+// her bag as loot.js keeps it: a clean copy, or null (a record without one carries nothing)
+function readBag(bag) {
+  if (bag === undefined) return [];
+  if (!Array.isArray(bag) || bag.length > DROPS.bag) return null;
+  const things = Array.from(bag, it => (it && int(it.slot, 0, SLOTS.length - 1) ? readItem(it, it.slot) : null));
+  return things.every(Boolean) ? /** @type {Item[]} */ (things) : null;
+}
+
+// the bestiary as book.js keeps it: a clean copy, or null (a record without one has met nobody)
+function readBook(book) {
+  if (book === undefined) return {};
+  if (!book || typeof book !== 'object' || Array.isArray(book)) return null;
+  /** @type {Record<string, [number, number, number]>} */
+  const out = {};
+  for (const k of Object.keys(book)) {
+    const row = book[k];
+    if (!has(SPECIES, k) || !Array.isArray(row) || row.length !== 3 || !row.every(x => int(x, 0, 1e9))) return null;
+    out[k] = [row[0], row[1], row[2]];
+  }
+  return out;
 }
 
 /**
@@ -67,7 +108,13 @@ export function readSave(data) {
   // (a record kept before there were tasks: begun by what she has done: quests.js firstQuest)
   const quest = data.quest === undefined ? firstQuest(data.lvl, data.xp) : readQuest(data.quest);
   if (!quest) return null;
+  const side = data.side === undefined ? noSide() : readSide(data.side); // (a record kept before there were side tasks: none taken)
+  if (!side) return null;
+  const lore = data.lore === undefined ? noLore() : readLore(data.lore); // (a record kept before there was a journal: nothing opened yet)
+  if (!lore) return null;
   if (!has(CLASSES, cls)) return null;
+  const spec = readSpec(data.spec); // (a record kept before the ways: none chosen)
+  if (spec === null) return null;
   // (a record kept before there were levels: she was of the first, with nothing towards the next)
   const level = data.lvl === undefined && data.xp === undefined ? { lvl: 1, xp: 0 } : readProgress(data);
   if (!level) return null;
@@ -75,8 +122,11 @@ export function readSave(data) {
   if (!Array.isArray(worn) || worn.length !== SLOTS.length || !num(pity, 0, 1)) return null;
   const things = Array.from(worn, (it, slot) => (it === null ? null : readItem(it, slot))); // (Array.from: a hole in the list is looked at too)
   if (things.some((it, slot) => !it && worn[slot] !== null)) return null;
+  const bag = readBag(data.bag), book = readBook(data.book);
+  const cubes = readCubes(data.cubes); // (a record kept before enchanting: no cubes)
+  if (!bag || !book || !cubes) return null;
   if (pet !== null && !(pet && typeof pet === 'object' && has(SPECIES, pet.kind) && int(pet.lvl, 1, PET.maxLvl) && num(pet.xp, 0, 1e9))) return null;
-  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got } };
+  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got }, side, bag, book, lore, spec, cubes };
 }
 
 /**
@@ -93,12 +143,18 @@ export function loadSave(sim, data) {
   L.cards = s.cards;
   L.worn = s.worn;
   L.pity = s.pity;
+  L.bag = s.bag;
+  L.enchant.cubes = s.cubes;
+  sim.book.kinds = s.book;
   L.sum();
   sim.hero.hp = L.hpMax;
   sim.hero.mp = L.mpMax;
   setClass(sim, s.cls);
+  sim.hero.spec = s.spec; // (before her pet is made: the tracker's is stronger, pet.js grow)
   sim.quests.i = s.quest.i;
   sim.quests.got = s.quest.got;
+  sim.quests.side.load(s.side);
+  sim.quests.journal.load(s.lore);
   P.it = null;
   if (s.pet) {
     // (at her left hand, clear of her: behind her it would stand between her and the camera)

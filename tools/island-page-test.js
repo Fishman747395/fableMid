@@ -53,6 +53,17 @@ for (const m of far) {
   for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
 }
 assert.ok(far.length >= 8 && tris > 100000 && top > 500, `the far land: ${far.length} pieces, ${tris} triangles, its top at ${top.toFixed(0)} m`);
+// (the mountains stand before the clouds, as before the sky: the far land is drawn among what is seen through, right
+// after the clouds' cards (renderOrder -1) and before everything else, and still writes its depth; its faces' relief
+// is a number of each point, -1 a gully .. 1 a spur)
+assert.ok(far.every(m => m.material.transparent && m.material.depthWrite && m.renderOrder > -1 && m.renderOrder < 0), 'the far land is not drawn right after the clouds');
+let spur = 0, gully = 0;
+for (const m of far) {
+  const r = m.geometry.attributes.relief;
+  assert.ok(r && r.count === m.geometry.attributes.position.count, 'a piece of the far land with no relief');
+  for (let i = 0; i < r.count; i++) (assert.ok(r.getX(i) >= -1 && r.getX(i) <= 1), r.getX(i) > 0.5 && spur++, r.getX(i) < -0.5 && gully++);
+}
+assert.ok(spur > 1000 && gully > 1000, `the far land's relief: ${spur} points of spurs, ${gully} of gullies`);
 assert.ok(water.length === 1 && water[0].geometry.index.count > 1000 && water[0].material.transparent && water[0].frustumCulled === false, 'the sea is not there');
 // (the lakes: things of the scene of their own, a square of the map each, so that those past the haze are not drawn;
 // the big lake's water at its level over its middle)
@@ -75,7 +86,7 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
   const T = W.roads.find(r => r.id === 'tract'), near = (x, z) => T.pts.some((p, i) => !T.deck[i] && Math.abs(p[0] - x) < 0.01 && Math.abs(p[1] - z) < 0.01);
   for (const o of things) {
     roadTris += o.geometry.index.count / 3;
-    if (o.name !== 'island-road-asphalt') continue;
+    if (o.name !== 'island-road-surface') continue;
     const p = o.geometry.attributes.position;
     for (let i = 0; i < p.count; i++) {
       if (!near(p.getX(i), p.getZ(i))) continue;
@@ -88,6 +99,28 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
   const boxes = things.filter(o => o.name === 'island-road-solid').reduce((n, o) => n + o.geometry.index.count / 36, 0);
   assert.ok(W.decks.length >= 3 && boxes > 3 * W.decks.reduce((n, d) => n + d.i1 - d.i0, 0), `only ${boxes} boxes for the bridges`);
   console.log(`  ok  the roads are on the stage: ${things.length} pieces, ${Math.round(roadTris / 1000)} thousand triangles; ${W.decks.length} bridges`);
+
+  // what they are made of (shared/island-road-look.js): the first zone's a country road, cobbled by its places (whole
+  // in them, none 200 m out of them), asphalt past the zone and on every bridge; the surfaces' corners carry it, and
+  // the map on M paints the same stretches
+  const { roadLook, roadRuns } = await import('../shared/island-road-look.js'), { ISLE } = await import('../shared/config/island.js'), Lk = roadLook(W), K = ISLE.roads.look;
+  const ti = W.roads.indexOf(T), at = s => T.len.findIndex(l => l >= s), hope = W.sites.find(s => s.key === 'hope');
+  const by = (s, i) => Math.hypot(T.pts[i][0] - s.x, T.pts[i][1] - s.z) - s.r;
+  const towns = W.sites.filter(s => ['hope', 'ford', 'gates'].includes(s.key)), out = T.pts.findIndex((_, i) => towns.every(s => by(s, i) > K.setts[1] + 10) && !T.deck[i]);
+  const inTown = T.pts.findIndex((_, i) => by(hope, i) < 0);
+  assert.ok(Lk.dirt[ti].every((d, i) => d === 1 || T.deck[i]) && Lk.setts[ti][inTown] === 1 && Lk.setts[ti][out] === 0 && out > 0, `the Tract is not a country road all through the zone, cobbled in ${hope.name} and not out of its places`);
+  const outside = W.roads.filter(r => !r.rail && ['to-yar', 'to-hamlet', 'mid'].includes(r.id)), bridge = W.roads.find(r => r.id === 'bay');
+  assert.ok(outside.length === 3 && outside.every(r => Lk.dirt[W.roads.indexOf(r)].every(d => d === 0)) && bridge.deck.every((d, i) => !d || Lk.dirt[W.roads.indexOf(bridge)][i] === 0), 'a road past the first zone, or a bridge, is not asphalt');
+  const surf = things.filter(o => o.name === 'island-road-surface'), [px, pz] = T.pts[at(600)];
+  let carried = 0;
+  for (const o of surf) {
+    const p = o.geometry.attributes.position, b = o.geometry.attributes.roadB;
+    for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - px) < 0.01 && Math.abs(p.getZ(i) - pz) < 0.01 && b.getX(i) === 1 && b.getW(i) > 0) carried++;
+  }
+  assert.ok(carried >= 1 && surf.every(o => o.renderOrder < 0 && o.material.transparent && !o.material.depthWrite), `the surfaces' corners do not carry what the road is made of (${carried}), or they are not laid over the land as its ground is`);
+  const runs = roadRuns(W), dirtM = runs.filter(r => r.kind === 'dirt').reduce((m, r) => m + r.pts.length, 0), settsM = runs.filter(r => r.kind === 'setts').length;
+  assert.ok(dirtM > 2000 && settsM >= 6 && runs.every(r => r.pts.length > 1 && r.w >= 8), `the map's country roads: ${runs.length} stretches`);
+  console.log(`  ok  the first zone's roads are country roads (${(Lk.dirt.reduce((m, d, ri) => m + d.reduce((k, v, i) => k + (i && v >= 0.5 ? W.roads[ri].len[i] - W.roads[ri].len[i - 1] : 0), 0), 0) / 1000).toFixed(1)} km), cobbled by ${towns.length} places of the Tract; past the zone and on the bridges asphalt; the map has ${runs.length} stretches of them`);
 }
 
 // МИД's spire: a thing of the scene of its own, always drawn; as tall as the map says and no wider than its wall; it glows more by night
@@ -104,7 +137,7 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
   assert.ok(Math.abs(high - S.top) < 1 && low < W.groundAt(S.x, S.z) - 5 && wide <= S.r + 0.5, `the spire: from ${low.toFixed(0)} to ${high.toFixed(0)} m, ${wide.toFixed(0)} m wide`);
   assert.ok(p.count / 3 > 300 && p.count / 3 < 6000 && lit > 30 && !tower.geometry.index, `the spire: ${p.count / 3} triangles, ${lit} points of glow`);
   assert.ok(tower.frustumCulled === false && halo.frustumCulled === false && halo.material.fog === false && tower.material.customProgramCacheKey() === 'island-spire' && !tower.castShadow);
-  assert.ok(halo.material.uniforms.uGlow.value > 0 && Math.abs(halo.position.x - S.x) < 30 && halo.position.y > high - 400);
+  assert.ok(halo.material.uniforms.uGlow.value > 0 && Math.abs(halo.position.x - S.x) < 30 && halo.position.y > high - (high - low) * 0.2); // (its crystal's light: in the top fifth of it)
   const one = buildSpire(new THREE.Scene(), W);
   one.update(0, 0);
   const day = one.glow.value;
@@ -119,7 +152,7 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
 {
   const ISLE_SITES = (await import('../shared/config/island.js')).ISLE.sites;
   const posts = scene.children.filter(o => o.isMesh && o.name === 'island-place'), boards = scene.children.filter(o => o.name === 'island-place-board');
-  assert.ok(W.sites.length === W.island.places.filter(q => ISLE_SITES.kinds[q.kind]).length && posts.length === W.sites.length && boards.length === W.sites.length, `${posts.length} places' posts, ${boards.length} boards on the stage for ${W.sites.length} places`);
+  assert.ok(W.sites.filter(s => !s.face).length === W.island.places.filter(q => ISLE_SITES.kinds[q.kind]).length && posts.length === W.sites.length && boards.length === W.sites.length, `${posts.length} places' posts, ${boards.length} boards on the stage for ${W.sites.length} places`);
   assert.ok(new Set(posts.map(o => o.material)).size === 1 && new Set(boards.map(o => o.material)).size === 1 && boards[0].material.map, 'the boards are not drawn with two materials');
   W.sites.forEach((s, k) => {
     const pp = posts[k].geometry.attributes.position, box = new THREE.Box3().setFromBufferAttribute(pp);
@@ -150,12 +183,58 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
   const farMat = far[0].material, sh = { uniforms: {}, vertexShader: '#include <common>\n#include <fog_vertex>', fragmentShader: '#include <common>\nvoid main() {\n#include <fog_fragment>\n}' };
   farMat.onBeforeCompile(sh);
   assert.ok(sh.fragmentShader.includes('#include <fog_fragment>') && sh.fragmentShader.includes('discard') && HAZE.low[0] < HAZE.low[1], 'the far land has a haze of its own');
+  assert.ok(!sh.fragmentShader.includes('farWood'), 'the far land of the look `low` wears the painted looks\' wood: it is not the game as it was');
   console.log('  ok  the island\'s haze is worded into every shader\'s fog before the first frame, over each look\'s own; the far land takes it as the land does');
 }
 
 // paused she stands; playing she walks, and the land is loaded round her
 t = await runFrames(5, 16, t);
 assert.equal(sim.tick, 0);
+
+// the opening film (client/intro.js on client/talk-scene.js): as a new heroine first plays it begins — the bars, a
+// narrator's line with no speaker, her keys held from the Sim; Enter the next line, Esc the end; seen, it is kept in
+// her record and never played again; then her first note is announced and J opens her journal: her task with its
+// story, ← → its tab of the world's notes; J shuts it
+{
+  const { talk, intro, journal, saver } = game, $ = id => document.getElementById(id);
+  const { FILM } = await import('../client/talk-scene.js'), { Intro } = await import('../client/intro.js');
+  const { INTRO, JOURNAL, NOTES_TEXT } = await import('../client/lore-words.js');
+  input.locked = true;
+  input.held.add('KeyW');
+  const at = { x: h.x, z: h.z };
+  t = await runFrames(Math.ceil(FILM.in * 60) + 6, 1000 / 60, t);
+  assert.ok(intro.state === 'on' && talk.on && talk.npc === null && talk.lines.length === INTRO.length, 'the film did not begin as she first played');
+  assert.ok(sim.tick > FILM.in * 55 && Math.hypot(h.x - at.x, h.z - at.z) < 0.5, `W held, she moved ${Math.hypot(h.x - at.x, h.z - at.z).toFixed(2)} m in the film`);
+  assert.ok(talk.phase === 'talk' && $('talk').innerHTML.includes(INTRO[0][1]) && !$('talk').innerHTML.includes('<b>') && document.body.dataset.scene === '1', 'the film\'s first line is not on the screen, or has a speaker');
+  const spire = talk.lines[0].shot.at;
+  camera.updateMatrixWorld();
+  const q = new THREE.Vector3(spire.x, spire.y, spire.z).project(camera);
+  assert.ok(Math.abs(q.x) < 0.5 && Math.abs(q.y) < 0.5 && q.z < 1, 'the first shot does not look at МИД\'s spire');
+  talk.key('Enter', false);
+  t = await runFrames(2, 1000 / 60, t);
+  assert.ok(talk.i === 1 && $('talk').innerHTML.includes(INTRO[1][1]), 'Enter did not show the next line');
+  journal.key('KeyJ', false, false);
+  assert.ok(!journal.open, 'the journal opened over the film');
+  talk.key('Escape', false);
+  t = await runFrames(Math.ceil(FILM.out * 60) + 6, 1000 / 60, t);
+  assert.ok(!talk.on && talk.phase === '' && intro.state === 'done' && sim.quests.journal.intro, 'Esc did not end the film, or it is not kept as seen');
+  input.held.delete('KeyW');
+  saver.flush();
+  assert.equal(JSON.parse(localStorage.getItem('gtamidfable.save')).lore.intro, true, 'the film seen is not in her record');
+  const again = new Intro(sim, talk, false);
+  again.update(true);
+  assert.ok(!talk.on && again.state === 'done', 'the film played again');
+  assert.ok(hud.lines.some(l => l.text === JOURNAL.news) && sim.quests.journal.open.includes('arrival'), 'her first note was not announced after the film');
+  journal.key('KeyJ', false, false);
+  t = await runFrames(1, 1000 / 60, t);
+  const J = $('journal');
+  assert.ok(journal.open && !J.hidden && J.innerHTML.includes(JOURNAL.tabs.quests) && J.innerHTML.includes(JOURNAL.tabs.world) && J.innerHTML.includes('Дорога в Надежду'), 'J did not open her journal on her task');
+  journal.key('ArrowRight', false, false);
+  assert.ok(journal.tab === 'world' && J.innerHTML.includes(NOTES_TEXT.arrival.title) && J.innerHTML.includes(JOURNAL.fresh), 'the world\'s tab does not show her new note');
+  journal.key('KeyJ', false, false);
+  assert.ok(!journal.open && J.hidden && journal.fresh.size === 0, 'J did not shut the journal');
+  console.log(`  ok  the opening film: ${INTRO.length} lines, the spire first, her keys held, Enter/Esc; kept as seen, never again; her note announced; J: the journal's two tabs`);
+}
 input.locked = true;
 const was = { x: h.x, z: h.z };
 input.held.add('KeyW');
@@ -255,12 +334,56 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
         if (!W.trees.cell(Math.floor(at.x / W.VC), Math.floor(at.z / W.VC)).trees.some(tr => Math.hypot(tr.x - at.x, tr.z - at.z) < 0.01)) ghosts++;
       }
   assert.ok(whole.length >= 3 && drawn > 1000 && ghosts === 0 && onRoad === 0, `${whole.length} blocks of trees are drawn whole round her, ${drawn} trunks, ${ghosts} of them not the Sim's, ${onRoad} on the road`);
-  const golds = b => b.trees.filter(tr => tr.kind === 'gold'), clusters = b => trees.clustersOf('gold', golds(b)); // (a forest's tree: its clusters of leaves, two more at the forest's edge)
-  assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.crowns.count === clusters(b) && k.crowns.count >= k.trunks.count * 3)) && whole.some(b => b.floor && b.floor.count > 200), 'a block near her has no crowns, or no block has leaves on the ground');
+  // (a forest's tree is drawn in the look its land's forest wears, client/tree-wear.js: its clusters or clumps of
+  // leaves, more at the forest's edge; a look a block has is one thing of trunks and one of crowns)
+  const of = (b, look) => b.trees.filter(tr => trees.lookOf(tr) === look);
+  const crowned = b => b.kinds.some(k => k.crowns) && b.kinds.every(k => !k.crowns || (k.crowns.count === trees.clustersOf(k.kind, of(b, k.kind)) && k.crowns.count >= k.trunks.count * 3));
+  assert.ok(whole.every(crowned) && whole.some(b => b.floor && b.floor.count > 200), 'a block near her has no crowns, or no block has leaves on the ground');
   // (every tree of a block near her is also its far tree, a crown and a stem, which comes in where the near one goes out: client/trees.js)
   assert.ok(whole.every(b => b.far.visible && b.part.im.count === b.trees.length * 2 && b.part.im.material === trees.farNear), 'a block near her does not draw its far trees');
-  assert.ok(forest.deep > 0.98 && scene.fog.far < 260, `deep in the forest: ${forest.deep.toFixed(2)}, the haze ends at ${scene.fog.far.toFixed(0)} m`);
+  // (the haze of the forest she is in: a summer one's where the forest wears its land's dress, client/forest-air.js)
+  const { AIR } = await import('../client/forest-air.js'), haze = forest.air.summer > 0.5 ? AIR.summer.far : AIR.mood.far;
+  assert.ok(forest.deep > 0.98 && scene.fog.far < haze + 1, `deep in the forest: ${forest.deep.toFixed(2)}, the haze ends at ${scene.fog.far.toFixed(0)} m, not by ${haze} m`);
   console.log(`  ok  on the Tract (${T.id}) in the forest: ${whole.length} blocks of trees whole (${drawn} trunks, all the Sim's, none on the road), leaves on the ground, the haze at ${scene.fog.far.toFixed(0)} m`);
+  // The summer forest's trees by its rim and deep in it (client/trees.js formOf, tree-wear.js rimOf): by the open
+  // land a crown of lobes begun low, a wall of leaves; deep in the forest the top lobe alone, on a plain trunk.
+  // Every clump of a crown lies in its tree's own room; a far tree's stem ends in its crown; over the band the far
+  // tree comes in first, then the near one goes out.
+  {
+    const { LOOK, WOOD } = await import('../client/trees.js'), S = W.start, near = [];
+    for (let ix = Math.floor((S.x - 700) / W.VC); ix <= Math.floor((S.x + 700) / W.VC); ix++) for (let iz = Math.floor((S.z - 700) / W.VC); iz <= Math.floor((S.z + 700) / W.VC); iz++) near.push(...W.trees.cell(ix, iz).trees);
+    const wood = near.filter(tr => tr.kind === 'gold' && LOOK[trees.lookOf(tr)].wood), rim = wood.filter(tr => trees.rim(tr.x, tr.z) > 0.9), deepIn = wood.filter(tr => trees.rim(tr.x, tr.z) <= 0);
+    assert.ok(rim.length > 50 && deepIn.length > 500 && rim.every(tr => W.forest.depth(tr.x, tr.z) < 1 || [-40, 40].some(d => W.forest.depth(tr.x + d, tr.z) < 1 || W.forest.depth(tr.x, tr.z + d) < 1)), `${rim.length} trees stand at the forest's rim and ${deepIn.length} deep in it, or a rim's tree has no open land by it`);
+    let out = 0, clumps = 0;
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    for (const tr of [...rim.slice(0, 40), ...deepIn.slice(0, 40), ...near.filter(o => o.c !== undefined && LOOK[o.kind].crown).slice(0, 40)]) {
+      const look = trees.lookOf(tr), L = LOOK[look], K = L.crown, F = trees.formOf(tr, L), n = trees.clustersOf(look, [tr]), y = tr.y ?? W.groundAt(tr.x, tr.z);
+      const isRim = tr.c === undefined && trees.rim(tr.x, tr.z) > 0.9, isDeep = tr.c === undefined && !isRim;
+      assert.ok(isRim ? F.side >= K.side && F.from < L.wood.low + 0.05 : isDeep ? F.side === 0 && F.from === L.wood.from && n === K.per : F.side >= K.side && F.side <= K.side * K.most + 0.5 && F.from === K.from, `a ${look}'s crown ${isRim ? 'at the rim' : isDeep ? 'deep in the forest' : 'in the open'}: ${F.side} lobes from ${F.from} of its height, ${n} clumps`);
+      const im = trees.crownsInto(new THREE.InstancedMesh(trees.clusters[L.shape], null, n), look, [tr]);
+      for (let i = 0; i < n; i++, clumps++) {
+        im.getMatrixAt(i, m4);
+        m4.decompose(p, q, sc);
+        // (a clump's middle: no further from the trunk than the crown reaches, from the crown's bottom (a little under
+        // it: a clump hangs) to the tree's top)
+        if (Math.hypot(p.x - tr.x, p.z - tr.z) > F.c * K.wide * F.grow + 0.01 || p.y < y + tr.h * F.from - sc.x * 0.25 || p.y > y + tr.h || !(sc.x > 0.5)) out++;
+      }
+      // (its far tree: a crown's piece over the crown's own span, and a stem that ends in it)
+      const far = new THREE.InstancedMesh(trees.piece, null, 2);
+      trees.farInto(far, [tr], 0, 1);
+      far.getMatrixAt(1, m4);
+      const stem = Math.hypot(m4.elements[4], m4.elements[5], m4.elements[6]);
+      far.getMatrixAt(0, m4);
+      assert.ok(stem > tr.h * F.from && stem < tr.h * (F.from + K.to) / 2 && m4.elements[13] - m4.elements[5] < y + tr.h * F.from && m4.elements[13] + m4.elements[5] > y + tr.h * K.to, `a far ${look}'s stem is ${stem.toFixed(1)} m of a tree of ${tr.h.toFixed(1)} m whose crown begins at ${(tr.h * F.from).toFixed(1)} m`);
+    }
+    assert.equal(out, 0, `${out} of ${clumps} clumps lie out of their tree's room`);
+    const Fd = trees.fade, B = WOOD.band;
+    assert.ok(Math.abs(Fd.near.value.x - Fd.farNear.value.x - B * WOOD.swap) < 1e-6 && Math.abs(1 / Fd.farNear.value.y - B * WOOD.swap) < 1e-6 && Math.abs(Fd.near.value.x + 1 / Fd.near.value.y - (trees.nearR - WOOD.lead)) < 1e-6 && Fd.farNear.value.x > 20, `the far tree comes in from ${Fd.farNear.value.x} m, the near one goes out from ${Fd.near.value.x} m`);
+    // (a tree deep in the forest has its look's plain trunk, one by the rim or in the open the limbed one: one thing each)
+    const plain = whole.flatMap(b => b.kinds).filter(k => LOOK[k.kind].wood && k.trunks.geometry === trees.trunks[LOOK[k.kind].wood.trunk]);
+    assert.ok(plain.length >= 3 && plain.every(k => k.trunks.count > 0) && whole.every(b => b.kinds.reduce((n, k) => n + k.trunks.count, 0) === b.trees.length), `${plain.length} things of plain trunks deep in the forest, or a block's trunks are not its trees`);
+    console.log(`  ok  the summer forest: ${rim.length} trees at its rim carry low crowns of lobes, ${deepIn.length} deep in it the top lobe on a plain trunk; ${clumps} clumps in their trees' room; a far stem ends in its crown; the far tree comes in before the near one goes out`);
+  }
   Object.assign(h, { x: W.start.x, z: W.start.z, y: W.surfaceAt(W.start.x, W.start.z), vx: 0, vz: 0 });
   t = await runFrames(300, 16, t);
 }
@@ -333,6 +456,28 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
   input.held.delete('KeyS');
   assert.ok(Math.hypot(h.x - at.x, h.z - at.z) > 1 && !h.air, 'after the talk her keys do not move her, or the jump pressed in it was done');
   console.log(`  ok  the talk of Hope as a scene: the elder at his spot, never culled; walked up to, the bars come in, her keys held; the shots ${shots.join(' ')}; Esc: the camera back behind her; nothing new drawn`);
+}
+
+// the beasts of the pens and the pastures (client/island-animals.js): every kind the map places has its model come;
+// a camera by a herd puts the pool of its kind at the nearest places, on the ground, each grazing and standing by
+// turns; a camera far from every beast shows none
+{
+  const A = game.isle.animals;
+  await A.ready;
+  const kinds = [...new Set(A.all.map(a => a.kind))].sort();
+  assert.ok(kinds.length && kinds.every(k => A.pools.get(k)?.length), `a kind of beast placed has no model: ${kinds.filter(k => !A.pools.get(k))}`);
+  const herd = A.all.find(a => A.all.filter(b => b.kind === a.kind && Math.hypot(b.x - a.x, b.z - a.z) < 14).length >= 3);
+  const eye = { x: herd.x + 6, z: herd.z }, list = A.pools.get(herd.kind), played = new Set();
+  for (let s = 0; s < 60; s += 0.5) {
+    A.update(eye, A.t + 0.5);
+    for (const B of list) if (B.at && B.root.visible) played.add(B.now);
+  }
+  const standing = list.filter(B => B.at && B.root.visible);
+  assert.ok(standing.some(B => B.at === herd) && standing.every(B => Math.abs(B.root.position.y - W.groundAt(B.at.x, B.at.z)) < 1e-6 && Math.hypot(B.at.x - eye.x, B.at.z - eye.z) < 130), `the ${herd.kind}s by the camera do not stand at their places on the ground`);
+  assert.ok(played.has('idle') && played.has('graze'), `the ${herd.kind}s do not graze and stand by turns (${[...played]})`);
+  A.update({ x: 1e5, z: 1e5 }, A.t + 0.5);
+  assert.ok([...A.pools.values()].every(l => l.every(B => !B.root.visible)), 'a beast is drawn far from the camera');
+  console.log(`  ok  the beasts: ${kinds.join(', ')} come; by a herd ${standing.length} ${herd.kind}s stand at their places, idle and graze by turns; none far away`);
 }
 
 // the map of the world opens, the frames go on with it

@@ -100,7 +100,17 @@ export function settleHope(W) {
     }
   }
   const post = { x: ex, z: ez, y: W.groundAt(ex, ez), arms: arms.map(a => ({ yaw: Math.atan2(a.to.x - ex, a.to.z - ez), name: a.name, km: Math.round(a.far / 100) / 10 })) };
-  W.hope = { key: s.key, board, post };
+  // ---- the tavern's sign: over the door of the house with a table before it (hope-dress.js), on the door's other
+  // side, hanging from an arm out of the wall (no wall: it is over her head)
+  let tavern = null;
+  const table = things.find(p => p.kind === 'table');
+  const inn = table && s.houses.find(h => hyp(h.door.x + h.door.nx * 2.6 - table.x, h.door.z + h.door.nz * 2.6 - table.z) < HOPE.tavern.by);
+  if (inn) {
+    const d = inn.door, tx = -d.nz, tz = d.nx, side = (table.x - d.x) * tx + (table.z - d.z) * tz > 0 ? -1 : 1;
+    const x = d.x + tx * side * HOPE.tavern.side, z = d.z + tz * side * HOPE.tavern.side;
+    tavern = { x, z, y: W.groundAt(x, z), nx: d.nx, nz: d.nz, yaw: Math.atan2(tx, tz) };
+  }
+  W.hope = { key: s.key, board, post, tavern };
   if (board) {
     const along = Math.abs(Math.sin(board.yaw)) < 0.5; // (it looks along z: its width lies along x)
     W.solids.add(wallOf(board.x, board.z, along ? B.w / 2 : B.deep / 2, along ? B.deep / 2 : B.w / 2));
@@ -162,6 +172,9 @@ function make(W, s) {
     spot('well', w.x + ((s.x - w.x) / u) * A.well, w.z + ((s.z - w.z) / u) * A.well, w.x, w.z);
   }
   for (const t of things.filter(p => p.kind === 'stall' || p.kind === 'stall-cart')) spot('stall', t.x + Math.sin(t.yaw) * A.stall, t.z + Math.cos(t.yaw) * A.stall, t.x, t.z);
+  // (the smithy's anvil: one strikes it as at a dummy; the tavern's table: one stands at its end)
+  for (const a of things.filter(p => p.kind === 'anvil')) for (const e of [-1, 1]) spot('forge', a.x + e * A.forge, a.z, a.x, a.z, 'attack');
+  for (const t of things.filter(p => p.kind === 'table')) for (const e of [-1, 1]) spot('tavern', t.x + Math.cos(t.yaw) * e * A.tavern, t.z - Math.sin(t.yaw) * e * A.tavern, t.x, t.z); // (at its ends: its frame's x)
   if (elder) for (const e of [-1, 1]) spot('elder', elder.x + Math.sin(elder.yaw + e * A.elder[1]) * A.elder[0], elder.z + Math.cos(elder.yaw + e * A.elder[1]) * A.elder[0], elder.x, elder.z);
   for (const h of s.houses) spot('door', h.door.x + h.door.nx * A.door, h.door.z + h.door.nz * A.door, h.door.x + h.door.nx * 5, h.door.z + h.door.nz * 5, 'in');
   // ---- a way between two spots: A* over the grid, then straightened (each point on to the furthest it sees)

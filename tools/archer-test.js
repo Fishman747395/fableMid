@@ -8,7 +8,15 @@ import { CLASSES, CLASS_KEYS, ARCHER, OPEN, DEV_CLASSES } from '../shared/config
 import { NO_INPUT } from '../shared/sim.js';
 import { setClass, pickClass, openClasses, classesOf } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
-import { test, input, play, until, flat, alone, stand, beast, X0, Z0, HOUSE, hill, run } from './lib/isle.js';
+import { test, input, play, until, flat, alone, stand, beast, X0, Z0, HOUSE, hill, run, W, petOf } from './lib/isle.js';
+import { SPECS, SPEC_SPELLS, SPEC_AT, SPEC_BY } from '../shared/config/classes.js';
+import { Sim } from '../shared/sim.js';
+import { setLevel, gainXp, need, spellLevel } from '../shared/progress.js';
+import { npcAt } from '../shared/quests.js';
+import { freeSpot } from '../shared/map.js';
+import { spellsOf, rallyK, readSpec } from '../shared/spec.js';
+import { saveOf, loadSave, readSave } from '../shared/save.js';
+import { packInput, readInput } from '../shared/protocol.js';
 
 const EAST = Math.PI / 2, NORTH = Math.PI; // the yaws that look along +x (down the runway) and along −z
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by;
@@ -316,6 +324,174 @@ test('the same inputs give the same archer\'s fight (what a server and a replay 
   };
   const a = game();
   assert.ok(a === game() && JSON.parse(a)[5].length > 5, 'two games of the same inputs differ, or nothing was hit in them');
+});
+
+
+// ---- the change of class (shared/spec.js): the archer's two ways, chosen at the elder at level 10 ----
+const F = input({ use: true });
+/** The page's game alone, past the elder's first talk, an archer of level `lvl`, standing on foot by the elder. */
+function atElder(lvl) {
+  const sim = new Sim(W);
+  sim.levels = true;
+  sim.quests.begin();
+  sim.quests.done(); // (she has spoken with the elder: side tasks are given)
+  setClass(sim, 'archer');
+  setLevel(sim, lvl);
+  byElder(sim);
+  return sim;
+}
+/** She stands `far` m in front of the elder, facing him. */
+function byElder(sim, far = 1.6) {
+  const n = npcAt(W, SPEC_BY), h = sim.hero, at = freeSpot(W, n.x + far * Math.sin(n.yaw), n.z + far * Math.cos(n.yaw), HERO.r, n.y, 1) || n;
+  Object.assign(h, { x: at.x, z: at.z, y: W.surfaceAt(at.x, at.z), yaw: Math.atan2(n.x - at.x, n.z - at.z), vx: 0, vz: 0, vy: 0, air: false });
+  return n;
+}
+const told = (sim, kind, from) => sim.events.filter(e => e.n > from && e.kind === kind);
+
+test('the ways are the archer\'s two, each with its spell on the free key after hers, with numbers and words', () => {
+  const ways = Object.keys(SPECS.archer);
+  assert.deepEqual(ways, ['tracker', 'sniper']);
+  for (const w of ways) {
+    const S = SPECS.archer[w], sp = SPEC_SPELLS[S.spell];
+    assert.ok(S.name && sp && sp.mp > 0 && sp.cd > 0 && !CLASSES.archer.spells.includes(S.spell), `the way «${w}» has no spell of its own, or it has no numbers`);
+    assert.ok(RAID.guard.wear[S.spell] !== undefined || S.spell === 'pack', `the blow of «${S.spell}» does not wear a leader's guard`);
+    const h = { cls: /** @type {const} */ ('archer'), spec: w, lvl: SPEC_AT };
+    assert.deepEqual(spellsOf(h), [...CLASSES.archer.spells, S.spell], 'her way\'s spell is not on the key after her class\'s');
+    assert.ok(spellsOf(h).length <= 7 && spellLevel(h, S.spell) === SPEC_AT, 'her way\'s spell has no key, or is not hers from the change of class');
+  }
+  assert.ok(SPEC_AT === 10 && spellsOf({ cls: 'archer', spec: '' }).length === CLASSES.archer.spells.length, 'without a way she has a spell more');
+});
+
+test('at level 10 the elder offers the archer her two ways (never before); she chooses by her key at him, once: it stays', () => {
+  const sim = atElder(SPEC_AT - 1), h = sim.hero;
+  let was = sim.told;
+  sim.step(F);
+  assert.ok(!told(sim, 'specOffer', was).length, 'the elder offered the ways before level 10');
+  once(sim, { spec: 'sniper' });
+  assert.equal(h.spec, '', 'she chose a way before level 10');
+  was = sim.told;
+  gainXp(sim, need(h.lvl));
+  assert.ok(h.lvl === SPEC_AT && told(sim, 'specReady', was).length === 1, 'rising to level 10 does not tell her the elder waits');
+  byElder(sim);
+  was = sim.told;
+  sim.step(F);
+  const offer = told(sim, 'specOffer', was);
+  assert.ok(offer.length === 1 && offer[0].cls === 'archer' && offer[0].by === SPEC_BY, 'F by the elder at level 10 does not offer the ways');
+  // (Esc: no answer; F again: he asks again)
+  play(sim, 1);
+  was = sim.told;
+  sim.step(F);
+  assert.ok(h.spec === '' && told(sim, 'specOffer', was).length === 1, 'she has a way without an answer, or he does not ask again');
+  // (an answer far from him, or no way of hers, is not taken)
+  const at = { x: h.x, z: h.z };
+  Object.assign(h, { x: X0, z: Z0, y: W.surfaceAt(X0, Z0) });
+  once(sim, { spec: 'sniper' });
+  assert.equal(h.spec, '', 'she chose her way far from the elder');
+  Object.assign(h, { x: at.x, z: at.z, y: W.surfaceAt(at.x, at.z) });
+  once(sim, { spec: 'wizard' });
+  assert.equal(h.spec, '', 'a way that is no way was taken');
+  was = sim.told;
+  once(sim, { spec: 'sniper' });
+  const chose = told(sim, 'spec', was);
+  assert.ok(h.spec === 'sniper' && chose.length === 1 && chose[0].spell === 'heart' && h.cds.heart === 0, 'her answer by the elder did not make her a sniper');
+  once(sim, { spec: 'tracker' });
+  assert.equal(h.spec, 'sniper', 'her way changed: it must stay');
+  was = sim.told;
+  sim.step(F);
+  assert.ok(!told(sim, 'specOffer', was).length, 'the elder offers the ways again after she has chosen');
+});
+
+test('a way\'s spell is cast only by her who walks it, and only from level 10 in a game with levels', () => {
+  const { sim, h } = range('yeti', 30);
+  const mp = (h.mp = MANA.max);
+  once(sim, { spell: 'heart', aim: EAST });
+  once(sim, { spell: 'pack', aim: EAST });
+  assert.ok(!h.spell && h.mp === mp && !h.rally, 'a way\'s spell was cast by an archer with no way');
+  const L = atElder(SPEC_AT), was = L.told;
+  L.hero.spec = 'sniper';
+  setLevel(L, SPEC_AT - 1);
+  L.hero.mp = MANA.max;
+  once(L, { spell: 'heart', aim: EAST });
+  const locked = told(L, 'spellLocked', was);
+  assert.ok(!L.hero.spell && locked.length === 1 && locked[0].lvl === SPEC_AT, 'the shot to the heart is hers before level 10, or she is not told from which');
+});
+
+test('the sniper: her arrows fly a quarter further and strike harder, her eagle\'s eye sees more; the shot to the heart is drawn, strikes 6× and stuns', () => {
+  const S = SPECS.archer.sniper, H2 = SPEC_SPELLS.heart;
+  // (her plain arrow: as far as it flies with nothing in its way, and its blow near, where the eagle's eye adds nothing)
+  const { sim, h, H } = range('yeti', 6);
+  sim.archer.loose('arrow');
+  const plain = sim.archer.arrows.at(-1).left;
+  h.spec = 'sniper';
+  sim.archer.loose('arrow');
+  const far = sim.archer.arrows.at(-1).left;
+  assert.ok(near(plain, ARCHER.shot.far, 0.5) && near(far, ARCHER.shot.far * (1 + S.far), 0.5), `the sniper's arrow does not fly ${ARCHER.shot.far * (1 + S.far)} m (${far.toFixed(1)})`);
+  play(sim, 0.5);
+  const n = H.length;
+  assert.ok(until(sim, 2, () => H.slice(n).some(x => x.kind === 'arrow'), shoot), 'the sniper\'s arrow did not hit');
+  const hit = H.slice(n).find(x => x.kind === 'arrow');
+  assert.ok(near(hit.dmg, SHOT * (1 + S.dmg)), `the sniper's arrow does not strike ×${1 + S.dmg} (${hit.dmg} of ${SHOT})`);
+  // (her eagle's eye at its full: × (1 + eye.k + S.eye) of the blow, not × (1 + eye.k))
+  const E = range('yeti', ARCHER.eye.full + 4);
+  E.h.spec = 'sniper';
+  assert.ok(until(E.sim, 3, () => E.H.some(x => x.kind === 'arrow'), shoot), 'the far arrow did not hit');
+  assert.ok(near(E.H.find(x => x.kind === 'arrow').dmg, SHOT * (1 + S.dmg) * (1 + ARCHER.eye.k + S.eye)), 'the sniper\'s eagle\'s eye does not see more');
+  // (the shot to the heart: she draws, slow, turning with the camera; then one arrow: ×6, ×(1 + dmg), and the struck stands stunned)
+  const T = range('yeti', 6), y = T.them[0];
+  y.ail.stun = 0;
+  T.h.spec = 'sniper';
+  cast(T.sim, 'heart');
+  assert.ok(T.h.spell && T.h.spell.kind === 'heart' && T.h.mp === MANA.max - H2.mp && T.h.cds.heart === H2.cd, 'the shot to the heart is not drawn, or not paid for');
+  play(T.sim, H2.time * 0.8, input({ aim: EAST, mx: 1 }));
+  assert.ok(T.h.spell && near(T.h.hold, H2.move), 'she is not slow while she draws, or the arrow left early');
+  play(T.sim, H2.time * 0.2 + 0.4, input({ aim: EAST }));
+  const heart = T.H.filter(x => x.kind === 'heart');
+  assert.ok(heart.length === 1 && near(heart[0].dmg, BLOW * H2.dmg * (1 + S.dmg)), `the shot to the heart did not strike ${BLOW * H2.dmg * (1 + S.dmg)} (${heart.map(x => x.dmg)})`);
+  assert.ok(y.ail.stun > H2.hold - 0.5, 'the shot to the heart did not stun the struck');
+});
+
+test('the tracker: her pet is stronger and tames likelier; the call of the pack heals it and makes its blows harder for a while, and needs a pet on its feet', () => {
+  const S = SPECS.archer.tracker, P = SPEC_SPELLS.pack, sim = atElder(SPEC_AT), h = sim.hero, p = petOf(sim, 'wolf');
+  const max = p.max, dmg = p.dmg, chance = sim.pet.chance('wolf');
+  once(sim, { spec: 'tracker' });
+  assert.ok(h.spec === 'tracker' && near(p.max, Math.round(max * (1 + S.petHp)), 1) && near(p.dmg, dmg * (1 + S.petDmg)), `choosing the way did not make her pet stronger at once (${p.max} of ${max}, ${p.dmg} of ${dmg})`);
+  assert.ok(near(sim.pet.chance('wolf'), Math.min(1, chance * (1 + S.tame))), 'the tracker\'s card does not tame likelier');
+  // (the call: the pet healed, its blows harder for P.secs s)
+  p.hp = p.max * 0.5;
+  h.mp = MANA.max;
+  once(sim, { spell: 'pack', aim: EAST });
+  assert.ok(near(p.hp, p.max * (0.5 + P.heal), p.max * 0.01) && near(h.rally, P.secs, 0.05) && near(rallyK(sim), 1 + P.dmg) && h.mp < MANA.max, 'the call of the pack did not heal her pet, or make its blows harder');
+  play(sim, P.secs + 0.1);
+  assert.ok(h.rally === 0 && rallyK(sim) === 1, 'the call of the pack does not run out');
+  // (no pet on its feet: nothing is cast, nothing is paid)
+  p.down = 5;
+  h.cds.pack = 0;
+  h.mp = MANA.max;
+  const was = sim.told;
+  once(sim, { spell: 'pack', aim: EAST });
+  assert.ok(!h.rally && h.mp >= MANA.max && h.cds.pack === 0 && told(sim, 'noPet', was).length === 1, 'the call was cast with no pet on its feet, or she was not told');
+});
+
+test('her way is kept between visits and online on the wire: a record before the ways loads with none, a spoiled word refuses the record', () => {
+  const sim = atElder(SPEC_AT);
+  petOf(sim, 'wolf');
+  once(sim, { spec: 'tracker' });
+  const rec = JSON.parse(JSON.stringify(saveOf(sim)));
+  assert.equal(rec.spec, 'tracker');
+  const back = atElder(1);
+  assert.ok(loadSave(back, rec) && back.hero.spec === 'tracker' && back.hero.lvl === SPEC_AT, 'her way did not come back');
+  assert.ok(near(back.pet.it.max, sim.pet.it.max, 1), 'her pet came back without the tracker\'s strength');
+  const old = { ...rec };
+  delete old.spec;
+  assert.equal(readSave(old)?.spec, '', 'a record kept before the ways does not load with none');
+  assert.equal(readSave({ ...rec, spec: 'wizard' }), null, 'a record with a way that is none was taken');
+  assert.ok(readSpec('sniper') === 'sniper' && readSpec(undefined) === '' && readSpec(7) === null);
+  // (the wire: her answer is a word of her keys of that step; a word that is no way refuses the keys)
+  const keys = packInput(5, input({ spec: 'sniper', aim: 1 }));
+  assert.ok(keys.length === 7 && readInput(keys)?.inp.spec === 'sniper', 'her answer does not go on the wire with her keys');
+  assert.ok(packInput(6, input({ aim: 1 })).length === 6 && readInput(packInput(6, input({ aim: 1 })))?.inp.spec === null, 'keys with no answer are longer, or read as one');
+  assert.equal(readInput([...packInput(7, input({})), 'wizard']), null, 'keys with a way that is none were taken');
+  assert.equal(readInput(packInput(8, input({ spell: 'heart' })))?.inp.spell, 'heart', 'a way\'s spell is refused on the wire');
 });
 
 run();

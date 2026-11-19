@@ -11,6 +11,7 @@
 // `<name>-far`: what is seen of it from afar (its small parts left out); a kind with none is gone past the near reach.
 
 import { MORE_SHAPES, MORE_FAR } from './zone-shapes-more.js'; // (the second filling's shapes: the forest's, the shores', the meadows' stories)
+import { SETTLE_SHAPES, SETTLE_FAR } from './zone-shapes-settle.js'; // (the settlements' and the quest places' shapes)
 
 const TAU = Math.PI * 2;
 // sRGB hex → [r, g, b] bytes as light is counted (a point's colour is multiplied by its picture's, linear)
@@ -416,8 +417,8 @@ export const CODE_SHAPES = Object.keys(MAKE);
  */
 export function codeShapes(layerOf) {
   const out = new Map();
-  for (const [name, make] of Object.entries({ ...MAKE, ...MORE_SHAPES })) {
-    const near = new Shape(layerOf), far = new Shape(layerOf), seen = FAR.has(name) || MORE_FAR.has(name);
+  for (const [name, make] of Object.entries({ ...MAKE, ...MORE_SHAPES, ...SETTLE_SHAPES })) {
+    const near = new Shape(layerOf), far = new Shape(layerOf), seen = FAR.has(name) || MORE_FAR.has(name) || SETTLE_FAR.has(name);
     make(near, true);
     if (seen) make(far, false);
     out.set(name, { near: near.done(), far: seen ? far.done() : null });

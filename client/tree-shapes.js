@@ -46,6 +46,20 @@ export function builder() {
       }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     },
+    // a flat square piece of a clump of leaves (`clump` below): as a card, but lit as a piece of a ball: the light
+    // falls on it as on a round thing about the clump's middle, so a clump has a lit side and a dark one
+    puff(m4, color) {
+      const base = pos.length / 3, p = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3(0, 1, 0).transformDirection(m4);
+      for (const [x, z] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) {
+        p.set(x * 1.1, 0, z * 1.1).applyMatrix4(m4);
+        pos.push(p.x, p.y, p.z);
+        n.copy(p).addScaledVector(out, 0.5).normalize();
+        nor.push(n.x, n.y, n.z);
+        uv.push(0.5 + x * 0.5, 0.5 + z * 0.5);
+        col.push(color.r, color.g, color.b);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    },
     done(colored) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -64,9 +78,15 @@ export function builder() {
 // bare ones [share of the height it leaves the trunk at, the way it goes rad, how far out in radii, how much higher
 // in heights, its thickness at the trunk in radii]; tile: the bark's picture is laid this many times up it, `round`
 // times round it.
-function trunk(stem, branches, tile, round) {
-  const b = builder();
-  b.tube(stem.map(([y, r, ox, oz]) => [[ox, y, oz], [r, 0, 0], [0, 0, r], y * tile]), 5, round, WHITE);
+// It stands on a foot: over its lowest part it narrows from its radius at the ground (1, its wall: never wider) to
+// FOOT[1] of that at FOOT[0] of its height, and `roots` ridges run from it down to the ground's edge of the radius.
+const FOOT = [0.045, 0.84];
+function trunk(stem, branches, tile, round, roots = 0) {
+  const b = builder(), [fy, fr] = FOOT, up = stem[1];
+  // (the foot's ring lies on the stem's own line)
+  if (roots) stem = [stem[0], [fy, fr, up[2] * (fy / up[0]), up[3] * (fy / up[0])], ...stem.slice(1)];
+  b.tube(stem.map(([y, r, ox, oz]) => [[ox, y, oz], [r, 0, 0], [0, 0, r], y * tile]), roots ? 6 : 5, round, WHITE);
+  for (let k = 0; k < roots; k++) branches = [...branches, [fy * 0.9, (k + 0.3) * (TAU / roots) + (k % 2) * 0.5, 0.93, -fy * 1.1, 0.34]];
   for (const [y, az, out, up, thick] of branches) {
     const cs = Math.cos(az), sn = Math.sin(az), side = [-sn, 0, cs], at = thick * 0.9;
     // (its thickness is given across in radii and up in heights: a tree is some sixty radii tall)
@@ -80,15 +100,23 @@ function trunk(stem, branches, tile, round) {
  */
 export function trunkShapes(tile, round, skin = { tile, round }) {
   const BENT = [[0, 1, 0, 0], [0.5, 0.74, 0.45, 0.2], [1, 0.32, -0.3, 0.4]], TWO = [[0.6, 0.6, 9, 0.13, 0.3], [0.72, 3.5, 7.5, 0.11, 0.3]];
+  // (limbs that fork from the trunk under the crown and go up into it, the lowest the stoutest: seen under the crown
+  // and between its lobes)
+  const LIMBS = [[0.27, 1.9, 12, 0.22, 0.56], [0.34, 4.6, 12, 0.22, 0.5], [0.43, 0.3, 11, 0.2, 0.42], [0.53, 3.2, 10, 0.18, 0.36], [0.64, 5.6, 8, 0.15, 0.3], [0.74, 2.4, 7, 0.12, 0.26]];
+  const SLIM = [[0.33, 1.9, 9, 0.2, 0.42], [0.42, 5.2, 9, 0.18, 0.36], [0.52, 0.6, 9, 0.15, 0.32], [0.62, 3.5, 8, 0.13, 0.3], [0.74, 2.2, 7, 0.11, 0.26]];
   return {
     // it bends a little, and carries two bare branches high up (the forest's tree)
     bent: trunk(BENT, TWO, tile, round),
-    // a birch: the same, in its own bark
-    birch: trunk(BENT, TWO, skin.tile, skin.round),
+    // a birch: slender, a few limbs, in its own bark; and one deep in the forest: the forest's plain trunk in that bark
+    birch: trunk(BENT, SLIM, skin.tile, skin.round, 3),
+    pale: trunk(BENT, TWO, skin.tile, skin.round),
+    // a lime (the summer forest's tree): the forest's bend, limbs into its crown, a foot with roots
+    limbed: trunk(BENT, LIMBS, tile, round, 4),
     // stout, with heavy boughs into its crown
-    oak: trunk([[0, 1, 0, 0], [0.42, 0.82, 0.3, -0.2], [0.75, 0.5, -0.2, 0.3], [1, 0.16, 0.2, 0.1]], [[0.42, 0.4, 11, 0.2, 0.42], [0.5, 2.5, 12, 0.17, 0.4], [0.58, 4.4, 9, 0.2, 0.34], [0.7, 1.4, 7, 0.14, 0.26]], tile, round),
+    oak: trunk([[0, 1, 0, 0], [0.42, 0.82, 0.3, -0.2], [0.75, 0.5, -0.2, 0.3], [1, 0.16, 0.2, 0.1]],
+      [[0.25, 3.4, 13, 0.21, 0.66], [0.31, 0.4, 13, 0.24, 0.62], [0.39, 2.0, 12, 0.22, 0.54], [0.47, 5.0, 11, 0.22, 0.46], [0.58, 1.2, 9, 0.2, 0.38], [0.69, 4.0, 7, 0.16, 0.3]], tile, round, 5),
     // straight as a mast
-    mast: trunk([[0, 1, 0, 0], [0.5, 0.7, 0, 0], [1, 0.14, 0, 0]], [], tile, round),
+    mast: trunk([[0, 1, 0, 0], [0.5, 0.7, 0, 0], [1, 0.14, 0, 0]], [], tile, round, 4),
     // a palm's: it sways aside and comes back under its crown, hardly thinner at the top
     palm: trunk([[0, 1, 0, 0], [0.3, 0.72, 1.6, 0.4], [0.65, 0.62, 1.8, 0.6], [1, 0.55, 0, 0]], [], tile, round),
     // bare: broken at the top, its branches all it has
@@ -102,6 +130,9 @@ export function trunkShapes(tile, round, skin = { tile, round }) {
  *         pine's bough, a palm's fronds
  *   ball  the same and two more standing upright across each other: a tree that stands alone is looked at from its
  *         side, where a level piece is a line
+ *   clump a ball of leaves: five pieces round its middle, each facing out and lit as a piece of a ball (`puff`).
+ *         Its own +x is the way out of its tree's crown (trees.js turns it so; leafLook lights it by that): the
+ *         piece that would face the crown's inside is left out
  */
 export function crownShapes() {
   const m = new THREE.Matrix4(), e = new THREE.Euler();
@@ -115,7 +146,14 @@ export function crownShapes() {
   // (a little smaller than the level ones, and a little higher: the crown is round, not a cross)
   ball.card(m.makeRotationFromEuler(e.set(Math.PI / 2 - 0.12, 0.5, 0)).scale(new THREE.Vector3(0.9, 0.9, 0.9)).setPosition(0, 0.1, 0), WHITE);
   ball.card(m.makeRotationFromEuler(e.set(Math.PI / 2 + 0.1, 2.1, 0)).scale(new THREE.Vector3(0.9, 0.9, 0.9)).setPosition(0, 0.05, 0), WHITE);
-  return { roof: roof(builder()).done(false), ball: ball.done(false) };
+  const clump = builder(), out = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), twist = new THREE.Quaternion();
+  // (the way a piece faces, how far it is turned about that, its size)
+  for (const [x, y, z, turn, size] of [[1, 0.1, 0, 0.3, 0.84], [0.15, 1, 0.1, 1.1, 0.8], [-0.1, -1, 0.2, 2.3, 0.74], [0.2, 0.15, 1, 0.7, 0.8], [0.15, -0.1, -1, 1.9, 0.8]]) {
+    out.set(x, y, z).normalize();
+    q.setFromUnitVectors(Y, out).multiply(twist.setFromAxisAngle(Y, turn));
+    clump.puff(m.compose(out.clone().multiplyScalar(0.42), q, new THREE.Vector3(size, size, size)), WHITE);
+  }
+  return { roof: roof(builder()).done(false), ball: ball.done(false), clump: clump.done(false) };
 }
 /** One flat piece (a patch of fallen leaves). */
 export function cardShape() {
@@ -155,12 +193,13 @@ export function shadowOf(name, change) {
 }
 
 // ---- thinning out in dots by the distance ----
-// A far tree turns into a near one a dot at a time: over a band of some tens of metres the near tree (its trunk, its
-// leaves, the fallen leaves under it) thins out in dots while the far one in its place thickens in the very dots the
-// near one has left (a dot of the screen has its own number, the same in every frame and for both). So nothing is
-// swapped at once, a tree at a time or a block at a time, and no shader is built on the way: these words are in the
-// materials from the first frame, the distances are numbers given to them (`fade.value`: x m where the band begins,
-// y 1 / its length, z m where all trees end, w 1 / the length of that edge; TreesView.setQuality).
+// A far tree turns into a near one a dot at a time: over a band of some tens of metres the far tree first thickens
+// in dots behind the near one (farLook: it is drawn as deep as its far side), then the near tree (its trunk, its
+// leaves, the fallen leaves under it) thins out in dots before it (a dot of the screen has its own number, the same
+// in every frame). So nothing is swapped at once, a tree at a time or a block at a time, and no shader is built on
+// the way: these words are in the materials from the first frame, the distances are numbers given to them
+// (`fade.value`: x m where a thing's part of the band begins, y 1 / its length, z m where all trees end, w 1 / the
+// length of that edge; TreesView.setQuality).
 const DOT = 'fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) )';
 const after = (text, at, more) => {
   if (!text.includes(at)) throw new Error(`tree-shapes: the shader has no ${at}`);
@@ -191,11 +230,66 @@ export function fadesFar(mat, fade, name, eye) {
       (eye ? `\n\tif ( treeDot > ( vViewPosition.z - ${eye[0].toFixed(2)} ) / ${(eye[1] - eye[0]).toFixed(2)} ) discard;` : ''));
   });
 }
+// How a clump of leaves is lit as a part of its crown (GLSL; `n`: the clump's own way out at a point of it, `out`:
+// the way out of the crown at the clump (its own +x), `up`; all in one space; r: x how much of the way out of the
+// crown and y of the way up are added to the clump's own; z: how much darker a point that faces the crown's inside
+// is; w: no point is lit from further under than this (the least of its way out's part up: leaves let the light
+// through, a crown is not black under itself)). The near crown's and the far crown's picture word it the same.
+const ROUND = `
+vec3 leafRoundN( vec3 n, vec3 crownOut, vec3 up, vec4 r ) { vec3 m = normalize( n + crownOut * r.x + up * r.y ); return normalize( m + up * max( 0.0, r.w - dot( m, up ) ) ); }
+float leafRoundShade( vec3 n, vec3 crownOut, vec4 r ) { return 1.0 - r.z * ( 0.5 - 0.5 * dot( n, crownOut ) ); }`;
+// A flat piece of a clump seen from its edge is a streak across its crown: a dot of a piece that lies along the
+// look (the sine of its angle to it under `graze`) is not drawn (GLSL; `view`: from the camera to the dot).
+const edgeOn = (view, graze) => `\tif ( leafRound.x + leafRound.y > 0.0 && abs( dot( normalize( cross( dFdx( ${view} ), dFdy( ${view} ) ) ), normalize( ${view} ) ) ) < ${graze.toFixed(2)} ) discard;`;
+/**
+ * A crown's leaves near the camera: they thin out as `fadesFar`, and a kind whose crown is clumps (`round`: {value:
+ * Vector4}, above; all noughts: flat pieces lit from above as they were) is lit round: every clump has a lit side,
+ * and so has the crown as a whole; inside it is dark. Its pieces seen from their edge are left out (`graze`).
+ */
+export function leafLook(mat, fade, round, graze) {
+  return words(fadesFar(mat, fade, 'tree-leaf'), 'tree-leaf', sh => {
+    sh.uniforms.leafRound = round;
+    const v = after(sh.vertexShader, '#include <common>', `uniform vec4 leafRound;${ROUND}`);
+    sh.vertexShader = after(v, '#include <defaultnormal_vertex>', `#ifdef USE_INSTANCING_COLOR
+	if ( leafRound.x + leafRound.y > 0.0 ) {
+		vec3 clumpN = normalize( transformedNormal ), crownOut = normalize( normalMatrix * instanceMatrix[ 0 ].xyz );
+		transformedNormal = leafRoundN( clumpN, crownOut, normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) ), leafRound );
+		vColor.xyz *= leafRoundShade( clumpN, crownOut, leafRound );
+	}
+#endif`);
+    sh.fragmentShader = after(after(sh.fragmentShader, '#include <clipping_planes_pars_fragment>', 'uniform vec4 leafRound;'), '#include <clipping_planes_fragment>', edgeOn('vViewPosition', graze));
+  });
+}
+/**
+ * What a kind's far crowns' picture is drawn with (trees.js drawFar): the near crown's leaves with no light of the
+ * scene's, a round kind's clumps shaded as `leafLook` shades them and lit a little from above and from the front
+ * (lit: its darkest and lightest), its pieces seen from their edge left out: a far crown shows its clumps as the
+ * near one does.
+ */
+export function bakedLeaf(mat, round, lit, graze) {
+  return words(mat, 'tree-bake', sh => {
+    sh.uniforms.leafRound = round;
+    let v = after(sh.vertexShader, '#include <common>', `uniform vec4 leafRound;\nvarying vec3 vLeafView;${ROUND}`);
+    v = after(v, '#include <project_vertex>', '\tvLeafView = mvPosition.xyz;');
+    sh.vertexShader = after(v, '#include <color_vertex>', `#ifdef USE_INSTANCING_COLOR
+	if ( leafRound.x + leafRound.y > 0.0 ) {
+		vec3 clumpN = normalize( mat3( instanceMatrix ) * normal ), crownOut = normalize( instanceMatrix[ 0 ].xyz );
+		float bakeLit = 0.5 + 0.5 * dot( leafRoundN( clumpN, crownOut, vec3( 0.0, 1.0, 0.0 ), leafRound ), normalize( vec3( 0.0, 0.8, 0.6 ) ) );
+		vColor.xyz *= leafRoundShade( clumpN, crownOut, leafRound ) * mix( ${lit[0].toFixed(2)}, ${lit[1].toFixed(2)}, bakeLit );
+	}
+#endif`);
+    // (the picture's camera looks level, every dot along the same way: the piece's own way out against that)
+    sh.fragmentShader = after(after(sh.fragmentShader, '#include <clipping_planes_pars_fragment>', 'uniform vec4 leafRound;\nvarying vec3 vLeafView;'), '#include <clipping_planes_fragment>',
+      `\tif ( leafRound.x + leafRound.y > 0.0 && abs( normalize( cross( dFdx( vLeafView ), dFdy( vLeafView ) ) ).z ) < ${graze.toFixed(2)} ) discard;`);
+  });
+}
 /**
  * A far tree's material (its shape: farPiece): a crown and a stem, each one flat piece stood up and turned to the
  * camera, both in one call.
  *   a crown   the piece about its middle (the thing's place), as wide and as tall as the thing's sizes across and
- *             up (across less than nothing: its picture the other way round), lit from above as the near leaves are;
+ *             up (across less than nothing: its picture the other way round), lit from above as the near leaves are,
+ *             and, by as much as its matrix says in its third column's y (0..1: a crown of clumps), as a ball: a far
+ *             crown has the lit side and the dark one the near crown has;
  *             its picture is one of those laid in the material's picture, `cols` in a row and `rows` rows:
  *             which, is the thing's size along the look, counted from 1 along the rows
  *   a stem    a thing whose colour is given as less than nothing: a strip from its place up along its own way up,
@@ -203,9 +297,13 @@ export function fadesFar(mat, fade, name, eye) {
  *             light, of that colour (taken as more than nothing) and with no picture. It takes no shadow (a shadow
  *             asked for by every dot of every far tree would be the dearest thing of the picture) and stands under
  *             its crown: of the sun's own light it takes the share `sun`, as a near trunk in its crown's shade
- * It thickens in dots over the band where the near tree thins out, and thins out to nothing at the far edge.
+ * A crown is drawn where it stands but as deep as its far side: while its near tree is still there, all of that is
+ * before it, so the far crown comes in behind the near one (seen only round it and through it) and the near one
+ * then goes out in dots before it, leaf over leaf: where the two differ no dots stand against the sky.
+ * It thickens in dots over the first part of the band, and thins out to nothing at the far edge.
+ * ball: a round crown's way out at its edge to the sides and up and down, and towards the camera (the light on it).
  */
-export function farLook(mat, fade, cols, rows, sun) {
+export function farLook(mat, fade, cols, rows, sun, ball = [1, 0.6, 0.5]) {
   return words(mat, 'tree-far', sh => {
     sh.uniforms.treeFade = fade;
     let v = after(sh.vertexShader, '#include <common>', 'attribute vec3 stemAt;\nvarying float vStem;');
@@ -223,10 +321,15 @@ export function farLook(mat, fade, cols, rows, sun) {
 		vNormal = normalize( stemSide * sign( stemAt.x ) * 0.85 + cross( stemSide, stemUp ) * 0.5 );
 	} else {
 		vec3 farUp = normalize( ( modelViewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
-		mvPosition.xyz += normalize( cross( farUp, farEye ) ) * position.x * instanceMatrix[ 0 ].x + farUp * position.y * instanceMatrix[ 1 ].y;
-		vNormal = farUp;
+		vec3 farSide = normalize( cross( farUp, farEye ) );
+		mvPosition.xyz += farSide * position.x * instanceMatrix[ 0 ].x + farUp * position.y * instanceMatrix[ 1 ].y;
+		vNormal = normalize( farUp + instanceMatrix[ 2 ].y * ( farSide * position.x * sign( instanceMatrix[ 0 ].x ) * ${ball[0].toFixed(2)} + farUp * ( position.y * ${ball[1].toFixed(2)} - 0.25 ) + farEye * ${ball[2].toFixed(2)} ) );
 	}
 	gl_Position = projectionMatrix * mvPosition;
+	if ( vStem < 0.5 ) {
+		vec4 farBack = projectionMatrix * vec4( mvPosition.xyz - farEye * abs( instanceMatrix[ 0 ].x ), 1.0 );
+		gl_Position.z = farBack.z / farBack.w * gl_Position.w;
+	}
 #endif`);
     sh.vertexShader = v;
     const f = after(after(sh.fragmentShader, '#include <clipping_planes_pars_fragment>', 'uniform vec4 treeFade;\nvarying float vStem;'), '#include <clipping_planes_fragment>',

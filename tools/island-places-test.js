@@ -69,7 +69,7 @@ const putIn = (h, x, z, yaw = 0) => Object.assign(h, { x, z, yaw, y: floorAt(W, 
 test('every town, village and camp of the plan is built by its kind\'s template: a lot by its road, in the plan\'s clearing, all its houses, its board, its car', () => {
   const plan = G.places.filter(p => BUILT_KINDS.includes(p.kind));
   assert.equal(plan.length, PLACES.length, 'the plan\'s places are not all of the kinds that are built');
-  assert.equal(W.sites.length, plan.length, `${W.sites.length} places built of the plan's ${plan.length}`);
+  assert.equal(W.sites.filter(s => !s.face).length, plan.length, `${W.sites.length} places built of the plan's ${plan.length}`); // (and the zone's settlements: zone-test.js)
   let houses = 0;
   for (const p of plan) {
     const s = siteOf(p.key), K = S.kinds[p.kind];

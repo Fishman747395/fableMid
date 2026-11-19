@@ -91,7 +91,7 @@ export function zonePacks(W, G) {
       for (let k = Math.floor((z - keep) / 64); k <= Math.floor((z + keep) / 64); k++) for (const p of solid.get(key(i, k)) || []) if (hypot(p.x - x, p.z - z) < keep) return true;
     return false;
   };
-  const room = (x, z) => free(x, z) && !W.col.resolve({ x, z }, WILDS.clear + 0.5, W.groundAt(x, z) + 0.5) && !byThing(x, z);
+  const room = (x, z) => free(x, z) && !W.col.resolve({ x, z }, WILDS.clear + 0.5) && !byThing(x, z); // (a low wall too: a fallen trunk down the slope from it)
   const offSites = (x, z) => W.sites.every(s => hypot(x - s.x, z - s.z) > s.r + ISLE.sites.zone + MON.leash + MON.spread + Z.site);
   const home = W.sites.find(s => s.key === ISLE.start.place); // (the village the game begins in: its young packs' ring is theirs)
   const apart = (x, z, d) => W.packs.every(q => hypot(q.x - x, q.z - z) > d);

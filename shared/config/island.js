@@ -1,6 +1,6 @@
 // The numbers of the island as a map of the game (shared/island*.js): what the generator's world (config/worldgen.js:
 // its shape, its lands, its water) becomes under her feet and her wheels. Units: metres, shares of 1.
-import { MID } from './worldgen.js';
+import { MID, GROUND } from './worldgen.js';
 
 export const ISLE = {
   seed: 1, // the island the game is played on: a seed of the generator (GEN.seeds: the three its pictures are of)
@@ -28,9 +28,10 @@ export const ISLE = {
   // МИД's spire: the fallen city's tower on the middle of the peak (config/worldgen.js MID), the seat of the game's
   // last boss (the picture: client/island-spire.js; its foot is a wall: island.js). The peak's top (260 m) lies under
   // the rim's crest on purpose, so nothing of the crater is seen from outside; the spire alone stands over the rim.
-  // top: m above the sea: from Город Надежды, 15.7 km off, its upper part stands over the half-ring (island-test.js
-  // measures how much of it each place sees). r: m: its foot's radius, a round wall; walls: so many boxes make that round
-  spire: { x: MID[0], z: MID[1], r: 170, top: 1600, walls: 12 },
+  // top: m above the sea: from Город Надежды, 15.7 km off, its upper part stands over the half-ring, over the summits
+  // either side of the notch it is seen through (config/worldgen.js MOUNTS; island-test.js measures how much of it each
+  // place sees). r: m: its foot's radius, a round wall; walls: so many boxes make that round
+  spire: { x: MID[0], z: MID[1], r: 200, top: 3400, walls: 12 },
   // The forest (forest.js grows it where W.biomeW's share of forest is over a half): edge: the generator's forest
   // map (0..1: how thick) is half forest at this much; its thinnest forest cell is 0.35: a few trees
   forest: { edge: 0.3 },
@@ -144,7 +145,7 @@ export const ISLE = {
     steep: [['hope', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['meadows', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['bay', 'boulder', 130, 0.75, [2, 5], 11, 'steep']],
     slope: 0.12,
   },
-  snow: 470, // m: snow lies above this (the generator's GROUND.snow, for the ground's colours)
+  snow: GROUND.snow, // m: snow lies above this (the generator's, for the ground's colours)
   // The roads (island-ways.js, island-roads.js): the generator's ways made roads the game drives.
   roads: {
     w: { tract: 10, side: 8, rail: 4.5 }, // m: a way's width by its kind (the carriageway; a railway's ballast)
@@ -167,5 +168,13 @@ export const ISLE = {
     level: [15, 120], // m: where the railway is this near a road it crosses or meets, it lies at the road's height; from there it rises to its embankment over this many m along it (more, where it has further to go)
     sunk: 1.8, // m: where the land stands nearer than this under a bridge's line (or over it), the way is a road on its bed (a bank, a cut), not a deck: as the generator's roads go onto a deck (BRIDGE.clear)
     deck: 0.8, // m: a bridge's deck is this much wider than its road each side (the parapets)
+    // What a road is made of, for those who draw it (shared/island-road-look.js: the stage and the map on M; the Sim
+    // drives every road alike): in the first zone's `lands` a country road of packed earth, its asphalt ending over
+    // `blend` m of road where the zone does, and a stretch of either shorter than `least` m between two of the other
+    // is of theirs (a road along the zone's wandering border would change every few hundred metres); by a place of
+    // the zone, cobbles: whole up to setts[0] m past its lot's edge, none from setts[1] m on (in between they come in
+    // patches: no seam); a bridge stays as it is (asphalt). meet: m: a road's end this near another's carriageway
+    // meets it (its ruts and its crown are worn away there)
+    look: { lands: ['hope', 'meadows', 'bay'], blend: 80, least: 600, setts: [110, 190], meet: 2 },
   },
 };

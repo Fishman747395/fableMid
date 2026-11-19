@@ -15,7 +15,7 @@
 // Where nothing can be drawn (the page's test in Node) everything is still worked out, and nothing is shown.
 import { TIERS, LOOT } from '../shared/config/bestiary.js';
 import { sees } from '../shared/progress.js';
-import { placesOf, campsOf, campName, cardOf, homeKey, paintCard, paintLegend } from './map-cards.js';
+import { placesOf, campsOf, campName, cardOf, homeKey, paintCard, paintLegend, sideMarks } from './map-cards.js';
 import { PAINT, IslePictures, paintWorld, paintCity } from './map-paint.js';
 
 // The map's own numbers (the picture's, not the game's; how the world is painted: map-paint.js PAINT).
@@ -34,6 +34,7 @@ export const MAP = {
   paint: { still: 40, open: 4 },
   her: '#ffffff', car: '#4aa3ff', pet: '#7dffa0', raid: '#ff8a1a', cops: ['#ff3030', '#3a6bff'],
   player: '#ff5ad1', // online: another player (shared/rivals.js)
+  pvp: '#ff2020', // online: another player with her PvP on
   quest: '#ffd76a', // where her task leads (shared/quests.js)
   site: '#2f6fd0', door: '#9a5cff', landmark: '#c08a48', // a place's badge, a door's, a landmark's
   name: { city: 24, village: 14, small: 12 }, // px of the names' letters
@@ -61,6 +62,7 @@ export function marksOf(sim) {
   if (!h.inCar && sim.car) out.push({ k: 'car', x: sim.car.x, z: sim.car.z, yaw: sim.car.yaw });
   const goal = sim.quests.target(); // (where her task leads: shared/quests.js)
   if (goal) out.push({ k: 'quest', x: goal.x, z: goal.z });
+  out.push(...sideMarks(sim)); // (her side tasks: who gives one, where each leads: map-cards.js)
   // (not the packs of a tier her level has not opened: they are not there for her, shared/progress.js)
   for (const p of sim.monsters.packs) {
     if (p.wait > 0 || p.city === 'show' || !sees(sim, p.tier)) continue;
@@ -81,7 +83,7 @@ export function marksOf(sim) {
   if (p && p.post) out.push({ k: 'post', x: p.post.x, z: p.post.z });
   for (const c of sim.police.cars) out.push({ k: 'cop', x: c.x, z: c.z });
   // (online: the other players, bodies among her game's creatures, where her page draws them)
-  for (const m of sim.monsters.near) if (m.player && !m.dead) out.push({ k: 'player', x: m.x, z: m.z });
+  for (const m of sim.monsters.near) if (m.player && !m.dead) out.push({ k: m.pv ? 'pvp' : 'player', x: m.x, z: m.z }); // (PvP on: red)
   return out;
 }
 
@@ -460,8 +462,19 @@ export class WorldMap {
       else if (m.k === 'post') dot(m.x, m.z, M * 0.9, '#0000', MAP.pet);
       else if (m.k === 'pet') dot(m.x, m.z, M * 0.7, MAP.pet);
       else if (m.k === 'quest') (dot(m.x, m.z, M * 2.6 * pulse, '#0000', MAP.quest), dot(m.x, m.z, M * 1.1, MAP.quest));
+      else if (m.k === 'side') (dot(m.x, m.z, M * 1.7, '#0000', MAP.quest), dot(m.x, m.z, M * 0.7, MAP.quest));
+      else if (m.k === 'giver') {
+        dot(m.x, m.z, M * 1.25, MAP.quest);
+        const [sx, sy] = toScreen(v, m.x, m.z);
+        g.font = `800 ${Math.round(M * 1.9)}px system-ui, sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#2a1a00';
+        g.fillText(m.sign, sx, sy + 1);
+      }
       else if (m.k === 'cop') dot(m.x, m.z, M * 0.8, MAP.cops[Math.floor(this.t * 4) % 2]);
       else if (m.k === 'player') dot(m.x, m.z, M, MAP.player, '#fff');
+      else if (m.k === 'pvp') dot(m.x, m.z, M, MAP.pvp, '#000');
       else if (m.k === 'car') turned(m.x, m.z, m.yaw, MAP.car, [[-M * 0.6, -M], [M * 0.6, -M], [M * 0.6, M], [-M * 0.6, M]]);
     }
     const me = this.marks[0], H = M * MAP.big;

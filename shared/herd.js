@@ -47,7 +47,7 @@ export class Herd extends Monsters {
     this.told = [];
     /** Where each living creature was at the room's last steps, the newest last (NET.rewind), by its number. @type {Map<number, {k:number, x:number, y:number, z:number}[]>} */
     this.trails = new Map();
-    /** The creatures felled since the room last looked: the number of who felled it, its kind, level, tier and grade, and every player who struck it. @type {{who:number, kind:string, lv:number, tier:string, grade:number, all:number[]}[]} */
+    /** The creatures felled since the room last looked: the number of who felled it, its kind, level, tier and grade, where it fell, and every player who struck it. @type {{who:number, kind:string, lv:number, tier:string, grade:number, x:number, z:number, all:number[]}[]} */
     this.fallen = [];
     /** Who has struck each creature since it was last whole: its number → the players' numbers. @type {Map<number, Set<number>>} */
     this.strikers = new Map();
@@ -180,7 +180,7 @@ export class Herd extends Monsters {
     if (took > 0) {
       const all = this.strikers.get(m.id) || new Set();
       this.strikers.set(m.id, all.add(by));
-      if (m.dead) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, all: [...all] }), this.strikers.delete(m.id);
+      if (m.dead) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, x: m.x, z: m.z, all: [...all] }), this.strikers.delete(m.id);
     }
     return took;
   }

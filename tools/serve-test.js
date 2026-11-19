@@ -142,6 +142,17 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
   for (let i = 1; i <= 20; i++) a.ws.send(JSON.stringify({ t: 'i', k: [packInput(i, { ...NO_INPUT, mx: 1, run: true })], at: 0 }));
   assert.ok(await until(() => a.got.some(m => m.t === 's' && m.a === 20)), 'her keys were not all taken');
   assert.ok(p.sim.hero.x > x0 + 1, 'her keys did not move her');
+  // (a hidden tab: she says so, and is sent no snapshots, only her pings back; she stays in; seen again, she is sent them)
+  a.ws.send(JSON.stringify({ t: 'h', h: 1 }));
+  await until(() => p.hidden);
+  await new Promise(r => setTimeout(r, 100)); // (what was sent before she said so has come)
+  const hid = a.got.length;
+  a.ws.send(JSON.stringify({ t: 'p', c: 7 }));
+  assert.ok(await until(() => a.got.some(m => m.t === 'p' && m.c === 7)), 'a hidden page was not sent her ping back');
+  await new Promise(r => setTimeout(r, 300));
+  assert.ok(!a.got.slice(hid).some(m => m.t === 's') && on.room.players.has(p.id), 'a hidden page was sent snapshots, or let go');
+  a.ws.send(JSON.stringify({ t: 'h', h: 0 }));
+  assert.ok(await until(() => a.got.slice(hid).some(m => m.t === 's')), 'a page seen again was not sent snapshots');
   await assert.rejects(open('/elsewhere'), 'a page at another path was let in');
   const more = [];
   for (let i = 1; i < NET.perIp; i++) more.push(await open());
@@ -151,5 +162,5 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
   on.stop();
   web.close();
   web.closeAllConnections();
-  console.log('  ok  the game online on the wire: a page comes in at /ws, her keys move her, the snapshots say which were taken; another path refused, no more than NET.perIp pages from one address; out when closed');
+  console.log('  ok  the game online on the wire: a page comes in at /ws, her keys move her, the snapshots say which were taken; a hidden page is sent none, and stays; another path refused, no more than NET.perIp pages from one address; out when closed');
 }

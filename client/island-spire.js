@@ -1,17 +1,20 @@
 // МИД's spire: the fallen city's tower on the middle of its peak, where the game's last boss sits. The peak lies
 // under the rim's crest (nothing of the crater is seen from outside); the spire alone stands over the ring of
-// mountains and is seen from the far shores, ten kilometres off: a dark broken tower, tiers narrowing to a needle,
-// a crown of horns, a crystal that glows red and violet and beats slowly, the brighter the darker the hour.
+// mountains and is seen from the far shores, ten kilometres off and more: a dark broken tower, tiers narrowing to a
+// needle, a crown of horns, a crystal that glows red and violet and beats slowly, the brighter the darker the hour.
+// It is more than 2 km tall over a foot of 340 m: its upper tiers narrow slowly, or from the zone it is a thread.
 // Where it stands and how tall it is are the map's (shared/config/island.js ISLE.spire: its foot is a wall of the
 // Sim); everything here is the picture's own.
 //   one shape of flat faces, coloured by its points, no picture; its glow is in its own colours (no light of the scene)
-//   its own haze: its foot lies in the scene's haze as the land round it does, what is higher only in a thin one
+//   its own haze: its foot lies in the scene's haze as the land round it does, what is higher only in a thin one, of
+//   the far mountains' colour and as they have it thinner the higher it is (island-haze.js HAZE): dark against them
 //   further than the camera sees (client/island.js SEEN: 21 km; the start is 15.7 km off) it is drawn at the far end of the depth,
 //   in front of the sky and behind every mountain
 // Built with the game and always drawn (never culled: far-cull.js and first-sight.js leave such things alone), so its
 // two shaders are built in the first frame.
 import * as THREE from 'three';
 import { ISLE } from '../shared/config/island.js';
+import { HAZE, hazeFar } from './island-haze.js';
 
 // sides: of every tier; sink: m under the peak's top its foot goes (the top is not quite level);
 // tiers: [from, to: shares of its height (0 the foot, 1 the top); its radius there and there: shares of ISLE.spire.r;
@@ -28,18 +31,18 @@ export const SPIRE = {
   sides: 12, sink: 14,
   tiers: [
     [0, 0.06, 1, 0.9, 0.3, 0],
-    [0.06, 0.24, 0.8, 0.68, 0.14, 0.13],
-    [0.24, 0.44, 0.61, 0.51, 0.16, 0.26],
-    [0.44, 0.62, 0.45, 0.375, 0.12, 0.08],
-    [0.62, 0.765, 0.36, 0.3, 0, 0.21],
+    [0.06, 0.24, 0.86, 0.74, 0.14, 0.13],
+    [0.24, 0.44, 0.7, 0.59, 0.16, 0.26],
+    [0.44, 0.62, 0.56, 0.47, 0.12, 0.08],
+    [0.62, 0.765, 0.46, 0.39, 0, 0.21],
   ],
   bite: [[1, 2, 3, 0.55], [2, 8, 2, 0.6], [3, 5, 2, 0.45]],
-  crown: [0.765, 0.805, 0.31, 0.7],
-  horns: [[0.02, 0.935, 0.93, 0.15], [0.2, 0.875, 0.86, 0.13], [0.37, 0.91, 0.96, 0.14], [0.55, 0.85, 0.8, 0.12], [0.71, 0.92, 0.9, 0.15], [0.87, 0.865, 0.84, 0.11]],
-  needle: [0.79, 1, 0.27, 0.07, 0.3],
+  crown: [0.765, 0.805, 0.4, 0.88],
+  horns: [[0.02, 0.935, 0.98, 0.18], [0.2, 0.875, 0.93, 0.16], [0.37, 0.91, 0.99, 0.17], [0.55, 0.85, 0.9, 0.15], [0.71, 0.92, 0.97, 0.18], [0.87, 0.865, 0.92, 0.14]],
+  needle: [0.79, 1, 0.33, 0.07, 0.3],
   fins: [[0.06, 0.4], [0.31, 0.33], [0.56, 0.42], [0.8, 0.29]], finOut: 0.99, finIn: 0.45, finW: 11,
   cracks: [[4, 0, 0.1, 0.95, 0], [4, 4, 0.2, 0.9, 1], [4, 8, 0.05, 0.85, 0], [3, 2, 0.3, 0.95, 1], [3, 7, 0.15, 0.8, 0], [3, 10, 0.4, 0.9, 1], [2, 5, 0.5, 0.95, 0], [2, 11, 0.45, 0.9, 1], [1, 3, 0.6, 0.9, 0]],
-  crystal: [0.845, 0.05, 0.22],
+  crystal: [0.845, 0.05, 0.27],
   halo: 420, lift: 160,
 };
 // The colours. stone: at its foot, at its top; ledge: the tiers' tops; glow: the seams' and the crystal's two colours;
@@ -192,8 +195,8 @@ export function buildSpire(scene, W) {
       // its own haze: its foot in the scene's, as the land round it; what is higher in a thin one
       .replace('#include <fog_fragment>', `#ifdef USE_FOG
   float spireLow = 1.0 - smoothstep(${f(LOOK.low[0])}, ${f(LOOK.low[1])}, vSpireY);
-  float spireThin = smoothstep(${f(LOOK.thin[0])}, ${f(LOOK.thin[1])}, vFogDepth) * ${LOOK.thin[2].toFixed(2)};
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(spireThin, smoothstep(fogNear, fogFar, vFogDepth) * spireLow));
+  float spireThin = smoothstep(${f(LOOK.thin[0])}, ${f(LOOK.thin[1])}, vFogDepth) * ${LOOK.thin[2].toFixed(2)} * (1.0 - ${HAZE.high[2].toFixed(2)} * smoothstep(${f(HAZE.high[0])}, ${f(HAZE.high[1])}, vSpireY));
+  gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, ${hazeFar}, spireThin), fogColor, smoothstep(fogNear, fogFar, vFogDepth) * spireLow);
 #endif`);
   };
   mat.customProgramCacheKey = () => 'island-spire';

@@ -14,12 +14,17 @@
 // (two cars that close at 50 m/s, each a fifth of a second in the other's past, would be through each other before
 // either game saw them touch). The server gives her game the same cars by the same rule and the numbers her keys are
 // sent with: her car's crash with one of them comes out the same at both ends.
+// A snapshot carries only what has changed since the one before (protocol.js fresh): the page keeps the last word of
+// each (`base`: her own game as the server has it; `theirs`: the others) and builds the whole of each snapshot again.
+// The ping is the time a ping takes there and back, measured as it comes back (online.js takes it at once, not at the
+// next frame); one sent or come back while her tab was hidden is not counted (a hidden tab sleeps: its frames, its
+// timers), and the server is told the tab is hidden: it sends no snapshots meanwhile.
 // No DOM, no three.js here (client/online.js draws): tools/online-test.js plays two of these against the room over a
 // bad network.
 import { TICK, NET, RIDE } from '../shared/config/core.js';
 import { turnTo } from '../shared/hero.js';
-import { arena, bodyOf } from '../shared/rivals.js';
-import { PROTOCOL, packInput, readInput, readMon, readShot, rideAt } from '../shared/protocol.js';
+import { arena, bodyOf, stepPvp, pvpOf } from '../shared/rivals.js';
+import { PROTOCOL, packInput, readInput, readMon, readShot, readArrow, rideAt } from '../shared/protocol.js';
 
 const KEEP = 8; // snapshots kept for the others' past (NET.behind is two of them)
 const TOLD = 40; // events kept for each of the others (as sim.tell keeps hers)
@@ -100,6 +105,7 @@ function keep(old, now, same) {
  * @property {number} id
  * @property {string} name
  * @property {number} max  her whole health
+ * @property {boolean} pv  her PvP is on (the room's word: a red name over her, a red dot on the map)
  * @property {{hero:import('../shared/hero.js').Hero, archer:import('../shared/protocol.js').Shots, events:any[], told:number, monsters:{hits:any[], struck:number}}} view
  * @property {{x:number, y:number, z:number, yaw:number}} at  where she is drawn
  */
@@ -119,6 +125,8 @@ export class Link {
     this.kept = ''; // what her progress is kept by on the server ('wallet', 'browser'; '': nowhere): protocol.js 'hi'
     /** Her tasks as the server last said them (null: not yet): each snapshot's word is put back before her keys are played again. @type {import('../shared/protocol.js').QuestWire | null} */
     this.quest = null;
+    /** Her side tasks as the server last said them (null: not yet). @type {import('../shared/protocol.js').SideWire | null} */
+    this.side = null;
     this.why = ''; // why she was not let in ('full', 'protocol'), or why she is out ('closed')
     this.seq = 0; // the number of her last keys
     /** Her keys sent and not yet stepped by the server, each with the others' bodies and cars as her game had them then. @type {{seq:number, inp:import('../shared/sim.js').Input, near:any[], rides:import('../shared/garage.js').Ride[]}[]} */
@@ -140,18 +148,40 @@ export class Link {
     /** @type {Map<number, Other>} */
     this.others = new Map();
     this.pinged = -Infinity;
-    // what the developer sees of the wire (online.js): the time there and back, the snapshots, the corrections and
-    // the biggest, her keys waiting on the server, the bytes come and gone
-    this.stats = { rtt: 0, snaps: 0, fixes: 0, fixMax: 0, q: 0, inB: 0, outB: 0 };
+    this.hidden = false; // her tab is hidden (online.js): no ping is counted, the server sends no snapshots
+    this.woke = -Infinity; // when her tab was last seen again (ms of the page's clock): a ping sent before is not counted
+    /** Her game as the server last said it, whole (a snapshot carries what has changed): put back before her keys are played again. */
+    this.base = { hero: {}, archer: { arrows: [], traps: [], rains: [] }, ride: { car: null, ready: 0, loose: [] }, pv: /** @type {import('../shared/protocol.js').PvpWire} */ ([0, 0]) };
+    /** The others as the server last said them, whole, by their number. @type {Map<number, any>} */
+    this.theirs = new Map();
+    // what the developer sees of the wire (online.js): the time there and back (smoothed: rtt; the last: ping), the
+    // snapshots, the corrections and the biggest, her keys waiting on the server, the bytes come and gone
+    this.stats = { rtt: 0, ping: 0, snaps: 0, fixes: 0, fixMax: 0, q: 0, inB: 0, outB: 0 };
   }
 
   /** A message from the server (a string as it came, or an object). */
   take(msg) {
     const m = typeof msg === 'string' ? ((this.stats.inB += msg.length), JSON.parse(msg)) : msg;
     if (m.t === 's') this.snap(m);
-    else if (m.t === 'hi') m.v === PROTOCOL ? ((this.id = m.id), (this.name = m.name), (this.kept = m.kept || ''), (this.sim.garage.color = RIDE.colors[(m.id - 1) % RIDE.colors.length])) : (this.why = 'protocol');
-    else if (m.t === 'p') this.stats.rtt = this.now() - m.c;
+    else if (m.t === 'hi') m.v === PROTOCOL ? ((this.id = m.id), (this.name = m.name), (this.kept = m.kept || ''), (this.sim.garage.color = RIDE.colors[(m.id - 1) % RIDE.colors.length]), this.hidden && this.say({ t: 'h', h: 1 })) : (this.why = 'protocol');
+    else if (m.t === 'p') this.pong(m.c);
     else if (m.t === 'no') this.why = m.why;
+  }
+
+  // A ping back: the time there and back, unless her tab was hidden meanwhile (its sleep is no time of the line)
+  pong(c) {
+    if (this.hidden || !Number.isFinite(c) || c < this.woke) return;
+    const S = this.stats;
+    S.ping = this.now() - c;
+    S.rtt = S.rtt ? S.rtt + (S.ping - S.rtt) * NET.pingEase : S.ping;
+  }
+
+  /** Her tab is hidden (true) or seen again: the server is told (it sends a hidden page no snapshots). @param {boolean} on */
+  hide(on) {
+    if (on === this.hidden) return;
+    this.hidden = on;
+    if (!on) this.woke = this.now();
+    if (this.id && !this.why) this.say({ t: 'h', h: on ? 1 : 0 });
   }
 
   /** One step of her game by her keys (sent with the frame's others: flush). Before she is in, she stands. @param {import('../shared/sim.js').Input} inp */
@@ -168,6 +198,7 @@ export class Link {
     const rides = last ? last.them.filter(o => o.car).map(o => rideAt(o.id, o.car, this.due - last.k)) : [];
     this.out.push(keys);
     this.pending.push({ ...k, near: this.sim.monsters.near, rides });
+    stepPvp(this.sim, k.inp); // (P: as the room steps it, before her step)
     this.sim.garage.meet(rides);
     this.sim.step(k.inp);
     this.sim.monsters.out.length = 0; // (her blows are the server's to deal)
@@ -188,9 +219,28 @@ export class Link {
     this.send(s);
   }
 
-  /** @param s  a snapshot (protocol.js Snapshot) */
-  snap(s) {
-    const sim = this.sim, h = sim.hero, A = sim.archer;
+  // The snapshot made whole: what it does not carry is as the one before had it (protocol.js fresh). A copy: the
+  // message as it came stays as it came
+  whole(s) {
+    const B = this.base, T = this.theirs;
+    Object.assign(B.hero, s.me.hero);
+    if (s.me.archer) B.archer = s.me.archer;
+    if (s.me.ride) B.ride = s.me.ride;
+    if (s.me.pv) B.pv = s.me.pv;
+    const them = s.them.map(w => {
+      const o = T.get(w.id) || { id: w.id, name: '', max: 1, hero: {}, archer: {}, car: null, pv: 0 };
+      const e = { id: w.id, name: w.name ?? o.name, max: w.max ?? o.max, hero: { ...o.hero, ...w.hero }, archer: { ...o.archer, ...w.archer }, car: 'car' in w ? w.car : o.car, pv: w.pv ?? o.pv, ev: w.ev || [] };
+      if (w.archer.arrows) e.archer.arrows = w.archer.arrows.map(readArrow);
+      T.set(w.id, e);
+      return e;
+    });
+    for (const id of T.keys()) if (!them.some(o => o.id === id)) T.delete(id); // (gone)
+    return { ...s, them };
+  }
+
+  /** @param msg  a snapshot (protocol.js Snapshot), as it came */
+  snap(msg) {
+    const sim = this.sim, h = sim.hero, A = sim.archer, s = this.whole(msg);
     this.stats.snaps++;
     this.stats.q = s.q;
     // the creatures in her sight as of this snapshot: those of the one before, but what has changed and what is gone
@@ -207,22 +257,28 @@ export class Link {
     while (this.pending.length && this.pending[0].seq <= s.a) this.pending.shift();
     const was = { x: h.x, y: h.y, z: h.z }, old = { arrows: A.arrows, traps: A.traps, rains: A.rains };
     const car = sim.car && { x: sim.car.x, y: sim.car.y, z: sim.car.z };
-    Object.assign(h, s.me.hero);
-    sim.garage.load(s.me.ride);
-    A.arrows = s.me.archer.arrows;
-    A.traps = s.me.archer.traps;
-    A.rains = s.me.archer.rains;
+    // (copies: her game steps them on, the server's word must stay as it came)
+    const B = structuredClone(this.base);
+    Object.assign(h, B.hero);
+    sim.garage.load(B.ride);
+    A.arrows = B.archer.arrows;
+    A.traps = B.archer.traps;
+    A.rains = B.archer.rains;
     sim.tick = s.me.tick;
+    Object.assign(pvpOf(sim), { on: B.pv[0] === 1, off: B.pv[1] }); // (her PvP: the room's word, her P since played again over it)
     if (s.sh !== undefined) sim.dungeons.shut = s.sh; // (the dungeons' seals: the room's word, as its creatures are)
     // (her tasks: given by the server as she came in; where she is in them, the server's last word)
     if (s.me.quest) this.quest = s.me.quest;
     if (this.quest) Object.assign(sim.quests, { given: true, i: this.quest[0], got: this.quest[1] });
+    if (s.me.side) this.side = s.me.side; // (her side tasks: the same, side-quests.js)
+    if (this.side) sim.quests.side.fromWire(this.side);
     // (each step with the others as they were in it the first time: as the server has them for it, NET.rewind)
     const near = sim.monsters.near;
     sim.tell = () => {};
     try {
       for (const k of this.pending) {
         sim.monsters.near = k.near;
+        stepPvp(sim, k.inp);
         sim.garage.meet(k.rides);
         sim.step(k.inp);
         sim.monsters.out.length = 0;
@@ -281,8 +337,9 @@ export class Link {
       const ta = A.get(o.id) || B.get(o.id), tb = B.get(o.id) || ta;
       if (!ta) continue; // (she has just come: drawn once her moment is reached)
       let v = this.others.get(o.id);
-      if (!v) this.others.set(o.id, (v = { id: o.id, name: o.name, max: o.max, view: { hero: null, archer: null, events: [], told: 0, monsters: { hits: [], struck: 0 } }, at: { x: 0, y: 0, z: 0, yaw: 0 } }));
+      if (!v) this.others.set(o.id, (v = { id: o.id, name: o.name, max: o.max, pv: false, view: { hero: null, archer: null, events: [], told: 0, monsters: { hits: [], struck: 0 } }, at: { x: 0, y: 0, z: 0, yaw: 0 } }));
       v.max = o.max;
+      v.pv = o.pv === 1;
       v.view.hero = blendHero(ta.hero, tb.hero, f);
       const shots = later(ta.archer, s), V = v.view.archer;
       v.view.archer = V ? { arrows: keep(V.arrows, shots.arrows, sameShot), traps: keep(V.traps, shots.traps, samePlace), rains: keep(V.rains, shots.rains, samePlace) } : shots;
@@ -305,7 +362,7 @@ export class Link {
       const c = o.view.hero.inCar && this.sim.cars.find(q => q.theirs === o.id);
       if (c) Object.assign(o.view.hero, { x: c.x, y: c.y, z: c.z }), Object.assign(o.at, { x: c.x, y: c.y, z: c.z });
     }
-    const near = (this.sim.monsters.near = /** @type {any[]} */ ([...this.others.values()].map(o => bodyOf(o.id, o.name, o.view.hero, o.max))));
+    const near = (this.sim.monsters.near = /** @type {any[]} */ ([...this.others.values()].map(o => bodyOf(o.id, o.name, o.view.hero, o.max, o.pv, pvpOf(this.sim).on))));
     for (const [id, tb] of b.all) near.push(blendMon(a.all.get(id) || tb, tb, f));
     // what the creatures shot is drawn as near to the server's now as the page knows it (she steps out of it with her
     // own feet, which are not in the past): flown on from the last snapshot

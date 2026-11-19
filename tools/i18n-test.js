@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import * as espree from 'espree';
 import { TPL } from '../client/i18n-fable.js'; // (before i18n.js builds its tables, as in the page: client/main.js)
 import { Hud } from '../client/hud.js';
+import { bagPage, cardsPage, bookPage } from '../client/inventory.js';
 import { CLASSES, CLASS_KEYS, ARCHER } from '../shared/config/classes.js';
 import { SPECIES, SLOTS, AFFIX } from '../shared/config/bestiary.js';
 import { KITS } from '../shared/config/pets.js';
@@ -122,20 +123,22 @@ const item = (slot, tier, af) => ({ slot, tier, lv: 40, v: SLOTS[slot].v[tier], 
 function game(cls, o = {}) {
   const near = { id: 1, kind: 'orc', tier: 'D', lv: 12, lvl: 31, x: 2, z: 0, r: 0.5, hp: 30, max: 220, ail: { stun: 1, burn: 2, seed: 1, taunt: 1 }, marks: 3, boss: !!o.boss };
   return {
-    hero: { inCar: !!o.inCar, hp: 80, mp: 1, dead: o.dead ? 4.2 : 0, cls, cds: Object.fromEntries(CLASSES[cls].spells.map((k, i) => [k, i % 2 ? 2.5 : 0])), dashCd: 1.2, rollCd: 0, unseen: 3, venom: 4, hurt: 0, quiver: o.quiver || 0, x: 0, z: 0, lvl: 2, xp: 10 },
+    hero: { inCar: !!o.inCar, hp: 80, mp: 1, dead: o.dead ? 4.2 : 0, cls, cds: Object.fromEntries(CLASSES[cls].spells.map((k, i) => [k, i % 2 ? 2.5 : 0])), dashCd: 1.2, rollCd: 0, unseen: 3, venom: 4, hurt: 0, quiver: o.quiver || 0, x: 0, z: 0, lvl: 2, xp: 10, spec: cls === 'archer' ? (o.quiver ? 'tracker' : 'sniper') : '', rally: 2 },
     levels: !!o.levels,
     car: { vx: 10, vz: 0 },
     police: { stars: 2, news: { kind: o.news || 'wanted' } },
-    loot: { hpMax: 200, mpMax: 100, bonus: { mp: 0 }, worn: SLOTS.map((_, i) => (o.bare ? null : item(i, 1 + (i % 5), Object.keys(AFFIX).slice(0, i % 3)))), cards: o.bare ? {} : { wolf: 3, dragon: 1 } },
+    loot: { hpMax: 200, mpMax: 100, bonus: { mp: 0, tame: 0 }, bag: o.bare ? [] : [item(0, 5, ['dmK', 'ls']), item(3, 2, [])], worn: SLOTS.map((_, i) => (o.bare ? null : item(i, 1 + (i % 5), Object.keys(AFFIX).slice(0, i % 3)))), cards: o.bare ? {} : { wolf: 3, dragon: 1 } },
     pet: { tameable: () => (o.tame ? near : null), chance: () => 0.4, cast: o.cast ? { m: near, t: 1.3 } : null, mark: o.mark ? near : null, it: { kind: o.pet || 'wolf', lvl: o.lvl || 5, hp: 50, max: 90, xp: 3, down: o.down ? 3 : 0, post: o.post ? { x: 0, z: 0 } : null, sent: o.post ? null : near } },
     canUse: () => (o.inCar ? 'exit' : 'enter'),
+    drops: { near: () => (o.drop ? { what: 'item', tier: 4, item: item(0, 4, ['dmK']) } : null) },
+    book: { kinds: { wolf: [5, 3, 1], orc: [2, 0, 0] } },
     healer: { wards: [{ who: 'hero', hp: 40, left: 5 }, { who: 'pet', hp: 20, left: 5 }], renews: [{ who: 'hero', left: 4 }, { who: 'pet', left: 4 }], haven: { t: 1 } },
     warlock: { curses: [{}], leech: { bites: 3 }, rune: { t: 2 }, on: () => [{ sort: 'agony' }, { sort: 'plague' }], left: () => 4 },
     garage: { ready: o.online ? 100 : 0 },
     tick: 0,
     raid: { on: { boss: { kind: 'dragon', tier: 'S', hp: 5000, max: 6500, open: o.open ? 2 : 0, guard: 12 }, left: 80 } },
     assassin: { doom: { id: 1, left: 6 } },
-    monsters: { near: [o.player ? { ...near, player: true, name: 'Ann' } : near] },
+    monsters: { near: [o.player ? { ...near, player: true, name: 'Ann' } : near], ...(o.pvp ? { pvp: o.pvp } : {}) }, // (pvp: online, rivals.js)
     events: [],
     told: 0,
   };
@@ -144,8 +147,7 @@ function game(cls, o = {}) {
 const PETS_SKILLS = Object.values(KITS).flatMap(K => K.skills.map(s => s.name));
 const EVENTS = {
   died: [{}], lvlUp: [{ lvl: 3, rank: '', tier: '', spells: ['storm'] }, { lvl: 15, rank: '', tier: 'C', spells: [] }, { lvl: 22, rank: 'C', tier: '', spells: ['trap', 'leap'] }], lvlSet: [{ lvl: 60, was: 1 }],
-  xpLost: [{ xp: 120 }], spellLocked: [{ spell: 'trap', lvl: 10 }, { spell: 'storm', lvl: 3 }], joined: [{ name: 'Ann' }], left: [{ name: 'Ann' }], slew: [{ name: 'Ann' }], felled: kinds.map(k => ({ name: SPECIES[k].name })), slainBy: [{ name: 'Ann' }],
-  dunIn: [{ name: 'Казематы крепости', sub: 'ур. 1–22' }, { name: 'Трон тирана', sub: 'ур. 90–100' }], dunOut: [{ name: 'Янтарный лабиринт' }], dunPad: [{ name: 'Дальше' }, { name: 'Назад' }, { name: 'К последнему залу' }],
+  xpLost: [{ xp: 120 }], spellLocked: [{ spell: 'trap', lvl: 10 }, { spell: 'storm', lvl: 3 }], specReady: [{ cls: 'archer' }], spec: [{ spec: 'tracker', spell: 'pack' }, { spec: 'sniper', spell: 'heart' }], noPet: [{}], rally: [{ secs: 8 }], joined: [{ name: 'Ann' }], left: [{ name: 'Ann' }], slew: [{ name: 'Ann' }], felled: kinds.map(k => ({ name: SPECIES[k].name })), slainBy: [{ name: 'Ann' }], pvpOn: [{}], pvpLeaving: [{ s: 10 }], pvpStays: [{}], pvpOff: [{}],  dunIn: [{ name: 'Казематы крепости', sub: 'ур. 1–22' }, { name: 'Трон тирана', sub: 'ур. 90–100' }], dunOut: [{ name: 'Янтарный лабиринт' }], dunPad: [{ name: 'Дальше' }, { name: 'Назад' }, { name: 'К последнему залу' }],
   dunLocked: [{ name: 'Затопленные копи', lv: 22 }], wayShut: [{ name: 'Портал в Варшаву' }], sealShut: [{ name: 'Хрустальные пещеры' }], sealOpen: [{ name: 'Пепельные курганы' }], sealBack: [{ name: 'Казематы крепости' }],
   ride: [{}], rideWait: [{ s: 3 }], rideNoRoom: [{}], loaded: [{ things: 4, cards: 2, pet: '', lvl: 0 }, { things: 4, cards: 2, pet: 'Цербер', lvl: 42 }], rose: [{ place: 'Минск' }, { place: 'Варшава' }],
   tameNone: [{}], tameNoCard: [{ name: 'Синий огонёк' }], tameMarked: [{ name: 'Волк' }], tameOnline: [{}], tameCast: [{ name: 'Тёмный кошмар', s: 3 }], tameBroke: [{ name: 'Орк' }], tameMark: [{ name: 'Дракон', chance: 0.02 }], tameLost: [{ name: 'Кентавр' }], noMana: [{}], noFoe: [{}], class: CLASS_KEYS.map(cls => ({ cls })), noSwap: [{}], noClass: [{}], quiver: ARCHER.quiver.kinds.map(el => ({ el })),
@@ -156,11 +158,13 @@ const EVENTS = {
   howl: [{ name: 'Волк' }], raidOpen: [{}], raidStage: [{ stage: 2 }], tameFail: [{ name: 'Единорог', left: 0 }, { name: 'Нага', left: 3 }], tamed: [{ name: 'Тёмный кошмар' }], petLvl: [{ lvl: 7 }], petSkill: PETS_SKILLS.map(name => ({ name })),
   petBelt: [{}], petSaved: [{ name: 'Свет воскрешения' }], petDown: [{}], petAttack: [{ name: 'Красный огонёк' }], petGo: [{}],
   raid: [{ city: 'Минск', name: 'Дракон' }, { city: 'Мид-Сити', name: 'Ангел' }], raidWon: [{ city: 'Варшава', name: 'Дракон' }], raidGone: [{ city: 'Песковегас', name: 'Кентавр' }], card: [{ name: 'Цербер', tier: 'A', has: 2 }, { name: 'Волк', tier: 'D', has: 14 }],
+  lies: [{ name: 'Клык феникса силы', tier: 4 }], got: [{ name: 'Кожаный шлем', tier: 1, worn: true }, { name: 'Латы быка', tier: 3, worn: false }], wore: [{ name: 'Кольцо королей', tier: 5 }], bagFull: [{}],
+  cube: [{ tier: 3, has: 4 }], enchanted: [{ tier: 3, en: 5, slot: 0 }], enchantFail: [{ tier: 2, en: 4, slot: 0 }],
   item: SLOTS.flatMap((S, slot) => [1, 2, 3, 4, 5].flatMap(tier => [null, ...Object.keys(AFFIX)].map(k => ({ name: S.names[tier] + (k ? ' ' + AFFIX[k].of : ''), tier, worn: tier % 2 === 1 })))),
 };
 // lines the other modules make that are not tried by the HUD here (online.js and rec.js need a browser), as they are made
 const MADE = [
-  'Онлайн: 1 игрок · пинг 40 мс', 'Онлайн: 3 игрока · пинг 40 мс', 'Онлайн: 12 игроков · пинг 140 мс', 'Ann · ур. 7 · повержен(а)', 'Ann · ур. 7 · неуязвим(а) 3 с', 'Ann · ур. 7', 'Ур. 14', '+36 опыта',
+  'Онлайн: 1 игрок · пинг 40 мс', 'Онлайн: 3 игрока · пинг 40 мс', 'Онлайн: 12 игроков · пинг 140 мс', 'Ann · ур. 7 · повержен(а)', 'Ann · ур. 7 · неуязвим(а) 3 с', 'Ann · ур. 7', '⚔ Ann · ур. 7', 'PvP есть только в онлайне', 'Ур. 14', '+36 опыта',
   'онлайн · ws://127.0.0.1 · пинг 40 мс · снимков 20/с · поправок 3/с (наиб. 0.12 м) · ввод в очереди 2 · ↓1.2 ↑0.4 КБ/с · игроков 3 · существ 40',
   'Вид монстров: из простых фигур', 'Вид монстров: low-poly модели', 'Вид монстров: детальные модели',
   '● Запись сохранена: видео + лог (12 с) → «Загрузки»', '● Запись сохранена: видео + лог (12 с) → videos\\gtamidfable-rec-1', '● Лог сохранён (видео выключено, F9) → «Загрузки»', 'Запись не сохранилась: NotAllowedError',
@@ -176,7 +180,9 @@ function made() {
     game('healer', { dead: true, news: 'busted', down: true, boss: true, bare: true }),
     game('assassin', { cast: true }), // (the taming cast: its bar)
     game('archer', { mark: true, tame: true }), // (the creature that bears her mark: the hint and its line)
+    game('blade', { drop: true }), // (a thing on the ground by her: F picks it up)
     game('warlock', { online: true, player: true, lvl: 100, pet: 'dragon' }),
+    ...[{ on: false, off: 0 }, { on: true, off: 0 }, { on: true, off: 300 }].map(pvp => game('archer', { online: true, pvp })), // (her PvP line: off, on, going off)
     ...CLASS_KEYS.map(cls => game(cls, { levels: true })), // (her spells' line with those her level has not opened)
   ];
   let n = 0;
@@ -194,8 +200,16 @@ function made() {
     hud.feed(/** @type {any} */ (sim), 0.016);
     out.push(...els.get('feed').rows.map(r => r.textContent));
   }
-  // the bag with every kind of pet at its last level
-  for (const kind of Object.keys(KITS)) out.push(hud.bag(/** @type {any} */ (game('blade', { pet: kind, lvl: 100 }))));
+  // the bag's window (client/inventory.js): her things and the card of each (in her bag: against what she wears), her
+  // cards and every kind of pet at its last level, the bestiary; and with nothing in it
+  const piecesOf = html => html.split(/<[^>]*>/).filter(p => CY.test(p));
+  for (const bare of [false, true]) {
+    const sim = /** @type {any} */ (game('blade', { bare }));
+    sim.pet.it = bare ? null : sim.pet.it;
+    for (const r of [null, { at: 'bag', i: 0 }, { at: 'bag', i: 1 }, { at: 'worn', i: 2 }]) out.push(...piecesOf(bagPage(sim, r, r)));
+    out.push(...piecesOf(cardsPage(sim, hud.petLines(sim))), ...piecesOf(bookPage(sim)));
+  }
+  for (const kind of Object.keys(KITS)) out.push(...hud.petLines(/** @type {any} */ (game('blade', { pet: kind, lvl: 100 }))));
   return [...new Set(out)];
 }
 // the kinds of hud.js SAY, read from the file

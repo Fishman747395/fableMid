@@ -314,7 +314,14 @@ export function kits(W, G) {
   };
   const sets = [], list = [], patches = [], trees = [], animals = [];
   // (the trees and the kits laid so far, kept by where they are: asked for at every tree and every kit that is tried)
-  const treeAt = new Map(), setAt = new Map(), TREE = 8, SET = 128;
+  const treeAt = new Map(), setAt = new Map(), fieldAt = new Map(), TREE = 8, SET = 128, FIELD = 64;
+  // (a field laid by a kit: no other kit's wall stands in it; kept by squares of FIELD m)
+  const inFieldBox = w => {
+    for (let i = Math.floor(w[0] / FIELD); i <= Math.floor(w[2] / FIELD); i++)
+      for (let j = Math.floor(w[1] / FIELD); j <= Math.floor(w[3] / FIELD); j++)
+        for (const p of fieldAt.get(i * 8192 + j) || []) if (w[2] > p.x0 + 0.5 && w[0] < p.x1 - 0.5 && w[3] > p.z0 + 0.5 && w[1] < p.z1 - 0.5) return true;
+    return false;
+  };
   const treeBy = (x, z, r) => {
     for (let i = Math.floor((x - r) / TREE); i <= Math.floor((x + r) / TREE); i++)
       for (let j = Math.floor((z - r) / TREE); j <= Math.floor((z + r) / TREE); j++) {
@@ -365,6 +372,8 @@ export function kits(W, G) {
         const b = Math.max(0.6, Math.min(reach, 6)), h = W.heightAt(x, z), steep = (o.slope ?? K.slope ?? 0.3) * b;
         for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (Math.abs(W.heightAt(x + ex * b, z + ez * b) - h) > steep) return false;
       }
+      // no wall of a creature's in another kit's field
+      if (!K.small && bs.some(inFieldBox)) return false;
       // no wall on a tree its own kit has planted
       for (const t of kit.trees) for (const w of bs) if (t.x > w[0] - 1.6 && t.x < w[2] + 1.6 && t.z > w[1] - 1.6 && t.z < w[3] + 1.6) return false;
       // the walls: clear of the map's, and of its own kit's (which may stand close: they belong together)
@@ -439,7 +448,12 @@ export function kits(W, G) {
       else if (kit.at0) set.at = kit.at0;
       for (const p of kit.parts) (p.set = sets.length), list.push(p);
       for (const w of kit.walls) W.solids.add(w);
-      for (const p of kit.patches) patches.push(p);
+      for (const p of kit.patches) {
+        patches.push(p);
+        if (p.t === 'rect' && FIELDS.has(p.kind))
+          for (let i = Math.floor(p.x0 / FIELD); i <= Math.floor(p.x1 / FIELD); i++)
+            for (let j = Math.floor(p.z0 / FIELD); j <= Math.floor(p.z1 / FIELD); j++) (fieldAt.get(i * 8192 + j) || fieldAt.set(i * 8192 + j, []).get(i * 8192 + j)).push(p);
+      }
       // (no tree of the forest in a kit: its things' ground and a little round it)
       let wood = false;
       for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) wood = wood || W.forest.depth(kit.x + a * kit.far, kit.z + b * kit.far) > 0;

@@ -7,15 +7,19 @@
 // creature the thing fell from; its stat is its slot's by tier, a share of it by level; it carries as many random
 // properties as its tier. She wears the better of two at once (the other is left). What is done differently here, and
 // why: config/bestiary.js LOOT.
+// In the game alone a kill's card and thing fall to the ground by the body (drops.js): a card is hers when she walks
+// over it, a thing she picks up into her bag (`pick`), and from the bag she wears it, takes it off or throws it down
+// (`act`: the page asks through her input, the Sim does it). Online, and in a bare Sim, they are hers at once, as before.
 import { rng } from './noise.js';
 import { SLASH, MANA } from './config/core.js';
-import { FIGHT, LOOT, SLOTS, AFFIX, TIER, TIERS, SPECIES, CARDS } from './config/bestiary.js';
+import { FIGHT, LOOT, SLOTS, AFFIX, TIER, TIERS, SPECIES, CARDS, DROPS } from './config/bestiary.js';
 import { tierIndex, kindsOf } from './monsters.js';
 import { grow, sees } from './progress.js';
+import { Enchant, enchantK } from './enchant.js';
 
 /**
- * @typedef {{slot:number, tier:number, lv:number, v:number, af:{k:string, v:number}[]}} Item
- *   v: what its slot gives (SLOTS[slot].k); af: its random properties
+ * @typedef {{slot:number, tier:number, lv:number, v:number, af:{k:string, v:number}[], en?:number}} Item
+ *   v: what its slot gives (SLOTS[slot].k); af: its random properties; en: its level of enchanting 1..10 (none: 0; enchant.js)
  * @typedef {{dmg:number, hp:number, armor:number, speed:number, crit:number, regen:number, dmK:number, hpK:number, ls:number, rgK:number, pet:number, tame:number, card:number,
  *   mp:number, mpRegen:number, dodge:number, spK:number, haste:number}} Bonus
  *   The last five come from her pet only (pet-skills.js giftsOf): mana and mana a second more, per cent of the blows
@@ -29,9 +33,9 @@ const mix = (r, t) => r[0] + (r[1] - r[0]) * t;
 /** The share of its slot's stat a thing of a tier has at a level: never under its tier's floor. */
 export const levelShare = (tier, lv) => LOOT.floor[tier] + (1 - LOOT.floor[tier]) * (Math.min(100, lv) / 100);
 /** A thing's name: its slot's by tier, and its first property's. @param {Item} it */
-export const itemName = it => SLOTS[it.slot].names[it.tier] + (it.af[0] ? ' ' + AFFIX[it.af[0].k].of : '');
+export const itemName = it => (it.en ? `+${it.en} ` : '') + SLOTS[it.slot].names[it.tier] + (it.af[0] ? ' ' + AFFIX[it.af[0].k].of : '');
 /** How good a thing is, to tell the better of two of one slot: its stat and its properties, each as a share of the best there is. @param {Item} it */
-export const itemWorth = it => it.v / SLOTS[it.slot].v[5] + it.af.reduce((sum, a) => sum + a.v / AFFIX[a.k].v[1], 0) / 10;
+export const itemWorth = it => (it.v / SLOTS[it.slot].v[5] + it.af.reduce((sum, a) => sum + a.v / AFFIX[a.k].v[1], 0) / 10) * enchantK(it);
 
 export class Loot {
   /** @param {import('./sim.js').Sim} sim */
@@ -44,8 +48,11 @@ export class Loot {
     this.cards = {};
     /** What she wears, by slot. @type {(Item | null)[]} */
     this.worn = SLOTS.map(() => null);
+    /** What she carries and does not wear, in the order of her bag's cells (DROPS.bag at most). @type {Item[]} */
+    this.bag = [];
     this.pity = 0; // what a run of drops under blue has added to the share of blue
     this.bonus = noBonus(); // what the things she wears give her, summed
+    this.enchant = new Enchant(sim); // her cubes, and the smith's anvil (the game alone)
   }
 
   /** Her whole health (her level's, and what she wears). */
@@ -66,11 +73,18 @@ export class Loot {
 
   /** A creature fell to her or to her pet: tamed, nothing; else now and then a card, a thing. @param {import('./monsters.js').Mon} m */
   drop(m) {
-    if (this.sim.pet.tames(m)) return; // (it bore her mark and luck tamed it: it rises as her pet, and leaves nothing)
-    const ti = tierIndex(m.tier);
-    if (m.boss || this.random() < CARDS.drop[ti] * (1 + this.bonus.card)) this.card(m.boss ? m.kind : this.cardOf(m));
-    if (m.boss) this.take(this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1))), TIER[m.tier].lv));
-    else if (this.random() < LOOT.item[ti]) this.take(this.roll(this.tier(ti), TIER[m.tier].lv));
+    this.sim.book.fell(m);
+    if (this.sim.pet.tames(m)) return void this.sim.book.tamed(m); // (it bore her mark and luck tamed it: it rises as her pet, and leaves nothing)
+    const ti = tierIndex(m.tier), D = this.sim.drops.on ? this.sim.drops : null; // (alone: on the ground by the body)
+    if (m.boss || this.random() < CARDS.drop[ti] * (1 + this.bonus.card)) {
+      const kind = m.boss ? m.kind : this.cardOf(m);
+      D ? D.card(kind, m) : this.card(kind);
+    }
+    this.enchant.drop(m); // (a cube now and then: alone only)
+    let it = null;
+    if (m.boss) it = this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1))), TIER[m.tier].lv);
+    else if (this.random() < LOOT.item[ti]) it = this.roll(this.tier(ti), TIER[m.tier].lv);
+    if (it) D ? D.item(it, m) : this.take(it);
   }
 
   /** The kind of the card a creature leaves: the card's tier by the creature's (CARDS.of, of the tiers she sees), then a kind of that tier. @param {import('./monsters.js').Mon} m */
@@ -121,13 +135,55 @@ export class Loot {
     return better;
   }
 
+  /** A thing picked up from the ground: worn if nothing is worn in its slot, else into her bag. False: her bag is full (it stays where it lies). @param {Item} it */
+  pick(it) {
+    const worn = !this.worn[it.slot];
+    if (!worn && this.bag.length >= DROPS.bag) return this.sim.tell('bagFull'), false;
+    if (worn) (this.worn[it.slot] = it), this.sum();
+    else this.bag.push(it);
+    this.sim.tell('got', { name: itemName(it), tier: it.tier, worn });
+    return true;
+  }
+
+  /**
+   * What she asks of her bag (Input.bag): `wear` the thing of a cell (what she wore in its slot takes its cell), take
+   * `off` the thing of a slot (into the bag, if there is room), throw the thing of a cell (`drop`) or of a slot
+   * (`dropWorn`) to the ground at her feet; at the smith, a try at the next level of the thing of a cell (`enchant`) or
+   * of a slot (`enchantWorn`: enchant.js). Asked wrong (no such cell, the bag full): nothing.
+   * @param {{do:'wear' | 'off' | 'drop' | 'dropWorn' | 'enchant' | 'enchantWorn', i:number}} a
+   */
+  act(a) {
+    const B = this.bag, i = a.i;
+    if (!Number.isInteger(i) || i < 0) return;
+    if (a.do === 'wear' && i < B.length) {
+      const it = B[i], was = this.worn[it.slot];
+      this.worn[it.slot] = it;
+      if (was) B[i] = was;
+      else B.splice(i, 1);
+      this.sum();
+      this.sim.tell('wore', { name: itemName(it), tier: it.tier });
+    } else if (a.do === 'off' && i < SLOTS.length && this.worn[i]) {
+      if (B.length >= DROPS.bag) return void this.sim.tell('bagFull');
+      B.push(/** @type {Item} */ (this.worn[i]));
+      this.worn[i] = null;
+      this.sum();
+    } else if (a.do === 'enchant' || a.do === 'enchantWorn') this.enchant.up(a.do === 'enchant' ? 'bag' : 'worn', i);
+    else if (a.do === 'drop' && i < B.length) this.sim.drops.lay(B.splice(i, 1)[0]);
+    else if (a.do === 'dropWorn' && i < SLOTS.length && this.worn[i]) {
+      this.sim.drops.lay(/** @type {Item} */ (this.worn[i]));
+      this.worn[i] = null;
+      this.sum();
+    }
+  }
+
   // what she wears and what her pet gives her, summed; her speed follows, and her health keeps its share of the whole
   sum() {
     const h = this.sim.hero, share = h.hp / this.hpMax, B = (this.bonus = noBonus());
     for (const it of this.worn) {
       if (!it) continue;
-      B[SLOTS[it.slot].k] += it.v;
-      for (const a of it.af) B[a.k] += a.v;
+      const K = enchantK(it); // (enchanted: all it gives, a share more)
+      B[SLOTS[it.slot].k] += it.v * K;
+      for (const a of it.af) B[a.k] += a.v * K;
     }
     const gifts = this.sim.pet ? this.sim.pet.gifts() : null; // (her pet's bond and auras, while it is on its feet)
     if (gifts) for (const k in gifts) B[k] += gifts[k];

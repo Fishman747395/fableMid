@@ -35,6 +35,9 @@ const OLD_ONLY = {
   rampAt: 'the stunt ramps: gta-scene/stunts.js, built only on the old map',
   coastZ: 'the old world\'s builder (roadside.js)', lots: 'the old world\'s builder (roadside.js)', mesas: 'the old world\'s builder (roadside.js)',
 };
+// What another branch is giving the island now (merged: move it to ISLE_ONLY): on no map yet, never on the old world.
+const COMING = {
+};
 // What only the island has.
 const ISLE_ONLY = {
   island: 'the generated world: the page draws its far land and its water from it (client/island.js), built only there (game.js)',
@@ -52,6 +55,9 @@ const ISLE_ONLY = {
   packs: 'a map that says where its packs stand (island-packs.js): monsters.js place() asks `W.packs` first (the old map lays them round its cities)',
   packsLeft: 'how many of the generator\'s packs found no free place: island-packs.js writes it for the tests',
   street: 'false on the island: no traffic lives on its roads yet; traffic.js streetLife asks `=== false` (the old map says nothing: its street lives)',
+  settlements: 'the zone\'s settlements as the quests name them (settle-places.js settleData): the island\'s alone; the map\'s card asks `W.settlements || []` (client/map-cards.js)',
+  questPlaces: 'the zone\'s quest places (settle-places.js settleData): the island\'s alone; the map\'s card asks `W.questPlaces || []`',
+  questKits: 'what settle-places.js laid where, for its own settleData: the island\'s builders alone ask it',
   hope: 'the village of Hope\'s notice board and signpost (hope-village.js settleHope, their walls in W.solids as every wall): its people and the page ask `W.hope ?` (client/hope-village.js)',
 };
 // Names read of another thing a file calls W (the warlock's state, a look's table, the car's Land), not of the map.
@@ -75,12 +81,16 @@ test('every member the game reads of a map is on both maps, of one kind; or it i
   for (const name of names) {
     if (NOT_THE_MAP.includes(name)) continue;
     const a = kindOf(MAP.world[name]), b = kindOf(MAP.island[name]), where = by[name].slice(0, 3).join(', ');
+    if (name in COMING) {
+      assert.ok(a === 'undefined', `W.${name} is listed as coming to the island, and is ${a} on the old world`);
+      continue;
+    }
     if (name in OLD_ONLY) assert.ok(a !== 'undefined' && b === 'undefined', `W.${name} is listed as the old world's only, and is ${a} there, ${b} on the island`);
     else if (name in ISLE_ONLY) assert.ok(a === 'undefined' && b !== 'undefined', `W.${name} is listed as the island's only, and is ${a} on the old world, ${b} on the island`);
     else assert.ok(a === b && a !== 'undefined', `W.${name} (read in ${where}) is ${a} on the old world and ${b} on the island: give it to both, or list it with its reason`);
   }
   // (a list that names what nobody reads any more is a list that lies)
-  for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
+  for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...Object.keys(COMING), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
 });
 
 test('the maps have their names: the first is the default, and each is built by its name', async () => {

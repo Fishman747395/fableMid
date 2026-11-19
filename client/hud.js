@@ -1,17 +1,22 @@
 // The words over the picture: the hint for F, the speed, the frame counter, the start screen; her health, her pet,
-// the news of the creatures, the invasion's leader, what she wears and her cards (Tab).
+// the news of the creatures, the invasion's leader; her pet's lines for the bag's window (client/inventory.js, I).
 // The page is touched only when a text really changes: writing the same text every frame makes the browser lay it out again.
 import { TICK } from '../shared/config/core.js';
-import { CLASSES, ARCHER, ASSASSIN, HEALER, WARLOCK, spellOf } from '../shared/config/classes.js';
-import { SPECIES, FIGHT, PET, LOOT, SLOTS, AFFIX, TIER, TIERS, RAID } from '../shared/config/bestiary.js';
+import { CLASSES, ARCHER, ASSASSIN, HEALER, WARLOCK, SPECS, spellOf } from '../shared/config/classes.js';
+import { SPECIES, FIGHT, PET, LOOT, TIERS, RAID } from '../shared/config/bestiary.js';
 import { xpFor } from '../shared/pet.js';
 import { KITS, PETS } from '../shared/config/pets.js';
 import { bondOf } from '../shared/pet-skills.js';
 import { itemName } from '../shared/loot.js';
-import { spellAt } from '../shared/progress.js';
+import { ENCHANT } from '../shared/config/enchant.js';
+import { spellLevel } from '../shared/progress.js';
+import { spellsOf, specOf } from '../shared/spec.js';
 import { titleOf } from '../shared/dungeons.js';
+import { pvpOf } from '../shared/rivals.js';
 
-const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти' };
+const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти', talk: 'F — поговорить', pick: 'F — поднять' };
+/** F by a thing on the ground (shared/drops.js near): its name and its tier. @param {import('../shared/drops.js').Drop} d */
+const pickHint = d => `F — подобрать: ${itemName(/** @type {import('../shared/loot.js').Item} */ (d.item))} (${LOOT.tiers[d.tier]})`;
 // what the police's news says (shared/police.js Police.news), and for how long, s
 const NEWS = { wanted: 'Розыск! Уходи от полиции', lost: 'Ушла от погони', busted: 'Арестована' }, NEWS_FOR = 4;
 const FPS_EVERY = 0.5; // s between two readings of the frame counter
@@ -20,8 +25,11 @@ const KEY_NAMES = ['ПКМ', 'E', 'R', '1', '2', '3', '4']; // the keys of a cla
 const SPELL_NAMES = { lunge: 'Выпад', storm: 'Вихрь', phantom: 'Натиск', aimed: 'Прицельный', rain: 'Град', pierce: 'Пронзающая', trap: 'Капкан', leap: 'Отскок', quiver: 'Колчан', shadow: 'Шаг в тень', finisher: 'Расправа', smoke: 'Дым', stealth: 'Невидимость', poison: 'Яд', doom: 'Метка смерти',
   mend: 'Лечение', grace: 'Исцеление', renew: 'Обновление', ward: 'Щит', purge: 'Очищение', raise: 'Поднятие', haven: 'Святилище',
   agony: 'Агония', leech: 'Вытягивание', plague: 'Чума', rune: 'Руна', sleep: 'Сон', tap: 'Дань крови', reap: 'Жатва',
+  pack: 'Зов стаи', heart: 'Выстрел в сердце', // (the ways' spells: shared/spec.js)
 };
 const QUIVER = { fire: 'огонь', ice: 'лёд', venom: 'яд' }; // the elements of the archer's arrows
+// a way's name (config/classes.js SPECS), whichever class's it is
+const wayName = way => Object.values(SPECS).map(c => c[way]).find(Boolean)?.name || way;
 const ON = { hero: 'на тебе', pet: 'на питомце' }, WHOM = { hero: 'тебя', pet: 'питомца' }; // the healer's friends (healer.js Who), as her spells' words name them
 const CURSE = { agony: 'агония', plague: 'чума' }; // the warlock's curses (warlock.js Sort), as the line of a creature names them
 const FOE_NEAR = 14; // m: the creature nearest to her within this is named on the screen
@@ -62,12 +70,21 @@ const SAY = {
   lvlSet: e => `Уровень задан: ${e.lvl}`,
   xpLost: e => `Потеряно опыта: ${e.xp}`,
   spellLocked: e => `«${SPELL_NAMES[e.spell]}» откроется на уровне ${e.lvl}`,
+  // the change of class (shared/spec.js)
+  specReady: () => 'Староста Надежды ждёт тебя: пора выбрать свой путь',
+  spec: e => `Твой путь: ${wayName(e.spec)} · новое заклинание «${SPELL_NAMES[e.spell]}» (клавиша 4)`,
+  noPet: () => 'Рядом нет питомца на ногах',
+  rally: e => `Зов стаи: питомец сильнее ${e.secs} с`,
   // the game online (shared/rivals.js, server/room.js)
   joined: e => `${e.name} в игре`,
   left: e => `${e.name} вышел(а) из игры`,
   slew: e => `Ты сразила: ${e.name}`,
   felled: e => `Повержен: ${e.name}`, // (online: a creature of the room fell to her blow)
   slainBy: e => `Тебя сразил(а): ${e.name}`,
+  pvpOn: () => 'PvP включён: игроки с PvP могут тебя атаковать',
+  pvpLeaving: e => `PvP выключится через ${e.s} с (P — остаться)`,
+  pvpStays: () => 'PvP остаётся включённым',
+  pvpOff: () => 'PvP выключен: игроки тебя не ранят',
   // the dungeons: their portals and seals (shared/dungeons.js)
   dunIn: e => `Подземелье «${e.name}» (${e.sub}): портал наверх — у входа`,
   dunOut: e => `Ты вышла из подземелья «${e.name}»`,
@@ -135,7 +152,7 @@ const SAY = {
   tamed: e => `Приручено: ${e.name}. Теперь это твой питомец`,
   petLvl: e => `Питомец: уровень ${e.lvl}`,
   petSkill: e => `Питомец освоил навык «${e.name}»`,
-  petBelt: () => `Питомец принёс тебе дар (уровень ${PETS.belt}): смотри Tab`,
+  petBelt: () => `Питомец принёс тебе дар (уровень ${PETS.belt}): смотри I`,
   petSaved: e => `«${e.name}»: питомец удержал тебя на ногах`,
   petDown: () => `Питомец повержен. Встанет через ${PET.down} с`,
   petAttack: e => `Питомцу: атакуй — ${e.name}`,
@@ -145,12 +162,22 @@ const SAY = {
   raidGone: e => `Нашествие ушло. Главарь (${e.name}) уцелел`,
   card: e => `Карта приручения: ${e.name} [${e.tier}] (всего ${e.has})`,
   item: e => `${e.worn ? 'Надето' : 'Выпало, но хуже надетого'}: ${e.name} (${LOOT.tiers[e.tier]})`,
+  // what lies on the ground (shared/drops.js) and her bag (loot.js pick, act)
+  lies: e => `На земле: ${e.name} (${LOOT.tiers[e.tier]})`,
+  got: e => `${e.worn ? 'Надето' : 'В сумке'}: ${e.name} (${LOOT.tiers[e.tier]})`,
+  wore: e => `Надето: ${e.name} (${LOOT.tiers[e.tier]})`,
+  bagFull: () => 'Сумка полна (I)',
+  // enchanting (shared/enchant.js): a cube picked up, a try at the smith's anvil
+  cube: e => `Подобран куб заточки (${ENCHANT.colors[e.tier]}): всего ${e.has}`,
+  enchanted: e => `Заточка удалась: +${e.en}`,
+  enchantFail: e => `Заточка не удалась: кубы сгорели, вещь осталась +${e.en}`,
 };
+// the things' news told in their tier's colour
+const IN_COLOR = new Set(['item', 'lies', 'got', 'wore', 'cube', 'enchanted']);
 const pct = v => Math.round(v * 100) + '%';
 // a card of a tier in the colour of a thing as rare (C green, B blue, A red, S gold); D as any line
 const cardColor = tier => (tier && tier !== 'D' ? LOOT.colors[TIERS.indexOf(tier) + 1] : '');
 const BAR = 10; // the cast's bar: its marks
-const STAT = { dmg: v => `+${v} урон`, hp: v => `+${v} здоровье`, armor: v => `−${v}% урона по ней`, speed: v => `+${v}% скорость`, crit: v => `${v}% крит`, regen: v => `+${v} здоровья/с` };
 
 const $ = id => document.getElementById(id);
 
@@ -159,8 +186,11 @@ export class Hud {
     this.el = {
       dot: $('dot'), hint: $('hint'), speed: $('speed'), kmh: $('speed').querySelector('b'), fps: $('fps'), stars: $('stars'), news: $('news'), start: $('start'), startText: $('startText'),
       hp: $('hp'), hpFill: $('hpFill'), hpText: $('hpText'), mpFill: $('mpFill'), spells: $('spells'), pet: $('pet'), feed: $('feed'), boss: $('boss'), bossFill: $('bossFill'), bossText: $('bossText'), foe: $('foe'),
-      dead: $('dead'), hurt: $('hurt'), bag: $('bag'),
+      dead: $('dead'), hurt: $('hurt'), pvp: $('pvp'),
     };
+    this.arena = false; // her game is online (it has a PvP switch: shared/rivals.js)
+    // (P alone: there is no PvP, and she is told so; online P is one of her keys: rivals.js stepPvp)
+    globalThis.addEventListener?.('keydown', e => e.code === 'KeyP' && !e.repeat && !this.arena && !(e.target instanceof HTMLInputElement) && this.note('PvP есть только в онлайне'));
     this.shown = new Map(); // element → the text it shows now
     this.frames = 0;
     this.time = 0;
@@ -204,7 +234,7 @@ export class Hud {
     for (const e of sim.events) {
       if (e.n <= this.seen || !SAY[e.kind] || (e.kind === 'item' && !e.worn && e.tier < LOOT.told)) continue; // (a common thing she left lying is no news)
       window.REC?.note('монстры', SAY[e.kind](e)); // (the F8 log: client/rec.js)
-      this.lines.push({ text: SAY[e.kind](e), color: e.kind === 'item' && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind === 'card' ? cardColor(e.tier) : e.kind.startsWith('raid') ? '#ffb347' : e.kind === 'lvlUp' ? '#ffd76a' : '', left: FEED.each });
+      this.lines.push({ text: SAY[e.kind](e), color: IN_COLOR.has(e.kind) && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind === 'card' ? cardColor(e.tier) : e.kind.startsWith('raid') ? '#ffb347' : e.kind === 'lvlUp' ? '#ffd76a' : '', left: FEED.each });
     }
     this.seen = sim.told;
     for (const l of this.lines) l.left -= dt;
@@ -220,21 +250,16 @@ export class Hud {
     }));
   }
 
-  // what she wears, her cards, her pet: the whole of it as lines (Tab)
-  bag(sim) {
-    const L = sim.loot, p = sim.pet.it, out = ['ВЕЩИ (надевается лучшая, худшая остаётся лежать)'];
-    L.worn.forEach((it, i) => out.push(it ? `  ${itemName(it)} · ${LOOT.tiers[it.tier]}, ур. ${it.lv} · ${STAT[SLOTS[i].k](it.v)}${it.af.map(a => `, +${pct(a.v)} ${AFFIX[a.k].what}`).join('')}` : `  — (${SLOTS[i].names[1].toLowerCase()} и лучше)`));
-    // (the rarest first; each with its chance: one card, one try)
-    const cards = Object.keys(L.cards).sort((a, b) => TIER[SPECIES[b].tier].lv - TIER[SPECIES[a].tier].lv || SPECIES[a].name.localeCompare(SPECIES[b].name));
-    out.push('', `КАРТЫ ПРИРУЧЕНИЯ: ${cards.length} из ${Object.keys(SPECIES).length} видов. T у монстра этого вида: ${PET.tame.cast} с стоя, потом убей его. Одна карта — одна попытка`);
-    if (cards.length) out.push('  ' + cards.map(k => `${SPECIES[k].name} [${SPECIES[k].tier}] ×${L.cards[k]}, шанс ${pct(sim.pet.chance(k))}`).join(' · '));
-    out.push('', p ? `ПИТОМЕЦ: ${SPECIES[p.kind].name} [${SPECIES[p.kind].tier}], уровень ${p.lvl} из ${PET.maxLvl} · ${KITS[p.kind].role}` : 'ПИТОМЕЦ: нет. Нужна карта приручения: T у монстра её вида');
+  /** Her pet, its bond, its gift and its skills, as lines (the bag's window: client/inventory.js). */
+  petLines(sim) {
+    const p = sim.pet.it;
+    const out = [p ? `ПИТОМЕЦ: ${SPECIES[p.kind].name} [${SPECIES[p.kind].tier}], уровень ${p.lvl} из ${PET.maxLvl} · ${KITS[p.kind].role}` : 'ПИТОМЕЦ: нет. Нужна карта приручения: T у монстра её вида'];
     if (p) {
       const K = KITS[p.kind], mark = lvl => (p.lvl >= lvl ? '✔' : '·');
       out.push(`  ✔ Связь (растёт с уровнем): ${gifts(bondOf(p))}`, `  ${mark(PETS.belt)} ур. ${PETS.belt}: Дар — ${gifts(K.belt)}`);
       for (const s of K.skills) out.push(`  ${mark(s.lvl)} ур. ${s.lvl}: ${s.name} — ${skillText(s)}`);
     }
-    return out.join('\n');
+    return out;
   }
 
   // the taming's line over her: the cast under way (a bar; she must stand), the creature that bears her mark, the
@@ -250,12 +275,18 @@ export class Hud {
     return m ? `T — приручить: ${SPECIES[m.kind].name} (карт ${L.cards[m.kind]}, шанс ${pct(P.chance(m.kind))})${P.it ? ' · заменит питомца' : ''}` : '';
   }
 
-  /** @param {import('../shared/sim.js').Sim} sim  @param {boolean} bag  the list of her things is open */
-  update(sim, dt, bag = false) {
+  /** @param {import('../shared/sim.js').Sim} sim */
+  update(sim, dt) {
     const inCar = sim.hero.inCar, h = sim.hero, el = this.el;
-    this.show(el.hint, this.tameHint(sim) || HINTS[sim.canUse()] || '');
+    const side = sim.quests && sim.quests.side.canUse(), drop = !side && sim.drops.near();
+    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : HINTS[side || sim.canUse()]) || ''); // (F: a person, a task's thing, a thing on the ground, then a car: sim.js step)
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
     this.show(el.kmh, inCar ? String(Math.round(Math.hypot(sim.car.vx, sim.car.vz) * 3.6)) : '0');
+    // her PvP, online (P: shared/rivals.js stepPvp; the room's word); alone there is none
+    const pv = pvpOf(sim);
+    this.arena = !!pv;
+    this.show(el.pvp, !pv ? '' : !pv.on ? 'PvP: выкл · P — включить' : pv.off ? `PvP: вкл · выкл через ${Math.max(0, Math.ceil((pv.off - sim.tick) * TICK))} с` : 'PvP: вкл · P — выключить');
+    el.pvp.className = pv && pv.on ? 'on' : ''; // (red)
     el.speed.hidden = !inCar;
     el.dot.hidden = inCar; // (the dot is where the blade is aimed: no use at the wheel)
     // her stars, and what the police has just done about her
@@ -276,12 +307,13 @@ export class Hud {
     const ready = (key, name, cd, mp, at = 1) => `${key} ${name}${at > h.lvl ? ` (ур. ${at})` : cd > 0 ? ' ' + cd.toFixed(cd < 10 ? 1 : 0) : mp > h.mp ? ' (мана)' : ''}`;
     // (her class's spells by their keys, then the dash, then her class: C changes it; online C calls her car)
     const name = k => (k === 'quiver' ? `${SPELL_NAMES[k]}: ${QUIVER[ARCHER.quiver.kinds[h.quiver]]}` : SPELL_NAMES[k]);
-    const spells = CLASSES[h.cls].spells.map((k, i) => ready(KEY_NAMES[i], name(k), h.cds[k], spellOf(k).mp || 0, sim.levels ? spellAt(h.cls, k) : 1));
+    const spells = spellsOf(h).map((k, i) => ready(KEY_NAMES[i], name(k), h.cds[k] || 0, spellOf(k).mp || 0, sim.levels ? spellLevel(h, k) : 1));
     // (and what holds on her for a while: the assassin unseen, her daggers poisoned; the healer's shield, renewal and
     // sanctuary; the warlock's curses, thread and rune)
     const K = sim.warlock;
     const L = sim.healer, mine = list => list.find(o => o.who === 'hero'), ward = mine(L.wards), renew = mine(L.renews);
     const on = [
+      specOf(h) && `путь: ${specOf(h).name}`, h.rally > 0 && `зов стаи ${Math.ceil(h.rally)} с`,
       h.unseen > 0 && `НЕВИДИМА ${Math.ceil(h.unseen)} с`, h.venom > 0 && `яд на кинжалах ${Math.ceil(h.venom)} с`,
       ward && `ЩИТ ${Math.ceil(ward.hp)} · ${Math.ceil(ward.left)} с`, renew && `обновление ${Math.ceil(renew.left)} с`, L.haven && `святилище ${Math.ceil(HEALER.haven.life - L.haven.t)} с`,
       K.curses.length && `проклятий ${K.curses.length}`, K.leech && `нить ${Math.ceil(K.leech.bites * WARLOCK.leech.every)} с`, K.rune && `руна ${Math.ceil(WARLOCK.rune.life - K.rune.t)} с`,
@@ -310,7 +342,6 @@ export class Hud {
     if (foe && foe.player) this.show(el.foe, `${foe.name} · ур. ${foe.lvl || 1} · ${Math.ceil(foe.hp)}/${Math.round(foe.max)}`);
     else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || SPECIES[foe.kind].name} [${foe.tier}]${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${foe === sim.pet.mark ? ' · метка приручения' : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
     this.feed(sim, dt);
-    this.show(el.bag, bag ? this.bag(sim) : '');
 
     this.frames++;
     this.time += dt;

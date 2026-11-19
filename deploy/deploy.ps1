@@ -102,7 +102,7 @@ $remote = "mkdir -p /opt/gtamidfable && cd /opt/gtamidfable && rm -rf client sha
 & ssh @opts "root@$ip" $remote 2>&1 | Hide
 if ($LASTEXITCODE -ne 0) { Fail "Настройка на сервере завершилась с ошибкой. Пришлите Claude текст выше (адреса в нём уже скрыты)." }
 Write-Host ""
-Write-Host "  ГОТОВО. https://gta.mid.now показывает GtaMidFable (разработчик входит кошельком Phantom на стартовом экране)." -ForegroundColor Green
+Write-Host "  ГОТОВО. https://fable.mid.now (и gta.mid.now) показывает Fable (разработчик входит кошельком Phantom на стартовом экране)." -ForegroundColor Green
 Write-Host "  Там только онлайн: все, кто заходит, играют вместе (одиночной игры на сервере нет)." -ForegroundColor Green
 Write-Host "  GTA MID остановлена, её файлы, сохранения и настройки на сервере не тронуты. Вернуть её: restore-gtamid.bat." -ForegroundColor Yellow
 Write-Host "  До возврата НЕ запускайте deploy-gtamid.bat в папке GTAMID: две службы не поделят один порт." -ForegroundColor Yellow

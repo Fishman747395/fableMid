@@ -12,6 +12,7 @@
 // `low` has no `paint`: not a line here runs, and the game is drawn as it was.
 import * as THREE from 'three';
 import { Clouds } from './clouds.js';
+import { SunGlare } from './vista.js';
 import { LIGHT as DAYLIGHT } from './daynight.js';
 
 /** The look's `paint` (client/look.js), or null: set as the page takes its look (client/atmosphere.js), before anything is built. */
@@ -157,6 +158,7 @@ export class Paint {
   constructor(P, scene) {
     this.P = P;
     this.clouds = P.clouds ? new Clouds(scene, P.clouds) : null;
+    this.sun = P.sun ? new SunGlare(scene, P.sun) : null; // (the sun's halo and shafts: client/vista.js)
   }
 
   /**
@@ -187,5 +189,6 @@ export class Paint {
     U.uLookRim.value.copy(R.skyC).multiplyScalar(R.sky * L.rim).add(SUN.copy(R.sun).multiplyScalar(R.sunI * L.rimSun));
     U.uLookFill.value.copy(R.skyC).multiplyScalar(R.sky * (L.fill + L.night * night));
     if (this.clouds) this.clouds.update(R, way, horizon, time);
+    if (this.sun) this.sun.update(R, way, horizon);
   }
 }

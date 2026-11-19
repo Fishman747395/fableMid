@@ -19,6 +19,7 @@
 // fences, trees, tents); painted once into a picture they cost the map's frame one drawImage. Why not one big sharp
 // picture: at 0.6 m a pixel the island would be 33 000 px a side; the pyramid paints only what is looked at.
 import { LOOK, rgb, paintGround, paintRoads, paintTrees, paintProps, paintThings } from './map-things.js';
+import { roadRuns } from '../shared/island-road-look.js';
 
 // The pictures' own numbers (the map's, not the game's).
 // px: the side of the old world's picture (its 2 x edge in 4096 px); cell: m of one sample of its lands' tint;
@@ -38,6 +39,7 @@ export const PAINT = {
   // samples: a picture's tint, forest, light and water are worked out at so many points a side (and smoothed between
   // them; the shores are worked out a pixel each from them); square: m of the squares its things are found by
   isle: {
+    dirt: '#8a6d4a', setts: '#a9a092', // the first zone's country roads and the cobbles by its places (the roads' own colour is too light on the meadow)
     tile: 512, base: 2, top: 6, over: 1.5, keep: 40, samples: 96, square: 256,
     // the ground's tint: m it is smoothed over near (the lands meet in steps of 20 m), how much a noise mottles it
     blur: 12, mottle: 0.1,
@@ -522,6 +524,15 @@ export class IslePictures {
     // ---- the roads, then near: the houses, the kits' things, the trees, the lands' things
     world();
     paintRoads(g, W, near, k, t.L);
+    // (the first zone's country roads in earth's colour, cobbled by its places: shared/island-road-look.js)
+    g.lineCap = g.lineJoin = 'round';
+    for (const r of W.island && W.island.g ? roadRuns(W) : []) { // (a made-up island of a test has none)
+      g.beginPath();
+      r.pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z)));
+      g.strokeStyle = r.kind === 'setts' ? PAINT.isle.setts : PAINT.isle.dirt;
+      g.lineWidth = Math.max(r.w, (t.L <= 3 ? LOOK.road.far : LOOK.road.least) / k);
+      g.stroke();
+    }
     yield;
     if (t.L >= 5) paintProps(g, near, k);
     if (t.L >= 3) paintThings(g, near, k, t.L);

@@ -6,7 +6,10 @@
 // world and the Sim. Its words are the page's (Russian; their English: client/i18n-fable.js).
 import { SPECIES } from '../shared/config/bestiary.js';
 import { NPCS } from '../shared/config/quests.js';
+import { npcAt } from '../shared/quest-places.js';
 import { TEXT as TASKS } from './quest-view.js';
+import { PEOPLE as NAMES, SIDE_TEXT } from './side-words.js';
+import { FACES, QUEST_KINDS } from '../shared/config/settlements.js';
 
 // a pack's home by the kit laid at it (shared/island-kit-plans.js AT_PACK); a pack with none is «a pack»
 export const CAMPS = { 'orc-camp': 'Лагерь орков', 'wolf-den': 'Волчье логово', ruin: 'Руины', 'wisp-stones': 'Камни огоньков', wreck: 'Обломки корабля' };
@@ -15,8 +18,24 @@ const PACK = 'Стая';
 const PLACE = { start: 'Город', hub: 'Портовый город', town: 'Город', village: 'Деревня', camp: 'Лагерь защитников', city: 'Город' };
 // the landmarks: the kits laid at the plan's points, by their kind (shared/island-kit-plans.js AT_POI)
 export const LANDMARKS = { windmill: 'Мельница', watch: 'Сторожевая башня', henge: 'Каменный круг', hermit: 'Хижина отшельника', ghost: 'Заброшенный хутор', farm: 'Ферма', race: 'Старт гонки' };
-// the people of the places (config/quests.js NPCS), by their key
-const PEOPLE = { elder: 'Староста' };
+// the people of the places (config/quests.js NPCS), by their key (client/side-words.js)
+const PEOPLE = NAMES;
+
+/**
+ * Her side tasks on the map (shared/side-quests.js), read from the Sim: the people with a task for her («!») or one
+ * to take back («?»), and where each of her side tasks leads her now. @param {import('../shared/sim.js').Sim} sim
+ * @returns {{k:'giver'|'side', x:number, z:number, key?:string, sign?:string, id?:string}[]}
+ */
+export function sideMarks(sim) {
+  const S = sim.quests && sim.quests.side, out = [];
+  if (!S || !S.open()) return out;
+  for (const key in NPCS) {
+    const sign = S.mark(key), n = sign && npcAt(sim.world, key);
+    if (n) out.push({ k: 'giver', x: n.x, z: n.z, key, sign });
+  }
+  for (const t of S.targets()) out.push({ k: 'side', x: t.x, z: t.z, id: t.id });
+  return out;
+}
 
 /** Where a pack's home is, as a key (a pack of the Sim is a copy of the world's: the same x, z). */
 export const homeKey = (x, z) => `${x},${z}`;
@@ -44,6 +63,8 @@ export function placesOf(W) {
   for (const c of W.villages || []) out.push({ k: 'site', x: c.x, z: c.z, name: c.name, kind: 'village' });
   for (const p of W.portals || []) if (!p.inner && p.name && inside(p)) out.push({ k: 'door', x: p.x, z: p.z, name: p.name, kind: p.dun ? 'dungeon' : 'portal', sub: p.sub || '', closed: !!p.closed });
   for (const s of (W.kits && W.kits.sets) || []) if (LANDMARKS[s.kind] && typeof s.at === 'string' && s.at.startsWith('poi')) out.push({ k: 'mark', x: s.x, z: s.z, name: LANDMARKS[s.kind], kind: s.kind });
+  // the zone's quest places and the village the orcs hold (shared/settle-places.js): their names, what they are
+  for (const q of W.questPlaces || []) out.push({ k: 'mark', x: q.x, z: q.z, name: q.name, kind: q.kind, sub: (QUEST_KINDS[q.kind] || {}).word });
   return out;
 }
 
@@ -64,14 +85,19 @@ export function cardOf(m, sim, camps) {
     return { title: campName(camps, m), lines: lines.filter(Boolean) };
   }
   if (m.k === 'site') {
-    const lines = [PLACE[m.kind] || PLACE.village, 'Безопасное место'];
+    const lines = [PLACE[m.kind] || (FACES[m.kind] && FACES[m.kind].word) || PLACE.village, 'Безопасное место'];
     for (const key in NPCS) if (NPCS[key].at === m.key && PEOPLE[key]) lines.push(PEOPLE[key]);
     if (said && task.go && task.go === m.key) lines.push(said);
     return { title: m.name, lines };
   }
   if (m.k === 'door') return { title: m.name, lines: [m.kind === 'dungeon' ? 'Подземелье' : 'Портал', m.closed ? 'Путь пока закрыт' : m.sub].filter(Boolean) };
-  if (m.k === 'mark') return { title: m.name, lines: ['Достопримечательность'] };
+  if (m.k === 'mark') return { title: m.name, lines: [m.sub || 'Достопримечательность'] };
   if (m.k === 'quest') return { title: 'Цель задания', lines: title ? [title] : [] };
+  if (m.k === 'giver') {
+    const S = sim.quests.side, back = S.ready(m.key).map(t => SIDE_TEXT[t.id] && SIDE_TEXT[t.id].title).filter(Boolean);
+    return { title: PEOPLE[m.key] || '', lines: m.sign === '?' ? ['Сдать задание:', ...back] : ['Есть задание для тебя'] };
+  }
+  if (m.k === 'side') return { title: 'Цель задания', lines: SIDE_TEXT[m.id] ? [SIDE_TEXT[m.id].title] : [] };
   if (m.k === 'car') return { title: 'Твоя машина', lines: [] };
   if (m.k === 'pet' && sim.pet.it) return { title: 'Питомец', lines: [`${SPECIES[sim.pet.it.kind].name} · ур. ${sim.pet.it.lvl}`] };
   if (m.k === 'boss' && sim.raid.on) return { title: 'Вторжение', lines: [`${SPECIES[sim.raid.on.boss.kind].name} · ранг ${sim.raid.on.boss.tier}`] };
@@ -85,7 +111,7 @@ export function cardOf(m, sim, camps) {
 const SCALES = [50, 100, 200, 500, 1000, 2000, 5000]; // m the scale's bar may stand for
 // what the keys do, and what the marks are
 const KEYS = ['ЛКМ — тащить карту', 'Колёсико, + и − — масштаб', 'Пробел, средняя кнопка — к себе', 'M — закрыть карту'];
-const LEGEND = [['her', 'Ты'], ['car', 'Твоя машина'], ['quest', 'Цель задания'], ['site', 'Город, деревня'], ['door', 'Подземелье, портал'], ['mark', 'Достопримечательность'], ['camp', 'Лагерь монстров'], ['raid', 'Вторжение'], ['pet', 'Питомец']];
+const LEGEND = [['her', 'Ты'], ['car', 'Твоя машина'], ['quest', 'Цель задания'], ['giver', 'Даёт задание (!), ждёт тебя (?)'], ['site', 'Город, деревня'], ['door', 'Подземелье, портал'], ['mark', 'Достопримечательность'], ['camp', 'Лагерь монстров'], ['raid', 'Вторжение'], ['pet', 'Питомец']];
 const box = (g, x, y, w, h, r) => (g.beginPath(), g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h));
 
 /**
@@ -153,7 +179,7 @@ export function paintLegend(g, v, tiers, M, tierColor) {
   g.fillText(m >= 1000 ? `${m / 1000} км` : `${m} м`, x + pad + len + 8, cy);
   cy += 22;
   // the marks, in two columns
-  const fills = { her: M.her, car: M.car, quest: M.quest, site: M.site, door: M.door, mark: M.landmark, camp: tierColor(tiers[tiers.length - 1] || 'D'), raid: M.raid, pet: M.pet };
+  const fills = { her: M.her, car: M.car, quest: M.quest, giver: M.quest, site: M.site, door: M.door, mark: M.landmark, camp: tierColor(tiers[tiers.length - 1] || 'D'), raid: M.raid, pet: M.pet };
   LEGEND.forEach(([k, text], i) => {
     const lx = x + pad + (i % 2) * col, ly = cy + Math.floor(i / 2) * row, ix = lx + 7;
     g.beginPath();

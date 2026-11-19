@@ -185,6 +185,29 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 //     sky it shows straight down (0..1), all of it at a grazing look; ripple: how strongly the waves bend what it
 //     mirrors; size: m, the length of its waves; speed: m/s; glint: how bright the sun's sparkle on it is; deep: the
 //     colour (sRGB) of the water itself.
+//   sun: the sun's glare (client/vista.js SunGlare): a card towards the sun, `far` m off, `wide` rad from its middle to
+//     its edge; core: the bright heart by the disc [how strong, how narrow]; veil: the wide soft light round it [how
+//     strong, how fast it falls]; cover: how much of the sky behind it its light takes the place of (0: only added); deep: how much fuller than the sun's own its colour is away from the disc (0..1); from: the shafts begin this far from the disc [none, whole], shares of `wide`; spokes: the shafts: two rows, so many a turn each; sharp: how thin a shaft is (a
+//     power); reach: how fast they fade outward; turn: rad/s they turn; rays: how strong the shafts are [a high sun's,
+//     a low sun's]; day, low: the whole glare's strength under a high sun and a low one; order: when it is drawn among
+//     what is seen through (after the far land: island.js FAR.order).
+//   beyond: pale ranges beyond the sea round the island's north and east (client/vista.js Beyond): the island lies in
+//     a greater world; null: none. ranges: [m from the island's middle, its saddles' and its summits' height, m], the
+//     nearest first; cols: the strips round a full turn; middle: the bearing (degrees, 0 north, 90 east) they stand
+//     round; arc: degrees either side of it: whole within the first, none past the second (the south and the west are
+//     open sea: the sun sets into it); waves: a ridge's waves: [so many round a turn, its share, how sharp its
+//     saddles]; sink: m under the sea its foot goes; keep: the share of the camera's reach it is drawn at; pale,
+//     deep: the furthest range's colour and the nearest's, times the horizon's; facet, shade: how its faces are lit
+//     from the sun's side; snow: m: its snow line [from, whole]; white: how white [the furthest, the nearest];
+//     snowK, sunK: the snow's colour: the horizon's times this, and this much of the sun's; foot: m over the sea its
+//     foot is lost in the haze; order: drawn after the clouds, before the far land.
+//   beacon: МИД's spire by day (client/vista.js Beacon): glow: its two colours (sRGB); halo: m, the glow's radius;
+//     beam: m, half its width and its height; lift: m towards the camera; keep: as the spire's (before it); alpha: how
+//     thick [the glow, the beam]; day, night: its strength; beat: its pulse (rad/s, the share that beats).
+//   far: the far land's own (client/island.js: the island's coarse mesh): wood: its mountains' lower slopes dark with
+//     forest from afar: c (sRGB); from: m over the sea it begins [none, whole]; top: m where it ends [whole, none];
+//     k: how much of it; clump: its patches [1/m of x, of z, how much lighter and darker]; wave: its upper edge
+//     wanders [m, 1/m of x, of z]; snow: m lower the snow lies on them from afar (a near range has its caps).
 const PAINT = {
   light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, fill: 0.12, night: 0.75 },
   haze: { density: 0.0021, curve: 1.6, height: 260, max: 0.92, blue: [0.74, 0.88, 1.12] },
@@ -198,6 +221,14 @@ const PAINT = {
     wild: { tall: [0.4, 0.8], deep: [0x406a2c, 0.5], gold: [0xdcc67e, 0.7], bloom: { share: 0.32, yellow: 0.72, colors: [0xf4d02a, 0xf6f2e6] } },
   },
   water: { mirror: 0.3, ripple: 0.07, size: 3.2, speed: 0.6, glint: 6, deep: 0x1f4e66 },
+  sun: { far: 15000, wide: 0.6, core: [1.3, 140], veil: [0.5, 4.5], cover: 0.75, deep: 0.3, spokes: [28, 13], sharp: 2, from: [0.07, 0.24], reach: 3, turn: 0.01, rays: [0.6, 1.8], day: 0.36, low: 1, order: -0.4 },
+  beyond: {
+    ranges: [[23000, 500, 2500], [28000, 800, 3600], [34000, 1200, 4800], [41000, 1700, 6200]], cols: 720, middle: 40, arc: [95, 130],
+    waves: [[9, 1, 1.4], [23, 0.8, 1.4], [61, 0.45, 1.1], [151, 0.15, 1]], sink: 60, keep: 0.96, pale: [0.8, 0.88, 1.02], deep: [0.42, 0.56, 0.86],
+    facet: 3, shade: 0.12, snow: [1500, 2300], white: [0.35, 0.75], snowK: 1.15, sunK: 0.04, foot: 700, order: -0.75,
+  },
+  beacon: { glow: [0xff3a50, 0xb050ff], halo: 620, beam: [110, 2600], lift: 160, keep: 0.93, alpha: [0.75, 0.8], day: 1, night: 0.6, beat: [0.9, 0.3], order: 3 },
+  far: { wood: { c: 0x2c6a3c, from: [150, 330], top: [760, 1060], k: 0.8, clump: [0.017, 0.011, 0.3], wave: [90, 0.0041, 0.0029] }, snow: 300 },
 };
 
 export const LOOKS = {

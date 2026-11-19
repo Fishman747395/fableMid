@@ -5,6 +5,7 @@
 // is called after it. The trees themselves are forest.js.
 import * as THREE from 'three';
 import { hash2 } from '../shared/noise.js';
+import { wearOf } from './tree-wear.js';
 
 const TAU = Math.PI * 2;
 // (the picture's own numbers, not the game's)
@@ -20,6 +21,10 @@ export const AIR = {
   // it begins and where it hides everything (m); the sun's and the sky light's colours and how much of them is taken;
   // ease: a second, how fast the mood follows her; dusk: how much of the haze's light the deep night takes
   mood: { haze: 0xf2deaa, tone: 0.92, near: 4, far: 170, sun: 0xffd08a, sunK: 0.5, sky: 0xffe2b0, skyK: 0.6, ease: 1, dusk: 0.88 },
+  // a summer forest (where the forest wears a land's dress: tree-wear.js, TREES.wear): its mood in the place of the
+  // golden one's (a cool green shade, a thinner haze that reaches further); leaves: the share of the falling leaves
+  // that fall there, and the colour they are drawn through (a green leaf now and then, not an autumn's fall)
+  summer: { haze: 0xc4dcc0, tone: 0.7, near: 8, far: 260, sun: 0xfff0cc, sunK: 0.3, sky: 0xd4f0c8, skyK: 0.45, leaves: 0.12, leaf: 0x86c848 },
 };
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -67,14 +72,19 @@ export class ForestAir {
     this.root = root;
     this.hemi = scene.children.find(o => o.isHemisphereLight) || null; // the sky's light (scene.js)
     this.deep = 0; // how deep in the forest she is, 0..1, eased: the measure of everything here
+    this.wear = wearOf(W);
+    this.summer = 0; // is the forest round her a summer one, 0..1, eased: the mood's colours go by it
     this.leafK = 1; // the share of the falling leaves (the graphics setting)
     this.raysOn = true;
     this.leafOut = this.rayOut = false; // none of them is seen (out of the forest)
     this.tints = AIR.leaves.tints.map(hex => new THREE.Color(hex));
     this.haze = new THREE.Color();
-    this.hazeDay = new THREE.Color(AIR.mood.haze);
-    this.sunWarm = new THREE.Color(AIR.mood.sun);
-    this.skyWarm = new THREE.Color(AIR.mood.sky);
+    // (the mood's colours as they are now, and each forest's own: [the golden one's, the summer one's])
+    this.hazeDay = new THREE.Color();
+    this.sunWarm = new THREE.Color();
+    this.skyWarm = new THREE.Color();
+    this.moods = ['haze', 'sun', 'sky'].map(k => [new THREE.Color(AIR.mood[k]), new THREE.Color(AIR.summer[k])]);
+    this.leafDay = [new THREE.Color(1, 1, 1), new THREE.Color(AIR.summer.leaf)];
     this.makeLeaves();
     this.makeRays();
   }
@@ -116,23 +126,27 @@ export class ForestAir {
 
   // ---- the mood: the haze, the light ----
   mood(feet, dt, night) {
-    const M = AIR.mood, fog = this.scene.fog;
+    const M = AIR.mood, S = AIR.summer, fog = this.scene.fog;
     this.deep += (this.W.forest.depth(feet.x, feet.z) - this.deep) * Math.min(1, dt * M.ease);
     const k = smooth(this.deep);
     if (k < 0.002) return 0;
-    this.haze.copy(this.hazeDay).multiplyScalar(1 - M.dusk * night);
-    fog.color.lerp(this.haze, k * M.tone);
-    this.scene.background.lerp(this.haze, k * M.tone); // (the sky's horizon is the background's colour: the far trunks melt into it)
-    fog.near = mix(fog.near, M.near, k);
-    fog.far = mix(fog.far, M.far, k);
-    this.sun.color.lerp(this.sunWarm, k * M.sunK);
-    if (this.hemi) this.hemi.color.lerp(this.skyWarm, k * M.skyK);
+    // (which forest: out of any, it stays the last one's; it turns from one to the other as slowly as the mood comes)
+    this.summer += ((this.wear(feet.x, feet.z) ? 1 : 0) - this.summer) * Math.min(1, dt * M.ease);
+    const s = smooth(this.summer), [haze, sun, sky] = this.moods, tone = mix(M.tone, S.tone, s);
+    this.haze.copy(this.hazeDay.lerpColors(haze[0], haze[1], s)).multiplyScalar(1 - M.dusk * night);
+    fog.color.lerp(this.haze, k * tone);
+    this.scene.background.lerp(this.haze, k * tone); // (the sky's horizon is the background's colour: the far trunks melt into it)
+    fog.near = mix(fog.near, mix(M.near, S.near, s), k);
+    fog.far = mix(fog.far, mix(M.far, S.far, s), k);
+    this.sun.color.lerp(this.sunWarm.lerpColors(sun[0], sun[1], s), k * mix(M.sunK, S.sunK, s));
+    if (this.hemi) this.hemi.color.lerp(this.skyWarm.lerpColors(sky[0], sky[1], s), k * mix(M.skyK, S.skyK, s));
+    this.leaves.material.color.lerpColors(this.leafDay[0], this.leafDay[1], s);
     return k;
   }
 
   // the leaves that fall round the camera: the deeper in the forest, the more of them
   fall(eye, feet, dt, t, k) {
-    const L = AIR.leaves, im = this.leaves, n = Math.round(L.n * k * this.leafK), box = 2 * L.box;
+    const L = AIR.leaves, im = this.leaves, n = Math.round(L.n * k * this.leafK * mix(1, AIR.summer.leaves, smooth(this.summer))), box = 2 * L.box;
     if (!n && im.count === 1 && this.leafOut) return; // (out of the forest: the one left is of no size already)
     this.leafOut = !n;
     im.count = Math.max(1, n);

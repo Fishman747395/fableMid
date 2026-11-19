@@ -21,6 +21,7 @@
 import { ISLE } from './config/island.js';
 import { KITS, HOUSES } from './config/kits.js';
 import { RIM, fromMid } from './config/worldgen.js';
+import { SETTLEMENTS, HAMLET } from './config/settlements.js';
 import { rng } from './noise.js';
 import { sin, cos, atan2, hypot, PI } from './worldgen/det.js';
 
@@ -39,8 +40,9 @@ export function along(rd, s) {
 // the road a place of the plan stands by: the nearest that is driven (no railway, no tunnel's mouth), and how far along it
 function roadBy(W, p) {
   let best = null;
+  const mine = new Set((W.island.hamlets || []).map(h => 'to-' + h.key));
   W.roads.forEach(rd => {
-    if (rd.rail || rd.mouth) return;
+    if (rd.rail || rd.mouth || (!p.face && mine.has(rd.id.split(':')[0]))) return; // (a place of the plan stands by the plan's roads, not by a hamlet's)
     for (let i = 0; i < rd.pts.length; i++) {
       const d = hypot(rd.pts[i][0] - p.x, rd.pts[i][1] - p.z);
       if (!best || d < best.d) best = { rd, d, s: rd.len[i] };
@@ -147,6 +149,7 @@ function siteOf(W, p, T, seed) {
     for (const side of [mine, -mine]) {
       const nx = -q.tz * side, nz = q.tx * side, x = q.x + nx * off, z = q.z + nz * off;
       if (Math.abs(x) > ISLE.edge - reach || Math.abs(z) > ISLE.edge - reach) continue;
+      if (p.face && W.sites.some(o => hypot(o.x - x, o.z - z) < o.r + T.r + HAMLET.lots)) continue; // (a settlement's lot keeps off the places laid before it)
       if (best && Math.abs(ds) + (side === mine ? 0 : S.cost[0]) >= best.cost) continue;
       let ok = true, lift = 0;
       for (let a = -reach; a <= reach && ok; a += S.look)
@@ -171,16 +174,38 @@ function siteOf(W, p, T, seed) {
 }
 
 /**
+ * A settlement that wants a crossroads (an inn, a smithy) stands by the meeting of two roads nearest it within
+ * HAMLET.cross m (one road's end on the other: a side road leaving the Tract), clear of the places laid so far; with
+ * none, where the generator laid it.
+ */
+function crossroadsBy(W, h) {
+  let best = null, bd = HAMLET.cross;
+  for (const rd of W.roads) {
+    if (rd.rail || rd.mouth) continue;
+    for (const e of [0, rd.pts.length - 1]) {
+      const [x, z] = rd.pts[e], d = hypot(x - h.x, z - h.z);
+      if (d >= bd || W.sites.some(s => hypot(s.x - x, s.z - z) < HAMLET.apart * 0.7)) continue;
+      const on = W.roads.some(o => o !== rd && !o.rail && !o.mouth && o.pts.some(q => hypot(q[0] - x, q[1] - z) < o.w / 2 + 12));
+      if (on) (bd = d), (best = { x, z });
+    }
+  }
+  return best ? { ...h, x: best.x, z: best.z } : h;
+}
+
+/**
  * The plan's towns, villages and camps become places of the map: their lots are found and levelled into the land.
  * Called once the roads are laid and the water is known, before anything asks the mesh for a height (the lots are in it).
  */
 export function sites(W, G) {
   W.sites = [];
-  for (const p of G.places) {
+  // (the plan's places, then the zone's settlements but the one the orcs hold: config/settlements.js, laid by their
+  // face's template; one that wants a crossroads by the meeting of roads nearest it)
+  for (const p of [...G.places, ...(G.hamlets || []).filter(h => !h.taken).map(h => ((SETTLEMENTS.find(q => q.key === h.key) || {}).cross ? crossroadsBy(W, h) : h))]) {
     const T = S.kinds[p.kind];
     if (!T) continue; // (a door, the portal, the station: not built by this template)
     const site = siteOf(W, p, T, (W.seed ^ 0x51735 ^ Math.imul(W.sites.length + 1, 0x9e3779b1)) >>> 0);
     if (!site) continue;
+    if (p.face) site.face = p.face;
     W.sites.push(site);
   }
   // (the lots in the land: level inside a lot, meeting the land over S.fade m past it)

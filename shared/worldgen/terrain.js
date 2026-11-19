@@ -2,10 +2,10 @@
 // rule (bands by level from the start up to МИД), the crater behind its half-ring of mountains with one pass, the
 // rift and МИД's peak, and the hills of each land. Every shape is a number of config/worldgen.js; the seed only makes
 // the borders wander and the hills differ. Round МИД means round config/worldgen.js MID, not the world's middle.
-import { makeNoise, hash2, smooth } from '../noise.js';
-import { GEN, STREAM, MID, ISLAND, BAY, WANDER, RIM, PASS, FOOT, FLOOR, RIFT, PEAK, HILLS, ROUGH, ROLL, LAND, LANDS, SALT, PLACES, PORTAL, LAKES } from '../config/worldgen.js';
+import { makeNoise, hash2, smooth, rng } from '../noise.js';
+import { GEN, STREAM, MID, ISLAND, BAY, WANDER, RIM, PASS, FOOT, FLOOR, RIFT, PEAK, MOUNTS, HILLS, ROUGH, ROLL, LAND, LANDS, SALT, PLACES, PORTAL, LAKES } from '../config/worldgen.js';
 import { sin, cos, RAD, bearing, apart, clamp, lerp, hypot } from './det.js';
-import { gridOf, blur, sample } from './grid.js';
+import { gridOf, blur, sample, spread } from './grid.js';
 
 /** Noise of several waves, each half as wide and half as strong as the one before: about -0.5..0.5. `wave`: m. */
 export function waves(seed, wave, octaves) {
@@ -79,6 +79,71 @@ export function rollHills(W, seed) {
       const i = ix + iz * n, a = land[i] === LAND.sea || land[i] === LAND.rift || W.lake[i] ? 0 : sample(amp, nc, ix / k, iz / k) * smooth(ROLL.coast[0], ROLL.coast[1], shore[i]);
       if (a > 0) W.level[i] = h[i] += a * shape(ix * g.cell - g.half, iz * g.cell - g.half); // (dry: the ground is its own water's level)
     }
+}
+
+/**
+ * How high the half-ring's crest is raised at each tenth of a degree round МИД (MOUNTS), m, before the pass's own
+ * rule: the raise of all of it and its summits, kind over kind (each summit its own height by where it stands, by the
+ * pass or far from it, and by luck, its flanks falling along the ring to the saddles beside it); less where a view
+ * crosses the ring towards МИД's spire (a notch).
+ */
+function crestLift(seed) {
+  const M = MOUNTS, top = new Float32Array(3600), along = RIM.crest * RAD; // (m along the crest a degree)
+  const far = a => smooth(M.far[0], M.far[1], apart(a, PASS.at)); // (0: the range by the pass .. 1: the far range)
+  M.summits.forEach((S, kind) => {
+    const luck = rng((seed ^ STREAM.peaks) + kind), one = new Float32Array(3600);
+    for (let a = luck() * S.every[0]; a < 360; a += S.every[0] * (1 + S.every[1] * (luck() - 0.5))) {
+      const tall = lerp(S.tall[0], S.tall[1], far(a)) * (1 + S.luck * (luck() - 0.5)), reach = (tall * S.wide) / along;
+      for (let k = Math.ceil((a - reach) * 10); k <= (a + reach) * 10; k++) {
+        const u = Math.abs(k / 10 - a) / reach, j = (k + 3600) % 3600, v = tall * (1 - u) * (1 - S.sharp * u);
+        if (v > one[j]) one[j] = v;
+      }
+    }
+    for (let j = 0; j < 3600; j++) top[j] += one[j];
+  });
+  const gaps = M.gaps.map(q => {
+    const [x, z] = PLACES.find(p => p.key === q.from).at;
+    return { at: bearing(x - MID[0], z - MID[1]), half: q.half, keep: q.keep };
+  });
+  for (let j = 0; j < 3600; j++) {
+    top[j] += lerp(M.lift[0], M.lift[1], far(j / 10));
+    for (const q of gaps) top[j] *= lerp(q.keep, 1, smooth(q.half[0], q.half[1], apart(j / 10, q.at)));
+  }
+  const most = top.reduce((m, v) => Math.max(m, v), 0);
+  if (most > M.most) for (let j = 0; j < 3600; j++) top[j] *= M.most / most; // (a ring luckier than that is lowered whole, its shapes as they are: МИД's spire stands over every summit)
+  return top;
+}
+/**
+ * The half-ring's mountains (MOUNTS), laid over the rim's wall once the water is done, as the rolling hills are, and
+ * only inside the rim: from its edge in, `margin` m of it are as they were, so that every cell beside the rim keeps its
+ * height and its slope (nothing outside the rim moves: the lands' forests, ways, places and creatures are as they were).
+ * From there up to the crest, where the rim is furthest from its edges (its middle, as the wall's own crest), the
+ * wall is raised by the crest's lift (crestLift), rounded at both ends: the crest stays a crest when the far land takes
+ * a point of it every 40 m (client/island.js). Spurs and gullies run down its faces. By the pass only the wall's top
+ * is raised (MOUNTS.pass, crown), and in the pass nothing.
+ */
+export function raiseRim(W, seed) {
+  const { g, h, land, level } = W, n = g.n, M = MOUNTS, top = crestLift(seed), spur = makeNoise(seed ^ STREAM.spurs);
+  const d = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) d[i] = land[i] === LAND.rim ? Infinity : 0;
+  spread(d, n, g.cell); // (m from the rim's edge: the lands on either side, the pass, the sea)
+  for (let i = 0; i < n * n; i++) {
+    if (d[i] <= M.margin[0]) continue;
+    const dx = (i % n) * g.cell - g.half - MID[0], dz = Math.floor(i / n) * g.cell - g.half - MID[1], at = bearing(dx, dz), off = apart(at, PASS.at);
+    // by the pass: the whole wall from `pass` on; nearer, only what of it stood over `crown`'s height (its crest: the
+    // cliffs' belt and its ledges under it are as they were), and that from the pass's shoulders on
+    const whole = smooth(M.pass[0], M.pass[1], off), share = whole + (1 - whole) * smooth(M.crown[0], M.crown[1], off) * smooth(M.crown[2], M.crown[3], h[i]);
+    const lift = top[Math.floor(at * 10) % 3600] * share;
+    if (lift <= 0) continue;
+    const t = clamp((d[i] - M.margin[0]) / (M.margin[1] - M.margin[0]), 0, 1), up = t * t * (3 - 2 * t);
+    // the spurs: a noise drawn out down the face (its waves `spurs[1]` m long that way, `spurs[0]` m across), taken
+    // without its sign: a gully cut in where it is 0 (sharp, as water cuts), the spurs between them rounded; deepest
+    // low on the face, on the crest they only break its line (and nowhere is the wall lower than it was); read round
+    // МИД, so that it closes on itself
+    const r = hypot(dx, dz), far = RIM.crest / M.spurs[0] + (r - RIM.crest) / M.spurs[1], ridge = 2 * Math.abs(spur((dx / r) * far, (dz / r) * far)) - 0.6;
+    h[i] += up * lift * (1 + (M.spurs[2] / 1000) * ridge * (3.6 * (1 - up) + 0.1));
+    level[i] = h[i]; // (dry: the ground is its own water's level)
+  }
 }
 
 /** How far from МИД the rift's middle runs at a bearing, m. */

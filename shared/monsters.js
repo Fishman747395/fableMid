@@ -83,6 +83,7 @@ import { knock, knocked } from './knock.js';
  * @property {number} bite  s until the burn's next bite
  * @property {number} marks  the assassin's marks on it (assassin.js): 0 to ASSASSIN.mark.most; her finisher spends them
  * @property {number} markT  s the marks still hold
+ * @property {true} [seen]  the bestiary has counted it as seen (book.js)
  * @property {true} [shared]  online only: it is the room's creature, in her game as a body (herd.js Beast)
  * @property {number} grade  how strong it is for its kind and level (config/dungeon.js GRADES): 0 the open world's, 1-2 a
  *   dungeon's (2 seasoned), 3 a warden, 4 a dungeon's final boss. A dungeon's creature's `home` carries its leash, how near

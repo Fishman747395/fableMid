@@ -10,6 +10,8 @@
 // player in the struck one's own game (`deal`), where her armour, her shield, her dodge and her fall are (life.js
 // hurtHero); to a creature in the room's herd (herd.js `take`), so that two who strike one wolf strike the same wolf.
 // On the page the notes are dropped: whether a blow landed is the server's to say.
+// A blow between two players lands only if both have their PvP on (P: stepPvp, PVP in config/core.js): one who has it
+// off is a body her blows go through (`gone` to them; the creatures' blows reach her all the same).
 import { TICK, HERO, NET, PVP } from './config/core.js';
 import { FIGHT, MON } from './config/bestiary.js';
 import { CAR_SHAPE } from './config/vehicles.js';
@@ -34,7 +36,8 @@ import { openClasses } from './classes.js';
  * @property {number} hp
  * @property {number} max
  * @property {number} dead  s she still lies (fallen, nothing strikes her)
- * @property {false} gone
+ * @property {boolean} gone  her blows go through her: she or the one whose game this is has PvP off (stepPvp)
+ * @property {boolean} pv  her PvP is on (drawn: a red name, a red dot on the map)
  * @property {true} boss  a player is no creature: nothing tames her, and what stops a creature's blow (a stun, a shove)
  *   does not stop hers, as it does not stop a leader's
  * @property {null} foe
@@ -51,11 +54,37 @@ import { openClasses } from './classes.js';
 /**
  * A player's body, as the others' blows see it: a copy of where she is now.
  * @param {number} id @param {string} name @param {import('./hero.js').Hero} h @param {number} max  her whole health
+ * @param {boolean} [pv]  her PvP is on @param {boolean} [mine]  the PvP of the one whose game she is put into is on
  * @returns {Rival}
  */
-export const bodyOf = (id, name, h, max) => ({
-  id, name, player: true, x: h.x, y: h.y, z: h.z, r: h.r, h: HERO.h, k: 1, hp: h.hp, max, dead: h.dead, gone: false, boss: true, foe: null, ail: {}, inCar: h.inCar, lvl: h.lvl || 1,
+export const bodyOf = (id, name, h, max, pv = false, mine = false) => ({
+  id, name, player: true, x: h.x, y: h.y, z: h.z, r: h.r, h: HERO.h, k: 1, hp: h.hp, max, dead: h.dead, gone: !(pv && mine), pv, boss: true, foe: null, ail: {}, inCar: h.inCar, lvl: h.lvl || 1,
 });
+
+/** Her PvP in a game of the arena's (Rivals.pvp); alone: undefined. @param {import('./sim.js').Sim} sim @returns {{on:boolean, off:number}} */
+export const pvpOf = sim => /** @type {Rivals} */ (/** @type {any} */ (sim.monsters)).pvp;
+
+/**
+ * Her PvP switch, before every step of her game online (the room's and her page's alike: the same keys, the same
+ * steps): P turns it on at once; on, P begins the wait of PVP.off s, and P again in it keeps it on; the wait over, it
+ * is off. Alone there is no switch (sim.monsters is the creatures): nothing is done.
+ * @param {import('./sim.js').Sim} sim @param {import('./sim.js').Input} inp
+ */
+export function stepPvp(sim, inp) {
+  const P = pvpOf(sim);
+  if (!P) return;
+  if (P.off && sim.tick >= P.off) (P.on = false), (P.off = 0), sim.tell('pvpOff');
+  if (!inp.pvp) return;
+  if (!P.on) (P.on = true), sim.tell('pvpOn');
+  else if (P.off) (P.off = 0), sim.tell('pvpStays');
+  else (P.off = sim.tick + Math.round(PVP.off / TICK)), sim.tell('pvpLeaving', { s: PVP.off });
+}
+
+// A blow between her and a player: a wait to turn her PvP off begins anew (it is no way out of a fight).
+const fought = sim => {
+  const P = pvpOf(sim);
+  if (P && P.off) P.off = sim.tick + Math.round(PVP.off / TICK);
+};
 
 export class Rivals {
   /** @param {import('./sim.js').Sim} sim */
@@ -78,6 +107,8 @@ export class Rivals {
     this.out = [];
     /** Whom her car has just run over: a body's number → the step of her game from which it may again. @type {Record<number, number>} */
     this.ran = {};
+    /** Her PvP (stepPvp): on, and the step of her game it goes off at (0: it is not going off). The room's word: sent to her page when it changes. */
+    this.pvp = { on: false, off: 0 };
   }
 
   /**
@@ -107,9 +138,9 @@ export class Rivals {
    * @param {Rival | import('./herd.js').Beast} m @param {number} dmg @param {string} by @param {boolean} [crit] @param {string} [kind]
    */
   damage(m, dmg, by, crit = false, kind = 'slash') {
-    if (m.dead || !(dmg > 0)) return 0;
+    if (m.dead || m.gone || !(dmg > 0)) return 0; // (a player gone to her blows: one of the two has PvP off)
     this.sim.hero.safe = 0; // (her own blow ends the peace she rose with, as against a creature of the game alone)
-    if (m.id > 0) dmg *= PVP.dmg;
+    if (m.id > 0) (dmg *= PVP.dmg), fought(this.sim);
     this.out.push({ to: m.id, dmg, crit, kind });
     return Math.min(m.hp, dmg);
   }
@@ -146,8 +177,12 @@ export function arena(sim) {
   sim.monsters = /** @type {any} */ (new Rivals(sim)); // (in the creatures' place: the same face to her blows)
   openClasses(sim, NET.classes);
   sim.levels = true;
+  sim.quests.side.gifts = false; // (her side tasks give no card and no thing online: none is kept there yet)
   return sim;
 }
+
+/** Have both players' games PvP on? @param {import('./sim.js').Sim} a @param {import('./sim.js').Sim} b */
+export const pvpBoth = (a, b) => !!(pvpOf(a)?.on && pvpOf(b)?.on);
 
 /**
  * A blow of one player's, dealt in the struck one's own game (by the room, after every game has stepped): her armour,
@@ -158,9 +193,11 @@ export function arena(sim) {
  * @param {Blow} blow @param {{from:string, to:string}} names
  */
 export function deal(from, to, blow, names) {
+  if (!pvpBoth(from, to)) return null; // (the room's word: a blow between players lands only if both have PvP on now)
   const h = to.hero, by = from.hero, R = /** @type {Rivals} */ (/** @type {any} */ (from.monsters));
   const took = hurtHero(to, blow.dmg, true);
   if (!(took > 0)) return null;
+  fought(to);
   const fell = h.dead > 0;
   // (where it landed: her side that faces whoever struck, at her chest)
   const d = Math.hypot(by.x - h.x, by.z - h.z) || 1, k = Math.min(1, h.r / d);

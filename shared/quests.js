@@ -4,8 +4,9 @@
 // happens is told (`sim.tell`): 'questNew', 'questDone', 'questGot' (one more felled); the words, and the talk that
 // follows a task, are the page's (client/quest-view.js, talk-scene.js). Kept between visits: save.js.
 // The people of the places (config/quests.js NPCS) are spots of the map: where each stands is worked out from the map
-// alone (npcAt), so every game on the same map, the page's and a server's, has him in the same place; the page draws
-// him there (client/npc-view.js). In a game with tasks she does not walk through him.
+// alone (quest-places.js npcAt), so every game on the same map, the page's and a server's, has him in the same place;
+// the page draws him there (client/npc-view.js). In a game with tasks she does not walk through him. Beside her main
+// tasks she may have side tasks the people give (side-quests.js: `side`): F by one of them talks to him.
 // Online (server/room.js) her tasks are the room's word, as her level is: the server begins them in her game as she
 // comes in, counts every creature of the room that falls to her (herd.js, progress.js killed), and keeps where she is
 // in them with her level (server/players.js); her page takes them from its snapshots (client/link.js) and foresees
@@ -13,28 +14,12 @@
 import { QUESTS, ARRIVE, NPCS } from './config/quests.js';
 import { HERO } from './config/core.js';
 import { floorAt, freeSpot, outOfCircle } from './map.js';
+import { npcAt } from './quest-places.js';
+import { SideQuests } from './side-quests.js';
+import { Journal } from './journal.js';
+import { offerWays } from './spec.js';
 
-/**
- * Where a person of a place stands (config/quests.js NPCS), worked out from the map alone: the free spot nearest his
- * place's middle with room round him, on the ground there, facing the place's road. Null: the map has no such place,
- * or no room by its middle. The map is only read. @param W  the map @param {string} key  a key of NPCS
- * @returns {{key:string, x:number, y:number, z:number, yaw:number, r:number} | null}
- */
-export function spotOf(W, key) {
-  const P = NPCS[key], s = P && W.sites && W.sites.find(x => x.key === P.at);
-  if (!s) return null;
-  const at = freeSpot(W, s.x, s.z, P.room, W.groundAt(s.x, s.z), P.far);
-  if (!at || W.waterAt(at.x, at.z) > W.groundAt(at.x, at.z)) return null;
-  return { key, x: at.x, y: floorAt(W, at.x, at.z, W.groundAt(at.x, at.z) + 1), z: at.z, yaw: Math.atan2(-s.nx, -s.nz), r: P.r };
-}
-const spots = new WeakMap(); // the map → its people's spots, once worked out (the map never changes)
-/** spotOf, worked out once for a map. */
-export function npcAt(W, key) {
-  let all = spots.get(W);
-  if (!all) spots.set(W, (all = new Map()));
-  if (!all.has(key)) all.set(key, spotOf(W, key));
-  return all.get(key);
-}
+export { spotOf, npcAt } from './quest-places.js'; // (where the people of the places stand: quest-places.js)
 
 const GOT = 1e6; // the most creatures of a task a record may say she has felled (more is no record the game wrote)
 /**
@@ -60,6 +45,12 @@ export class Quests {
     this.i = 0; // the task she is on (QUESTS.length: all done)
     this.got = 0; // how many of the task's creatures she has felled
     this.given = false; // the game has begun giving tasks: begin() (the page's game alone; online the server's), or the room's word (client/link.js)
+    this.side = new SideQuests(sim, this); // her side tasks, the people's (side-quests.js)
+    this.journal = new Journal(sim, this); // her journal's notes of the world, opened by what she has done and where she has been (journal.js)
+  }
+  /** F, on foot by a person of a place or a thing of a task: he is talked to, it is picked up (side-quests.js). True: F did that. */
+  use() {
+    return offerWays(this.sim, this.side) || this.side.use(); // (the elder offers her the ways first, if she may choose: spec.js)
   }
   /** The task she is on, or null (none, or all done). */
   get now() {
@@ -91,6 +82,8 @@ export class Quests {
         const n = npcAt(W, key);
         if (n && Math.abs(n.y - h.y) < HERO.h) outOfCircle(h, HERO.r, n, n.r); // (his spot has room round him: no wall to be pushed into)
       }
+    this.side.step();
+    this.journal.step();
     const q = this.now;
     if (!q || !q.go || h.dead || (q.who && h.inCar)) return;
     const s = this.target();
@@ -98,9 +91,10 @@ export class Quests {
   }
   /**
    * A creature fell to her or to her pet (progress.js killed); online, one of the room's she struck (every player who
-   * struck it counts it, as each gets its experience: server/room.js). @param {{kind:string}} m
+   * struck it counts it, as each gets its experience: server/room.js). @param {{kind:string, x?:number, z?:number}} m
    */
   felled(m) {
+    this.side.felled(m);
     const q = this.now;
     if (!q || !q.kill || !q.kill.includes(m.kind)) return;
     this.got++;

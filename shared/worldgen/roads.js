@@ -306,9 +306,50 @@ export function buildRoads(W) {
     const spec = { id: 'to-' + pl.key, kind: 'side' };
     lay(spec, path(spec, a, b));
   }
+  // and so does a hamlet of the zone (worldgen/places.js settleHamlets), after them all: the plan's ways are as they
+  // were, and the side places of the plan are laid by them alone (W.wayFar: a hamlet's own road is not counted, so
+  // that the plan's side places stand where they stood before the hamlets)
+  const before = R.used.slice(), banned = R.ban.slice();
+  // (a hamlet's road crosses no railway: a crossing in the hills makes the embankment dip to the road too steeply)
+  const railBy = new Uint8Array(R.ban.length);
+  for (const w of ways) if (w.kind === 'rail') for (const part of w.parts) for (let i = 1; i < part.cells.length; i++) {
+    // (every cell along it, between the cells it turns at, and two round each)
+    const [x0, z0, x1, z1] = [xOf(R, part.cells[i - 1]), zOf(R, part.cells[i - 1]), xOf(R, part.cells[i]), zOf(R, part.cells[i])], n = Math.ceil(hypot(x1 - x0, z1 - z0) / (R.cell / 2));
+    for (let k = 0; k <= n; k++) {
+      const c = cellAt(gridOf(GEN.coarse), x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n);
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (c + dx + dz * R.nc >= 0 && c + dx + dz * R.nc < R.ban.length) R.ban[c + dx + dz * R.nc] = railBy[c + dx + dz * R.nc] = 1;
+    }
+  }
+  for (const pl of W.hamlets || []) {
+    const a = nearest(R, pl.x, pl.z, PLACE.snap, free);
+    if (a < 0 || nearest(R, pl.x, pl.z, PLACE.reach, road) >= 0) continue; // (one by a road already: its lot lies by it)
+    // the nearest road it can come to (on its side of the railway): the nearest first, then those further, a few
+    const tried = [];
+    for (let k = 0; k < 4; k++) {
+      const b = nearest(R, pl.x, pl.z, ROUTE.wide, c => road(c) && !R.ban[c] && tried.every(t => hypot(xOf(R, c) - xOf(R, t), zOf(R, c) - zOf(R, t)) > 700));
+      if (b < 0) break;
+      tried.push(b);
+      // (it comes to the road it meets from the side: no step along a way, that would run beside it, but the meeting)
+      const off = R.ban.slice();
+      for (let c = 0; c < R.used.length; c++) if (R.used[c] && c !== b) R.ban[c] = 1;
+      const spec = { id: 'to-' + pl.key, kind: 'side' }, cells = route(R, a, b, spec.kind, ROUTE.corridor) || route(R, a, b, spec.kind, ROUTE.wide), way = cells && straightened(R, cells, spec.kind);
+      R.ban.set(off);
+      // (a long step of the path may leap the railway's band: such a way is not laid)
+      const leaps = way && way.some((c, i) => {
+        if (!i) return false;
+        const [x0, z0] = [xOf(R, way[i - 1]), zOf(R, way[i - 1])], [x1, z1] = [xOf(R, c), zOf(R, c)], n = Math.ceil(hypot(x1 - x0, z1 - z0) / 10);
+        for (let j = 1; j < n; j++) if (railBy[cellAt(gridOf(GEN.coarse), x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n)]) return true;
+        return false;
+      });
+      if (!way || leaps) continue; // (no way within the grade, or over the railway: the next road; none: no issue)
+      lay(spec, way).hamlet = true;
+      break;
+    }
+  }
+  R.ban.set(banned);
   finish(W, R);
   const far = new Float32Array(R.nc * R.nc).fill(Infinity);
-  for (let c = 0; c < far.length; c++) if (R.used[c]) far[c] = 0;
+  for (let c = 0; c < far.length; c++) if (before[c]) far[c] = 0;
   W.wayFar = spread(far, R.nc, R.cell);
 }
 

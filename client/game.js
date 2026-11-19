@@ -19,7 +19,7 @@ import { forwardSpeed } from '../shared/car.js';
 import { buildScene } from './scene.js';
 import { FarCull } from './far-cull.js';
 import { mapName, buildIslandView, SEEN } from './island.js';
-import { islandHaze } from './island-haze.js';
+import { islandHaze, HAZE, HAZE_PAINT } from './island-haze.js';
 import { Terrain } from './terrain.js';
 import { TreesView } from './trees.js';
 import { ForestView } from './forest.js';
@@ -49,6 +49,9 @@ import { ArcherFx } from './archer-fx.js';
 import { AssassinFx } from './assassin-fx.js';
 import { HealerFx } from './healer-fx.js';
 import { TameFx } from './tame-fx.js';
+import { DropsView } from './drops-view.js';
+import { Inventory } from './inventory.js';
+import { EnchantFx } from './enchant-fx.js';
 import { Sound } from './sound.js';
 import { ClassPick } from './class-pick.js';
 import { Glow } from './glow.js';
@@ -58,12 +61,16 @@ import { FollowCam } from './camera.js';
 import { Input } from './input.js';
 import { WorldMap } from './world-map.js';
 import { QuestView } from './quest-view.js';
+import { SpecView } from './spec-view.js';
 import { TalkScene } from './talk-scene.js';
+import { Intro } from './intro.js';
+import { JournalView } from './journal.js';
 import { NpcViews } from './npc-view.js';
 import { HopeVillage } from './hope-village.js';
 import { isDeveloper, devLine } from './dev.js';
 import { Online, isOnline, onlineOnly } from './online.js';
 import { openClasses } from '../shared/classes.js';
+import { spellsOf } from '../shared/spec.js';
 import { OPEN, DEV_CLASSES } from '../shared/config/classes.js';
 
 const MAX_FRAME = 0.1; // s: a longer frame (the tab was hidden) is played as this much, not caught up step by step
@@ -96,7 +103,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const say = async text => (hud.start(text), await nextFrame(), await nextFrame()); // (two frames: the words are on the screen before the long work starts)
   // the look of the picture (client/look.js), before anything is built: it words the shaders every material gets
   const atmo = new Atmosphere(chosenLook());
-  if (mapName() === 'island') islandHaze(); // (the island's haze lies low: worded into the shaders after the look's, before any is built)
+  if (mapName() === 'island') islandHaze(undefined, atmo.look.paint ? HAZE_PAINT : HAZE); // (the island's haze lies low: worded into the shaders after the look's, before any is built)
   mountLooks(document.getElementById('look'), atmo.key);
   const day = new DayClock(!!atmo.look.cycle); // the hour (client/day-clock.js): the room's online, the Sim's alone; `low`'s stands
   // her models and the cars' (and which look the creatures are drawn in, and their models) are fetched while the map is
@@ -110,6 +117,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   sim.levels = true; // (her level counts: what she earns, the creatures she sees, the spells she has: shared/progress.js)
   // the game online (?online: client/online.js): her game is the arena's, and the server's word puts it right
   const net = isOnline() ? new Online(sim) : null;
+  sim.drops.on = !net; // (alone, what kills leave lies on the ground: shared/drops.js; online the server's rules, as before)
   // (the start screen's way to the other game: alone → online, online → alone; a click on it is no click into the game)
   // (where the game is online only, the public server, there is no other game to go to)
   Object.assign(document.getElementById('mode'), { href: net ? (onlineOnly() ? './?solo' : './') : './?online', textContent: net ? 'Одиночная игра' : 'Играть онлайн — с другими игроками', hidden: false, onclick: e => e.stopPropagation() });
@@ -203,6 +211,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const healerFx = new HealerFx(glow.root, sim, W, heroView, (x, y, z, text, kind) => fightFx.number(x, y, z, text, kind)); // the healer's bolts, heals, shields and sanctuary
   gfx.add(healerFx);
   const tameFx = new TameFx(glow.root, W, monsterViews); // the taming: the circle under the creature, the thread to it, her mark
+  const dropsView = new DropsView(glow.root, scene); // what lies on the ground: the thing, its beam in its tier's colour
+  const enchantFx = new EnchantFx(glow.root, scene, heroView); // her weapon's glow by its enchanting (shared/enchant.js)
   const juice = new JuiceFx(glow.root, sim, heroView, fightFx); // a blow felt: its star, the shock rings, the ribbons, the picture held a moment
   juice.mount(document.getElementById('jolt')); // (the player's choice: the picture held and shaken, or not)
   const kills = new Kills(document.getElementById('kills'), sim); // the creatures she has felled since the page was opened
@@ -211,8 +221,12 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const aim = new THREE.Vector3(), ray = () => (camera.getWorldDirection(aim), { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: aim.x, dy: aim.y, dz: aim.z });
   const cam = new FollowCam(camera, W, sim.hero.yaw);
   const input = new Input(canvas);
+  const inventory = new Inventory(/** @type {HTMLElement} */ (document.getElementById('inv')), input, hud); // her bag's window (I)
   const talk = new TalkScene(W, camera); // a talk played as a scene (client/talk-scene.js): while it plays it holds her keys and the camera
   const questView = new QuestView(sim, hud, talk); // her task's line, the news of it, the talk's lines (client/quest-view.js)
+  const specView = new SpecView(sim, talk); // the elder's ways at the change of class, and her answer (client/spec-view.js)
+  const intro = new Intro(sim, talk, !!net); // a new heroine's opening film, once (client/intro.js)
+  const journal = new JournalView(sim, hud, talk); // her journal on J: her tasks, the world's notes (client/journal.js)
   const progressHud = new ProgressHud(sim, net, input); // her rank, level and experience; the developer's keys for her level
   // V: the creatures' look, in turn (the picture's own choice: the Sim knows nothing of it)
   addEventListener('keydown', e => e.code === 'KeyV' && !e.repeat && !e.ctrlKey && input.locked && hud.note(`Вид монстров: ${LOOK_NAME[nextLook()]}`));
@@ -254,12 +268,15 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     // (online the game does not stand while she is on the start screen: the others play on, and so does her game,
     // with no key pressed; what the server said since the last frame puts it right first)
     if (net) net.receive();
+    intro.update(playing && !sim.hero.dead); // (the film begins as she first plays: from this frame her keys are held)
     if (playing || net) {
       owed += dt * (net ? net.link.pace : 1);
       if (talk.on) input.pressed.clear(); // (what she presses during a talk is not done after it)
+      if (talk.swallow) input.pressed.delete(talk.swallow), (talk.swallow = ''); // (nor the key that answered its question)
       for (; owed >= TICK; owed -= TICK) {
         before = now;
-        const inp = playing && !talk.on ? input.take(cam.yaw, ray, sim.hero.cls) : { ...NO_INPUT, aim: cam.yaw };
+        const inp = playing && !talk.on ? input.take(cam.yaw, ray, spellsOf(sim.hero)) : { ...NO_INPUT, aim: cam.yaw };
+        inp.spec = specView.take(); // (her answer to the elder: a key of hers, sent online as the rest)
         if (net) net.step(inp);
         else sim.step(inp);
         now = pose();
@@ -283,7 +300,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     carViews.update(cars, W, moved);
     sim.dummies.forEach((d, i) => dummyViews[i].update(d, moved));
     if (!juice.holding) monsterViews.update(sim, camera.position, lively, t);
-    npcs.update(moved, hero, talk.speaker);
+    npcs.update(moved, hero, talk.speaker, sim.quests.side); // (and the marks over their heads, the things of her side tasks)
     hopeVillage.update(moved, (net ? dayStep() : sim.tick + part) * TICK, hero); // (the people's step is the game's: the room's online)
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
     const feet = mine ? { x: mine.at.x, y: carViews.of(mine.c).y, z: mine.at.z } : { x: hero.x, y: heroView.y, z: hero.z };
@@ -299,6 +316,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     assassinFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     healerFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     tameFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved);
+    dropsView.update(sim, t);
+    enchantFx.update(sim, camera.position, dt, t);
     juice.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, dt, moved);
     if (net) net.update(moved, camera, hero); // (her keys go; the others are drawn, heard, named)
     sound.update(sim);
@@ -332,9 +351,12 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     dungeons.warm(renderer, camera); // (once: what the map hides while it is far, the portals and the dungeons, has its shaders built now)
     if (view) view.cityUniforms.uNight.value = sky.night;
 
-    hud.update(sim, dt, input.bag);
+    hud.update(sim, dt);
+    inventory.update(sim, input.bag && playing);
     progressHud.update(dt);
     questView.update();
+    specView.update();
+    journal.update();
     kills.update(sim, dt);
     worldMap.update(sim, input.map && playing, dt, !playing);
     if (saver) saver.update(dt);
@@ -367,7 +389,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { clock: atmo.clock(NOON), day, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame };
+  const game = { clock: atmo.clock(NOON), day, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, dropsView, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx };
   Object.assign(window, { game });
   return game;
 }

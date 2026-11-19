@@ -125,7 +125,8 @@ systemctl daemon-reload
 systemctl enable gtamidfable >/dev/null 2>&1
 systemctl restart gtamidfable
 
-for i in 1 2 3 4 5 6 7 8 9 10; do
+# (the server builds the island before it listens: 10–30 s on this machine, more as the island grows; wait up to 2 min)
+for i in $(seq 1 120); do
   sleep 1
   if curl -fsS -m 3 "http://localhost:$PORT/" >/dev/null 2>&1; then
     echo "== GtaMidFable работает на порту $PORT (только изнутри сервера), на месте службы $(cat "$STATE/instead")"

@@ -19,3 +19,5 @@ _to_delete/
 /tools/hf/manifest.json
 # free CC0 asset packs as downloaded (the fitted models go to assets/models/)
 /tools/free-assets/
+# what Python leaves beside the tools
+__pycache__/

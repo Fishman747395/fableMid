@@ -54,6 +54,8 @@ import { floorAt, footWall, pushOut } from './map.js';
  * @property {number} venom  s the assassin's daggers still poison
  * @property {number} lvl  her level, 1..100 (progress.js; what it gives her: loot.js)
  * @property {number} xp  her experience towards the next level
+ * @property {string} spec  her way, chosen at the change of class ('': none yet; spec.js)
+ * @property {number} rally  s her pet still strikes harder by the tracker's call of the pack (spec.js)
  * @property {boolean} plunge  she dives from the air, her blow to land with her (aerial.js)
  */
 
@@ -61,7 +63,7 @@ import { floorAt, footWall, pushOut } from './map.js';
 export const newHero = at => ({
   x: at.x, z: at.z, yaw: at.yaw, y: at.y, vy: 0, air: false, vx: 0, vz: 0, moving: false, run: false, slide: false,
   swing: -1, swingCd: 0, jumpCd: 0, again: 1, inCar: false, r: HERO.r, hp: FIGHT.hp, dead: 0, safe: 0, calm: 0, hurt: 0, fast: 1, quick: 1, mend: 0, mendT: 0,
-  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, rollCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0, lvl: 1, xp: 0, plunge: false,
+  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, rollCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0, lvl: 1, xp: 0, spec: '', rally: 0, plunge: false,
 });
 
 // the blow on the left button of a class that has its own (the archer's bow, the assassin's daggers, the healer's

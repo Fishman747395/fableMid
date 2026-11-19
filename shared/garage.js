@@ -68,7 +68,7 @@ export class Garage {
     const hits = (k, o, r) => Math.hypot(k.x - o.x, k.z - o.z) < k.r + r;
     return carCircles(at).every(k => {
       if (Math.abs(floorAt(W, k.x, k.z, h.y) - h.y) > SEAT.level || !isFree(W, k.x, k.z, k.r, h.y)) return false;
-      if (sim.monsters.near.some(m => !m.dead && !m.gone && Math.abs(m.y - h.y) < HERO.h && hits(k, m, m.r))) return false;
+      if (sim.monsters.near.some(m => !m.dead && (!m.gone || /** @type {any} */ (m).player) && Math.abs(m.y - h.y) < HERO.h && hits(k, m, m.r))) return false; // (a player with PvP off is gone to blows, not to a car)
       return sim.cars.every(o => o === mine || Math.abs(o.x - k.x) > CRASH.near || Math.abs(o.z - k.z) > CRASH.near || Math.abs(o.y - h.y) > CRASH.over || carCircles(o).every(q => !hits(k, q, q.r)));
     });
   }

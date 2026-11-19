@@ -1,5 +1,5 @@
 // The players' progress online, kept on the server's disk: her level, her experience and where she is in her tasks
-// (shared/quests.js), one small JSON file a player in a data folder (DATA in the service's environment; on the
+// (shared/quests.js), her side tasks (shared/side-quests.js) and her way chosen at the change of class (shared/spec.js), one small JSON file a player in a data folder (DATA in the service's environment; on the
 // developer's computer `data/` of the game's folder, which git never takes). The deploy never writes or removes that
 // folder (deploy/deploy.ps1, deploy/setup.sh: tools/deploy-test.js checks it): it is the players' own.
 // Who a player is: the wallet she signed in with (dev-gate.js), or else her browser's own random key. The file's name
@@ -13,8 +13,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { readProgress } from '../shared/progress.js';
 import { readQuest, firstQuest } from '../shared/quests.js';
+import { readSide, noSide } from '../shared/side-quests.js';
+import { readSpec } from '../shared/spec.js';
 
-/** A player's record: her level, her experience, her task. @typedef {{lvl:number, xp:number, quest:{i:number, got:number}}} Kept */
+/** A player's record: her level, her experience, her task, her side tasks, her way. @typedef {{lvl:number, xp:number, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, spec?:string}} Kept */
 
 const KEY = /^[A-Za-z0-9_-]{20,64}$/; // what a browser's own key looks like (client/dev.js playerKey); anything else is no key
 
@@ -50,7 +52,8 @@ export class Players {
     let rec = null;
     try {
       const o = JSON.parse(text), level = readProgress(o);
-      if (level) rec = { ...level, quest: readQuest(o.quest) || firstQuest(level.lvl, level.xp) };
+      const spec = readSpec(o.spec); // (her way: a record without one, or a word that is none, has chosen none)
+      if (level) rec = { ...level, quest: readQuest(o.quest) || firstQuest(level.lvl, level.xp), side: readSide(o.side) || noSide(), ...(spec && { spec }) };
     } catch {}
     if (!rec) {
       try {
@@ -63,12 +66,12 @@ export class Players {
 
   /**
    * Her record written (with no task given: none is written, and it is read by her level, as an older record's).
-   * @param {string} id @param {{lvl:number, xp:number, quest?:Kept['quest']}} rec
+   * @param {string} id @param {{lvl:number, xp:number, quest?:Kept['quest'], side?:Kept['side'], spec?:string}} rec
    */
   write(id, rec) {
     const tmp = this.file(id) + '.tmp';
     try {
-      fs.writeFileSync(tmp, JSON.stringify({ v: 1, lvl: rec.lvl, xp: rec.xp, ...(rec.quest && { quest: { i: rec.quest.i, got: rec.quest.got } }) }));
+      fs.writeFileSync(tmp, JSON.stringify({ v: 1, lvl: rec.lvl, xp: rec.xp, ...(rec.quest && { quest: { i: rec.quest.i, got: rec.quest.got } }), ...(rec.side && { side: { on: rec.side.on.map(([id, got]) => [id, got]), done: [...rec.side.done] } }), ...(rec.spec && { spec: rec.spec }) }));
       fs.renameSync(tmp, this.file(id));
       this.failed = false;
       return true;

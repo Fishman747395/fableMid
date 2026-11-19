@@ -16,14 +16,20 @@
 //                                        counts the first of these keys to be stepped at]: what the others' cars
 //                                        were put into her game by (rideAt)
 //                   {t:'p', c}           a ping: c is the page's own clock, sent back as it came
+//                   {t:'h', h}           her tab is hidden (h: 1) or seen again (0): a hidden page is sent no snapshots
+//                                        (it draws nothing, and what piles up for it would get her shut out on a slow
+//                                        line); seen again, the next snapshot brings her all that changed meanwhile
 //   server → page   {t:'hi', v, id, name, kept}   she is in: the protocol, her number, her name, what her progress is
 //                                           kept by ('wallet', 'browser'; '': nowhere)
-//                   {t:'s', ...Snapshot}    20 a second
+//                   {t:'s', ...Snapshot}    20 a second, unless her page is hidden or behind (server/room.js ready):
+//                                           a snapshot carries only what has changed since the last she was SENT, so a
+//                                           skipped one is never missed
 //                   {t:'p', c}              the ping back
 //                   {t:'no', why}           she is not let in ('full', 'protocol'), or is out ('idle'; 'elsewhere': the
 //                                           same player came in from another page); the server closes
 import { NO_INPUT } from './sim.js';
-import { CLASSES } from './config/classes.js';
+import { CLASSES, SPEC_SPELLS } from './config/classes.js';
+import { WAYS } from './spec.js';
 import { SPECIES } from './config/bestiary.js';
 import { GRADES } from './config/dungeon.js';
 import { TICK, RIDE } from './config/core.js';
@@ -31,19 +37,21 @@ import { monGrow } from './progress.js';
 import { CARS } from './config/vehicles.js';
 import { specOf } from './car.js';
 
-export const PROTOCOL = 8;
+export const PROTOCOL = 12;
 
 /**
- * Her keys of one step on the wire: [their number, mx, mz, aim, the pressed ones as bits (BITS), the spell or 0].
- * @typedef {[number, number, number, number, number, string | 0]} Keys
+ * Her keys of one step on the wire: [their number, mx, mz, aim, the pressed ones as bits (BITS), the spell or 0], and
+ * in the one step she answers the elder at the change of class: [..., the way she chooses] (spec.js).
+ * @typedef {[number, number, number, number, number, string | 0] | [number, number, number, number, number, string | 0, string]} Keys
  *
  * What the server sends a player 20 times a second.
  * @typedef {Object} Snapshot
  * @property {number} k  the room's step
  * @property {number} a  the number of her last keys the server has stepped her game by (`ack`)
  * @property {number} q  how many of her keys wait on the server (the page keeps a few there: NET.queue.aim)
- * @property {Mine} me  her own game, as the server has it after those keys
- * @property {Theirs[]} them  the other players, as they are now
+ * @property {Mine} me  her own game, as the server has it after those keys: of her hero only what has changed since
+ *   the last snapshot she was sent (her page keeps the rest: client/link.js), the rest only when it has changed
+ * @property {Theirs[]} them  the other players, as they are now: each, of what has changed since her last snapshot
  * @property {MonWire[]} mons  the room's creatures in her sight (NET.sight) that have changed since her last snapshot
  *   (or have come into her sight): one she was sent and is not sent again is as it was
  * @property {number[]} gone  the creatures she was sent that are in her sight no more (gone, or far)
@@ -54,13 +62,19 @@ export const PROTOCOL = 8;
  * @property {number} sh  the dungeons' seals that are shut now, a bit each (shared/dungeons.js sealBit): the room's
  *   creatures hold them, so her game is told (her page's foresees her held back by them)
  *
- * @typedef {{tick:number, hero:import('./hero.js').Hero, archer:Shots, ride:import('./garage.js').Parked, quest?:QuestWire}} Mine
- *   ride: the cars of her game (her own, whole: the page foresees it); quest: her tasks (quests.js), in the first
- *   snapshot and whenever they have changed since the one before (a page keeps the last word: a WebSocket loses none)
+ * @typedef {{tick:number, hero:Partial<import('./hero.js').Hero>, archer?:Shots, ride?:import('./garage.js').Parked, quest?:QuestWire, side?:SideWire, pv?:PvpWire}} Mine
+ *   hero: her keys that have changed (exact: the page foresees her from them); archer: what she shot, and ride: the
+ *   cars of her game (her own, whole: the page foresees it), each when it has changed; quest: her tasks (quests.js),
+ *   in the first snapshot and whenever they have changed (a page keeps the last word of each: a WebSocket loses none)
  * @typedef {[number, number]} QuestWire  [the task she is on (QUESTS: its place), the creatures of it she has felled]
- * @typedef {{id:number, name:string, max:number, hero:import('./hero.js').Hero, archer:Shots, car:RideWire | null, ev:{kind:string, [more:string]:any}[]}} Theirs
- *   max: her whole health; car: her car, or null: she has called none; ev: what she did that is seen and heard
- *   (PUBLIC), since the last snapshot
+ * @typedef {[number, number]} PvpWire  her PvP (rivals.js stepPvp): [1 on, 0 off; the step of her game it goes off at, 0: not
+ *   going], when it has changed (none in the first snapshot: off, as she comes in)
+ * @typedef {[number[], number[]]} SideWire  [the side tasks she has: each its place in SIDES and how far she is in it,
+ *   flat; the ones she has handed in, by their place] (side-quests.js sideWire); `side` as `quest`: when it has changed
+ * @typedef {{id:number, name?:string, max?:number, hero:Partial<import('./hero.js').Hero>, archer:Partial<Shots>, car?:RideWire | null, pv?:0 | 1, ev?:{kind:string, [more:string]:any}[]}} Theirs
+ *   name, max (her whole health), car (her car, or null: she has called none), pv (her PvP is on: 1; none sent: off): when they have changed; hero, archer:
+ *   their keys that have changed, to a millimetre (OTHERS: what is drawn of her, not what only her own page needs);
+ *   ev: what she did that is seen and heard (PUBLIC), since the last snapshot (none: no word)
  * @typedef {{arrows:import('./archer.js').Arrow[], traps:import('./archer.js').Trap[], rains:import('./archer.js').Rain[]}} Shots
  * @typedef {import('./rivals.js').Rivals['hits'][number]} Hit
  *
@@ -76,13 +90,13 @@ export const PROTOCOL = 8;
  */
 
 // the keys that are pressed or held, in the order of their bits
-const BITS = /** @type {const} */ (['run', 'jump', 'attack', 'use', 'handbrake', 'dash', 'swap', 'tame']);
+const BITS = /** @type {const} */ (['run', 'jump', 'attack', 'use', 'handbrake', 'dash', 'swap', 'tame', 'pvp']);
 const ROLL = { left: 1 << BITS.length, right: 2 << BITS.length }; // (her roll's side: the two bits after the keys')
 // (at the wheel: the gas or the brake, the wheel to the left or to the right: the four bits after those; a key is
 // down or not, so a pedal is -1, 0 or 1)
 const PEDAL = { gas: 4 << BITS.length, back: 8 << BITS.length, left: 16 << BITS.length, right: 32 << BITS.length };
 const ALL = 64 << BITS.length; // (over every bit there is)
-const SPELLS = new Set(Object.values(CLASSES).flatMap(c => c.spells));
+const SPELLS = new Set([...Object.values(CLASSES).flatMap(c => c.spells), ...Object.keys(SPEC_SPELLS)]); // (and the ways' spells: spec.js)
 const MOST = 1.5; // a walk's way is a unit's length (√2 for two keys at once): longer is no way of keys
 const round = v => Math.round(v * 1e4) / 1e4; // (the same number at both ends: the page steps by what it sent)
 
@@ -96,7 +110,10 @@ export function packInput(seq, inp) {
   if (inp.roll) bits |= inp.roll > 0 ? ROLL.left : ROLL.right;
   if (inp.throttle) bits |= inp.throttle > 0 ? PEDAL.gas : PEDAL.back;
   if (inp.steer) bits |= inp.steer > 0 ? PEDAL.left : PEDAL.right;
-  return [seq, round(inp.mx), round(inp.mz), round(Math.atan2(Math.sin(inp.aim), Math.cos(inp.aim))), bits, inp.spell || 0];
+  /** @type {Keys} */
+  const keys = [seq, round(inp.mx), round(inp.mz), round(Math.atan2(Math.sin(inp.aim), Math.cos(inp.aim))), bits, inp.spell || 0];
+  if (inp.spec) keys.push(inp.spec);
+  return keys;
 }
 
 /**
@@ -106,13 +123,14 @@ export function packInput(seq, inp) {
  * @param {unknown} a @returns {{seq:number, inp:import('./sim.js').Input} | null}
  */
 export function readInput(a) {
-  if (!Array.isArray(a) || a.length !== 6) return null;
-  const [seq, mx, mz, aim, bits, spell] = a;
+  if (!Array.isArray(a) || (a.length !== 6 && a.length !== 7)) return null;
+  const [seq, mx, mz, aim, bits, spell, spec] = a;
+  if (a.length === 7 && !WAYS.has(spec)) return null;
   if (!Number.isSafeInteger(seq) || seq < 1 || ![mx, mz, aim].every(Number.isFinite) || !Number.isInteger(bits) || bits < 0 || bits >= ALL) return null;
   if (spell !== 0 && !SPELLS.has(spell)) return null;
   if (Math.abs(mx) > MOST || Math.abs(mz) > MOST || Math.abs(aim) > Math.PI + 1e-3) return null;
   /** @type {import('./sim.js').Input} */
-  const inp = { ...NO_INPUT, mx, mz, aim, spell: spell || null, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
+  const inp = { ...NO_INPUT, mx, mz, aim, spell: spell || null, spec: spec || null, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
     throttle: bits & PEDAL.gas ? 1 : bits & PEDAL.back ? -1 : 0, steer: bits & PEDAL.left ? 1 : bits & PEDAL.right ? -1 : 0 };
   BITS.forEach((k, i) => (inp[k] = (bits & (1 << i)) !== 0));
   return { seq, inp };
@@ -120,6 +138,52 @@ export function readInput(a) {
 
 /** What of a game's archer is sent: what flies, lies and falls. @param {import('./sim.js').Sim} sim @returns {Shots} */
 export const shotsOf = sim => ({ arrows: sim.archer.arrows, traps: sim.archer.traps, rains: sim.archer.rains });
+
+// ---- only what has changed ----
+// A snapshot is the most of the wire: 20 a second to every player, and in it every other player. Most of a hero does
+// not change from one snapshot to the next (her class, level, size, her spells' waits when none is cooling), so each
+// object goes as its keys, and a key goes only when it is not what the page was last sent (each key's JSON is kept
+// per page: `was`). A WebSocket loses nothing and keeps the order, so the page builds the whole of it again.
+
+// (a key's value as it is compared with what was sent: a number, a word, a yes or no as it is; an object by its JSON)
+const sealOf = v => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
+
+/** An object's keys for the wire, each with what it is compared by (worked out once a snapshot, for every page it goes to). @param {object} o @returns {[string, any, unknown][]} */
+export const keysOf = o => Object.keys(o).map(k => [k, o[k], sealOf(o[k])]);
+
+/**
+ * Of an object's keys (keysOf), those that are not what a page was last sent: they go, and are noted as sent (a key
+ * the object has no more goes as null).
+ * @param {[string, any, unknown][]} keys @param {Map<string, unknown>} was  each key as it was last sent to the page
+ */
+export function fresh(keys, was) {
+  const out = {};
+  for (const [k, v, s] of keys) if (was.get(k) !== s || !was.has(k)) (was.set(k, s), (out[k] = v === undefined ? null : v));
+  if (was.size > keys.length) for (const k of was.keys()) if (!keys.some(o => o[0] === k)) (was.delete(k), (out[k] = null));
+  return out;
+}
+
+// what of another player's hero her page never shows (her waits, her mana, her experience: her own page's numbers,
+// shown on her own screen): it is not sent to the others (a wait that counts down would go every snapshot)
+const HIDDEN = new Set(['swingCd', 'jumpCd', 'calm', 'chainT', 'mp', 'cds', 'dashCd', 'rollCd', 'xp', 'mendT', 'fast', 'quick', 'dodge', 'rally']);
+// (what is only drawn needs no more than a millimetre, a millisecond, a thousandth of a radian: a double's seventeen
+// digits are bytes for nothing; her own game is sent as it is, exactly: her page foresees it)
+export const milli = v => (typeof v === 'number' ? (Number.isInteger(v) ? v : Math.round(v * 1000) / 1000) : Array.isArray(v) ? v.map(milli) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, milli(x)])) : v);
+
+/** Another player as the others are sent her: what is drawn of her hero and her shots, to a millimetre. @param {import('./sim.js').Sim} sim */
+export function othersOf(sim) {
+  const hero = {}, A = sim.archer;
+  for (const k in sim.hero) if (!HIDDEN.has(k)) hero[k] = milli(sim.hero[k]);
+  return { hero, archer: { arrows: A.arrows.map(packArrow), traps: milli(A.traps), rains: milli(A.rains) } };
+}
+
+// Another's arrow on the wire, as it is drawn: [x, y, z, dx, dz, v, m left, m flown, its kind and element (their
+// places in ARROWS and ELEMENTS), crit]; its blow and whom it went through are her own game's
+const ARROWS = /** @type {const} */ (['arrow', 'aimed', 'pierce', 'heart']), ELEMENTS = /** @type {const} */ (['fire', 'ice', 'venom']);
+/** @param {import('./archer.js').Arrow} a @returns {number[]} */
+const packArrow = a => [...milli([a.x, a.y, a.z, a.dx, a.dz, a.v, a.left, a.flown]), ARROWS.indexOf(a.kind), ELEMENTS.indexOf(a.el), a.crit ? 1 : 0];
+/** @param {number[]} w @returns {import('./archer.js').Arrow} */
+export const readArrow = ([x, y, z, dx, dz, v, left, flown, kind, el, crit]) => ({ x, y, z, dx, dz, v, left, flown, dmg: 0, crit: crit === 1, kind: ARROWS[kind], el: ELEMENTS[el], hit: [] });
 
 // ---- the room's creatures ----
 const KINDS = Object.keys(SPECIES);

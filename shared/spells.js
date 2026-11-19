@@ -12,7 +12,7 @@ import { castArcher, ARCHER_STEP } from './archer.js';
 import { castAssassin } from './assassin.js';
 import { castHealer, HEALER_STEP } from './healer.js';
 import { castWarlock } from './warlock.js';
-import { spellOpen, spellAt } from './progress.js';
+import { spellOpen, spellLevel } from './progress.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // the creatures she can strike within r m of her (of their edge), on her level
@@ -106,7 +106,7 @@ export function stepSpells(sim, inp, dt) {
   if (inp.spell && !h.spell && !h.rush) {
     // (a spell of hers her level has not opened yet: she is told from which level it is hers; progress.js)
     if (spellOpen(sim, inp.spell)) CAST[h.cls](sim, inp.spell, inp.aim);
-    else if (spellAt(h.cls, inp.spell) < Infinity) sim.tell('spellLocked', { spell: inp.spell, lvl: spellAt(h.cls, inp.spell) });
+    else if (spellLevel(h, inp.spell) < Infinity) sim.tell('spellLocked', { spell: inp.spell, lvl: spellLevel(h, inp.spell) });
   }
   if (h.spell) (h.spell.t += dt), (STEP[h.spell.kind] || ARCHER_STEP[h.spell.kind] || HEALER_STEP[h.spell.kind])(sim, h, h.spell, inp);
 }

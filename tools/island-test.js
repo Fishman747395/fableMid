@@ -249,7 +249,7 @@ function seenFrom(x, z, eye = 10) {
   return y0 + rise * d;
 }
 
-test('МИД\'s spire stands on the peak\'s level top, and over the rim: from the start hundreds of metres of it are seen, from the rim\'s foot none, from the pass all', () => {
+test('МИД\'s spire stands on the peak\'s level top, and over the rim: from the start its upper part is seen and its foot hidden, from the rim\'s foot none of it, from the pass all', () => {
   const S = ISLE.spire, y = W.groundAt(S.x, S.z);
   assert.ok(S.r < PEAK.top / 3 && Math.abs(y - PEAK.h) < 5, `its foot of ${S.r} m at ${y.toFixed(1)} m`);
   for (let deg = 0; deg < 360; deg += 10)
@@ -258,7 +258,7 @@ test('МИД\'s spire stands on the peak\'s level top, and over the rim: from th
       assert.ok(Math.abs(h - y) < 4, `the ground under it at ${r} m, bearing ${deg}: ${h.toFixed(1)} m, at its middle ${y.toFixed(1)}`);
     }
   const start = seenFrom(W.start.x, W.start.z), port = G.places.find(p => p.key === 'port'), far = seenFrom(port.x, port.z);
-  assert.ok(S.top - start > 300 && S.top - start < 1000, `from the start it is seen from ${start.toFixed(0)} m up: ${(S.top - start).toFixed(0)} m of it`);
+  assert.ok(S.top - start > 300 && start > PEAK.h + 300, `from the start it is seen from ${start.toFixed(0)} m up: ${(S.top - start).toFixed(0)} m of it`);
   console.log(`      from the start ${(S.top - start).toFixed(0)} m of it are seen, from ${port.name} ${(S.top - far).toFixed(0)} m`);
   assert.ok(S.top - far > 100, `from ${port.name} it is seen from ${far.toFixed(0)} m up`);
   const foot = polar(RIM.out + 300, 225), saddle = polar(RIM.crest, PASS.at);

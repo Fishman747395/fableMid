@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { BRIDGE } from '../shared/config/world.js';
 import { SPECIES } from '../shared/config/bestiary.js';
 import { DUNGEONS } from '../shared/config/dungeon.js';
-import { GEN, LAND, LANDS, BIOME, WAYS, RIM, PASS, PEAK, WANDER, PLACE, PLACES, DOORS, POI, PROOF, ROUTE, LAKES, BAY, MID, FOREST, fromMid } from '../shared/config/worldgen.js';
-import { generate, printOf, reachOf, heightAt, gloomAt, tractOf, viewAt } from '../shared/worldgen/index.js';
+import { ISLE } from '../shared/config/island.js';
+import { GEN, LAND, LANDS, BIOME, WAYS, RIM, PASS, PEAK, WANDER, PLACE, PLACES, DOORS, POI, PROOF, ROUTE, LAKES, BAY, MID, FOREST, MOUNTS, fromMid, roundMid } from '../shared/config/worldgen.js';
+import { generate, printOf, reachOf, heightAt, gloomAt, tractOf, viewAt, LAYERS } from '../shared/worldgen/index.js';
+import { buildTerrain } from '../shared/worldgen/terrain.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tests = [], test = (name, fn) => tests.push({ name, fn });
@@ -251,6 +253,65 @@ test('the rim is higher than anything outside it, the pass its lowest place; М�
     assert.ok(heightAt(W, ...MID) < low, `${at}МИД's peak ${heightAt(W, ...MID).toFixed(0)} m is over the crest`);
     console.log(`      ${at}the crest ${low.toFixed(0)}..${Math.max(...wall.map(q => q[1])).toFixed(0)} m, the saddle ${saddle.toFixed(0)} m, the highest land outside ${out.toFixed(0)} m, МИД's peak ${heightAt(W, ...MID).toFixed(0)} m`);
   });
+});
+
+test('the half-ring is two ranges of summits: a low one by the pass, a high one far from it; nowhere a level top; the pass a gate between two mountains; a notch where the view from the start to МИД crosses it; МИД\'s spire over them all', () => {
+  const P = PROOF.mounts, [hx, hz] = PLACES.find(q => q.key === MOUNTS.gaps[0].from).at, view = roundMid(hx, hz), off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  each((W, at) => {
+    const crest = crestOf(W).filter(q => !inPass(q[0])), heights = crest.map(q => q[1]), mean = list => list.reduce((m, q) => m + q[1], 0) / list.length;
+    // a summit: the highest of the crest within 3 degrees either way, standing P.rise m over the lowest of it on each
+    // side before a higher one (or the ring's end)
+    let summits = 0;
+    crest.forEach(([a, y], k) => {
+      if (crest.some(([b, z]) => off(a, b) <= 3 && z > y)) return;
+      const lowest = dir => {
+        let low = y;
+        for (let j = k + dir; j >= 0 && j < crest.length && crest[j][1] <= y && off(crest[j][0], a) < 60; j += dir) low = Math.min(low, crest[j][1]);
+        return low;
+      };
+      if (y - lowest(1) >= P.rise && y - lowest(-1) >= P.rise) summits++;
+    });
+    const far = crest.filter(q => off(q[0], PASS.at) >= MOUNTS.far[1]), near = crest.filter(q => off(q[0], PASS.at) >= MOUNTS.pass[1] && off(q[0], PASS.at) <= MOUNTS.far[0] && off(q[0], view) > MOUNTS.gaps[0].half[1]);
+    const notch = Math.max(...crest.filter(q => off(q[0], view) <= 1).map(q => q[1])), round = Math.max(...crest.filter(q => off(q[0], view) <= 15).map(q => q[1])), top = Math.max(...heights);
+    assert.ok(top >= P.top && summits >= P.summits, `${at}the crest rises to ${top.toFixed(0)} m, ${summits} summits`);
+    assert.ok(top <= ISLE.spire.top - P.spire, `${at}the highest summit ${top.toFixed(0)} m, МИД's spire ${ISLE.spire.top} m`);
+    assert.ok(mean(far) > mean(near) * P.far && Math.max(...near.map(q => q[1])) < mean(far), `${at}the far range is ${mean(far).toFixed(0)} m high, the one by the pass ${mean(near).toFixed(0)} m (its highest ${Math.max(...near.map(q => q[1])).toFixed(0)} m)`);
+    assert.ok(round - notch >= P.notch, `${at}where the view from the start crosses the ring the crest is ${notch.toFixed(0)} m, the highest round it ${round.toFixed(0)} m`);
+    // no level top: any stretch of the raised crest P.broken[0] degrees long rises and falls by P.broken[1] m
+    let level = Infinity;
+    for (const [a] of crest) {
+      const part = crest.filter(q => q[0] >= a && q[0] < a + P.broken[0]);
+      if (part.length < P.broken[0] * 2 || part.some(q => off(q[0], PASS.at) < MOUNTS.pass[1] || off(q[0], view) < MOUNTS.gaps[0].half[1])) continue;
+      level = Math.min(level, Math.max(...part.map(q => q[1])) - Math.min(...part.map(q => q[1])));
+    }
+    assert.ok(level >= P.broken[1], `${at}a stretch of the crest ${P.broken[0]} degrees long rises and falls by ${level.toFixed(0)} m only`);
+    // the gate: on each side of the pass, within MOUNTS.pass degrees of it, a summit
+    const gate = [-1, 1].map(side => Math.max(...crest.filter(q => (q[0] - PASS.at) * side > 0 && off(q[0], PASS.at) <= MOUNTS.pass[1]).map(q => q[1])));
+    assert.ok(Math.min(...gate) >= P.gate, `${at}the summits by the pass: ${gate.map(v => v.toFixed(0)).join(' and ')} m`);
+    console.log(`      ${at}the crest ${Math.min(...heights).toFixed(0)}..${top.toFixed(0)} m, ${summits} summits; ${mean(near).toFixed(0)} m by the pass, ${mean(far).toFixed(0)} m far from it; the gate's summits ${gate.map(v => v.toFixed(0)).join(' and ')} m; a stretch of ${P.broken[0]} degrees rises and falls by ${level.toFixed(0)} m at least; the notch for the view from the start ${notch.toFixed(0)} m under summits of ${round.toFixed(0)} m`);
+  });
+});
+
+test('the mountains move nothing outside the rim: the cells beside it, the ways, the places, the side places, the wrecks and the packs are as without them; by the pass the wall under its top is as it was', () => {
+  const seed = SEEDS[0], W = WORLDS[0], B = Object.assign(buildTerrain(seed), { seed, issues: [] }), { g } = W;
+  for (const layer of LAYERS) if (layer.name !== 'mountains') layer.make(B, seed);
+  let raised = 0, most = 0, crown = 0;
+  for (let i = 0; i < W.h.length; i++) {
+    assert.equal(W.land[i], B.land[i], `the land of the cell ${i}`);
+    if (W.land[i] === LAND.rim) {
+      assert.ok(W.h[i] >= B.h[i], `the rim's cell ${i} sank`);
+      if (W.h[i] > B.h[i]) {
+        (raised++, (most = Math.max(most, W.h[i] - B.h[i])));
+        const off = Math.abs(roundMid((i % g.n) * g.cell - g.half, Math.floor(i / g.n) * g.cell - g.half) - PASS.at);
+        if (off < MOUNTS.pass[0]) (crown++, assert.ok(off > MOUNTS.crown[0] && B.h[i] > MOUNTS.crown[2], `the rim's cell ${i}, ${off.toFixed(1)} degrees from the pass, ${B.h[i].toFixed(0)} m high, was raised`));
+      }
+      continue;
+    }
+    for (const key of ['h', 'biome', 'forest', 'slope', 'level', 'lake', 'wet']) assert.equal(W[key][i], B[key][i], `the cell ${i} beside the rim: its ${key}`);
+  }
+  for (const key of ['ways', 'places', 'pois', 'wrecks', 'packs', 'lakes', 'issues']) assert.equal(JSON.stringify(W[key]), JSON.stringify(B[key]), `the ${key}`);
+  assert.ok(raised > 10000 && most > 800 && crown > 100, `the mountains raised ${raised} cells, by ${most.toFixed(0)} m at most; ${crown} by the pass`);
+  console.log(`      seed ${seed}: ${raised} cells of the rim raised, by ${most.toFixed(0)} m at most (${crown} of them the wall's top by the pass); nothing else moved`);
 });
 
 test('from no point outside the rim is anything of the crater seen (rays over the heights); on the Tract it opens at the pass', () => {

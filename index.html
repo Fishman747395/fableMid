@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GTA MID Fable</title>
+<title>Fable</title>
 <link rel="icon" href="data:,">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc7ee; font: 14px/1.4 system-ui, sans-serif; color: #fff; user-select: none; }
@@ -18,6 +18,8 @@
   #speed b { font-size: 44px; font-variant-numeric: tabular-nums; }
   #fps { right: 12px; top: 8px; opacity: .7; font-variant-numeric: tabular-nums; }
   #players { left: 12px; top: 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; } /* (online: how many play, her ping) */
+  #pvp { left: 12px; top: 30px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; } /* (online: her PvP, P) */
+  #pvp.on, .tag.pvp span { color: #ff3b30; }
   #net { right: 12px; top: 28px; max-width: 60%; font-size: 12px; opacity: .75; text-align: right; font-variant-numeric: tabular-nums; } /* (online, the developer's: the wire's numbers) */
   /* online: another player's name and health over her head (client/online.js) */
   .tag { left: 0; top: 0; font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; will-change: transform; }
@@ -49,9 +51,40 @@
   #foe { left: 50%; top: 160px; transform: translateX(-50%); padding: 3px 12px; border-radius: 6px; background: #0007; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #dead { left: 50%; top: 42%; transform: translateX(-50%); padding: 10px 22px; border-radius: 10px; background: #400a; font-size: 22px; white-space: nowrap; }
   #hurt { inset: 0; background: radial-gradient(transparent 55%, #c00a 100%); opacity: 0; }
-  #bag { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(900px, 86%); max-height: 88%; overflow: hidden; padding: 12px 18px; border-radius: 10px; background: #0b1622f2; white-space: pre-wrap; font-size: 13px; line-height: 1.35; }
+  /* her bag's window (I: client/inventory.js): the mouse is its own while it is open */
+  #inv { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(980px, 92%); height: min(600px, 86%); display: flex; flex-direction: column; padding: 10px 16px 14px; border-radius: 12px; background: #0b1622f4; box-shadow: 0 6px 30px #000a; pointer-events: auto; font-size: 13px; line-height: 1.35; }
+  #inv[hidden] { display: none; }
+  #inv .tabs { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+  #inv .tabs button { font: inherit; font-size: 14px; color: #cfe0f2; background: #ffffff14; border: 1px solid #ffffff22; border-radius: 7px; padding: 5px 14px; cursor: pointer; }
+  #inv .tabs button.on { color: #fff; background: #2f6fb6; border-color: #6aa8ee; }
+  #inv .tabs i { margin-left: auto; font-style: normal; opacity: .6; }
+  #inv .page { flex: 1; display: flex; gap: 14px; min-height: 0; overflow: auto; }
+  #inv h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: 1px; color: #9fb6cf; font-weight: 600; }
+  #inv .grid { display: grid; gap: 5px; align-content: start; }
+  #inv .worn { grid-template-columns: repeat(2, 64px); }
+  #inv .cells { grid-template-columns: repeat(6, 64px); }
+  #inv .cell { position: relative; width: 64px; height: 64px; box-sizing: border-box; border: 2px solid #ffffff1c; border-radius: 8px; background: #ffffff0a; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 10px; line-height: 1.1; cursor: pointer; }
+  #inv .cell b { font-size: 22px; line-height: 1; font-weight: 400; }
+  #inv .cell.sel { outline: 2px solid #fff; }
+  #inv .cell.empty { cursor: default; opacity: .45; }
+  #inv .card { width: 270px; flex: none; padding: 10px 12px; border-radius: 9px; background: #ffffff0d; white-space: pre-wrap; }
+  #inv .card .name { font-size: 15px; font-weight: 700; }
+  #inv .card .up { color: #7ee08f; } #inv .card .down { color: #ff7a7a; }
+  #inv .card button { font: inherit; margin: 10px 6px 0 0; padding: 5px 12px; color: #fff; background: #2f6fb6; border: 0; border-radius: 6px; cursor: pointer; }
+  #inv .card button.away { background: #8a3434; }
+  #inv .tiles { display: grid; grid-template-columns: repeat(auto-fill, 128px); gap: 8px; align-content: start; flex: 1; }
+  #inv .tile { box-sizing: border-box; height: 92px; padding: 8px; border: 2px solid; border-radius: 9px; background: #ffffff0a; }
+  #inv .tile b { display: block; font-size: 14px; } #inv .tile em { font-style: normal; font-size: 20px; font-weight: 700; }
+  #inv .pet { width: 46%; flex: none; white-space: pre-wrap; font-size: 12px; }
+  #inv table { border-collapse: collapse; width: 100%; } #inv td, #inv th { padding: 3px 10px; text-align: left; border-bottom: 1px solid #ffffff12; } #inv th { color: #9fb6cf; font-weight: 600; }
+  #inv td.n { text-align: right; font-variant-numeric: tabular-nums; } #inv tr.unknown { opacity: .45; }
+  #inv .cell i.en { position: absolute; top: 2px; right: 4px; font-style: normal; font-weight: 700; font-size: 12px; color: #ffe27a; text-shadow: 0 0 4px #000; }
+  #inv .cubes { margin-bottom: 8px; } #inv .cubes .cube { margin-right: 10px; font-weight: 700; } #inv .card .note { margin-top: 6px; font-size: 11px; opacity: .7; }
+  #inv .card button.off { background: #555; cursor: default; }
   #quest { right: 26px; top: 76px; max-width: 34%; padding: 6px 12px; border-radius: 8px; background: #0007; font-size: 15px; text-align: right; } /* (her task: client/quest-view.js) */
   #quest b { display: block; color: #ffd76a; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  #quest .side { margin-top: 6px; font-size: 13px; opacity: 0.92; } /* (a side task: client/quest-view.js) */
+  #quest .side b { color: #e8c98a; font-size: 11px; }
   #talk { left: 50%; bottom: 96px; transform: translateX(-50%); width: min(760px, 80%); padding: 12px 20px 10px; border-radius: 10px; background: #000c; font-size: 18px; line-height: 1.4; } /* (a talk's line) */
   #talk b { display: block; color: #ffd76a; font-size: 15px; }
   #talk i { display: block; margin-top: 4px; font-size: 12px; font-style: normal; opacity: .6; text-align: right; }
@@ -60,10 +93,26 @@
   .bar { left: 0; right: 0; height: 13vh; background: #000; }
   #barTop { top: 0; transform-origin: top; }
   #barBottom { bottom: 0; transform-origin: bottom; }
-  body[data-scene] #hud > :not(.bar):not(#talk) { visibility: hidden; }
+  body[data-scene] #hud > :not(.bar):not(#talk):not(#inv) { visibility: hidden; }
   body[data-scene] #talk { bottom: 1.2vh; width: min(900px, 86%); padding: 0; background: none; text-align: center; font-size: 20px; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
   body[data-scene] #talk b { display: inline; margin-right: 10px; font-size: 18px; } /* (the speaker's name before the line: one line less on the bar) */
   body[data-scene] #talk i { margin-top: 2px; text-align: center; }
+  /* her journal on J (client/journal.js): tabs «Задания» and «Мир» */
+  #journal { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, 84%); max-height: 78%; overflow-y: auto; padding: 14px 20px 10px; border-radius: 10px; background: #14110cf2; border: 1px solid #ffd76a55; font-size: 14px; line-height: 1.45; pointer-events: auto; }
+  #journal .head { display: flex; gap: 14px; align-items: baseline; margin-bottom: 8px; border-bottom: 1px solid #ffd76a44; padding-bottom: 6px; }
+  #journal .head b { color: #ffd76a; font-size: 18px; margin-right: 10px; }
+  #journal .head span { cursor: pointer; opacity: .6; padding: 2px 6px; border-radius: 6px; }
+  #journal .head span.on { opacity: 1; background: #ffd76a33; }
+  #journal h4 { margin: 10px 0 4px; color: #e8c98a; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  #journal .entry { margin: 6px 0 10px; }
+  #journal .entry b { color: #ffe9a8; }
+  #journal .entry small { margin-left: 8px; font-size: 11px; opacity: .65; }
+  #journal .entry.done { opacity: .62; }
+  #journal .entry.fresh small { color: #9fe07a; opacity: 1; }
+  #journal .entry p { margin: 2px 0; }
+  #journal .entry em { display: block; font-style: normal; color: #9fd3ff; font-size: 13px; }
+  #journal .none { opacity: .6; }
+  #journal i { display: block; margin-top: 6px; font-size: 11px; font-style: normal; opacity: .55; text-align: right; }
   #kills { right: 28px; bottom: 100px; font-size: 14px; font-weight: 700; } /* (client/kills.js: the creatures she has felled since the page was opened) */
   #kills b { display: inline-block; margin-left: 6px; font-size: 26px; color: #ffd76a; font-variant-numeric: tabular-nums; transform-origin: 50% 60%; }
   #flash { inset: 0; background: #fff; opacity: 0; }
@@ -108,12 +157,14 @@
   <div id="fps"></div>
   <div id="net" hidden></div>
   <div id="players" hidden></div>
+  <div id="pvp" hidden></div>
   <div id="stars" hidden></div>
   <div id="news" hidden></div>
   <div id="quest" hidden></div>
   <div id="barTop" class="bar" hidden></div>
   <div id="barBottom" class="bar" hidden></div>
   <div id="talk" hidden></div>
+  <div id="journal" hidden></div>
   <div id="hurt"></div>
   <div id="flash"></div>
   <div id="kills" hidden>Убито<b>0</b></div>
@@ -126,7 +177,7 @@
   <div id="hp"><div id="hpFill"></div><div id="hpText"></div></div>
   <div id="mp"><div id="mpFill"></div></div>
   <div id="spells" hidden></div>
-  <div id="bag" hidden></div>
+  <div id="inv" hidden></div>
   <div id="keys">
     Пешком: WASD — идти · Shift — бег · Пробел — прыжок (в воздухе ещё раз) · Q — рывок · Ctrl с A или D — кувырок вбок (уклонение: в нём ничто не ранит) · F — сесть в машину<br>
     В прыжке: ЛКМ на взлёте — удар в воздухе · ЛКМ в падении — удар с неба: бьёт всех вокруг, где приземлишься<br>
@@ -137,10 +188,11 @@
     <span data-cls="warlock">Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)<br></span>
     В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук<br>
     C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон<br>
-    Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · Tab — вещи, карты, питомец · V — вид монстров (low-poly или детальные модели)
+    P — PvP (только онлайн): включается сразу, выключается через 10 с; игроки ранят друг друга (удары, стрелы, машины), только когда PvP включён у обоих<br>
+    Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · I — сумка, карты, бестиарий; F — подобрать вещь (карты подбираются сами) · J — журнал · V — вид монстров (low-poly или детальные модели)
   </div>
 </div>
-<div id="start"><div><h1>GTA MID Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="dev"></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div></div></div>
+<div id="start"><div><h1>Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="dev"></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div></div></div>
 
 <!-- __BUILD__ is put in by serve.js: the code's own name (buildOf: its files as they are). The same code keeps its
      address, and the browser keeps it between visits without asking; changed code has a new address, so no browser

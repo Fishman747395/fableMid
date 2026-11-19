@@ -39,7 +39,8 @@ export function goOnline(server, world, o = {}) {
 
   wss.on('connection', (ws, req, who) => {
     from.set(who, (from.get(who) || 0) + 1);
-    // (a page that does not take what is sent piles it up in the server's memory: it is shut out)
+    // (a page that does not take what is sent piles it up in the server's memory: it is shut out. Her snapshots are
+    // skipped long before, while bytes wait (NET.slack): only a page that takes nothing at all for long gets here)
     const send = msg => ws.readyState === ws.OPEN && (ws.bufferedAmount > NET.backlog ? ws.terminate() : ws.send(JSON.stringify(msg)));
     /** @type {import('./room.js').Player | null} */
     let p = null, asked = false;
@@ -63,13 +64,15 @@ export function goOnline(server, world, o = {}) {
         asked = true;
         if (m.t !== 'in' || m.v !== PROTOCOL) return void (send({ t: 'no', why: 'protocol' }), ws.close(1008, 'protocol'));
         const wallet = o.gate ? o.gate.session(m.sid) : null, mine = recordOf({ key: m.key });
-        p = room.join(send, () => ws.close(4000, 'out'), recordOf({ wallet, key: m.key }), { from: wallet ? mine : null, by: wallet ? 'wallet' : 'browser' });
+        // (busy: what was sent her has not gone yet, her line is slow: her snapshots are skipped, room.js ready)
+        p = room.join(send, () => ws.close(4000, 'out'), recordOf({ wallet, key: m.key }), { from: wallet ? mine : null, by: wallet ? 'wallet' : 'browser', busy: () => ws.bufferedAmount > NET.slack });
         if (!p) ws.close(1013, 'full');
         return;
       }
       if (m.t === 'i') room.input(p, m.k, m.at, m.c);
       else if (m.t === 'lv' && Number.isFinite(m.by)) room.levelTo(p, p.sim.hero.lvl + m.by, m.sid);
       else if (m.t === 'p' && Number.isFinite(m.c)) send({ t: 'p', c: m.c });
+      else if (m.t === 'h') room.hide(p, !!m.h);
     });
     ws.on('error', () => {}); // (a page that went away mid-word: its close follows)
     ws.on('close', () => {

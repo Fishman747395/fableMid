@@ -4,24 +4,31 @@
 // never loses nor reorders a message, it only makes it late). Every number of the network comes from a seeded
 // stream: a run is the same every time.
 import assert from 'node:assert/strict';
-import { TICK, NET, PVP, SLASH } from '../shared/config/core.js';
+import { TICK, NET, PVP, SLASH, HERO, RIDE } from '../shared/config/core.js';
+import { CORE_CAR } from '../shared/config/vehicles.js';
+import { carCircles } from '../shared/car.js';
 import { FIGHT, MON, SPECIES, TIER } from '../shared/config/bestiary.js';
-import { ARCHER, SPELL_AT } from '../shared/config/classes.js';
+import { ARCHER, SPELL_AT, SPEC_AT } from '../shared/config/classes.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { startOf } from '../shared/map.js';
-import { packInput, readInput, readMon, PROTOCOL } from '../shared/protocol.js';
+import { packInput, readInput, readMon, shotsOf, PROTOCOL } from '../shared/protocol.js';
 import { need, killXp, gainXp, setLevel, opens } from '../shared/progress.js';
 import { BANDS, KEEP } from '../shared/config/progress.js';
 import { Room } from '../server/room.js';
 import { Players } from '../server/players.js';
 import { Link } from '../client/link.js';
+import { pvpOf } from '../shared/rivals.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { W, test, input, run, X0, Z0 } from './lib/creatures.js';
-import { EAST, put, bare, roomOf, steps, duel, levelled } from './lib/online.js';
+import { EAST, put, bare, roomOf, steps, duel, levelled, heroSent } from './lib/online.js';
 
 const shoot = (h, at) => input({ attack: true, aim: Math.atan2(at.x - h.x, at.z - h.z) });
+// (a fight between players needs both to have PvP on: rivals.js stepPvp; off as they come in)
+const pvpOn = ps => ps.forEach(p => (pvpOf(p.sim).on = true));
+const both = (A, B, pages) => pvpOn(pages.map(c => c.p)); // (a duel's start: duel() in tools/lib/online.js)
 
 // ---- the room ----
 test('a player comes in: her number, her name, the protocol; her game is the arena (no street, no creatures of its own) on the shared map, she is safe a while, and the room takes no more than NET.players', () => {
@@ -47,7 +54,7 @@ test('her keys from the wire: what is not keys is refused (no number, a way too 
   const drive = readInput(packInput(9, input({ throttle: -1, steer: 1, handbrake: true }))).inp, coast = readInput(packInput(9, input({ throttle: 1, steer: -1 }))).inp;
   assert.ok(drive.throttle === -1 && drive.steer === 1 && drive.handbrake && coast.throttle === 1 && coast.steer === -1 && !coast.handbrake && k.inp.throttle === 0 && k.inp.steer === 0, 'her pedals do not come through the wire');
   assert.ok(readInput(packInput(8, input({ roll: 1 }))).inp.roll === 1 && readInput(packInput(8, input({ roll: -1 }))).inp.roll === -1 && k.inp.roll === 0, 'her roll\'s side does not come through the wire');
-  const bad = [null, 'x', [], [7, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [7.5, 0, 0, 0, 0, 0], [7, NaN, 0, 0, 0, 0], [7, 0, Infinity, 0, 0, 0], [7, 9, 0, 0, 0, 0], [7, 0, 0, 99, 0, 0], [7, 0, 0, 0, 16384, 0], [7, 0, 0, 0, -1, 0], [7, 0, 0, 0, 0, 'fly'], [7, 0, 0, 0, 0, '__proto__'], [7, '1', 0, 0, 0, 0]];
+  const bad = [null, 'x', [], [7, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [7.5, 0, 0, 0, 0, 0], [7, NaN, 0, 0, 0, 0], [7, 0, Infinity, 0, 0, 0], [7, 9, 0, 0, 0, 0], [7, 0, 0, 99, 0, 0], [7, 0, 0, 0, 32768, 0], [7, 0, 0, 0, -1, 0], [7, 0, 0, 0, 0, 'fly'], [7, 0, 0, 0, 0, '__proto__'], [7, '1', 0, 0, 0, 0]];
   for (const a of bad) assert.equal(readInput(a), null, `refused not: ${JSON.stringify(a)}`);
 });
 
@@ -88,6 +95,7 @@ test('who presses nothing for NET.idle s gives her place up (a tab left open mus
 
 test('an arrow of one player hits another: her share of its blow (PVP.dmg), dealt in the struck one\'s game; the striker and everyone are told where it landed', () => {
   const { room, ps, got } = roomOf(3), [a, b] = ps, A = a.sim.hero, B = b.sim.hero;
+  pvpOn(ps);
   put(A, X0, Z0);
   put(B, X0 + 15, Z0);
   put(ps[2].sim.hero, X0, Z0 + 30);
@@ -110,6 +118,7 @@ test('a roll takes her out of another player\'s arrow: she rolls aside as it is 
 
 test('one player fells another: the fall is told to both, by name; she rises at the portals after FIGHT.down s, whole and safe; nothing hurts her meanwhile', () => {
   const { room, ps, got } = roomOf(2), [a, b] = ps, A = a.sim.hero, B = b.sim.hero;
+  pvpOn(ps);
   put(A, X0, Z0);
   put(B, X0 + 10, Z0);
   B.hp = 20;
@@ -128,6 +137,7 @@ test('one player fells another: the fall is told to both, by name; she rises at 
 
 test('who has just come, or just risen, is safe until her own blow; two players cannot stand in one place', () => {
   const { room, ps } = roomOf(2), [a, b] = ps, A = a.sim.hero, B = b.sim.hero;
+  pvpOn(ps);
   put(A, X0, Z0);
   put(B, X0 + 12, Z0);
   B.safe = FIGHT.safe;
@@ -172,7 +182,7 @@ const strafe = (me, other, t, first) => {
 };
 
 test('over a fair network (40 ms, 10 ms of jitter) each page foresees her own game exactly: not one correction in 20 s of a running, jumping, shooting fight; and the other is drawn where the room had her', () => {
-  const { pages, A, B } = duel(20, { base: 40, jitter: 10 }, fight);
+  const { pages, A, B } = duel(20, { base: 40, jitter: 10 }, fight, 7, () => {}, bare(), both);
   const [a, b] = pages;
   assert.ok(a.link.id && b.link.id && a.link.stats.snaps > 350, 'the pages were not let in, or got few snapshots');
   assert.equal(a.link.stats.fixes + b.link.stats.fixes, 0, `the server put a page right ${a.link.stats.fixes + b.link.stats.fixes} times (by ${Math.max(a.link.stats.fixMax, b.link.stats.fixMax).toFixed(2)} m at most)`);
@@ -185,12 +195,12 @@ test('over a fair network (40 ms, 10 ms of jitter) each page foresees her own ga
 });
 
 test('over a bad network (120 ms, 60 ms of jitter, a stall of 250 ms in 2% of messages) the pages are put right only after the stalls, by little, and come back to the room\'s game: no drift', () => {
-  const { pages, A, B } = duel(20, { base: 120, jitter: 60, stall: 0.02 }, fight);
+  const { pages, A, B } = duel(20, { base: 120, jitter: 60, stall: 0.02 }, fight, 7, () => {}, bare(), both);
   const [a, b] = pages;
   assert.ok(a.link.stats.snaps > 300, 'the pages got few snapshots');
   for (const c of pages) assert.ok(c.link.stats.fixes < 40 && c.link.stats.fixMax < 2, `a page was put right ${c.link.stats.fixes} times in 20 s, by ${c.link.stats.fixMax.toFixed(2)} m at most`);
   // (the end: nobody presses anything for 2 s; then a page's game is the room's)
-  const rest = duel(22, { base: 120, jitter: 60, stall: 0.02 }, (me, other, t, first) => (t < 20000 ? fight(me, other, t, first) : input({ aim: 0 })));
+  const rest = duel(22, { base: 120, jitter: 60, stall: 0.02 }, (me, other, t, first) => (t < 20000 ? fight(me, other, t, first) : input({ aim: 0 })), 7, () => {}, bare(), both);
   for (const [c, h] of [[rest.pages[0], rest.A], [rest.pages[1], rest.B]]) {
     const off = Math.hypot(c.link.sim.hero.x - h.x, c.link.sim.hero.z - h.z);
     assert.ok(off < 0.01, `a page stays ${off.toFixed(2)} m off the room's game`);
@@ -205,7 +215,7 @@ test('her blows meet the others where her page drew them (the server puts them b
     const R = c.link.sim.monsters, damage = R.damage.bind(R);
     R.damage = (m, ...more) => (Object.hasOwn(c.link.sim, 'tell') || seen.set(c, (seen.get(c) || 0) + 1), damage(m, ...more));
   };
-  const { pages, room } = duel(20, { base: 60, jitter: 15 }, strafe, 5, count);
+  const { pages, room } = duel(20, { base: 60, jitter: 15 }, strafe, 5, count, bare(), both);
   for (const c of pages) {
     const mine = c.link.sim.monsters.struck, saw = seen.get(c) || 0;
     assert.ok(saw > 10 && mine >= saw * 0.85 && mine <= saw * 1.1, `her page saw ${saw} arrows strike, the server dealt ${mine}`);
@@ -219,6 +229,121 @@ test('the same keys over the same network give the same game (what a test of the
     return JSON.stringify([A, B, pages.map(c => [c.link.sim.hero, c.link.stats])]);
   };
   assert.equal(game(), game());
+});
+
+// ---- a hidden tab, a slow line: skipped, never shut out ----
+test('a hidden tab is sent no snapshots and is not shut out; its pings are not counted (a ping is the line\'s time, taken as it comes back); seen again, her page has the room\'s game at once', () => {
+  const sleep = [6000, 16000], at = [];
+  const room = bare(), watch = c => {
+    if (at.length) return; // (the first page's)
+    const send = c.p.send;
+    c.p.send = m => (m.t === 's' && at.push(room.tick), send(m));
+    at.push(-1);
+  };
+  const { pages, A } = duel(20, { base: 40, jitter: 10, sleep }, fight, 7, watch, room);
+  const [a] = pages, step = ms => ms / 1000 / TICK, heard = step(sleep[0]) + 6; // (the server hears she is hidden by then: 50 ms and a frame)
+  const asleep = at.filter(k => k > heard && k < step(sleep[1]));
+  assert.ok(!asleep.length && at.filter(k => k > step(sleep[0]) && k <= heard).length <= 3, `a hidden page was sent ${asleep.length} snapshots`);
+  assert.ok(room.players.has(a.p.id) && !a.link.why && at.filter(k => k > step(sleep[1])).length > 70, 'a hidden page was shut out, or not sent snapshots once seen again');
+  // (seen again: the newest snapshot her page has is the room's of a moment ago, and she is where the room has her)
+  assert.ok(Math.max(...a.behind.slice(-60)) <= 12 && Math.hypot(a.link.sim.hero.x - A.x, a.link.sim.hero.z - A.z) < 2, `seen again, her page is ${Math.max(...a.behind.slice(-60))} steps behind the room`);
+  const most = Math.max(...a.pings);
+  assert.ok(a.pings.length > 8 && most <= 2 * (40 + 10) + 2 && a.link.stats.rtt > 70 && a.link.stats.rtt <= 2 * (40 + 10) + 2, `her ping: ${a.link.stats.rtt.toFixed(0)} ms shown, ${most} ms at most (the line: 80..100 ms)`);
+});
+
+test('over a slow line (it carries less than the snapshots) the server skips her snapshots and never piles them up: she stays in, her game comes in steps, never much more than a second behind (sent all, she would fall further and further behind)', () => {
+  const run = () => duel(20, { base: 40, jitter: 10, down: { rate: 4 } }, fight); // (4 kB a second to the pages)
+  const { pages, room } = run(), [a, b] = pages, was = NET.window;
+  // (who has the line can hold up to what it carries in its time there and back and NET.window: no more)
+  for (const c of pages) {
+    const late = Math.max(...c.behind.slice(c.behind.length / 4));
+    assert.ok(room.players.has(c.p.id) && !c.link.why && c.link.stats.snaps > 40 && late < 1.25 / TICK, `a page is ${late} steps behind the room over a slow line, with ${c.link.stats.snaps} snapshots`);
+    assert.ok(c.p.ack >= c.link.seq - 60, `her keys are not taken: ${c.p.ack} of ${c.link.seq}`);
+  }
+  NET.window = Infinity; // (sent every snapshot, as before)
+  try {
+    const all = run().pages[0].behind;
+    assert.ok(all.at(-1) > 5 / TICK && all.at(-1) > all[all.length >> 1], `sent every snapshot, a page over a slow line is only ${all.at(-1)} steps behind: the test proves nothing`);
+    console.log(`      (over a line of 4 kB/s: ${Math.max(...a.behind.slice(a.behind.length / 4))} and ${Math.max(...b.behind.slice(b.behind.length / 4))} steps behind at worst; sent every snapshot: ${all.at(-1)} at the end)`);
+  } finally {
+    NET.window = was;
+  }
+});
+
+test('a page skipped (what was sent her has not gone, or her line holds what it carries) is sent, once ready, one that brings all that changed meanwhile: her game, the other, a creature, the blows near her and the news; her page fed what she was sent has the room\'s game', () => {
+  const room = bare(), got = [];
+  let busy = false;
+  const p = room.join(m => got.push(JSON.parse(JSON.stringify(m))), () => {}, null, { busy: () => busy }), q = room.join(() => {}), ps = [p, q];
+  pvpOn(ps);
+  put(p.sim.hero, X0, Z0);
+  put(q.sim.hero, X0 + 12, Z0, -EAST);
+  const wolf = room.herd.add('wolf', X0 + 6, Z0 + 20, home(X0 + 6, Z0 + 20));
+  steps(room, ps, 30);
+  const n = got.length;
+  busy = true;
+  room.join(() => {}); // (one comes in meanwhile: she is told)
+  steps(room, ps, 90, (j, i) => (j === 1 ? (i === 0 ? shoot(q.sim.hero, p.sim.hero) : input({ mz: 1 })) : input({ mx: 1 })));
+  assert.equal(got.length, n, 'a busy page was sent snapshots');
+  busy = false;
+  steps(room, ps, NET.snap);
+  const s = got.at(-1);
+  assert.ok(got.length === n + 1 && s.hits.some(b => b.who === q.id) && s.news.some(e => e.kind === 'joined'), 'once ready she was not told the blow that landed on her meanwhile, or who came in');
+  // (her keys say which she has had, as they come: how quick her line is, and how many it carries, is seen; then they
+  // say she has had none newer: she is sent no more than her line carries in its time there and back and NET.window)
+  const say = (n, k) => {
+    for (let i = 0; i < n; i++) {
+      room.input(p, [packInput(p.seq + 1, NO_INPUT)], room.tick, [k ?? got.at(-1).k, room.tick]);
+      room.input(q, [packInput(q.seq + 1, NO_INPUT)]);
+      room.step();
+    }
+  };
+  say(60);
+  const k0 = got.at(-1).k, line = Math.min(...p.probes) + NET.window;
+  say(90, k0);
+  const more = got.filter(m => m.t === 's' && m.k > k0).length;
+  assert.ok(p.probes.length && more >= 1 && more <= line / NET.snap + 1, `a page behind was sent ${more} snapshots`);
+  const k1 = got.at(-1).k;
+  say(NET.snap);
+  assert.ok(got.at(-1).k > k1, 'a page that caught up was not sent the next');
+  const page = new Link(new Sim(W), () => {});
+  page.take({ t: 'hi', v: PROTOCOL, id: p.id, name: p.name, kept: '' });
+  for (const m of got.filter(m => m.t === 's')) page.take(m);
+  const other = page.theirs.get(q.id).hero, beast = page.snaps.at(-1).all.get(-wolf.id);
+  assert.equal(JSON.stringify(page.base.hero), JSON.stringify(p.sim.hero), 'her page does not have her game exactly as the room has it');
+  assert.ok(Math.abs(other.x - q.sim.hero.x) < 1e-3 && Math.abs(other.z - q.sim.hero.z) < 1e-3 && Math.abs(beast.x - wolf.x) < 0.01 && Math.abs(beast.z - wolf.z) < 0.01, 'her page does not have the other, or the wolf, where the room has them');
+});
+
+test('a snapshot is light: in a fight of NET.players by a pack, of each player only what has changed and is drawn (to a millimetre), of her own game what has changed (exactly): ~3 times lighter than the whole; her page builds the whole again', () => {
+  const { room, ps, got } = roomOf(NET.players, true), [p] = ps, sites = room.herd.packs.filter(o => o.city !== 'show'), before = [];
+  levelled(ps);
+  ps.forEach((o, i) => (put(o.sim.hero, sites[0].x + 6 + (i % 4) * 3, sites[0].z + Math.floor(i / 4) * 3), (o.sim.hero.safe = 0)));
+  // (what the snapshot would have been, whole, as it was sent before: every hero whole, as it is)
+  const send = p.send;
+  p.send = m => {
+    if (m.t === 's') {
+      const list = [...room.players.values()];
+      const me = { tick: p.sim.tick, hero: p.sim.hero, archer: shotsOf(p.sim), ride: p.sim.garage.state() };
+      const them = list.filter(o => o !== p).map(o => ({ id: o.id, name: o.name, max: o.sim.loot.hpMax, hero: o.sim.hero, archer: shotsOf(o.sim), car: o.rides.at(-1).car, ev: o.ev }));
+      before.push(JSON.stringify({ ...m, me, them }));
+    }
+    send(m);
+  };
+  const keys = (j, i) => input({ mx: Math.sin(i / 30 + j), mz: Math.cos(i / 30 + j), attack: i % 10 === j % 10, aim: (i + j) * 0.7, spell: i % 300 === j ? 'rain' : null });
+  steps(room, ps, 600, keys);
+  const after = got[0].filter(m => m.t === 's').map(m => JSON.stringify(m)).slice(20), whole = before.slice(20);
+  const mean = (list, f = m => m.length) => list.reduce((s, m) => s + f(m), 0) / list.length, zip = m => zlib.deflateRawSync(m).length;
+  const now = mean(after), was = mean(whole);
+  console.log(`      (a snapshot in a fight of ${NET.players}: ${now.toFixed(0)} bytes, ${mean(after, zip).toFixed(0)} deflated; whole, as it was sent before: ${was.toFixed(0)}, ${mean(whole, zip).toFixed(0)} deflated)`);
+  assert.ok(now * 2.5 < was && now < 6000, `a snapshot in a fight: ${now.toFixed(0)} bytes, whole ${was.toFixed(0)}`);
+  const page = new Link(new Sim(W), () => {});
+  page.take({ t: 'hi', v: PROTOCOL, id: p.id, name: p.name, kept: '' });
+  for (const m of got[0]) if (m.t === 's') page.take(m);
+  assert.equal(JSON.stringify(page.base.hero), JSON.stringify(p.sim.hero), 'her page does not have her game exactly');
+  for (const o of ps.slice(1)) {
+    const h = page.theirs.get(o.id).hero, H = o.sim.hero;
+    const off = ['x', 'y', 'z', 'yaw', 'hp', 'swing', 'dead'].filter(k => !(Math.abs(h[k] - H[k]) <= 5e-4));
+    assert.ok(!off.length && h.cls === H.cls && h.lvl === H.lvl, `her page has player ${o.id} not as the room has her: ${off.map(k => `${k} ${h[k]} for ${H[k]}`).join(', ')}`);
+  }
 });
 
 // ---- the room's creatures ----
@@ -310,7 +435,7 @@ test('a creature goes for the nearest player it sees, not for one just risen; it
   const orc = H.add('orc', X0, Z0, home(X0, Z0));
   steps(room, ps, 150);
   assert.ok(orc.foe === b.id && B.hp < b.sim.loot.hpMax && A.hp === a.sim.loot.hpMax, `the orc goes for ${orc.foe}; the safe one has ${A.hp}`);
-  assert.ok(sentOf(got[0], orc.id).foe && Math.abs(got[1].at(-1).me.hero.hp - B.hp) < 1e-9, 'the pages do not know the fight');
+  assert.ok(sentOf(got[0], orc.id).foe && Math.abs(heroSent(got[1]).hp - B.hp) < 1e-9, 'the pages do not know the fight');
   B.hp = 5;
   A.safe = 0;
   steps(room, ps, 120);
@@ -360,7 +485,7 @@ test('the room gives the experience: every player who struck a creature that fal
   const xpA = killXp(1, wolf), xpB = killXp(9, wolf), told = k => got[k].flatMap(m => m.news || []).filter(e => e.kind === 'xp');
   assert.ok(xpA > xpB && (A.lvl - 1 ? need(1) : 0) + A.xp === xpA && B.xp === xpB, `the experience is not each one's by her level: ${A.lvl}/${A.xp}, ${B.lvl}/${B.xp}`);
   assert.ok(told(0).length === 1 && told(0)[0].xp === xpA && told(1)[0].xp === xpB, 'a striker was not told her experience');
-  const last = got[0].filter(m => m.t === 's').at(-1).me.hero;
+  const last = heroSent(got[0]);
   assert.ok(last.lvl === A.lvl && last.xp === A.xp, 'her page is not sent her level');
   // (a page that puts her level up itself: its own game is put back by the next word of the server; the server
   // never takes a level from a page, only keys: a word that sets a level is the developer's only)
@@ -368,7 +493,7 @@ test('the room gives the experience: every player who struck a creature that fal
   page.take({ t: 'hi', v: PROTOCOL, id: a.id, name: a.name, kept: '' });
   page.sim.hero.lvl = 90;
   page.step(NO_INPUT);
-  page.take(got[0].filter(m => m.t === 's').at(-1));
+  for (const m of got[0].filter(m => m.t === 's')) page.take(m); // (each snapshot carries what has changed since the one before)
   assert.ok(page.sim.hero.lvl === A.lvl && A.lvl < 90, 'a page raised her own level');
   assert.ok(!room.levelTo(a, 90, 'local') && A.lvl < 90, 'the room took a level from a player who is not the developer');
   room.dev = sid => sid === 'the-developer';
@@ -408,7 +533,7 @@ test('her level is kept on the server: back with the same key she has it; anothe
   assert.equal(saw[0].kept, 'browser');
   gainXp(p.sim, need(1) + need(2) + 5);
   steps(room, [p], Math.round(KEEP.every / TICK));
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'k1.json'), 'utf8')), { v: 1, lvl: 3, xp: 5, quest: { i: 0, got: 0 } }, 'her progress was not written within KEEP.every s'); // (her task too: this map gives none, it stays as it was: tools/quests-test.js)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'k1.json'), 'utf8')), { v: 1, lvl: 3, xp: 5, quest: { i: 0, got: 0 }, side: { on: [], done: [] } }, 'her progress was not written within KEEP.every s'); // (her task and side tasks too: this map gives none, they stay as they were: tools/quests-test.js)
   gainXp(p.sim, 2);
   room.leave(p.id);
   const q = room.join(() => {}, () => {}, 'k1');
@@ -540,6 +665,142 @@ test('the room is quick: a step of a full room (NET.players) fighting takes well
   steps(room, ps, 600, keys);
   const ms = (performance.now() - t0) / 600;
   assert.ok(ms < 4, `a step takes ${ms.toFixed(2)} ms`);
+});
+
+
+test('her way at the change of class online: her key in the room\'s game chooses it (the elder\'s map: by him), it is kept with her level and comes back with her', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'room-')), room = new Room(W, new Players(dir));
+  room.herd.packs = [];
+  const p = room.join(() => {}, () => {}, 'k-spec');
+  assert.equal(p.sim.hero.cls, 'archer', 'online she is not the archer, whose ways these are');
+  steps(room, [p], 2, () => input({ spec: 'sniper' }));
+  assert.equal(p.sim.hero.spec, '', 'she chose a way online before level 10');
+  setLevel(p.sim, SPEC_AT);
+  steps(room, [p], 2, (j, i) => input({ spec: i === 0 ? 'sniper' : 'tracker' }));
+  assert.equal(p.sim.hero.spec, 'sniper', 'her key did not choose her way in the room\'s game, or a second answer changed it');
+  steps(room, [p], Math.round(KEEP.every / TICK));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'k-spec.json'), 'utf8')).spec, 'sniper', 'her way was not kept on the server');
+  room.leave(p.id);
+  const q = room.join(() => {}, () => {}, 'k-spec');
+  assert.ok(q.sim.hero.spec === 'sniper' && q.sim.hero.lvl === SPEC_AT, 'back, she is not of her way');
+  fs.writeFileSync(path.join(dir, 'k-bad.json'), JSON.stringify({ v: 1, lvl: 12, xp: 0, spec: 'wizard' }));
+  const r = room.join(() => {}, () => {}, 'k-bad');
+  assert.ok(r.sim.hero.lvl === 12 && r.sim.hero.spec === '', 'a record with a way that is none lost her level, or gave her the way');
+  fs.rmSync(dir, { recursive: true });
+});
+
+// ---- PvP (P: rivals.js stepPvp; PVP in config/core.js) ----
+const P_KEY = input({ pvp: true });
+const shots = (a, b) => (j, i) => (i !== 0 ? NO_INPUT : j === 0 ? shoot(a, b) : shoot(b, a)); // (each shoots the other once)
+const duelOf = () => {
+  const { room, ps, got } = roomOf(2), [a, b] = ps, A = a.sim.hero, B = b.sim.hero;
+  put(A, X0, Z0);
+  put(B, X0 + 15, Z0, -EAST);
+  return { room, ps, got, a, b, A, B };
+};
+
+test('PvP is off as a player comes in: nobody hurts her and she hurts nobody (her arrow flies through the other), nothing of PvP goes on the wire', () => {
+  const { room, ps, got, a, b, A, B } = duelOf();
+  steps(room, ps, 60, shots(A, B));
+  assert.ok(!pvpOf(a.sim).on && !pvpOf(b.sim).on, 'PvP is on as she comes in');
+  assert.ok(A.hp === a.sim.loot.hpMax && B.hp === b.sim.loot.hpMax && !a.sim.monsters.hits.length && !b.sim.monsters.hits.length, 'a blow landed with PvP off');
+  assert.ok(a.sim.monsters.near.every(m => m.gone), 'the other is not gone to her blows');
+  const sent = got.flat().filter(m => m.t === 's');
+  assert.ok(sent.length && sent.every(m => !('pv' in m.me) && m.them.every(o => !('pv' in o))), 'PvP went on the wire though nothing changed');
+  assert.ok(sent.every(m => !m.hits.length), 'a blow was told');
+});
+
+test('PvP on for one of the two (her P, at once): still no blow lands, either way; on for both: each takes the other\'s arrow (PVP.dmg of it)', () => {
+  const { room, ps, a, b, A, B } = duelOf();
+  steps(room, ps, 2, (j, i) => (j === 0 && i === 0 ? P_KEY : NO_INPUT));
+  assert.ok(pvpOf(a.sim).on && !pvpOf(b.sim).on && !pvpOf(a.sim).off, 'her P did not turn her PvP on at once');
+  assert.ok(a.sim.events.some(e => e.kind === 'pvpOn'), 'she was not told');
+  steps(room, ps, 60, shots(A, B));
+  assert.ok(A.hp === a.sim.loot.hpMax && B.hp === b.sim.loot.hpMax, 'a blow landed with PvP on for one only');
+  steps(room, ps, 2, (j, i) => (j === 1 && i === 0 ? P_KEY : NO_INPUT));
+  assert.ok(pvpOf(b.sim).on, 'his P did not turn his PvP on');
+  steps(room, ps, 60, shots(A, B));
+  const want = SLASH.dmg * ARCHER.shot.dmg * PVP.dmg;
+  for (const [h, sim] of [[A, a.sim], [B, b.sim]]) {
+    const took = sim.loot.hpMax - h.hp;
+    assert.ok(took > want * 0.99 && took < want * (1 + ARCHER.eye.k) * 1.01, `with PvP on for both one took ${took.toFixed(1)}, not ~${want.toFixed(1)}`);
+  }
+  // (the room's word, whatever her game saw: a blow noted as both were on is not dealt once one is off)
+  const R = a.sim.monsters, hp = B.hp;
+  pvpOf(b.sim).on = false;
+  R.out.push({ to: b.id, dmg: 50, crit: false, kind: 'arrow' });
+  steps(room, ps, 1);
+  assert.equal(B.hp, hp, 'the room dealt a blow to one with PvP off');
+});
+
+test('PvP goes off only PVP.off s after her P (P again in the wait keeps it on); a blow between players in the wait begins it anew: P is no way out of a fight', () => {
+  const { room, ps, a, b, A, B } = duelOf();
+  pvpOn(ps);
+  const wait = Math.round(PVP.off / TICK);
+  steps(room, ps, 1, (j, i) => (i === 0 ? P_KEY : NO_INPUT)); // (both press P: their waits begin)
+  steps(room, ps, wait / 2);
+  assert.ok(pvpOf(a.sim).on && pvpOf(a.sim).off > 0 && pvpOf(b.sim).on, 'PvP went off before its wait');
+  assert.ok(a.sim.events.some(e => e.kind === 'pvpLeaving' && e.s === PVP.off), 'she was not told of the wait');
+  steps(room, ps, 1, (j, i) => (j === 1 && i === 0 ? P_KEY : NO_INPUT)); // (he thinks again: P in the wait keeps it on)
+  assert.ok(pvpOf(b.sim).on && !pvpOf(b.sim).off, 'P in the wait did not keep his PvP on');
+  // (he shoots her in her wait: it lands, and her wait begins anew)
+  steps(room, ps, 40, (j, i) => (j === 1 && i === 0 ? shoot(B, A) : NO_INPUT));
+  assert.ok(A.hp < a.sim.loot.hpMax, 'the blow in her wait did not land');
+  const left = pvpOf(a.sim).off - a.sim.tick;
+  assert.ok(left > wait - 40, `her wait did not begin anew at the blow (${left} steps left)`);
+  steps(room, ps, wait / 2);
+  assert.ok(pvpOf(a.sim).on, 'her PvP went off as her first wait would have ended, though she was struck in it');
+  steps(room, ps, wait / 2);
+  assert.ok(!pvpOf(a.sim).on && !pvpOf(a.sim).off && pvpOf(b.sim).on, 'her PvP did not go off after its wait, or his went off');
+  assert.ok(a.sim.events.some(e => e.kind === 'pvpOff'), 'she was not told it is off');
+  const hp = A.hp;
+  steps(room, ps, 40, (j, i) => (j === 1 && i === 0 ? shoot(B, A) : NO_INPUT));
+  assert.equal(A.hp, hp, 'a blow landed after her PvP went off');
+});
+
+test('a car hurts a player on foot only if both have PvP on (one off: it pushes her aside, and hurts her not)', () => {
+  const SIDE = CORE_CAR.width / 2 + HERO.r + RIDE.gap;
+  const drive = i => input({ aim: EAST, swap: i === 0, use: i === 3, throttle: i > 5 ? 1 : 0 });
+  const run = on => {
+    const { room, ps } = roomOf(2), [a, b] = ps, B = b.sim.hero;
+    if (on) pvpOn(ps);
+    put(a.sim.hero, X0, Z0 - SIDE);
+    put(B, X0 + 40, Z0);
+    let i = 0;
+    for (; i < 300 && B.hp === b.sim.loot.hpMax; i++) steps(room, ps, 1, j => (j ? NO_INPUT : drive(i)));
+    return { took: b.sim.loot.hpMax - B.hp, car: a.sim.car, B };
+  };
+  const one = run(false);
+  assert.ok(one.took === 0 && one.car.x > X0 + 60, `with PvP off she took ${one.took} (or the car never got past her)`);
+  assert.ok(carCircles(one.car).every(k => Math.hypot(k.x - one.B.x, k.z - one.B.z) > k.r), 'she is left inside the car');
+  const both = run(true);
+  assert.ok(both.took > 0, 'with PvP on for both the car did not hurt her');
+});
+
+test('PvP on the wire: hers in her snapshot (`me.pv`), another\'s (`pv` of her in `them`), each only when it changes (a few bytes: none while it holds); her page foresees her P and takes the room\'s word, and has the other\'s', () => {
+  const { room, ps, got, a, b } = duelOf();
+  const page = new Link(new Sim(W), () => {});
+  page.take({ t: 'hi', v: PROTOCOL, id: a.id, name: a.name, kept: '' });
+  page.step(P_KEY);
+  assert.ok(pvpOf(page.sim).on, 'her page did not foresee her P');
+  steps(room, ps, 30, (j, i) => (j === 0 && i === 0 ? P_KEY : NO_INPUT));
+  steps(room, ps, 30, (j, i) => (j === 0 && i === 0 ? P_KEY : NO_INPUT)); // (her wait begins)
+  steps(room, ps, Math.round(PVP.off / TICK) + 30);
+  const mine = got[0].filter(m => m.t === 's' && m.me.pv).map(m => m.me.pv), theirs = got[1].filter(m => m.t === 's').flatMap(m => m.them).filter(o => 'pv' in o).map(o => o.pv);
+  assert.equal(mine.length, 3, `her PvP was sent ${mine.length} times, not 3 (on, the wait, off)`);
+  assert.ok(mine[0][0] === 1 && !mine[0][1] && mine[1][0] === 1 && mine[1][1] > 0 && mine[2][0] === 0 && !mine[2][1], `her PvP was sent wrong: ${JSON.stringify(mine)}`);
+  assert.deepEqual(theirs, [1, 0], 'the other was not sent her PvP on and off, once each');
+  const bytes = mine.reduce((n, v) => n + JSON.stringify({ pv: v }).length - 2, 0);
+  assert.ok(bytes < 50, `PvP took ${bytes} bytes`);
+  // (her page, fed what she was sent: hers as the room has it; the other's page has her as she was)
+  for (const m of got[0].filter(m => m.t === 's')) page.take(m);
+  assert.ok(!pvpOf(page.sim).on && !pvpOf(page.sim).off, 'her page does not have her PvP as the room has it');
+  const other = new Link(new Sim(W), () => {}), sent = got[1].filter(m => m.t === 's');
+  other.take({ t: 'hi', v: PROTOCOL, id: b.id, name: b.name, kept: '' });
+  sent.slice(0, 15).forEach(m => other.take(m));
+  assert.equal(other.theirs.get(a.id).pv, 1, 'the other\'s page does not have her PvP on');
+  sent.slice(15).forEach(m => other.take(m));
+  assert.equal(other.theirs.get(a.id).pv, 0, 'the other\'s page does not have her PvP off');
 });
 
 run();

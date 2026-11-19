@@ -208,7 +208,7 @@ test('the server keeps a player\'s level by a hash of her wallet or her key: wri
   assert.ok(/^[0-9a-f]{64}$/.test(id) && id !== wallet && recordOf({ key }) === id && recordOf({ key: 'short' }) === null && recordOf({}) === null, 'whose record it is is not a hash of who she is');
   assert.equal(store.read(id), null);
   assert.ok(store.write(id, { lvl: 23, xp: 410 }));
-  assert.deepEqual(store.read(id), { lvl: 23, xp: 410, quest: { i: 1, got: 0 } }); // (her task too: none written, it is hers by her level; tools/quests-test.js)
+  assert.deepEqual(store.read(id), { lvl: 23, xp: 410, quest: { i: 1, got: 0 }, side: { on: [], done: [] } }); // (her task too: none written, it is hers by her level; her side tasks: none; tools/quests-test.js)
   const files = fs.readdirSync(dir);
   assert.ok(files.length === 1 && !files[0].includes(key) && !fs.readFileSync(path.join(dir, files[0]), 'utf8').includes(key), 'her key is in the folder');
   fs.writeFileSync(store.file(id), '{"v":1,"lvl":900,"xp":-1}');

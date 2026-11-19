@@ -18,8 +18,8 @@ import { KITS } from '../shared/config/kits.js';
 // → the names a model's clip may have (the first found); graze: s, how long a beast grazes and stands, by turns
 // (times 0.6..1.4, its own); fade: s, one clip into the next
 export const LOOK = {
-  have: [], near: 130, pool: 8, fade: 0.6, graze: [7, 9],
-  clips: { idle: [/^idle$/i, /idle/i], graze: [/eat/i, /graz/i, /idle.*head.*low/i] },
+  have: ['cow', 'horse', 'sheep', 'pig', 'llama', 'pug'], near: 130, pool: 8, fade: 0.6, graze: [7, 9],
+  clips: { idle: [/^idle$/i, /idle/i], graze: [/graz/i, /(^|[^a-z])eat/i] },
   file: kind => `assets/models/animal/${kind}.glb`,
 };
 

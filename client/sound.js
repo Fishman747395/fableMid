@@ -28,7 +28,7 @@ export const SOUND = {
 
 // what the Sim told (sim.events) → its sound (a function where the event itself says which)
 const TOLD = {
-  loose: e => ({ aimed: 'aimed', pierce: 'pierce' })[e.arrow] || 'bow',
+  loose: e => ({ aimed: 'aimed', pierce: 'pierce', heart: 'aimed' })[e.arrow] || 'bow',
   aim: 'aim', rain: 'rain', trapSet: 'trapSet', leap: 'leap', quiver: e => QUIVER[e.el], roll: 'dash',
   // the assassin's (assassin.js)
   stealth: 'stealth', shadow: 'shadowStep', smoke: 'smoke', finisher: 'finisher', venom: 'poison', doom: 'deathMark', doomEnd: 'deathBlow', noAim: 'click', noMarks: 'click', noCalm: 'click',
@@ -37,6 +37,7 @@ const TOLD = {
   purge: 'purge', raised: 'raise', haven: 'haven', kept: 'grace', whole: 'click', noFallen: 'click',
   noMana: 'click', noFoe: 'click', noSwap: 'click', class: 'click',
   card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl',
+  cube: 'card', enchanted: 'petLvl', enchantFail: 'tameFail', // (enchanting, enchant.js: the cube's like a card's, the anvil's like a level won or a try lost)
   raid: 'raid', raidOpen: 'guardBreak', died: 'fall',
   dive: 'dash', slam: 'featSlam', // her plunge (aerial.js): the dive, the ground struck as she lands
   // a creature's trick (feats.js), heard from where it is: a growl as it is wound up (a howl is its own), then the trick
@@ -53,7 +54,7 @@ const LONG = { bolt: 0.5, boltHit: 0.45, leap: 0.45, jump: 0.3, swing: 0.35, swi
 // a blow that landed (sim.monsters.hits), by its kind → its sound; no line: no sound (a burn's bite)
 const BLOW = {
   slash: 'cut', heavy: 'heavy', lunge: 'cut', storm: 'cut', phantom: 'cut', pet: 'cut', plunge: 'heavy',
-  arrow: 'arrowHit', aimed: 'arrowHit', pierce: 'arrowHit', rain: 'arrowHit', trap: 'trapSnap',
+  arrow: 'arrowHit', aimed: 'arrowHit', heart: 'arrowHit', pierce: 'arrowHit', rain: 'arrowHit', trap: 'trapSnap',
   stab: 'dagger', // (her finisher and the end of her mark of death are told: their sounds are the events')
   bolt: 'boltHit',
 };

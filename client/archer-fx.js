@@ -7,7 +7,7 @@
 // every blow are fight-fx.js's.
 // Everything here goes into the group of what glows (glow.js `root`): with the glow on, it shines.
 import * as THREE from 'three';
-import { ARCHER } from '../shared/config/classes.js';
+import { ARCHER, spellOf } from '../shared/config/classes.js';
 import { bright } from './glow.js';
 import { STREAK, HEAT, Streaks, beamShape, free, heat, layBeam, loadPic, over } from './fx-parts.js';
 
@@ -22,16 +22,16 @@ const LOOK = {
   // piercing one is a lance of light `lance` m long. It grows out of her bow: never longer than it has flown, `least`
   // m at first. Its trail: a spark every `every` m of its flight, each living `life` s and drifting at `drift` m/s;
   // fire rises, ice falls, venom hangs (m/s up; m/s² down)
-  arrow: { n: 8, len: 4, wide: 0.36, head: 1.1, big: { arrow: 1, aimed: 1.5, pierce: 1.6 }, lance: 11, least: 0.5, every: 0.4, most: 14, life: [0.25, 0.6], drift: 0.6, up: { fire: 1.1, ice: 0, venom: 0.35 }, g: { fire: 0, ice: 4, venom: 0 } },
+  arrow: { n: 8, len: 4, wide: 0.36, head: 1.1, big: { arrow: 1, aimed: 1.5, pierce: 1.6, heart: 1.9 }, lance: 11, least: 0.5, every: 0.4, most: 14, life: [0.25, 0.6], drift: 0.6, up: { fire: 1.1, ice: 0, venom: 0.35 }, g: { fire: 0, ice: 4, venom: 0 } },
   // the streaks: the beam the piercing arrow leaves along its whole way (m wide), the wind of her leap back and of
   // her dash (m wide); how many at once, s one is seen after its end, m its picture's tail is longer than the way
   streak: { n: 4, pierce: 1.5, leap: 1.4, life: 0.4, tail: 1 },
   // the sparks: how many at most, m across; on the lowest graphics this share of them
   sparks: { max: 1500, size: 0.4, low: 0.5 },
   // where a blow of hers lands: sparks by the blow's kind, their speed m/s and their life s; a flash this many m across
-  hit: { n: { arrow: 14, aimed: 46, pierce: 34, rain: 7, trap: 40 }, speed: [1.5, 6.5], life: [0.25, 0.65], g: 5, flash: { arrow: 1.8, aimed: 4.2, pierce: 3.4, rain: 1.3, trap: 3.6 } },
+  hit: { n: { arrow: 14, aimed: 46, pierce: 34, rain: 7, trap: 40, heart: 60 }, speed: [1.5, 6.5], life: [0.25, 0.65], g: 5, flash: { arrow: 1.8, aimed: 4.2, pierce: 3.4, rain: 1.3, trap: 3.6, heart: 5 } },
   // a flash: how many at once, s it lives; at her bow as an arrow leaves: m across by the arrow's kind
-  flash: { n: 12, life: 0.24, loose: { arrow: 1, aimed: 2.6, pierce: 3.2 } },
+  flash: { n: 12, life: 0.24, loose: { arrow: 1, aimed: 2.6, pierce: 3.2, heart: 3.6 } },
   // drawing the aimed shot: sparks a second come to her bow from r m about it in `life` s; the light at the bow is
   // `flare` m across at the full draw; the bow is held `hand` m before her
   charge: { rate: 70, r: 1.5, life: 0.32, flare: 1.9, hand: 0.55 },
@@ -349,10 +349,11 @@ export class ArcherFx {
 
     // drawing the aimed shot: sparks come to her bow from all about it, the light there grows, the line of her aim
     // is the better seen the further she is into the draw
-    const sp = h.spell && h.spell.kind === 'aimed' && !h.inCar ? h.spell : null, C = L.charge;
+    // (the sniper's shot to the heart is drawn as the aimed one: shared/spec.js)
+    const sp = h.spell && (h.spell.kind === 'aimed' || h.spell.kind === 'heart') && !h.inCar ? h.spell : null, C = L.charge;
     this.aim.visible = this.charge.visible = !!sp;
     if (sp) {
-      const full = Math.min(1, sp.t / ARCHER.aimed.time);
+      const full = Math.min(1, sp.t / spellOf(sp.kind).time);
       this.aim.material.opacity = L.aim.see * full;
       // (the ray points back at her: the streak's bright head is at her bow, its tail runs out along her aim)
       layBeam(this.aim, bow.x, bow.y, bow.z, -Math.sin(at.yaw), 0, -Math.cos(at.yaw), L.aim.len / (STREAK.head - STREAK.tail), L.aim.wide, eye);

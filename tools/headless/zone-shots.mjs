@@ -158,6 +158,24 @@ const shots = [
     const { MID } = await import('/shared/config/worldgen.js'), s = window.game.sim.world.start;
     window.__at(s.x, s.z, window.__to(s.x, s.z, MID[0], MID[1]), 0.02);
   }],
+  // the Southern Gates from the hill by them: the town below, the half-ring and МИД's spire beyond. The open place within
+  // 800 m of the town from which the land towards МИД stands lowest (and no forest for 400 m that way); she looks
+  // between МИД and the town, both in the frame
+  ['gates-view', async () => {
+    const { MID } = await import('/shared/config/worldgen.js'), W = window.game.sim.world, s = window.__site('gates');
+    let best = null;
+    for (let dx = -800; dx <= 800; dx += 40) for (let dz = -800; dz <= 800; dz += 40) {
+      const x = s.x + dx, z = s.z + dz, y = W.groundAt(x, z);
+      if (W.biomeW(x, z).forest > 0.2 || W.waterAt(x, z) > y - 0.2 || W.col.blocked(x, z)) continue;
+      const d = Math.hypot(MID[0] - x, MID[1] - z), ux = (MID[0] - x) / d, uz = (MID[1] - z) / d;
+      let up = -9, wood = 0;
+      for (let t = 20; t < 3000; t += 20) up = Math.max(up, (W.groundAt(x + ux * t, z + uz * t) - y - 4) / t);
+      for (let t = 20; t < 400; t += 20) for (const o of [-60, 0, 60]) if (W.biomeW(x + ux * t - uz * o, z + uz * t + ux * o).forest > 0.2) wood++;
+      if (!best || wood < best.wood || (wood === best.wood && up < best.up)) best = { x, z, up, wood };
+    }
+    const toMid = window.__to(best.x, best.z, MID[0], MID[1]), turn = window.__to(best.x, best.z, s.x, s.z) - toMid;
+    window.__at(best.x, best.z, toMid + Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.35)), 0.03, 2);
+  }],
   ['crest', async () => {
     const { MID, LAND } = await import('/shared/config/worldgen.js'), W = window.game.sim.world, G = W.island, { n, cell, half } = G.g;
     let best = null;
@@ -186,6 +204,7 @@ const shots = [
   ['woodcut', () => { const k = window.__kits('woodcut')[0]; window.__lookAt(k.x, k.z, 12, 0.14); }],
 ].filter(s => s[0].includes(ONLY) || ONLY.split(',').includes(s[0]));
 for (const s of (await import('./zone-shots-more.mjs')).MORE_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the second filling's: zone-shots-more.mjs)
+for (const s of (await import('./zone-shots-settle.mjs')).SETTLE_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the settlements' and the quest places': zone-shots-settle.mjs)
 const spotsIn = process.env.SPOTS_IN ? JSON.parse(fs.readFileSync(process.env.SPOTS_IN, 'utf8')) : null, spots = {};
 fs.mkdirSync(OUT, { recursive: true });
 for (const [name, put] of shots) {

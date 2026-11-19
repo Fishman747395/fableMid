@@ -11,13 +11,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Sim, NO_INPUT } from '../shared/sim.js';
-import { QUESTS, ARRIVE, NPCS } from '../shared/config/quests.js';
+import { QUESTS, ARRIVE, NPCS, SIDES, SIDE } from '../shared/config/quests.js';
+import { SPECIES } from '../shared/config/bestiary.js';
 import { HERO, NET, TICK } from '../shared/config/core.js';
 import { KEEP } from '../shared/config/progress.js';
 import { npcAt, spotOf } from '../shared/quests.js';
 import { isFree, freeSpot, footWall, floorAt, startOf } from '../shared/map.js';
 import { turnTo } from '../shared/hero.js';
-import { killed } from '../shared/progress.js';
+import { killed, setLevel, need } from '../shared/progress.js';
+import { placeOf, thingAt } from '../shared/quest-places.js';
+import { sortOf, readSide } from '../shared/side-quests.js';
+import { PEOPLE, TO, CHAT, SIDE_TEXT } from '../client/side-words.js';
 import { saveOf, loadSave } from '../shared/save.js';
 import { packInput } from '../shared/protocol.js';
 import { Room } from '../server/room.js';
@@ -348,7 +352,7 @@ test('her task is kept with her level on the server: back after she left, and af
   assert.ok(A.p.sim.quests.i === 0 && A.got[0].kept === 'browser');
   Object.assign(A.p.sim.quests, { i: 1, got: 7 });
   steps(room, [A.p], Math.round(KEEP.every / TICK));
-  assert.deepEqual(JSON.parse(fs.readFileSync(file('k1'), 'utf8')), { v: 1, lvl: 1, xp: 0, quest: { i: 1, got: 7 } }, 'her task was not written within KEEP.every s');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file('k1'), 'utf8')), { v: 1, lvl: 1, xp: 0, quest: { i: 1, got: 7 }, side: { on: [], done: [] } }, 'her task was not written within KEEP.every s');
   A.p.sim.quests.got = 8;
   room.leave(A.p.id);
   const back = enter(room, 'k1').p, S = startOf(W);
@@ -364,11 +368,11 @@ test('her task is kept with her level on the server: back after she left, and af
   const store = new Players(dir), keep = (name, rec) => fs.writeFileSync(file(name), JSON.stringify(rec));
   keep('o1', { v: 1, lvl: 4, xp: 10 });
   keep('o2', { v: 1, lvl: 1, xp: 0 });
-  assert.deepEqual(store.read('o1'), { lvl: 4, xp: 10, quest: { i: 1, got: 0 } }, 'an older record of a heroine who has played is not on the wolves');
-  assert.deepEqual(store.read('o2'), { lvl: 1, xp: 0, quest: { i: 0, got: 0 } }, 'an older record of a new heroine is not on her first task');
+  assert.deepEqual(store.read('o1'), { lvl: 4, xp: 10, quest: { i: 1, got: 0 }, side: { on: [], done: [] } }, 'an older record of a heroine who has played is not on the wolves');
+  assert.deepEqual(store.read('o2'), { lvl: 1, xp: 0, quest: { i: 0, got: 0 }, side: { on: [], done: [] } }, 'an older record of a new heroine is not on her first task');
   for (const bad of ['x', null, 7, [1, 2], { i: -1, got: 0 }, { i: QUESTS.length + 1, got: 0 }, { i: 1, got: 1.5 }, { i: '1', got: 0 }, { i: 1, got: -2 }]) {
     keep('b', { v: 1, lvl: 3, xp: 5, quest: bad });
-    assert.deepEqual(store.read('b'), { lvl: 3, xp: 5, quest: { i: 1, got: 0 } }, `a record with the task ${JSON.stringify(bad)} lost her level, or took the task`);
+    assert.deepEqual(store.read('b'), { lvl: 3, xp: 5, quest: { i: 1, got: 0 }, side: { on: [], done: [] } }, `a record with the task ${JSON.stringify(bad)} lost her level, or took the task`);
   }
   assert.ok(fs.existsSync(file('b')) && !fs.readdirSync(dir).some(f => f.includes('.bad-')), 'a record with a spoiled task was put aside');
   const old = enter(roomOf(store), 'o1').p;
@@ -428,6 +432,262 @@ test('online her page foresees her walk up to the elder: the talk begins on her 
   // each of them, a wire's time later, and took no step without them)
   const talked = (SECONDS * 1000 - talk.t) / (TICK * 1000), late = 1 + NET.queue.aim + Math.ceil(40 / (TICK * 1000));
   assert.ok(p.sim.tick - p.ack === talk.still && p.ack - talk.seq > talked - late - 2, `the server stepped her ${p.sim.tick - p.ack - talk.still} times by keys she did not press, or stepped her by ${p.ack - talk.seq} keys of a talk of ${talked.toFixed(0)} steps`);
+});
+
+// ---- side tasks (shared/side-quests.js): the people of the places give them, F by one talks to him ----
+const F = input({ use: true });
+const sideTold = (sim, kind) => sim.events.filter(e => e.kind === kind);
+/** The page's game alone, past the elder (side tasks are given), at a level. */
+function sided(lvl = 1) {
+  const sim = begun();
+  sim.quests.done(); // (she has spoken with the elder)
+  if (lvl !== 1) setLevel(sim, lvl);
+  return sim;
+}
+/** She stands on foot `far` m in front of a person, facing him (a free spot, on the ground). */
+function standBy(sim, key, far = 1.6) {
+  const n = npcAt(W, key), at = freeSpot(W, n.x + far * Math.sin(n.yaw), n.z + far * Math.cos(n.yaw), HERO.r, n.y, 1) || n;
+  put(sim.hero, at.x, at.z, Math.atan2(n.x - at.x, n.z - at.z));
+  return n;
+}
+/** F by a person: the event it told (the last of a side kind). */
+function talkTo(sim, key) {
+  standBy(sim, key);
+  const was = sim.told;
+  sim.step(F);
+  return sim.events.filter(e => e.n > was && e.kind.startsWith('side'));
+}
+
+test('the side tasks name places and people the island has: each giver stands on free dry ground by his place, apart from the others; each task\'s words are there, its levels within 1–20', () => {
+  const ids = new Set(), kinds = new Set();
+  for (const key in NPCS) {
+    const n = npcAt(W, key), P = NPCS[key], at = placeOf(W, P.at);
+    assert.ok(at && n, `the person «${key}» has no place («${P.at}») or no spot on the island`);
+    assert.ok(isFree(W, n.x, n.z, P.room, n.y) && W.waterAt(n.x, n.z) <= W.groundAt(n.x, n.z) && Math.abs(n.y - W.groundAt(n.x, n.z)) < 0.5, `«${key}» stands in a wall, in water or off the ground`);
+    for (const k in NPCS) if (k !== key) assert.ok(Math.hypot(npcAt(W, k).x - n.x, npcAt(W, k).z - n.z) > 3, `«${key}» stands in «${k}»`);
+    assert.ok(PEOPLE[key] && TO[key] && CHAT[key], `«${key}» has no name or words`);
+  }
+  for (const q of SIDES) {
+    assert.ok(!ids.has(q.id) && SIDE_TEXT[q.id] && SIDE_TEXT[q.id].offer && SIDE_TEXT[q.id].done && SIDE_TEXT[q.id].wait, `the side task «${q.id}» is twice, or has no words`);
+    ids.add(q.id);
+    kinds.add(sortOf(q));
+    assert.ok(NPCS[q.by] && (!q.to || NPCS[q.to]) && (q.after || []).every(id => SIDES.some(x => x.id === id)), `«${q.id}» names somebody or something that is not`);
+    assert.ok(q.lv[0] >= 1 && q.lv[0] <= q.lv[1] && q.lv[1] <= 20, `«${q.id}» is for levels ${q.lv}`);
+    assert.ok((!q.kill || q.kill.every(k => SPECIES[k])) && (!q.card || SPECIES[q.card]) && (!q.thing || (q.thing >= 1 && q.thing <= 5)), `«${q.id}» names a creature or a reward that is not`);
+    const sim = sided(q.lv[0]);
+    assert.ok(sim.quests.side.can(q), `the side task «${q.id}» cannot be had on the island (a place or a person is missing)`);
+    if (q.bring) {
+      const t = thingAt(W, q.bring), pl = placeOf(W, q.bring);
+      assert.ok(t && Math.hypot(t.x - pl.x, t.z - pl.z) < 31 && isFree(W, t.x, t.z, 0.6, t.y), `the thing of «${q.id}» lies in a wall or far from its place`);
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['bring', 'deliver', 'find', 'kill'], 'not every sort of side task is there');
+  assert.ok(ids.size >= 10 && ids.size <= 20);
+  assert.equal(placeOf(W, 'kit:nothing@hope'), null);
+  assert.equal(placeOf(W, 'nowhere'), null);
+  assert.equal(placeOf({ sites: [], questPlaces: [{ key: 'cave', x: 1, z: 2, spots: [{ x: 3, z: 4 }] }] }, 'cave').key, 'cave', 'a quest place of the settlements is not found by its key');
+  const lvls = SIDES.flatMap(q => [q.lv[0], q.lv[1]]);
+  console.log(`      (${SIDES.length} side tasks for levels ${Math.min(...lvls)}–${Math.max(...lvls)}, given by ${Object.keys(NPCS).length - 1} people)`);
+});
+
+test('side tasks are given once she has spoken with the elder: before, F by a giver is only a word; after, a «!» over him, F takes his task, and she is turned to him and stands', () => {
+  const sim = begun(), S = sim.quests.side;
+  assert.equal(S.mark('hunter'), '');
+  let said = talkTo(sim, 'hunter');
+  assert.ok(said.length === 1 && said[0].kind === 'sideChat' && said[0].early && !S.on.length, 'a giver gave a task before she spoke with the elder');
+  assert.ok(!sim.hero.inCar, 'F by a person put her in a car');
+  sim.quests.done();
+  assert.equal(S.mark('hunter'), '!');
+  assert.equal(S.mark('woodcutter'), '', 'a task of levels 3–9 is offered at level 1');
+  said = talkTo(sim, 'hunter');
+  assert.deepEqual(said.map(e => [e.kind, e.q, e.by]), [['sideNew', 'wisps', 'hunter']]);
+  assert.ok(faces(sim.hero, npcAt(W, 'hunter')) < 0.01 && Math.hypot(sim.hero.vx, sim.hero.vz) < 0.01, 'she is not turned to him, or walks on');
+  assert.equal(S.mark('hunter'), '', 'a «!» over him while his only task is hers');
+  said = talkTo(sim, 'hunter');
+  assert.deepEqual(said.map(e => [e.kind, e.q]), [['sideWait', 'wisps']], 'asked again, he does not tell how it goes');
+  standBy(sim, 'hunter', SIDE.talk + 1);
+  const was = sim.told;
+  sim.step(F);
+  assert.ok(!sim.events.some(e => e.n > was && e.kind.startsWith('side')), 'F talked to a person out of reach');
+});
+
+test('a side task to fell creatures near a place counts only those that fall there; ready, a «?» over the giver; handed in, its experience and its card; the next of his is offered then, and taking a thing to another person is handed in to her', () => {
+  const sim = sided(), S = sim.quests.side, hope = placeOf(W, 'hope'), q = SIDES.find(x => x.id === 'wisps');
+  talkTo(sim, 'hunter');
+  const kill = (kind, x, z) => killed(sim, { kind, lv: 1, tier: 'D', x, z });
+  kill('wolf', hope.x, hope.z);
+  kill('wispBlue', hope.x + q.r + 50, hope.z);
+  assert.equal(S.on[0].got, 0, 'a wolf, or a wisp far from Hope, counted');
+  for (let k = 0; k < q.n; k++) kill(k % 2 ? 'wispRed' : 'wispBlue', hope.x + 100, hope.z - 60);
+  assert.ok(S.on[0].got === q.n && sideTold(sim, 'sideReady').length === 1 && sideTold(sim, 'sideGot').length === q.n - 1);
+  kill('wispBlue', hope.x, hope.z);
+  assert.equal(S.on[0].got, q.n, 'counted past what the task asks');
+  assert.equal(S.mark('hunter'), '?');
+  const xp = sim.hero.xp, lvl = sim.hero.lvl, cards = sim.loot.cards.wispBlue || 0;
+  const said = talkTo(sim, 'hunter');
+  assert.deepEqual(said.map(e => [e.kind, e.q]), [['sideDone', 'wisps']]);
+  assert.ok(sim.hero.lvl > lvl || sim.hero.xp > xp, 'no experience for the task');
+  assert.ok(sideTold(sim, 'xp').at(-1).xp === Math.round(need(lvl) * q.xp), 'the reward is not the share of her level\'s need');
+  assert.equal(sim.loot.cards.wispBlue, cards + 1, 'no card for the task');
+  assert.deepEqual(S.done, ['wisps']);
+  assert.equal(S.mark('hunter'), '!', 'the next of his tasks is not offered');
+  talkTo(sim, 'hunter');
+  assert.ok(S.on.length === 1 && S.on[0].id === 'hides' && S.mark('fisher') === '?' && S.mark('hunter') === '', 'taking the hides to Рыбачий: no «?» over the fisher');
+  assert.deepEqual(talkTo(sim, 'fisher').map(e => [e.kind, e.q, e.by]), [['sideDone', 'hides', 'fisher']]);
+  assert.deepEqual(S.done, ['wisps', 'hides']);
+  assert.equal(S.mark('fisher'), '', 'at level 1 the fisher offers a task of level 4');
+});
+
+test('a side task to bring a thing: F picks it up where it lies (only within reach), then it is handed in; to find a place: reaching it is enough, on foot or in her car', () => {
+  const sim = sided(), S = sim.quests.side;
+  talkTo(sim, 'goatwife');
+  assert.equal(S.on[0].id, 'goat');
+  const t = thingAt(W, 'kit:shepherd@hope'), was = { ...t };
+  const at = freeSpot(W, t.x + SIDE.pick + 1.5, t.z, HERO.r, t.y, 2);
+  put(sim.hero, at.x, at.z);
+  sim.step(F);
+  assert.equal(S.on[0].got, 0, 'picked up from out of reach');
+  const by = freeSpot(W, t.x + 1.2, t.z, HERO.r, t.y, 1.5);
+  put(sim.hero, by.x, by.z);
+  assert.equal(S.canUse(), 'pick');
+  sim.step(F);
+  assert.ok(S.on[0].got === 1 && sideTold(sim, 'sideReady').length === 1 && S.mark('goatwife') === '?', 'F by the thing did not pick it up');
+  assert.deepEqual(thingAt(W, 'kit:shepherd@hope'), was, 'the thing lies elsewhere when worked out again');
+  assert.deepEqual(talkTo(sim, 'goatwife').map(e => e.kind), ['sideDone']);
+  // (to find a place: the door of the Казематы)
+  const far = sided(6), D = far.quests.side, door = placeOf(W, 'door:bobr'), q = SIDES.find(x => x.id === 'door');
+  talkTo(far, 'innkeeper');
+  assert.equal(D.on[0].id, 'door');
+  assert.ok(D.targets().some(g => g.id === 'door' && g.x === door.x && g.z === door.z), 'the map does not lead her to the door');
+  const near = freeSpot(W, door.x + q.r - 4, door.z, HERO.r, W.groundAt(door.x + q.r - 4, door.z), 6);
+  put(far.hero, near.x, near.z);
+  far.step(NO_INPUT);
+  assert.ok(D.on[0].got === 1 && D.mark('innkeeper') === '?' && D.targets()[0].x === npcAt(W, 'innkeeper').x, 'reaching the door did not make the task ready, or the map does not lead her back');
+  assert.deepEqual(talkTo(far, 'innkeeper').map(e => e.kind), ['sideDone']);
+});
+
+test('the village of Hope has tasks of its own for her first minutes: its people stand in the village on her way on foot from the elder; a toy fetched from the field, horseshoes taken to the farmer, then his wolves', () => {
+  const s = hope(), e = elder(), places = [...['smith', 'child', 'farmer'].map(k => npcAt(W, k)), thingAt(W, 'part:scarecrow@hope')];
+  for (const p of places) {
+    assert.ok(p && Math.hypot(p.x - s.x, p.z - s.z) < s.r, 'a person or a thing of the village\'s tasks is not in the village');
+    assert.ok(wayOnFoot(e.x + 1.5, e.z, e.y, p, 2.2), `no way on foot from the elder to (${(p.x - s.x).toFixed(0)}, ${(p.z - s.z).toFixed(0)})`);
+  }
+  const sim = sided(), S = sim.quests.side;
+  // the child's toy: picked up by the scarecrow, given back
+  assert.equal(S.mark('child'), '!');
+  talkTo(sim, 'child');
+  assert.ok(S.on.some(q => q.id === 'toy'), 'the child gave no task');
+  const t = thingAt(W, 'part:scarecrow@hope'), by = freeSpot(W, t.x + 1.2, t.z, HERO.r, t.y, 1.5);
+  put(sim.hero, by.x, by.z);
+  sim.step(F);
+  assert.equal(S.mark('child'), '?', 'the toy was not picked up');
+  assert.ok(talkTo(sim, 'child').some(e => e.kind === 'sideDone' && e.q === 'toy'));
+  // the smith's horseshoes: to the farmer; only then the farmer's own task
+  assert.equal(S.mark('farmer'), '', 'the farmer offers his wolves before the horseshoes');
+  talkTo(sim, 'smith');
+  assert.equal(S.mark('farmer'), '?');
+  assert.ok(talkTo(sim, 'farmer').some(e => e.kind === 'sideDone' && e.q === 'shoes'), 'the horseshoes were not handed in to the farmer');
+  assert.equal(S.mark('farmer'), '!');
+  talkTo(sim, 'farmer');
+  assert.ok(S.on.some(q => q.id === 'sheep'));
+  felled(sim, 'wolf', 3); // (felled anywhere in a test: killed() counts where she is: in the village)
+  assert.equal(S.mark('farmer'), '?', 'three wolves by the village did not make the task ready');
+  const cards = sim.loot.cards.wolf || 0;
+  assert.ok(talkTo(sim, 'farmer').some(e => e.kind === 'sideDone' && e.q === 'sheep'));
+  assert.equal(sim.loot.cards.wolf, cards + 1, 'no card for the wolves');
+  assert.equal(sim.quests.i, 1, 'the village tasks moved her main task'); // (the wolves count for the elder's too, as she fells them)
+});
+
+test('side tasks are offered at her level only; she has SIDE.most at most (then a giver says so); a thing given by a task is rolled by the tasks\' own luck: the drops\' stream is not shifted', () => {
+  const high = sided(12);
+  assert.ok(high.quests.side.mark('hunter') === '' && high.quests.side.mark('goatwife') === '', 'tasks of levels 1–6 are offered at level 12');
+  assert.equal(high.quests.side.mark('scout'), '!');
+  const busy = sided(6), B = busy.quests.side;
+  B.load({ on: SIDES.filter(q => q.lv[0] <= 6 && q.lv[1] >= 6 && !q.after && q.by !== 'innkeeper').slice(0, SIDE.most).map(q => [q.id, 0]), done: [] });
+  assert.equal(B.on.length, SIDE.most);
+  assert.equal(B.mark('innkeeper'), '', 'a «!» over a giver while she can take no more');
+  assert.deepEqual(talkTo(busy, 'innkeeper').map(e => e.kind), ['sideFull']);
+  assert.equal(B.on.length, SIDE.most);
+  // (the woodcutter's saw: a thing of tier 2)
+  const a = sided(3), b = sided(3), A = a.quests.side, q = SIDES.find(x => x.id === 'saw');
+  talkTo(a, 'woodcutter');
+  A.on[0].got = 1;
+  talkTo(a, 'woodcutter');
+  const item = sideTold(a, 'item').at(-1);
+  assert.ok(A.done.includes('saw') && item && item.tier === q.thing, 'no thing of its tier for the saw');
+  assert.equal(a.loot.random(), b.loot.random(), 'the thing given shifted the drops\' luck');
+});
+
+test('her side tasks are kept between visits; a record kept before there were side tasks has none; a spoiled one is refused, a task the game no longer has is left out', () => {
+  const sim = sided(4), S = sim.quests.side;
+  talkTo(sim, 'fisher');
+  killed(sim, { kind: 'wolf', lv: 4, tier: 'D', ...placeOf(W, 'pack:wolf@fishers') });
+  S.done.push('wisps');
+  const rec = copy(saveOf(sim));
+  assert.deepEqual(rec.side, { on: [['den', 1]], done: ['wisps'] });
+  const back = new Sim(W);
+  back.levels = true;
+  assert.ok(loadSave(back, rec));
+  back.quests.begin();
+  assert.deepEqual(back.quests.side.save(), rec.side);
+  const old = copy(rec);
+  delete old.side;
+  const before = new Sim(W);
+  assert.ok(loadSave(before, old), 'a record kept before there were side tasks is refused');
+  assert.deepEqual(before.quests.side.save(), { on: [], done: [] });
+  for (const bad of ['x', null, { on: [] }, { on: [['den', -1]], done: [] }, { on: [['den', 1.5]], done: [] }, { on: [['den']], done: [] }, { on: [], done: [3] }]) assert.equal(loadSave(new Sim(W), { ...rec, side: bad }), false, `a spoiled side record ${JSON.stringify(bad)} was taken`);
+  const gone = new Sim(W);
+  assert.ok(loadSave(gone, { ...rec, side: { on: [['lost', 3], ['den', 2], ['den', 5]], done: ['gone', 'wisps', 'wisps'] } }));
+  assert.deepEqual(gone.quests.side.save(), { on: [['den', 2]], done: ['wisps'] }, 'a task the game does not have, or one twice, was kept');
+  assert.deepEqual(readSide({ on: [['den', 1]], done: ['den'] }), { on: [], done: ['den'] }, 'a task both taken and done');
+});
+
+test('online her side tasks are the room\'s: her F by a giver takes his task in the server\'s game (her own key: her page is not told it again), the room counts a creature felled near the place for each who struck it, her page is sent them only when they change, no card is given online; they are kept with her level', () => {
+  const dir = scratch(), store = new Players(dir), room = roomOf(store), A = enter(room, 'k1'), B = enter(room), H = room.herd, [a, b] = [A, B].map(P => P.p.sim.hero);
+  for (const P of [A, B]) (Object.assign(P.p.sim.quests, { i: 1, got: 0 }), setLevel(P.p.sim, 4));
+  assert.ok(!A.p.sim.quests.side.gifts, 'an online game gives cards and things');
+  // (her F by the fisher)
+  const n = npcAt(W, 'fisher');
+  standBy(A.p.sim, 'fisher');
+  steps(room, [A.p, B.p], 2, (j, i) => (j === 0 && i === 0 ? F : NO_INPUT));
+  assert.deepEqual(A.p.sim.quests.side.save(), { on: [['den', 0]], done: [] }, 'her F by the fisher did not take his task in the room\'s game');
+  assert.ok(faces(a, n) < 0.01);
+  steps(room, [A.p, B.p], NET.snap);
+  assert.ok(!news(A.got, 'sideNew').length, 'the server told her page what her own key did');
+  assert.deepEqual(pageOf(A.got).sim.quests.side.save(), { on: [['den', 0]], done: [] }, 'her page does not have the task');
+  B.p.sim.quests.side.load({ on: [['den', 0]], done: [] });
+  // (a wolf at the den, struck by both, felled by her; one far from it)
+  const den = placeOf(W, 'pack:wolf@fishers'), spot = freeSpot(W, den.x + 12, den.z, 1, W.groundAt(den.x + 12, den.z), 20);
+  put(a, spot.x - 20, spot.z);
+  put(b, spot.x, spot.z + 20, Math.PI);
+  const w = H.add('wolf', spot.x, spot.z, { home: { x: spot.x, z: spot.z } });
+  steps(room, [A.p, B.p], 40, (j, i) => (i === 0 ? shoot(j ? b : a, w) : NO_INPUT));
+  w.hp = 1;
+  steps(room, [A.p, B.p], 40, (j, i) => (j === 0 && i === 0 ? shoot(a, w) : NO_INPUT));
+  assert.ok(w.dead > 0, 'the wolf did not fall');
+  assert.deepEqual([A, B].map(P => P.p.sim.quests.side.on[0].got), [1, 1], 'the wolf at the den is not counted for both who struck it');
+  steps(room, [A.p, B.p], NET.snap);
+  assert.ok(news(A.got, 'sideGot').some(e => e.q === 'den' && e.got === 1), 'her page was not told the wolf');
+  assert.equal(pageOf(A.got).sim.quests.side.on[0].got, 1, 'her page does not show the wolf');
+  const sent = snaps(A.got).filter(m => m.me.side);
+  assert.ok(sent.length === 2 && sent[0] === snaps(A.got)[0], `her side tasks were sent in ${sent.length} of ${snaps(A.got).length} snapshots (the first, with the task she took, and the wolf)`);
+  console.log(`      (her side tasks on the wire: ${JSON.stringify({ side: sent.at(-1).me.side }).length - 2} bytes, in ${sent.length} of her ${snaps(A.got).length} snapshots)`);
+  // (ready: handed in online, experience but no card)
+  A.p.sim.quests.side.on[0].got = SIDES.find(q => q.id === 'den').n;
+  const cards = { ...A.p.sim.loot.cards }, xp = A.p.sim.hero.xp;
+  standBy(A.p.sim, 'fisher');
+  steps(room, [A.p, B.p], 2, (j, i) => (j === 0 && i === 0 ? F : NO_INPUT));
+  assert.ok(A.p.sim.quests.side.done.includes('den') && A.p.sim.hero.xp > xp, 'handed in online: not done, or no experience');
+  assert.deepEqual(A.p.sim.loot.cards, cards, 'a card was given online');
+  // (kept with her level)
+  room.players.forEach(p => room.keep(p));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'k1.json'), 'utf8')).side, { on: [], done: ['den'] }, 'her side tasks were not written');
+  room.leave(A.p.id);
+  const again = enter(roomOf(new Players(dir)), 'k1').p;
+  assert.deepEqual(again.sim.quests.side.save(), { on: [], done: ['den'] }, 'back, her side tasks are not as she left them');
+  fs.writeFileSync(path.join(dir, 'b.json'), JSON.stringify({ v: 1, lvl: 3, xp: 5, quest: { i: 1, got: 0 }, side: 'spoiled' }));
+  assert.deepEqual(new Players(dir).read('b'), { lvl: 3, xp: 5, quest: { i: 1, got: 0 }, side: { on: [], done: [] } }, 'a spoiled side record lost her level');
+  fs.rmSync(dir, { recursive: true });
 });
 
 run();

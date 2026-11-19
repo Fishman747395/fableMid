@@ -18,6 +18,7 @@
 // generator's own sin, cos, atan2).
 import { KITS } from './config/kits.js';
 import { layMore } from './island-kit-more.js';
+import { layQuests } from './settle-places.js';
 import { ISLE } from './config/island.js';
 import { atan2, hypot, sin, cos, PI, TAU } from './worldgen/det.js';
 import { quarterTo } from './island-places.js';
@@ -79,7 +80,8 @@ function farm(k, env, slope = KITS.farm.field) {
   k.tree(treeOf(k, env, 1), 6.5, -17);
   k.tree(treeOf(k, env, 2), m * 20, -5.5);
   // the pen before the barn, its gateway towards the yard's path; the dog by the door
-  pen(k, env, m > 0 ? 12 : -27, 13, m > 0 ? 27 : -12, 25, m > 0 ? 'l' : 'r', beastOf(k, KITS.animals.pen));
+  // (no room there: across the yard; none at all: the farm is laid elsewhere, as one without its fields)
+  if (!pen(k, env, m > 0 ? 12 : -27, 13, m > 0 ? 27 : -12, 25, m > 0 ? 'l' : 'r', beastOf(k, KITS.animals.pen)) && !pen(k, env, m > 0 ? -27 : 12, 13, m > 0 ? -12 : 27, 25, m > 0 ? 'r' : 'l', beastOf(k, KITS.animals.pen))) return void (k.failed = true);
   if (k.R() < KITS.animals.pug) beasts(k, 'pug', 1.6, -1.6, 0.3, 0.2);
   // (its lane: straight to the road, or first out of the yard past its front fields, or round them on the far side)
   if ([[], [[m * 3, 34]], [[m * 3, 34], [-m * 52, 34]], [[m * 3, 34], [m * 68, 30]]].some(via => k.pathToRoad('earth', m * 3, 12, KITS.farm.lane, KITS.dress.path, via))) roadFence(k, env, m * 3, 12, KITS.farm.lane + 80);
@@ -877,6 +879,7 @@ export function layKits(env, kit) {
       }
       if (at && !env.taken(at.x, at.z, 90, 40)) lay('strand', strand, at.x, at.z, 71000 + gi * 307 + gj, { spots: [[0, 0], [6, 0], [-6, 0]], turns: [0] });
     }
+  layQuests(env, kit); // ---- 6c°. the taken village and the quest places (settle-places.js): before the second filling, which keeps off them
   layMore(env, kit); // ---- 6c'. the second filling: the forest's inside, the shores, the meadows' stories, the crests (island-kit-more.js)
   // ---- 6d. trails across the open land: from each kit worth walking to, to its nearest such neighbour
   const ends = env.sets.filter(q => !q.dress && TRAILS.has(q.kind) && zone(q.x, q.z)), paired = new Set();

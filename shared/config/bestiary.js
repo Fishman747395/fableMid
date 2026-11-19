@@ -192,7 +192,7 @@ export const RAID = {
   // then the guard is whole again.
   guard: {
     max: 6, shut: 0.5, open: 4, openK: 2,
-    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, rain: 0.5, pierce: 3, trap: 2, stab: 0.5, finisher: 3, doom: 3, bolt: 0.7, shade: 0.7, curse: 0, leech: 0.5, rune: 2, reap: 3, plunge: 3 },
+    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, heart: 3, rain: 0.5, pierce: 3, trap: 2, stab: 0.5, finisher: 3, doom: 3, bolt: 0.7, shade: 0.7, curse: 0, leech: 0.5, rune: 2, reap: 3, plunge: 3 },
   },
   // its rage: under each of these shares of its health it strikes and winds up its circle `rage` times as often
   stages: [0.66, 0.33], rage: 0.8,
@@ -247,6 +247,20 @@ export const CARDS = {
   ],
   own: 0.5,
   tame: [0.6, 0.35, 0.18, 0.08, 0.02],
+};
+
+// What a kill leaves lies on the ground by the body (drops.js), each with a beam of light in its tier's colour
+// (LOOT.colors; a card's: its kind's tier D..S as white..gold): cards are hers when she walks over them, things she
+// picks up with F into her bag. Only in the game alone (the page sets `sim.drops.on`); online, and in a bare Sim, a
+// kill gives its card and thing straight to her, as before.
+export const DROPS = {
+  life: 150, // s a drop lies before it is gone
+  near: [0.5, 1.5], // m from the body's edge a drop falls (each drop its own way round it)
+  walk: 1.5, // m: a card this near her feet is hers
+  reach: 2.5, // m: a thing this near is picked up with F
+  up: 2.5, // m of height between her feet and a drop that she still reaches
+  bag: 30, // the cells of her bag
+  sight: 35, // m: a creature that comes this near is counted as seen (book.js, the bestiary)
 };
 
 /**

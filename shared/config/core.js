@@ -160,6 +160,15 @@ export const TREES = {
     palm: { h: [13, 19], crown: 4.5 },
     dead: { h: [12, 18], crown: 3.5 },
   },
+  // What the forest wears in a land (the picture's alone: client/tree-wear.js; the Sim's forest tree is `gold`
+  // everywhere). A land (config/worldgen.js LANDS' key): the looks its forest's trees are drawn with (client/trees.js
+  // LOOK) and the share of each; a land with no line keeps the golden autumn forest, its floor and its air.
+  // The first zone's forest is a summer one. Back to the golden forest everywhere: `wear: {}`.
+  wear: {
+    hope: [['lime', 5], ['oak', 3], ['birch', 2]],
+    meadows: [['oak', 4], ['lime', 4], ['birch', 2]],
+    bay: [['pine', 4], ['birch', 3], ['lime', 3]],
+  },
   least: 12, // m: no tree is lower than this, whatever its place
   // a crown does not cut into a house: it reaches no nearer than `wall` m to the nearest wall (looked for up to
   // `room` m away), and is never slimmer than `slim` m; a tree with a crown that slim is `low` of its kind's height;
@@ -237,15 +246,33 @@ export const NET = {
   size: 4096, // bytes: a message from a page is no longer
   rate: 120, // messages a second from a page at most (it sends one a step and a ping: 61); more, and it is shut out
   backlog: 1 << 20, // bytes waiting to go to a page that does not take them; more, and it is shut out
+  // A slow line, or a page behind, is not shut out: her snapshots are skipped meanwhile (a snapshot carries all that
+  // changed since the last she was sent: none is missed). She is sent the next only when what was sent has gone
+  // (`slack` bytes waiting on her socket at most) and no more of them are in her line (sent, and her keys do not say
+  // she has had them yet) than it has carried in her line's time there and back and `window` steps more: as many as
+  // she has had in the last `span` steps, a share of them. So a line that carries less than 20 snapshots a second
+  // holds no more than it carries in that time (sent all, they would wait in it, and come later and later). Her
+  // line's time there and back is the least of the last `probes` snapshots sent into an empty line (none waited
+  // before it): one is let empty for that as she comes in, and again when it is full and the last was `reprobe` steps ago
+  slack: 64 << 10,
+  window: 12,
+  span: 60,
+  probes: 5,
+  reprobe: 300,
+  owe: 40,
   perIp: 4, // pages from one address at once at most
   quiet: 10, // s: a page that has said nothing this long is gone
   idle: 300, // s: a player who has pressed nothing this long gives her place in the room up
   ping: 1, // s between two pings of the page (the time there and back)
+  pingEase: 0.25, // the share of a new ping taken into the one shown (a mean of the last few: one late packet is no jump)
 };
 
 // A blow from one player to another (rivals.js): the share `dmg` of what it deals a creature (a creature's health is
-// made for a chain of blows; hers is 500: a plain arrow takes ~5% of it, the aimed shot a quarter)
-export const PVP = { dmg: 0.6 };
+// made for a chain of blows; hers is 500: a plain arrow takes ~5% of it, the aimed shot a quarter).
+// Her PvP switch (P, online only; rivals.js stepPvp): off as she comes in, and then no player hurts her, nor she one;
+// a blow between two players lands only if both have it on. On at once; off only `off` s after P (P again: it stays
+// on), and a blow between her and a player in that time begins the wait anew: so P is no way out of a fight.
+export const PVP = { dmg: 0.6, off: 10 };
 
 // Her car (shared/garage.js): C calls it to her side, alone (the car that waited for her at the start) and online
 // (made the first time). type: the kind of the one made online (a key of CARS and MASS); wait: s between two calls; gap: m between her and its side; colors: the paint of a player's car, by her number in turn (0xRRGGBB).

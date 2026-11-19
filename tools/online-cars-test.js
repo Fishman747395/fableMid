@@ -10,6 +10,7 @@ import { NO_INPUT } from '../shared/sim.js';
 import { floorAt, isFree } from '../shared/map.js';
 import { carCircles } from '../shared/car.js';
 import { packRide, rideAt } from '../shared/protocol.js';
+import { pvpOf } from '../shared/rivals.js';
 import { W, test, input, run, alone, stand, play, X0, Z0, HOUSE } from './lib/creatures.js';
 import { EAST, put, roomOf, steps, duel } from './lib/online.js';
 
@@ -197,6 +198,7 @@ test('the same keys over the same network give the same crash (seeded, no clock)
 
 test('a car hits a player on foot: she is hurt by its speed (a player\'s share: PVP.dmg), once in a while, told to both pages as a blow; she is not left inside the car; one just risen is not hurt', () => {
   const { room, ps, got } = roomOf(2), [a, b] = ps, B = b.sim.hero;
+  ps.forEach(p => (pvpOf(p.sim).on = true)); // (a car hurts a player only if both have PvP on: online-test.js)
   put(a.sim.hero, X0, Z0 - SIDE);
   put(B, X0 + 40, Z0);
   let v = 0;

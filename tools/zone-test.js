@@ -19,7 +19,9 @@ import { wallsOf } from '../shared/island-kits.js';
 import { houseAt } from '../shared/island-places.js';
 import { floraOf, FLORA_KINDS, FLORA_ALIAS } from '../shared/island-flora.js';
 import { codeShapes, sizeOf } from '../client/zone-shapes.js';
-import { floorAt } from '../shared/map.js';
+import { floorAt, isFree } from '../shared/map.js';
+import { SETTLEMENTS, QUEST_PLACES, QUEST_KINDS, FACES, QUEST } from '../shared/config/settlements.js';
+import { Sim } from '../shared/sim.js';
 
 const { quiet, seat, carInWall } = driveKit(W, FIELD);
 const G = W.island, g = G.g, T = KITS.things, K = W.kits, SETS = K.sets, LIST = K.list;
@@ -33,7 +35,7 @@ const at = p => `${p.kind} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} (${SETS[p.set
 // a print of what a map's kits are (FNV-1a over their JSON): the page, its server and the owner's computer must say the same
 const print = w => {
   let h = 0x811c9dc5;
-  const s = JSON.stringify([w.kits.sets, w.kits.list, w.kits.trees, w.kits.animals, w.dress.list]);
+  const s = JSON.stringify([w.kits.sets, w.kits.list, w.kits.trees, w.kits.animals, w.dress.list, w.settlements, w.questPlaces]);
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');
 };
@@ -241,7 +243,7 @@ test('every place of the zone has its houses, its square, what stands by its doo
     assert.ok(ground === (s.kind === 'hub' || s.kind === 'town' ? 'cobble' : 'earth'), `${s.name}: its square is ${ground}`);
     assert.ok(props >= s.houses.length * 2, `${s.name}: ${props} things by ${s.houses.length} houses`);
     assert.ok(n.well || n.stall || n['stall-cart'], `${s.name}: no well and no stall`);
-    if (s.kind !== 'village' && s.kind !== 'camp') assert.ok((n.stall || 0) + (n['stall-cart'] || 0) >= 1, `${s.name}: no market`);
+    if (['start', 'hub', 'town'].includes(s.kind)) assert.ok((n.stall || 0) + (n['stall-cart'] || 0) >= 1, `${s.name}: no market`); // (a village, a camp, a settlement of the zone: none)
     assert.ok(lot >= 3, `${s.name}: ${lot} trees among its houses`);
     assert.ok(mine.some(p => p.lit), `${s.name}: no hearth smokes`);
     assert.ok(W.dress.list.filter(p => p.kind === 'bloom' && p.t === 'rect' && Math.hypot((p.x0 + p.x1) / 2 - s.x, (p.z0 + p.z1) / 2 - s.z) < s.r).length >= s.houses.length, `${s.name}: few flower beds`);
@@ -496,6 +498,83 @@ test('what grows: never on a road, in water or in a wall; a field\'s crop on its
   const other = W.sites.find(s => !zone(s.x, s.z));
   assert.equal(cells(other.x, other.z, 40).reduce((n, c) => n + c.n, 0), 0, 'plants out of the zone');
   console.log(`      ${all} plants looked at; a square of ${C} m: ${said.join('; ')}`);
+});
+
+// ------------------------------------------------------------------ the settlements and the quest places (agent SETTLE)
+test('the zone\'s settlements: each its face, on its road, safe, apart; the taken one held by its orcs; the quest places by their wants; the data the quests name', () => {
+  const ST = W.settlements, QP = W.questPlaces;
+  assert.ok(ST.length >= 8 && ST.length <= 12 && new Set(ST.map(q => q.key)).size === ST.length && new Set(ST.map(q => q.face)).size === ST.length, `${ST.length} settlements`);
+  // what a face must show (its dress: island-kit-places.js + settle-dress.js)
+  const SHOWS = { inn: ['table', 'trough'], woodcut: ['log-pile', 'sawpit'], abbey: ['chapel', 'low-wall'], mine: ['mine-mouth', 'spoil'], outpost: ['palisade', 'weapons'], herb: ['pond', 'beehive'], ferry: ['rowboat', 'net-rack'], shepherds: ['shelter', 'hay-bale'], smithy: ['anvil', 'weapons'] };
+  const spotOk = (sp, what) => {
+    assert.ok(sp && Number.isFinite(sp.x + sp.z + sp.y) && Math.abs(sp.y - W.groundAt(sp.x, sp.z)) < 0.01 && isFree(W, sp.x, sp.z, 0.5, sp.y + 0.5) && !W.seaAt(sp.x, sp.z) && W.waterAt(sp.x, sp.z) < sp.y, `${what}: a spot in a wall or in water`);
+  };
+  for (const q of ST) {
+    const S = SETTLEMENTS.find(c => c.key === q.key);
+    assert.ok(S && q.name === S.name && q.face === S.face && FACES[q.face] && /[А-Яа-я]/.test(q.name) && KITS.lands.includes(q.land) && q.lv >= 1 && q.lv <= 24, `${q.key}: not as its plan says`);
+    for (const sp of q.spots) spotOk(sp, `${q.name} ${sp.name}`);
+    const has = name => q.spots.some(sp => sp.name === name);
+    if (q.taken) {
+      const p = W.packs[q.pack];
+      assert.ok(q.site === null && p && p.layer === 'taken' && p.kind === 'orc' && Math.hypot(p.x - q.x, p.z - q.z) < 1 && W.zoneAt(p.x, p.z) !== 'village' && QP.some(c => c.key === q.key && c.kind === 'taken' && c.spots[0].name === 'item'), `${q.name}: no orcs live in it, or it is a safe place, or no quest names it`);
+      const mine = of(SETS.find(s => s.kind === 'taken')), n = kinds(mine);
+      assert.ok(n['house-burnt'] >= 3 && n['tent-a'] >= 2 && n.totem >= 1 && mine.some(p => p.kind === 'campfire' && p.lit) && has('chief'), `${q.name}: ${JSON.stringify(n)}`);
+      const sim = new Sim(W), g = sim.monsters.packs[q.pack];
+      assert.ok(g && g.kind === 'orc' && g.members.length === p.size, `${q.name}: its pack is not in the game`);
+      continue;
+    }
+    const s = W.sites.find(c => c.key === q.site);
+    assert.ok(s && s.face === q.face && q.spots[0].name === 'giver' && W.zoneAt(s.x, s.z) === 'village', `${q.name}: no place of W.sites, or no quest-giver's spot`);
+    assert.ok(W.roads.some(r => r.id === s.road && !r.rail) && s.sign && s.sign.name === s.name, `${q.name}: not on a road, or no board`);
+    const n = kinds(of(SETS.find(c => c.dress && c.at === s.key)));
+    for (const k of SHOWS[q.face]) assert.ok(n[k] >= 1, `${q.name}: no ${k} (${JSON.stringify(n)})`);
+    if (q.face === 'abbey') assert.ok(n['low-wall'] >= 6 && has('bell') && has('chapel'), `${q.name}: its wall ${n['low-wall']} pieces`);
+    if (q.face === 'outpost') assert.ok(n.palisade >= 6, `${q.name}: its palisade ${n.palisade} pieces`);
+    if (q.face === 'mine') assert.ok(has('mouth'), `${q.name}: no mouth`);
+  }
+  // apart from each other and from the plan's places
+  const all = [...ST, ...W.sites.filter(s => !s.face)];
+  for (const a of all) for (const b of all) if (a !== b && a.key !== b.site && b.key !== a.site) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 400, `${a.name} and ${b.name} ${Math.hypot(a.x - b.x, a.z - b.z).toFixed(0)} m apart`);
+  // the quest places
+  assert.ok(QP.length >= 15 && QP.length <= 21 && new Set(QP.map(q => q.key)).size === QP.length && new Set(QP.map(q => q.kind)).size >= 10, `${QP.length} quest places of ${new Set(QP.map(q => q.kind)).size} kinds`);
+  for (const q of QP.filter(c => c.kind !== 'taken')) {
+    const Q = QUEST_PLACES.find(c => c.key === q.key);
+    assert.ok(Q && q.name === Q.name && q.kind === Q.kind && QUEST_KINDS[q.kind] && q.land === Q.land && W.zoneAt(q.x, q.z) !== 'village', `${q.key}: not as its plan says`);
+    assert.ok(q.near && (W.sites.some(s => s.key === q.near) || ST.some(s => s.key === q.near)), `${q.name}: near no place`);
+    assert.ok(q.spots[0].name === 'item' && q.spots[1].name === 'foe', `${q.name}: its thing's spot is not the first`);
+    for (const sp of q.spots) spotOk(sp, `${q.name} ${sp.name}`);
+    for (const o of QP) if (o !== q) assert.ok(Math.hypot(o.x - q.x, o.z - q.z) >= QUEST.apart - 1, `${q.name} and ${o.name} too near`);
+    const set = SETS.find(c => c.at === 'quest:' + q.key);
+    assert.ok(set && of(set).length >= 3, `${q.name}: its kit has ${set ? of(set).length : 0} things`);
+    // its want: a cave at the foot of a slope, a wood's place in the forest, a convoy by a road, a cove on the sand
+    if (Q.want === 'wood') assert.ok(W.forest.depth(q.x, q.z) > 0 || W.noVeg.some(a => q.x > a.minX && q.x < a.maxX && q.z > a.minZ && q.z < a.maxZ), `${q.name}: not in the forest`);
+    if (Q.want === 'way') assert.ok((W.roadNear(q.x, q.z, 80) || { edge: Infinity }).edge <= QUEST.way[1] + 1, `${q.name}: by no road`);
+    if (Q.want === 'beach') assert.ok(W.groundAt(q.x, q.z) - W.sea < QUEST.beach[1] + 0.5, `${q.name}: not on the sand`);
+  }
+  // how much there is to go to now: a settlement or a quest place, besides the plan's towns, within reach of the zone's land
+  const before = W.sites.filter(s => !s.face && zone(s.x, s.z)), after = [...before, ...ST, ...QP.filter(q => q.kind !== 'taken')], gaps = [[], []];
+  for (let x = -W.edge; x < W.edge; x += 250)
+    for (let z = -W.edge; z < W.edge; z += 250) {
+      if (!zone(x, z) || W.seaAt(x, z)) continue;
+      gaps[0].push(Math.min(...before.map(q => Math.hypot(q.x - x, q.z - z))));
+      gaps[1].push(Math.min(...after.map(q => Math.hypot(q.x - x, q.z - z))));
+    }
+  const at = (a, f) => a.slice().sort((p, q) => p - q)[Math.floor(a.length * f)];
+  assert.ok(at(gaps[1], 0.5) < 900 && at(gaps[1], 0.9) < 1800, `the nearest place to go: ${at(gaps[1], 0.5).toFixed(0)} m at the median, ${at(gaps[1], 0.9).toFixed(0)} m for nine in ten`);
+  const kmSq = gaps[0].length * 0.0625;
+  console.log(`      ${ST.length} settlements (${ST.map(q => `${q.name} lv ${q.lv}`).join(', ')}); ${QP.length - 1} quest places and the taken village of ${new Set(QP.map(q => q.kind)).size} kinds`);
+  console.log(`      places to go in the zone: ${before.length} → ${after.length} on ${kmSq.toFixed(0)} km² (one in ${(kmSq / after.length).toFixed(1)} km²); the nearest from any point: ${at(gaps[0], 0.5).toFixed(0)} → ${at(gaps[1], 0.5).toFixed(0)} m at the median, ${at(gaps[0], 0.9).toFixed(0)} → ${at(gaps[1], 0.9).toFixed(0)} m for nine in ten`);
+});
+
+test('the settlements\' and quest places\' things: each a shape made by code, those seen from afar with their far look; a burnt house, a palisade, a chapel stop her', () => {
+  const layers = JSON.parse(fs.readFileSync(new URL('../assets/tex/zone-kit.json', import.meta.url), 'utf8')).layers, CODE = codeShapes(name => layers.indexOf(name));
+  for (const [kind, K] of Object.entries(T)) if (K.code) assert.ok(CODE.has(kind) && CODE.get(kind).near.position.length > 9, `no shape of ${kind}`);
+  for (const kind of ['house-burnt', 'chapel', 'palisade', 'cave-mouth', 'barrow']) assert.ok(CODE.get(kind).far, `${kind} has no far look`);
+  for (const kind of ['house-burnt', 'chapel', 'palisade']) {
+    const p = LIST.find(q => q.kind === kind);
+    assert.ok(p && W.col.blocked(p.x, p.z, true), `no ${kind} that is a wall`);
+  }
+  console.log(`      ${Object.values(T).filter(K => K.code).length} things made by code`);
 });
 
 await run();

@@ -48,7 +48,7 @@ const cruise = (me, other, t, first, link) => {
 
 test('the page and the room build the same places: the lots, the houses, the boards, the cars; where one rises; the dungeons and their doors; the packs', () => {
   const plain = W => JSON.stringify([W.sites, W.cars, W.packs, W.portals, W.dungeons.map(d => [d.id, d.x0, d.z0, d.x1, d.z1, d.spots.length])]);
-  assert.ok(I.sites.length === PLACES.length && I.packs.length > 250 && I.dungeons.length === 6 && plain(PAGE) === plain(I), 'the page\'s places, doors or packs are not the room\'s');
+  assert.ok(I.sites.filter(s => !s.face).length === PLACES.length && I.packs.length > 250 && I.dungeons.length === 6 && plain(PAGE) === plain(I), 'the page\'s places, doors or packs are not the room\'s');
   for (let k = 0; k < 300; k++) {
     const x = ((k * 7919) % 19000) - 9500 + 0.37, z = ((k * 104729) % 19000) - 9500 + 0.61;
     assert.deepEqual(PAGE.riseAt(x, z), I.riseAt(x, z));

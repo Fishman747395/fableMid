@@ -15,6 +15,7 @@ const TAG = { up: 0.5, far: 80 };
 const NUMBERS_EVERY = 1; // s: the wire's numbers are counted over this long
 const KEEP_ALIVE = 1; // s between two words to the server from a timer (a hidden tab draws no frames)
 const RELOAD = 2; // s after the line is lost (or she comes back to the tab) the page is loaded again
+const PONG = /^\{"t":"p",/; // a ping back, as the server words it (server/net.js)
 const SAY = {
   wait: 'Подключаюсь к серверу…',
   full: `Сервер полон: в комнате уже ${NET.players} игроков. Попробуй чуть позже (F5)`,
@@ -71,7 +72,12 @@ export class Online {
     // (her number is taken as it comes, not at the next frame: the page may be building the world for many seconds
     // more, and the timer's pings that keep her in the room meanwhile (NET.quiet) go only once she is in; waiting for
     // its first frame, a slow computer's page would be let go as silent and load itself again, and again)
-    ws.onmessage = e => (this.link.id || this.link.why ? this.inbox.push(e.data) : this.link.take(e.data));
+    // (a ping back is taken as it comes, not at the next frame: a frame's wait, or a hidden tab's sleep, is no time of
+    // the line; the rest waits for the frame)
+    ws.onmessage = e => (this.link.id && !this.link.why && !PONG.test(e.data) ? this.inbox.push(e.data) : this.link.take(e.data));
+    // (a hidden tab: its pings are not counted, and the server sends it no snapshots meanwhile: link.js hide)
+    this.link.hide(document.hidden);
+    addEventListener('visibilitychange', () => this.link.hide(document.hidden));
     // (let go because she came in from another page: not loaded again, or the two pages would push each other out for ever)
     ws.onclose = () => ((this.link.why ||= 'closed'), this.link.why !== 'elsewhere' && this.back());
     setInterval(() => this.link.flush(), KEEP_ALIVE * 1000);
@@ -138,8 +144,10 @@ export class Online {
       d.tag.hidden = p.z > 1 || far > TAG.far;
       if (!d.tag.hidden) {
         // (just come or just risen, nothing hurts her for a while: said, or her arrows would seem to do nothing)
-        const h = o.view.hero, me = `${o.name} · ур. ${h.lvl || 1}`, line = h.dead > 0 ? `${me} · повержен(а)` : h.safe > 0 ? `${me} · неуязвим(а) ${Math.ceil(h.safe)} с` : me;
+        // (her PvP on: a red sword and a red name, rivals.js stepPvp)
+        const h = o.view.hero, who = o.pv ? '⚔ ' + o.name : o.name, me = `${who} · ур. ${h.lvl || 1}`, line = h.dead > 0 ? `${me} · повержен(а)` : h.safe > 0 ? `${me} · неуязвим(а) ${Math.ceil(h.safe)} с` : me;
         if (d.name.textContent !== line) d.name.textContent = line;
+        d.tag.classList.toggle('pvp', o.pv);
         d.tag.style.transform = `translate(-50%, -100%) translate(${((p.x + 1) / 2) * innerWidth}px, ${((1 - p.y) / 2) * innerHeight}px)`;
         d.fill.style.width = `${Math.max(0, Math.min(100, (h.hp / o.max) * 100))}%`;
       }
@@ -173,6 +181,6 @@ export class Online {
   /** What of the wire goes into the F8 log's line a second (client/rec.js). */
   rec() {
     const s = this.link.stats;
-    return { online: this.link.id, rtt: Math.round(s.rtt), fixes: s.fixes, fixMax: +s.fixMax.toFixed(2), q: s.q, pending: this.link.pending.length, others: this.link.others.size };
+    return { online: this.link.id, rtt: Math.round(s.rtt), ping: Math.round(s.ping), hidden: this.link.hidden, fixes: s.fixes, fixMax: +s.fixMax.toFixed(2), q: s.q, pending: this.link.pending.length, others: this.link.others.size };
   }
 }

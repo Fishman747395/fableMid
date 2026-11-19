@@ -11,6 +11,11 @@
 // hidden (<body data-scene>: index.html). It builds nothing in the scene: the bars and the words are the page's own
 // elements, the elder's model is in the scene from the start (npc-view.js); the camera only moves.
 // The browser frees the mouse on Esc and the game stands then, as on every Esc (game.js): the talk ends with it.
+// A film of no person (the opening film: client/intro.js) is played the same way, its lines each with a shot of its
+// own worked out by the one who plays it (`shot`: the camera drifts from `from` to `to` looking at `at`), and a line
+// may have no speaker's name (the narrator's).
+// A talk may end in a question (the elder's ways at the change of class: client/spec-view.js): its last line stays
+// until she answers with one of its keys (1, 2: the answer is given to `ask.pick`) or ends the talk with Esc.
 import * as THREE from 'three';
 import { CAM, freeBehind } from './camera.js';
 
@@ -32,6 +37,7 @@ export const FILM = {
   close: { dist: 1.7, keep: 0.6, side: 0.55, fov: 32, push: 0.25 },
 };
 const HINT = 'Enter — дальше · Esc — закончить разговор';
+/** @typedef {{x:number, y:number, z:number}} P @typedef {{from:P, to:P, at:P, fov:number}} Shot  a film's shot: the camera drifts from `from` to `to`, looking at `at` */
 
 const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const UP = new THREE.Vector3(0, 1, 0), M4 = new THREE.Matrix4(), EYE = new THREE.Vector3(), LOOK = new THREE.Vector3(), WAY = new THREE.Vector3();
@@ -45,10 +51,13 @@ export class TalkScene {
     this.camera = camera;
     this.phase = ''; // '', 'in' (the bars come in), 'talk', 'out' (the bars go)
     this.t = 0; // s into the phase
-    this.lines = []; // [{who: 'her' | a person's key, name, text}]
+    this.lines = []; // [{who: 'her' | a person's key, name, text, shot?: Shot}]
+    this.hint = HINT; // the keys' line under each line
     this.i = 0; // the line said now
     this.left = 0; // s it stays
-    this.npc = null; // the one she talks to: {key, x, y, z}
+    this.npc = null; // the one she talks to: {key, x, y, z} (none: a film, its lines' own shots)
+    this.ask = null; // the question its last line asks: {hint, keys, pick(i)} (none: a talk of lines only)
+    this.swallow = ''; // the key that answered it: the game must not take it too (1 and 2 are her spells' keys: client/game.js)
     this.side = 0; // the film's side of the line from her to him: 1 her left as she faces him, -1 her right (0: not chosen yet)
     this.shot = ''; // the shot of the line: 'two', 'over', 'close'
     this.shotT = 0; // s into it
@@ -73,10 +82,26 @@ export class TalkScene {
   /**
    * A talk begins: the camera goes from where it is now.
    * @param {{who:string, name:string, text:string}[]} lines @param {{key:string, x:number, y:number, z:number}} npc  the one she talks to
+   * @param {{hint:string, keys:string[], pick:(i:number) => void} | null} [ask]  the question of the last line: its keys' line, its keys (one an answer), what an answer does
    */
-  play(lines, npc) {
+  play(lines, npc, ask = null) {
     if (!lines.length || !npc) return;
-    Object.assign(this, { lines, npc, i: 0, phase: 'in', t: 0, side: 0 });
+    this.begin(lines, npc, HINT);
+    this.ask = ask;
+  }
+  /** The last line asks, and is said now. */
+  get asking() {
+    return !!this.ask && this.phase === 'talk' && this.i === this.lines.length - 1;
+  }
+  /**
+   * A film begins: each line with its shot. @param {{who:string, name:string, text:string, shot:Shot}[]} lines
+   * @param {string} hint  the keys' line under each line
+   */
+  film(lines, hint) {
+    if (lines.length && lines.every(L => L.shot)) this.begin(lines, null, hint);
+  }
+  begin(lines, npc, hint) {
+    Object.assign(this, { lines, npc, hint, i: 0, phase: 'in', t: 0, side: 0, ask: null });
     copyPose(this.start, this.camera);
     this.say();
   }
@@ -95,7 +120,9 @@ export class TalkScene {
     this.phase = '';
   }
   key(code, repeat) {
-    if (code === 'Enter' && !repeat) this.next();
+    const answer = this.asking && !repeat ? this.ask.keys.indexOf(code) : -1;
+    if (answer >= 0) (this.ask.pick(answer), (this.swallow = code), this.end());
+    else if (code === 'Enter' && !repeat && !this.asking) this.next(); // (a question is answered, never passed by)
     else if (code === 'Escape') this.end();
   }
 
@@ -105,9 +132,9 @@ export class TalkScene {
     this.left = FILM.line.each + FILM.line.per * L.text.length;
     // the first line: the two of them; the one who speaks changes: over the shoulder of the one who listens; the same
     // one speaks on: nearer on him, and back over the shoulder the next time
-    this.shot = !was ? 'two' : was.who !== L.who || this.shot !== 'over' ? 'over' : 'close';
+    this.shot = L.shot ? 'film' : !was ? 'two' : was.who !== L.who || this.shot !== 'over' ? 'over' : 'close';
     this.shotT = 0;
-    window.REC?.note('разговор', `${L.name}: ${L.text}`); // (the F8 log)
+    window.REC?.note('разговор', `${L.name || '—'}: ${L.text}`); // (the F8 log)
   }
 
   /**
@@ -115,13 +142,18 @@ export class TalkScene {
    * drawn; his, the Sim's. @returns {number}  how much of the shot's way from what it looks at is free of walls (1: all)
    */
   frame(kind, side, t, speaker, her) {
-    const n = this.npc, F = FILM, d = Math.max(0.5, Math.hypot(n.x - her.x, n.z - her.z));
+    const n = this.npc || her, F = FILM, d = Math.max(0.5, Math.hypot(n.x - her.x, n.z - her.z)); // (a film has no one she talks to: its shots are its lines')
     const ux = (n.x - her.x) / d, uz = (n.z - her.z) / d, sx = uz * side, sz = -ux * side; // (from her to him; the film's side)
     const drift = smooth(t / F.drift), hers = speaker === 'her';
     const A = hers ? n : her, B = hers ? her : n, dir = hers ? -1 : 1; // the one who listens, the one who speaks; the way from A to B along u
     const head = p => p.y + (p === her ? F.head.her : F.head.npc);
     let fov;
-    if (kind === 'two') {
+    if (kind === 'film') {
+      const S = this.lines[this.i].shot;
+      EYE.set(S.from.x + (S.to.x - S.from.x) * drift, S.from.y + (S.to.y - S.from.y) * drift, S.from.z + (S.to.z - S.from.z) * drift);
+      LOOK.set(S.at.x, S.at.y, S.at.z);
+      fov = S.fov;
+    } else if (kind === 'two') {
       const S = F.two, out = S.back + d * S.per, slide = (drift - 0.5) * S.slide, y = (her.y + n.y) / 2;
       EYE.set((her.x + n.x) / 2 + sx * out + ux * slide, y + S.up, (her.z + n.z) / 2 + sz * out + uz * slide);
       LOOK.set((her.x + n.x) / 2, y + S.look, (her.z + n.z) / 2);
@@ -137,11 +169,12 @@ export class TalkScene {
       LOOK.set(B.x, head(B) - 0.05, B.z);
       fov = S.fov;
     }
-    // never in a wall: drawn in along the way from what it looks at, as the follow camera is (camera.js)
+    // never in a wall: drawn in along the way from what it looks at, as the follow camera is (camera.js); a film's
+    // shot looks at things kilometres off (МИД's spire), and is put where it is free by the one who made it (intro.js)
     WAY.subVectors(EYE, LOOK);
     const want = WAY.length();
     WAY.divideScalar(want);
-    const free = Math.max(CAM.near, freeBehind(this.W, LOOK, WAY, want + CAM.wall) - CAM.wall);
+    const free = kind === 'film' ? want : Math.max(CAM.near, freeBehind(this.W, LOOK, WAY, want + CAM.wall) - CAM.wall);
     if (free < want) EYE.copy(LOOK).addScaledVector(WAY, free);
     EYE.y = Math.max(EYE.y, this.W.surfaceAt(EYE.x, EYE.z) + CAM.floor);
     this.pose.pos.copy(EYE);
@@ -163,13 +196,13 @@ export class TalkScene {
     if (this.phase === 'in' && this.t >= FILM.in) (this.phase = 'talk'), (this.t = 0);
     else if (this.phase === 'talk') {
       this.shotT += dt;
-      if ((this.left -= dt) <= 0) this.next();
+      if ((this.left -= dt) <= 0 && !this.asking) this.next();
     } else if (this.phase === 'out' && this.t >= FILM.out) this.phase = '';
     if (this.on) {
       // the film's side: where the shots have more room (once, as it begins)
-      if (!this.side) this.side = ['two', 'over', 'close'].reduce((sum, k) => sum + this.frame(k, 1, 0, 'npc', her) - this.frame(k, -1, 0, 'npc', her), 0) >= 0 ? 1 : -1;
+      if (!this.side && this.npc) this.side = ['two', 'over', 'close'].reduce((sum, k) => sum + this.frame(k, 1, 0, 'npc', her) - this.frame(k, -1, 0, 'npc', her), 0) >= 0 ? 1 : -1;
       const coming = this.phase === 'in', k = coming ? smooth(this.t / FILM.in) : 1;
-      this.frame(coming ? 'two' : this.shot, this.side, coming ? 0 : this.shotT, this.speaker, her);
+      this.frame(coming ? (this.npc ? 'two' : 'film') : this.shot, this.side, coming ? 0 : this.shotT, this.speaker, her);
       this.put(camera, this.start, this.pose, k);
       copyPose(this.last, camera);
       this.k = k;
@@ -203,7 +236,7 @@ export class TalkScene {
       if (k === 0) delete document.body.dataset.scene;
       else document.body.dataset.scene = '1';
     }
-    const L = this.phase === 'talk' && this.lines[this.i], html = L ? `<b>${L.name}</b>${L.text}<i>${HINT}</i>` : '';
+    const L = this.phase === 'talk' && this.lines[this.i], html = L ? `${L.name ? `<b>${L.name}</b>` : ''}${L.text}<i>${this.asking ? this.ask.hint : this.hint}</i>` : '';
     if (html !== D.html) (D.html = html), (this.el.line.innerHTML = html), (this.el.line.hidden = !html);
   }
 }

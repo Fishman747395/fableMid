@@ -10,6 +10,94 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The zone's trees (nights of 18 and 19 Nov): crowns of lobes, a summer forest, the swap not seen
+
+The owner's answer of 17 Nov at night («Fable on the trees») and her concept: big summer-green broad-leaved trees with
+full, round, many-clumped crowns lit from one side, trunks with limbs, a forest's edge of dark green masses; no
+«lollipops», no band of dots where a near tree becomes a far one. Three agents (two were stopped: a budget, a restart
+of the machine). All of it is the page's: the Sim, the map and its print are untouched (a tree's place, its trunk's
+wall `r` and its height are the Sim's; no trunk is drawn wider than `r`, no wall laid anew).
+
+- **A crown is lobes of clumps** (`client/tree-looks.js LOOK` `crown`, `client/trees.js clumpsInto`, the shape
+  `clump` of `tree-shapes.js`): one lobe on the trunk's line under the crown's top and four to eight wound up the
+  trunk round it (golden angle, bottom to top), each of three clumps of five leaf pieces. Bays and shade between the
+  lobes, a dark belly under each (`WOOD.crown.belly`), the lit side towards the sun (`leafLook`: a clump is lit as a
+  ball about its lobe's way out). Why not one ball of clumps (the second agent's first cut: 14 clumps evenly round a
+  ball): it read as a ball on a stick. A crown tall for its reach (a slim one by a house, one of the forest's rim) has
+  more lobes (`tall`, `most`), or it is beads on a string. A leaf piece seen from its edge is not drawn (`graze`:
+  such pieces were streaks across every crown), near and in the far crowns' picture.
+- **Trunks**: a foot with root ridges inside the wall's radius; limbs that fork under the crown and go up into it,
+  the lowest the stoutest (`trunkShapes`: `oak`, `limbed`, `birch`). Deep in the forest and under a slim crown the
+  look's plain trunk (`wood.trunk`: the forest is thousands of trunks; limbs would stand out of a slim crown): one
+  thing more a look a block.
+- **The summer forest** (`TREES.wear` in `shared/config/core.js`, `client/tree-wear.js`): the Sim's forest tree is
+  `gold` everywhere; the page dresses it by the land it stands in: in hope, meadows and bay limes, oaks and birches in
+  groves (pines in the bay), a green floor (`FLOOR.summer`), a green shade for the golden haze (`AIR.summer`). **Back
+  to the golden forest everywhere: `wear: {}`** (one line; the other lands keep it anyway). By the forest's rim
+  (`rimOf`: within 16 m of the open land, falling to nothing 38 m in; found in metres on a grid of 12 m, because the
+  island's own forest depth is full a few steps in) a tree carries the lone tree's full crown from a fifth of its
+  height: from the meadow the forest is a wall of green masses, its trunks behind and under it. Deep in the forest:
+  the top lobe alone, grown: the roof of leaves the forest had.
+- **The far tree** (one piece turned to the camera, its picture drawn once of the kind's own crown): its stem ends
+  in its crown (`WOOD.far.into`; it stood through it to the top: the «lollipop»). **The swap in two steps** over a
+  band of 18 m (`WOOD.band`, `swap`; was 30 m, the two in the same dots): the far crown is drawn where it stands but
+  as deep as its far side (`farLook`: `gl_Position.z`), so it first comes in BEHIND the near tree, seen only round
+  it; then the near tree goes out in dots before it, leaf over leaf. Where the two differ no dots stand against the
+  sky. No new shader on the way: the same materials, other numbers.
+- **Pictures by code** (no Higgsfield file can be fetched in the cloud): the lime's crown from the forest's golden one
+  (`tools/textures/summer-crown.py`), the birch's from its own flat disc, cut ragged and shaded
+  (`tools/textures/birch-crown.py` → `tree-crown-birch-deep.png`: a clump of the disc read as a bubble).
+- **Tools**: `tools/headless/trees-shots.mjs` (seven cameras, the frame's and the trees' draw calls and triangles,
+  `SWAP=`), `trees-sheet.py`, `trees-swap.py`; and, because the cloud's one headless Chrome was taken for hours by
+  seven agents, `trees-dump.mjs` + `trees-soft.py`: the trees round a place drawn by software in seconds, through a
+  copy of the shaders' words (checked against the page's own picture of the base: the same trees in the same
+  places, the same dots of the band). The crowns were shaped with it and then looked at in the page.
+
+Measured, the trees alone, with no browser (`trees-dump.mjs`: the things and triangles of the blocks drawn whole
+round the camera; the far trees are the same 2 triangles a tree as before), the base → now, at the seven cameras of
+`trees-shots.mjs`:
+
+| camera | near things | near triangles | far triangles |
+|---|---|---|---|
+| a lone oak | 18 → 18 | 3.6 K → 10.4 K | 2.0 K |
+| a lone birch | 8 → 8 | 0.9 K → 2.4 K | 4.5 K |
+| a grove | 10 → 10 | 1.7 K → 5.0 K | 5.9 K |
+| the band (a row of trees 50–120 m off) | 18 → 18 | 5.1 K → 15.0 K | 33.6 K |
+| the forest's edge from 55 m | 14 → 24 | 26 K → 96 K | 86.7 K |
+| the forest's edge from 18 m | 20 → 42 | 73 K → 187 K | 90.8 K |
+| on the Tract in the forest | 18 → 46 | 126 K → 249 K | 100.9 K |
+
+A lone oak is 114 + 192 triangles (trunk + crown; was 54 + 60), a birch 84 + 223, a tree deep in the forest 32 + 30
+(the base's golden one: 32 + 18), one of its rim some 80 + 100..250. In the open land the frame gains a few thousand
+triangles of 1.3–1.6 M and no draw call. In the summer forest it gains 70–125 K triangles (5–9 % of the frame) and
+10–28 things: the forest of a land is three looks, each its trunks, its crowns and its plain trunks (the golden
+forest: one look, two things a block), and what stands in the sun's box is drawn once more into the shadow.
+In the page (headless Chrome, High, 960×540, the same cameras; draw calls and triangles of the whole frame, the base →
+now): a lone oak 174 → 168 and 1.60 → 1.62 M; a birch 155 → 155, 1.30 → 1.31 M; a grove 164 → 162, 1.45 → 1.46 M; the
+band 187 → 186, 1.55 → 1.57 M; the forest's edge from 55 m 218 → 228, 1.43 → 1.56 M; from 18 m 200 → 242, 1.60 → 1.82 M;
+on the Tract in the forest 180 → 240, 1.44 → 1.69 M; Hope from above 168 → 187, 1.21 → 1.24 M; the meadows 159 → 154,
+1.31 → 1.31 M. Shaders in use 96 → 96 (two more are linked as the game begins: the far crowns' picture's), none built
+on the way; the page's errors: 0. The trees' seven were taken one change before the last (the crowns' undersides
+lightened: the same things and triangles). Pictures: `tools/headless/out/trees-17nov/sheet.jpg` (the page) and
+`sheet-soft.jpg` (the same cameras by software, of the code as it stands).
+
+Not done, and why:
+- **Not seen in the owner's browser**, and the timings are not known: the cloud's Chrome draws by software (its counts
+  are true, its timings are not). If the summer forest costs frames at 360 FPS, the knobs are: fewer looks a land
+  (`TREES.wear`: each look is up to three things a block), a narrower rim (`RIM` in `tree-wear.js`), fewer lobes
+  (`side`, `most`, `per` of a look's `crown`).
+- A far tree is one of four pictures of its kind, taken from one side: it is like its near tree, not the same. The
+  swap hides the difference (behind, then leaf over leaf); a near crown that stands out past its far one still goes
+  out in dots against the sky there, for the 10 m of its turn. The cure, if it is ever seen: the far crowns' picture
+  from eight sides of two trees a kind (16 pictures a kind, 4096 px wide) and the near crown laid as that tree.
+- The leaves of the oak's and the lime's pictures are big for trees of 20–30 m (a leaf is half a metre): a picture of
+  finer leaves is Higgsfield's work (the owner's `hf-fetch.bat`); the birch's and the lime's are made by code.
+- A trunk is as thin as the Sim's wall (`r` 0.3 m in the open land): a stout trunk is a change of the map
+  (`TREES.trunk`, the walls, `world-same-test --save`) and the owner's call.
+- The pine is as it was but for its top (a tuft stood apart from it); the palm and the dead tree are untouched.
+- `tools/island-ground-test.js` fails on this branch's base as it does here («hope / meadows are 0.070 apart»): the
+  ground's colours, not the trees'; the merged base has its fix (`a8f61cd`).
+
 ## The zone's look (17 Nov, evening): the owner's items 5, 6, 9, built by an agent (LOOK) while she was away
 
 Her words: «луг не должен выглядеть как газон» (the grass, its colour, the ground's small unevenness); «бледные

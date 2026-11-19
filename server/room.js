@@ -12,6 +12,8 @@
 // put into her game for every step as her page had them (`rides`: where they should be by now, client/link.js): each
 // game moves its own car in a crash, so the room has nothing to deal between two cars; who is run over is hurt by a
 // blow, as by an arrow.
+// Her PvP is the room's word too (P: rivals.js stepPvp, stepped in her game by her keys): a blow between two players
+// is dealt only if both have it on (deal); her page is told hers, and the others theirs, only when it changes.
 // Her level is the room's word too (shared/progress.js): every player who struck a creature that falls gets its
 // experience here, and a creature of a tier her level has not opened is not there for her at all (not sent, not in
 // her game). Her level and experience are kept on the server's disk by who she is (server/players.js): read as she
@@ -19,7 +21,12 @@
 // So are her tasks (shared/quests.js): begun in her game as she comes in (a new heroine stands out of the town, as
 // alone), a creature that falls counted for each player who struck it (as its experience), kept with her level, and
 // sent to her page when they change (her snapshot's `me.quest`). What her own keys do of them (she walks up to the
-// elder) her page foresees; a kill comes to it as news.
+// elder) her page foresees; a kill comes to it as news. Her side tasks (shared/side-quests.js) the same way (`me.side`):
+// her F by a person is her key, a creature felled for one is counted by the room.
+// A snapshot carries only what has changed since the last one SHE was sent (protocol.js fresh; the creatures: `sent`),
+// so one may be skipped and nothing is missed: a hidden page is sent none (it draws nothing), and a page behind (her
+// line is slow: what was sent has not gone, or she has not had it) is sent the next only once it has caught up. So a
+// slow line makes her game come in steps, never piles up on the server until she is shut out (server/net.js).
 import { TICK, NET, RIDE, HERO } from '../shared/config/core.js';
 import { KEEP } from '../shared/config/progress.js';
 import { opens, killed, setLevel } from '../shared/progress.js';
@@ -27,10 +34,11 @@ import { FIGHT, MON, SPECIES } from '../shared/config/bestiary.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { startOf, isFree } from '../shared/map.js';
 
-import { arena, bodyOf, deal } from '../shared/rivals.js';
+import { arena, bodyOf, deal, stepPvp, pvpOf } from '../shared/rivals.js';
 import { Herd } from '../shared/herd.js';
 import { sealsOf, sealBit } from '../shared/dungeons.js';
-import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, rideAt } from '../shared/protocol.js';
+import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, rideAt, keysOf, fresh, othersOf, milli } from '../shared/protocol.js';
+import { noSide, sideWire } from '../shared/side-quests.js';
 
 /**
  * A player in the room.
@@ -59,6 +67,18 @@ import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, ride
  * @property {string | null} record  whose record her progress is kept in (server/players.js recordOf); null: kept nowhere
  * @property {import('./players.js').Kept} kept  her level, experience and task as they were last read or written
  * @property {string} quest  her task as her page was last sent it (protocol.js QuestWire, joined; '': not yet)
+ * @property {string} side  her side tasks as her page was last sent them (protocol.js SideWire, as JSON; '': not yet)
+ * @property {() => boolean} busy  what was sent to her page has not gone yet (server/net.js: her socket's bytes waiting)
+ * @property {boolean} hidden  her page says its tab is hidden: it is sent no snapshots
+ * @property {number | null} has  the room's step of the newest snapshot her page says it has had (her keys' `c`); null: it has said nothing yet
+ * @property {{k:number, alone:boolean}[]} flight  the snapshots she was sent and has not had yet, the oldest first: the room's step of each, and whether it was sent into an empty line
+ * @property {number[]} probes  her line's time there and back, in steps, as the last NET.probes snapshots sent into an empty line took it (from sent to her keys saying she has had it)
+ * @property {number} probed  the room's step the last of them was had
+ * @property {boolean} drain  her line is let empty (nothing more is sent her until she has had all): the next shows how quick it is
+ * @property {number[]} carried  the room's steps at which she said she had had one more snapshot, of the last NET.span
+ * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string}} mine  her own game as her page was last sent it (protocol.js fresh)
+ * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1}>} theirs  each of the others as her page was last sent her
+ * @property {{hits:object[], ev:{id:number, ev:object}[]}} owe  the blows near her and what the others did, of the snapshots she was not sent (behind, not hidden)
  */
 
 const APART = 1e-3; // m: two players nearer than this are one place (walk)
@@ -66,10 +86,11 @@ const APART = 1e-3; // m: two players nearer than this are one place (walk)
 const still = inp => ({ ...NO_INPUT, aim: inp.aim });
 // keys that do something (a page on its start screen sends keys too, pressing nothing)
 const busy = inp => inp.mx !== 0 || inp.mz !== 0 || inp.jump || inp.attack || inp.dash || !!inp.roll || !!inp.spell || inp.swap || inp.use || !!inp.throttle || !!inp.steer;
-const RIDES = Math.ceil(1 / TICK / NET.snap); // snapshots' cars kept: a second of them (the newest one a page has is older by the wire's time there and back)
-// what of her game is kept on the server's disk (server/players.js): her level, her experience, her task
-const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got } });
-const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.quest.i === b.quest.i && a.quest.got === b.quest.got;
+const RIDES = Math.ceil(1 / TICK / NET.snap);
+const last = (list, n) => (list.length > n && list.splice(0, list.length - n), list); // (the newest n of what waits for a page) // snapshots' cars kept: a second of them (the newest one a page has is older by the wire's time there and back)
+// what of her game is kept on the server's disk (server/players.js): her level, her experience, her task, her side tasks, her way
+const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got }, side: sim.quests.side.save(), spec: sim.hero.spec });
+const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.spec === b.spec && a.quest.i === b.quest.i && a.quest.got === b.quest.got && JSON.stringify(a.side) === JSON.stringify(b.side);
 
 export class Room {
   /**
@@ -98,9 +119,9 @@ export class Room {
    * The same player in the room already (another page of hers): that page is let go first. Null: the room is full.
    * @param {(msg:object) => void} send  how she is told something @param {() => void} [close]  how her page is let go
    * @param {string | null} [record]  whose record her progress is (server/players.js recordOf); none: kept nowhere
-   * @param {{from?:string | null, by?:string}} [o]  from: a record to begin with while hers has none yet (her
+   * @param {{from?:string | null, by?:string, busy?:() => boolean}} [o]  from: a record to begin with while hers has none yet (her
    *   browser's, the first time she comes in with her wallet: what she earned goes with her); by: what her record is
-   *   kept by, for her page to say ('wallet', 'browser')
+   *   kept by, for her page to say ('wallet', 'browser'); busy: has what was sent to her page not gone yet (her socket)
    */
   join(send, close = () => {}, record = null, o = {}) {
     const twin = record && [...this.players.values()].find(o => o.record === record);
@@ -109,9 +130,10 @@ export class Room {
     const id = this.nextId++, sim = arena(new Sim(this.world));
     sim.hero.safe = FIGHT.safe; // (she has just come into the world: nothing hurts her for a while, as after rising)
     const h = Object.assign(sim.hero, this.entry());
-    const kept = (record && this.store && (this.store.read(record) || (o.from && this.store.read(o.from)))) || { lvl: 1, xp: 0, quest: { i: 0, got: 0 } };
+    const kept = (record && this.store && (this.store.read(record) || (o.from && this.store.read(o.from)))) || { lvl: 1, xp: 0, quest: { i: 0, got: 0 }, side: noSide() };
     h.lvl = kept.lvl;
     h.xp = kept.xp;
+    h.spec = kept.spec || ''; // (her way, chosen at the change of class: shared/spec.js)
     h.hp = sim.loot.hpMax; // (whole, at her level)
     h.mp = sim.loot.mpMax;
     sim.garage.color = RIDE.colors[(id - 1) % RIDE.colors.length];
@@ -119,10 +141,12 @@ export class Room {
     // with somebody there already, she comes in beside her (no two come into one spot). The task given is told to
     // her page in her first snapshot (news: `seen` is from before it)
     const told = sim.told, at = { x: h.x, z: h.z };
+    sim.quests.side.load(kept.side || noSide());
     Object.assign(sim.quests, kept.quest).begin();
     if ((h.x !== at.x || h.z !== at.z) && !this.free(h)) Object.assign(h, this.entry(h));
     /** @type {Player} */
-    const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, kept: keptOf(sim), quest: '' };
+    const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, kept: keptOf(sim), quest: '', side: '',
+      busy: o.busy || (() => false), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0' }, theirs: new Map(), owe: { hits: [], ev: [] } };
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
     this.players.set(id, p);
     send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '' });
@@ -184,7 +208,8 @@ export class Room {
   input(p, list, at, c) {
     if (!Array.isArray(list)) return;
     const view = Number.isFinite(at) ? Math.round(/** @type {number} */ (at)) : this.tick;
-    const [from, now] = Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) ? c.map(Math.round) : [this.tick, this.tick];
+    const said = Array.isArray(c) && c.length === 2 && c.every(Number.isFinite), [from, now] = said ? c.map(Math.round) : [this.tick, this.tick];
+    if (said) this.had(p, Math.min(from, this.tick));
     const first = Math.max(0, list.length - NET.queue.most);
     list.slice(first).forEach((a, i) => {
       const k = readInput(a);
@@ -193,6 +218,57 @@ export class Room {
       p.keys.push({ ...k, at: view, from, now: now + first + i }); // (the others' cars: a step on with each of her steps)
     });
     if (p.keys.length > NET.queue.most) p.keys.splice(0, p.keys.length - NET.queue.most);
+  }
+
+  // Her page says it has had the snapshot of the step k (and those before): what her line carries, and how quickly
+  had(p, k) {
+    if (p.has !== null && k <= p.has) return;
+    p.has = k;
+    while (p.flight.length && p.flight[0].k <= k) {
+      const f = p.flight.shift();
+      p.carried.push(this.tick);
+      if (f.alone) last(p.probes, NET.probes - 1).push(this.tick - f.k), (p.probed = this.tick);
+    }
+    this.lately(p);
+  }
+
+  // what her line has carried in the last NET.span steps (when she said she had each), the older let go
+  lately(p) {
+    const C = p.carried;
+    while (C.length && C[0] <= this.tick - NET.span) C.shift();
+    return C;
+  }
+
+  /** Her page's tab is hidden (true) or seen again: a hidden page is sent no snapshots. @param {Player} p @param {boolean} on */
+  hide(p, on) {
+    p.hidden = on;
+  }
+
+  /**
+   * Is she sent this snapshot? Not while her tab is hidden; not while what was sent her has not gone (her socket's
+   * bytes wait); not while her line holds as many as it carries in her quickest there and back and NET.window steps
+   * more (NET: a slow line, or her page behind: more would only wait in it). One is always let go when she has had
+   * all that was sent. A page that has never said which it has (one that is loading the world: no keys yet) is sent
+   * them all.
+   * @param {Player} p
+   */
+  ready(p) {
+    if (p.hidden || p.busy()) return false;
+    if (!p.flight.length) {
+      p.drain = false; // (her line is empty: this one shows how quick it is)
+      return true;
+    }
+    if (p.has === null) return true; // (a page that says nothing of them yet: loading the world)
+    if (p.drain) return false;
+    if (!p.probes.length) {
+      p.drain = true; // (how quick her line is is not known yet: it is let empty once)
+      return false;
+    }
+    const C = this.lately(p), rate = C.length / Math.max(NET.snap, Math.min(NET.span, this.tick - (C[0] ?? this.tick) + NET.snap)); // (snapshots a step)
+    if (p.flight.length < rate * (Math.min(...p.probes) + NET.window)) return true;
+    // (her line is full; it is let empty again once in a while, and how quick it is seen anew: it may have changed)
+    if (this.tick - p.probed > NET.reprobe) p.drain = true;
+    return false;
   }
 
   /**
@@ -249,9 +325,29 @@ export class Room {
       if (p.rides.length > RIDES) p.rides.shift();
     }
     const packed = new Map();
-    for (const p of list) p.send(this.snapshot(p, list, packed));
-    for (const p of list) (p.news = []), (p.ev = []);
+    for (const p of list) {
+      if (this.ready(p)) (p.send(this.snapshot(p, list, packed)), (p.news = []), last(p.flight, 2 * NET.span).push({ k: this.tick, alone: p.has !== null && !p.flight.length }));
+      else this.owed(p, list);
+    }
+    for (const p of list) p.ev = [];
     this.hits = [];
+  }
+
+  // A snapshot she is not sent: what happened meanwhile waits for the next she is (NET.owe of each at most, the
+  // newest). A hidden page draws nothing meanwhile: only what was done to her waits (her page tells it in her game).
+  owed(p, list) {
+    last(p.news, NET.owe);
+    if (p.hidden) return;
+    p.owe.hits.push(...this.hitsOf(p));
+    for (const o of list) if (o !== p) for (const ev of o.ev) p.owe.ev.push({ id: o.id, ev });
+    last(p.owe.hits, NET.owe);
+    last(p.owe.ev, NET.owe);
+  }
+
+  // the blows of this snapshot she is told of: hers, and those near her (on a creature of a tier her level has opened)
+  hitsOf(p) {
+    const h = p.sim.hero, near = a => Math.abs(a.x - h.x) <= NET.sight && Math.abs(a.z - h.z) <= NET.sight;
+    return this.hits.filter(b => (b.who === p.id || near(b)) && (!b.tier || opens(h.lvl, b.tier))).map(b => ({ ...b, x: milli(b.x), y: milli(b.y), z: milli(b.z) })); // (where: drawn, to a millimetre)
   }
 
   // What the creatures' step has left: the blows that landed on them (each told to its striker's game, as a blow to a
@@ -301,7 +397,8 @@ export class Room {
   // one at the wheel where her car is. What she did by it the page has foreseen; what of that is seen and heard
   // goes to the others.
   walk(p, inp, list, from, now) {
-    const rides = new Map();
+    stepPvp(p.sim, inp); // (P: her PvP on, or off after a wait; the others' bodies are put as she has it now)
+    const rides = new Map(), mine = pvpOf(p.sim).on;
     for (const o of list) {
       const r = o === p ? null : o.rides.findLast(q => q.k <= from) || o.rides[0];
       if (r && r.car) rides.set(o.id, rideAt(o.id, r.car, now - r.k));
@@ -314,11 +411,11 @@ export class Room {
       // for ever, across the map: each has the other a hair aside, by their numbers, and they step apart)
       const aside = Math.abs(at.x - h.x) < APART && Math.abs(at.z - h.z) < APART ? (o.id > p.id ? APART : -APART) : 0;
       const c = o.sim.hero.inCar && rides.get(o.id);
-      near.push(bodyOf(o.id, o.name, c ? { ...o.sim.hero, x: c.x, y: c.y, z: c.z } : { ...o.sim.hero, x: at.x + aside, y: at.y, z: at.z }, o.sim.loot.hpMax));
+      near.push(bodyOf(o.id, o.name, c ? { ...o.sim.hero, x: c.x, y: c.y, z: c.z } : { ...o.sim.hero, x: at.x + aside, y: at.y, z: at.z }, o.sim.loot.hpMax, pvpOf(o.sim).on, mine));
     }
     p.sim.garage.meet([...rides.values()]);
     p.sim.step(inp);
-    for (const e of p.sim.events) if (e.n > p.seen && PUBLIC.has(e.kind)) p.ev.push({ ...e, x: p.sim.hero.x, y: p.sim.hero.y, z: p.sim.hero.z });
+    for (const e of p.sim.events) if (e.n > p.seen && PUBLIC.has(e.kind)) p.ev.push(milli({ ...e, x: p.sim.hero.x, y: p.sim.hero.y, z: p.sim.hero.z })); // (drawn: to a millimetre)
     p.seen = p.sim.told;
   }
 
@@ -329,11 +426,12 @@ export class Room {
   }
 
   /**
-   * What she is sent: her game as it is after her last keys taken (her task only when it has changed), the others as
-   * they are, the creatures in her sight that have changed, the blows near her, the news. A creature of a tier her
-   * level has not opened is not sent, nor what it shoots, nor a blow that lands on it.
-   * @param {Player} p @param {Player[]} list @param {Map<object, {a:number[], s:string}>} [packed]  the creatures
-   *   as they go on the wire, worked out once for all the players of this snapshot @returns {object}
+   * What she is sent: her game as it is after her last keys taken, the others as they are, the creatures in her sight,
+   * the blows near her, the news; of each only what has changed since her last snapshot (protocol.js fresh: her page
+   * keeps the rest). A creature of a tier her level has not opened is not sent, nor what it shoots, nor a blow that
+   * lands on it. What she was not sent of the snapshots skipped (`owe`) comes with it.
+   * @param {Player} p @param {Player[]} list @param {Map<object, any>} [packed]  the creatures and the players as
+   *   they go on the wire, worked out once for all the players of this snapshot @returns {object}
    */
   snapshot(p, list, packed = new Map()) {
     const h = p.sim.hero, H = this.herd, near = a => Math.abs(a.x - h.x) <= NET.sight && Math.abs(a.z - h.z) <= NET.sight;
@@ -350,12 +448,43 @@ export class Room {
     for (const id of p.sent.keys()) if (!seen.has(id)) (gone.push(id), p.sent.delete(id));
     const Q = p.sim.quests, quest = /** @type {import('../shared/protocol.js').QuestWire} */ ([Q.i, Q.got]), was = p.quest;
     p.quest = quest.join();
+    // her own game: exactly as it is (her page foresees it), of her hero only the keys that changed, the rest when it has
+    const M = p.mine, me = { tick: p.sim.tick, hero: fresh(keysOf(h), M.hero) }, archer = shotsOf(p.sim), ride = p.sim.garage.state(), as = JSON.stringify(archer), rs = JSON.stringify(ride);
+    if (as !== M.archer) (M.archer = as), (me.archer = archer);
+    if (rs !== M.ride) (M.ride = rs), (me.ride = ride);
+    if (p.quest !== was) me.quest = quest;
+    const side = sideWire(Q.side), wasSide = p.side;
+    p.side = JSON.stringify(side);
+    if (p.side !== wasSide) me.side = side;
+    const P = pvpOf(p.sim), pv = /** @type {import('../shared/protocol.js').PvpWire} */ ([P.on ? 1 : 0, P.off]), ps = pv.join();
+    if (ps !== M.pv) (M.pv = ps), (me.pv = pv);
+    // the others: what is drawn of them (worked out once a snapshot), of it what has changed since she was last sent them
+    const them = [], ev = p.owe.ev;
+    for (const o of list) {
+      if (o === p) continue;
+      let w = packed.get(o);
+      if (!w) {
+        const { hero, archer } = othersOf(o.sim), car = o.rides[o.rides.length - 1].car;
+        packed.set(o, (w = { hero: keysOf(hero), archer: keysOf(archer), max: o.sim.loot.hpMax, car, cs: JSON.stringify(car) }));
+      }
+      let t = p.theirs.get(o.id);
+      if (!t) p.theirs.set(o.id, (t = { hero: new Map(), archer: new Map(), name: '', max: 0, car: '', pv: 0 }));
+      const e = { id: o.id, hero: fresh(w.hero, t.hero), archer: fresh(w.archer, t.archer) };
+      if (t.name !== o.name) e.name = t.name = o.name;
+      if (t.max !== w.max) e.max = t.max = w.max;
+      if (t.car !== w.cs) (t.car = w.cs), (e.car = w.car);
+      const pv = pvpOf(o.sim).on ? 1 : 0;
+      if (t.pv !== pv) e.pv = t.pv = pv;
+      const did = [...ev.filter(x => x.id === o.id).map(x => x.ev), ...o.ev];
+      if (did.length) e.ev = did;
+      them.push(e);
+    }
+    for (const id of p.theirs.keys()) if (!this.players.has(id)) p.theirs.delete(id); // (gone: one who comes in is a new number)
+    const hits = [...p.owe.hits, ...this.hitsOf(p)];
+    p.owe = { hits: [], ev: [] };
     return {
-      t: 's', k: this.tick, a: p.ack, q: p.keys.length,
-      me: { tick: p.sim.tick, hero: p.sim.hero, archer: shotsOf(p.sim), ride: p.sim.garage.state(), ...(p.quest !== was && { quest }) },
-      them: list.filter(o => o !== p).map(o => ({ id: o.id, name: o.name, max: o.sim.loot.hpMax, hero: o.sim.hero, archer: shotsOf(o.sim), car: o.rides[o.rides.length - 1].car, ev: o.ev })),
-      mons, gone, shots: H.shots.filter(s => near(s) && opens(h.lvl, SPECIES[s.kind].tier)).map(packShot),
-      hits: this.hits.filter(b => (b.who === p.id || near(b)) && (!b.tier || opens(h.lvl, b.tier))), news: p.news, sh: this.seals,
+      t: 's', k: this.tick, a: p.ack, q: p.keys.length, me, them,
+      mons, gone, shots: H.shots.filter(s => near(s) && opens(h.lvl, SPECIES[s.kind].tier)).map(packShot), hits, news: p.news, sh: this.seals,
     };
   }
 }

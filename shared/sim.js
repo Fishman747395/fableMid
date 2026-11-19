@@ -17,8 +17,11 @@ import { Pet } from './pet.js';
 import { Raid } from './raid.js';
 import { Quests } from './quests.js';
 import { Loot } from './loot.js';
+import { Drops } from './drops.js';
+import { Book } from './book.js';
 import { stepLife } from './life.js';
 import { stepSpells } from './spells.js';
+import { chooseWay } from './spec.js';
 import { dive, landed } from './aerial.js';
 import { Archer } from './archer.js';
 import { Assassin } from './assassin.js';
@@ -46,14 +49,17 @@ import { Garage } from './garage.js';
  * @property {string | null} spell  the spell of her class she casts in this step (config/classes.js CLASSES: the right button, E, R, 1 to 4)
  * @property {boolean} swap  C: her car is called to her side (garage.js), alone and online
  * @property {boolean} tame  T: the taming cast at the creature by her she holds a card of (pet.js)
+ * @property {boolean} [pvp]  P: online, her PvP on, or off after a wait (rivals.js stepPvp); alone it does nothing
  * @property {{x:number, y:number, z:number, dx:number, dy:number, dz:number} | null} order  Ctrl + click: her order to the pet, as the ray from the camera through the middle of the screen (from where, and its way, a unit)
+ * @property {{do:'wear' | 'off' | 'drop' | 'dropWorn' | 'enchant' | 'enchantWorn', i:number} | null} [bag]  what she asks of her bag in this step (the bag's window, I, and the smith's: loot.js act)
+ * @property {string | null} [spec]  her answer to the elder at the change of class: the way she chooses (spec.js chooseWay)
  *
  * @typedef {{x:number, y:number, z:number, hp:number, hit:number, down:number, dir:number}} Dummy
  *   hit: s it still shows a blow; down: s it still lies (0: it stands); dir: the yaw it fell along
  */
 
 /** @type {Input} */
-export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, roll: 0, spell: null, swap: false, tame: false, order: null });
+export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, roll: 0, spell: null, swap: false, tame: false, order: null, bag: null, spec: null });
 const PARKED = Object.freeze({ throttle: 0, steer: 0, handbrake: true }); // nobody at the wheel: the handbrake is on
 
 export class Sim {
@@ -81,7 +87,9 @@ export class Sim {
     /** What has happened to her of late, for the page to tell: its kind, its number, the step, and what it was about. @type {{kind:string, n:number, tick:number, [more:string]:any}[]} */
     this.events = [];
     this.told = 0; // how many events there have been
-    this.loot = new Loot(this); // her cards and what she wears
+    this.loot = new Loot(this); // her cards, what she wears and what she carries
+    this.drops = new Drops(this); // what kills left on the ground (the game alone)
+    this.book = new Book(this); // the bestiary: of each kind, how many she has seen, felled, tamed
     this.monsters = new Monsters(this); // the creatures round the cities
     this.pet = new Pet(this); // the taming, and her pet
     this.raid = new Raid(this); // the invasions of the cities
@@ -136,7 +144,9 @@ export class Sim {
   step(inp, dt = TICK) {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead) inp = NO_INPUT; // (she lies, fallen: nothing she asks for is done)
-    if (inp.use) this.useCar();
+    if (inp.use && !this.quests.use() && !this.drops.pick()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then her car)
+    if (inp.bag) this.loot.act(inp.bag);
+    if (inp.spec) chooseWay(this, inp.spec); // (her way, chosen at the elder: spec.js)
     if (inp.swap) this.garage.call(inp.aim); // (C: her car, by her side)
     stepSpells(this, inp, dt);
     streetLife(this, dt);
@@ -158,6 +168,8 @@ export class Sim {
     this.police.step(dt);
     stepLife(this, dt);
     this.monsters.step(dt);
+    this.drops.step();
+    this.book.step();
     this.archer.step(dt);
     this.assassin.step(dt);
     this.healer.step(dt);

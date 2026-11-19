@@ -6,7 +6,7 @@
 // W.land: LAND of each cell; W.biome: BIOME; W.forest: 0..255; W.level: the water's level; W.lake, W.lakes;
 // W.ways; W.places, W.pois, W.wrecks, W.packs; W.issues: what of the plan could not be kept (none, if all is well).
 // Metres, x east, z south, the world's square round 0, 0; МИД at config/worldgen.js MID.
-import { buildTerrain, rollHills } from './terrain.js';
+import { buildTerrain, rollHills, raiseRim } from './terrain.js';
 import { erode, digLakes, runWater } from './water.js';
 import { cover } from './cover.js';
 import { settle, scatter } from './places.js';
@@ -18,10 +18,11 @@ export { heightAt, tractOf } from './places.js';
 export { riftAt } from './terrain.js';
 
 /** The layers after the terrain, in their order. Each reads what the ones before it made, and its own stream of the seed. */
-const LAYERS = [
+export const LAYERS = [
   { name: 'erosion', make: W => erode(W) },
   { name: 'water', make: (W, seed) => (digLakes(W, seed), runWater(W)) },
   { name: 'rolling hills', make: (W, seed) => rollHills(W, seed) },
+  { name: 'mountains', make: (W, seed) => raiseRim(W, seed) },
   { name: 'cover', make: (W, seed) => cover(W, seed) },
   { name: 'places', make: W => settle(W) },
   { name: 'ways', make: W => buildRoads(W) },

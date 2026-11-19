@@ -8,6 +8,8 @@ import { isFree } from '../shared/map.js';
 import { buildMap } from '../shared/old-map.js';
 import { carCircles } from '../shared/car.js';
 import { walk } from '../shared/monsters.js';
+import { LANDS } from '../shared/config/worldgen.js';
+import { wearOf, dressOf, rimOf } from '../client/tree-wear.js';
 import { W, test, run, play, until, input, alone, stand, go, FIELD } from './lib/creatures.js';
 
 const VC = W.VC;
@@ -228,6 +230,46 @@ test('a new map hands over a list of points and has tall trees there, walls and 
   assert.deepEqual(got.map(t => t.kind).sort(), ['birch', 'oak', 'palm']);
   assert.ok(got.every(t => t.h >= TREES.least && V.col.blocked(t.x, t.z) && !V.col.blocked(t.x, t.z, true)), 'a planted tree is short or has no trunk to run into');
   assert.ok(!treesNear(x + 9, z, 20).length && FOREST.h[0] === TREES.kinds.gold.h[0] && FOREST.h[1] === TREES.kinds.gold.h[1], 'the other map got the trees too, or the forest\'s heights are not its kind\'s');
+});
+
+test('the forest wears a land\'s dress in the first zone, and stays golden anywhere else (the picture\'s alone: no kind of the Sim\'s)', () => {
+  // (a land of the island by its number, as the generated world keeps it: a tiny one, a row a land)
+  const n = LANDS.length, G = { g: { n, cell: 100, half: 0 }, land: Uint8Array.from({ length: n * n }, (_, c) => c % n) }, wear = wearOf({ island: G });
+  assert.equal(wearOf(W)(FIELD.x, FIELD.z), null, 'the old map\'s forest is dressed');
+  for (const [i, L] of LANDS.entries()) assert.equal(wear(i * 100, 300), TREES.wear[L.key] || null, `the forest of ${L.key}`);
+  assert.ok(['hope', 'meadows', 'bay'].every(k => TREES.wear[k]) && Object.keys(TREES.wear).length === 3, 'the first zone\'s three lands, and no other, have a summer forest');
+  for (const key in TREES.wear) {
+    const list = TREES.wear[key], all = list.reduce((s, l) => s + l[1], 0), got = {};
+    // (trees on the forest's own grid over a square kilometre: each look gets about its share, in groves)
+    let same = 0, pairs = 0, last = null;
+    for (let i = 0; i < 200; i++)
+      for (let j = 0; j < 200; j++) {
+        const look = dressOf(list, { x: i * 5, z: j * 5, k: ((i * 73 + j * 151) % 997) / 997 });
+        got[look] = (got[look] || 0) + 1;
+        if (j) pairs++, (same += look === last ? 1 : 0);
+        last = look;
+        assert.equal(look, dressOf(list, { x: i * 5, z: j * 5, k: ((i * 73 + j * 151) % 997) / 997 }), 'a tree\'s dress is not the same at the next visit');
+      }
+    for (const [look, share] of list) assert.ok(TREES.kinds[look] || look === 'lime', `${key}: ${look} is no look`), assert.ok(Math.abs(got[look] / 40000 - share / all) < 0.12, `${key}: ${look} is ${(got[look] / 400).toFixed(0)} % of the forest, its share is ${((share / all) * 100).toFixed(0)} %`);
+    assert.ok(same / pairs > 0.5, `${key}: a tree's neighbour wears the same only ${((same / pairs) * 100).toFixed(0)} times of 100: no groves`);
+  }
+});
+
+test('the forest\'s rim is found in metres: 1 by the open land, nothing some tens of metres in, never rising on the way in; a map with no forest is all rim', () => {
+  // (a forest whose own depth is full at once, as the island's is a few steps in: east of x = 0, with a glade in it)
+  const glade = (x, z) => Math.hypot(x - 400, z - 300) < 30, rim = rimOf({ forest: { depth: (x, z) => (x > 0 && !glade(x, z) ? 1 : 0) } });
+  assert.ok(rim(-30, 50) === 1 && rim(2, 50) > 0.9 && rim(10, 77) > 0.9, `by the open land the rim is ${rim(2, 50).toFixed(2)}, ${rim(10, 77).toFixed(2)}`);
+  let last = 1;
+  for (let x = 0; x <= 120; x += 3) {
+    const v = rim(x, 50);
+    assert.ok(v <= last + 1e-9 && v >= 0, `the rim rises on the way into the forest: ${v.toFixed(2)} at ${x} m after ${last.toFixed(2)}`);
+    last = v;
+  }
+  assert.ok(rim(30, 50) > 0 && rim(30, 50) < 0.6 && rim(60, 50) === 0 && rim(200, 300) === 0, `30 m in the rim is ${rim(30, 50).toFixed(2)}, 60 m in ${rim(60, 50).toFixed(2)}`);
+  // (a glade deep in the forest has a rim of its own)
+  assert.ok(rim(400, 300) === 1 && rim(400, 340) > 0.8 && rim(400, 400) === 0, `by a glade the rim is ${rim(400, 340).toFixed(2)}`);
+  assert.equal(rim(123, 456), rimOf({ forest: { depth: (x, z) => (x > 0 && !glade(x, z) ? 1 : 0) } })(123, 456), 'the rim of a place is not the same at the next visit');
+  assert.equal(rimOf({})(5, 5), 1, 'a map with no forest has a rim that is not 1');
 });
 
 run();

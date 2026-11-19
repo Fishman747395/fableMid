@@ -172,5 +172,31 @@ export const WARLOCK = {
   reap: { mp: 50, cd: 30, far: 30, k: 1.2, heal: 0.25 },
 };
 
+// The change of class (as in Rappelz, where the jobs change at levels 10, 50 and 148; the first change only for now):
+// at level `SPEC_AT` she chooses one of her class's two ways at the elder (`by`: a talk with two answers, shared/spec.js),
+// and it stays hers. Each way: some passives and one spell of its own, on the free key after her class's (4), hers
+// from that level. The archer only for now.
+export const SPEC_AT = 10;
+export const SPEC_BY = 'elder';
+export const SPECS = {
+  archer: {
+    // the pet's path (Rappelz's spirit-caller): her pet's health × (1 + `petHp`), its blow × (1 + `petDmg`); a card
+    // tames with the chance × (1 + `tame`); her spell: the call of the pack
+    tracker: { name: 'Следопыт', spell: 'pack', petHp: 0.3, petDmg: 0.25, tame: 0.5 },
+    // the bow's path: her arrows fly × (1 + `far`) as far and strike × (1 + `dmg`) as hard; her eagle's eye (ARCHER.eye)
+    // adds `eye` more at its full; her spell: the shot to the heart
+    sniper: { name: 'Снайпер', spell: 'heart', far: 0.25, dmg: 0.15, eye: 0.5 },
+  },
+};
+/** The spells of the ways (mp, cd: as the archer's; dmg: × her blade's blow). */
+export const SPEC_SPELLS = {
+  // the call of the pack (the tracker's): her pet, on its feet, gets back the share `heal` of its whole health, and for
+  // `secs` s its blows are × (1 + `dmg`); no pet on its feet: nothing is cast
+  pack: { mp: 30, cd: 25, secs: 8, dmg: 0.6, heal: 0.3 },
+  // the shot to the heart (the sniper's): she draws for `time` s, turning with the camera, slow on her feet (`move`),
+  // then one arrow of `dmg` that stops in the first creature and stuns it `hold` s (a leader takes the blow only)
+  heart: { mp: 40, cd: 18, time: 1.6, move: 0.15, dmg: 6, speed: 120, far: 80, hold: 1.5 },
+};
+
 /** A spell's numbers, whichever class it is of. @returns {{mp?:number, cd:number}} */
-export const spellOf = kind => SPELLS[kind] || ARCHER[kind] || ASSASSIN[kind] || HEALER[kind] || WARLOCK[kind];
+export const spellOf = kind => SPELLS[kind] || ARCHER[kind] || ASSASSIN[kind] || HEALER[kind] || WARLOCK[kind] || SPEC_SPELLS[kind];

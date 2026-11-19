@@ -181,11 +181,91 @@ assert.ok(text('pet').startsWith('Орк · ур. 1') && hud.lines.some(l => l.t
 input.pressed.add('Order');
 t = await runFrames(3, 16, t);
 assert.ok(sim.pet.it.post && Math.hypot(sim.pet.it.post.x - h.x, sim.pet.it.post.z - h.z) < 60 && monsterViews.post.visible, 'the order was not taken from the camera\'s ray');
-input.bag = true;
-t = await runFrames(2, 16, t);
-assert.ok(text('bag').includes('ПИТОМЕЦ: Орк') && text('bag').includes('Двойной удар') && text('bag').includes('Связь'), 'Tab does not list her pet');
-input.bag = false;
-console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered with the middle button; the screen shows her health, the cast and her pet`);
+// I opens her bag's window (the mouse is let go for it, the game runs on): its three tabs, her pet in the cards' one,
+// the orc in the bestiary seen, felled and tamed
+{
+  const { inventory } = game, inv = document.getElementById('inv');
+  input.toggleBag();
+  input.locked = false; // (what the browser says next: the pointer is free)
+  t = await runFrames(2, 16, t);
+  assert.ok(input.bag && input.playing && !inv.hidden && inventory.html.includes('НАДЕТО') && inventory.html.includes(`СУМКА 0 / ${(await import('../shared/config/bestiary.js')).DROPS.bag}`), 'I does not open the bag\'s window on its first tab');
+  inventory.show('cards');
+  t = await runFrames(1, 16, t);
+  assert.ok(inventory.html.includes('ПИТОМЕЦ: Орк') && inventory.html.includes('Двойной удар') && inventory.html.includes('Связь'), 'the cards\' tab does not show her pet');
+  inventory.show('book');
+  t = await runFrames(1, 16, t);
+  assert.ok(/Орк<\/td><td>D<\/td><td class="n">1<\/td><td class="n">1<\/td><td class="n">1</.test(inventory.html), 'the bestiary does not show the orc seen, felled and tamed');
+  input.shutBag(false);
+  input.locked = true;
+  t = await runFrames(1, 16, t);
+  assert.ok(!input.bag && inv.hidden, 'the bag\'s window did not shut');
+}
+console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered with the middle button; the screen shows her health, the cast and her pet; I opens her bag (things, cards, bestiary)`);
+
+// a thing on the ground by her: drawn with a beam of its tier's colour, the rarer the taller; F picks it up
+{
+  const { dropsView } = game, { LOOK } = await import('../client/drops-view.js'), { LOOT } = await import('../shared/config/bestiary.js');
+  const d = sim.drops.lay(sim.loot.roll(4, 30));
+  t = await runFrames(3, 16, t); // (its heat, fx-parts.js HEAT, was long over)
+  const v = dropsView.of.get(d.id);
+  assert.ok(v && v.lit.visible && v.soft.visible && v.gem.visible && v.core.scale.y === LOOK.beam.h[4] && Math.hypot(v.lit.position.x - d.x, v.lit.position.z - d.z) < 0.01, 'the thing on the ground is not drawn with its beam where it lies');
+  assert.ok(v.core.children[0].material.color.getHex() !== 0 && v.core.children[0].material === dropsView.mats[3].core && LOOT.colors[4], 'the beam is not of its tier\'s colour');
+  assert.ok(text('hint').startsWith('F — подобрать: ') && text('hint').endsWith('(красная)'), `by a thing, the screen says «${text('hint')}»`);
+  input.pressed.add('KeyF');
+  t = await runFrames(3, 16, t);
+  assert.ok(!sim.drops.list.includes(d) && !dropsView.of.has(d.id) && !v.lit.visible && !h.inCar && (sim.loot.worn.includes(d.item) || sim.loot.bag.includes(d.item)), 'F did not pick the thing up, or its beam is still drawn');
+  sim.loot.worn = sim.loot.worn.map(w => (w === d.item ? null : w)); // (the scenes below count her blows bare)
+  sim.loot.bag = [];
+  sim.loot.sum();
+}
+console.log('  ok  a thing on the ground: its beam in its tier\'s colour, «F — подобрать», picked up');
+
+// enchanting (shared/enchant.js): a cube on the ground is drawn as a cube with its beam and is hers as she walks over
+// it; F at the smith opens his tab of the bag's window, a try there raises her weapon, and her weapon glows by its
+// level (client/enchant-fx.js)
+{
+  const { dropsView, inventory, enchantFx } = game, E = sim.loot.enchant;
+  assert.ok(sim.drops.on, 'the page\'s game alone has no drops on the ground');
+  const d = sim.drops.cube(3, { x: h.x + 0.5, y: h.y, z: h.z, r: 0 });
+  t = await runFrames(2, 16, t);
+  assert.ok(!sim.drops.list.includes(d) && E.cubes[2] === 1, 'a cube at her feet was not hers');
+  const d2 = sim.drops.cube(4, { x: h.x + 6, y: h.y, z: h.z, r: 0 });
+  t = await runFrames(1, 16, t);
+  const v = dropsView.of.get(d2.id);
+  assert.ok(v && v.cube.visible && !v.gem.visible && !v.card.visible && v.lit.visible, 'a cube on the ground is not drawn as a cube');
+  sim.drops.list.splice(sim.drops.list.indexOf(d2), 1);
+  const blade = { slot: 0, tier: 3, lv: 20, v: 20, af: [] };
+  sim.loot.worn[0] = blade;
+  sim.loot.sum();
+  E.cubes[2] = 40;
+  E.atSmith = () => true; // (the old world has no smith of Hope: tools/loot-test.js tries him on the island)
+  E.random = () => 0;
+  sim.tell('sideChat', { by: 'smith' });
+  input.locked = true;
+  t = await runFrames(2, 16, t);
+  input.locked = false;
+  assert.ok(input.bag && inventory.tab === 'forge' && inventory.html.includes('Кузница') && inventory.html.includes('КУЗНИЦА'), 'F at the smith did not open his tab');
+  inventory.sel = { at: 'worn', i: 0 };
+  t = await runFrames(1, 16, t);
+  assert.ok(inventory.html.includes('Шанс:') && inventory.html.includes('data-do="enchant"'), 'the smith\'s card shows no chance or no button');
+  for (let i = 0; i < 9; i++) inventory.ask('enchant'), (t = await runFrames(1, 16, t));
+  assert.equal(blade.en, 9, 'the smith\'s button did not enchant her weapon');
+  assert.ok(inventory.html.includes('+9') && sim.events.some(e => e.kind === 'enchanted'), 'the window does not say +9');
+  t = await runFrames(20, 16, t);
+  assert.ok(enchantFx.level === 9 && enchantFx.sheath.visible && enchantFx.core.visible && enchantFx.sparks.length > 0, 'her weapon at +9 does not glow, or throws no sparks');
+  inventory.ask('enchant');
+  t = await runFrames(1, 16, t);
+  input.shutBag(false);
+  input.locked = true;
+  delete E.atSmith;
+  t = await runFrames(2, 16, t);
+  assert.ok(inventory.tab === 'bag' && document.getElementById('inv').hidden, 'away from the smith his tab stays');
+  sim.loot.worn[0] = null;
+  sim.loot.sum();
+  t = await runFrames(2, 16, t);
+  assert.ok(enchantFx.level === 0 && !enchantFx.sheath.visible, 'her weapon taken off, its glow stays');
+}
+console.log('  ok  enchanting: a cube drawn and picked up, the smith\'s tab, +9 by its button, her weapon\'s glow by its level');
 
 // the creatures' looks (client/monster-looks.js): a kind that has a model is drawn from it once it has come, in one
 // piece; one that has none stays in plain shapes; the look is changed in turn (V), between the models only, and a
@@ -630,15 +710,16 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   assert.ok(whole.every(b => b.kinds.some(k => k.kind === 'gold' && k.trunks.count > 200 && k.crowns.count === clusters(b) && k.crowns.count >= k.trunks.count * 3) && b.floor && b.floor.count > 200), 'a block near her has no crowns or no leaves on the ground');
   // a far tree is the near tree seen from afar, and one takes the other's place by the distance, a dot at a time:
   // every block in sight draws its far trees in one call (a crown and a stem each, every tree of it this near), a
-  // block with its near things lets them come in where the near ones go out, another draws them whole
+  // block with its near things lets them come in before the near ones go out, another draws them whole
   const gold = trees.crowns.gold, farOf = b => b.far.visible && b.far.children.length === 1 && b.part.n === b.trees.length && b.part.im.count === Math.ceil(b.part.n * trees.shown(b)) * 2 && b.part.im;
   const farOnes = blocks.filter(b => b.far && b.far.visible && !b.whole && b.trees.length > 200);
   assert.ok(farOnes.length && blocks.length < 200, `${blocks.length} blocks are kept, none of them a far one`);
   assert.ok(whole.every(b => farOf(b) && farOf(b).material === trees.farNear && trees.shown(b) === 1) && farOnes.every(b => farOf(b) && farOf(b).material === trees.far && !(b.kinds || []).some(k => k.trunks.visible)),
     'a block in sight does not draw its far trees, or a far one lets them thin out with no near tree in their place');
-  const F = trees.fade, from = F.near.value.x, band = 1 / F.near.value.y;
-  assert.ok(from > 20 && band >= 20 && from + band < trees.nearR && F.farNear.value.x === from && F.farNear.value.y === F.near.value.y && F.far.value.x < -1e8 && F.far.value.z === trees.farR && F.farNear.value.z === trees.farR && F.near.value.z > 1e8,
-    `a near tree turns into its far one from ${from} m over ${band} m; whole trees are made within ${trees.nearR} m`);
+  // (over the band the far tree comes in first, behind the near one, then the near one goes out before it)
+  const F = trees.fade, from = F.near.value.x, band = 1 / F.near.value.y, first = 1 / F.farNear.value.y;
+  assert.ok(F.farNear.value.x > 20 && first >= 5 && band >= 5 && Math.abs(F.farNear.value.x + first - from) < 1e-6 && from + band < trees.nearR && F.far.value.x < -1e8 && F.far.value.z === trees.farR && F.farNear.value.z === trees.farR && F.near.value.z > 1e8,
+    `a far tree comes in from ${F.farNear.value.x} m over ${first} m, its near one goes out from ${from} m over ${band} m; whole trees are made within ${trees.nearR} m`);
   assert.ok(trees.shown({ near: trees.nearR }) === 1 && Math.abs(trees.shown({ near: 1e4 }) - trees.treesK) < 1e-9, 'a tree near her is left out of the far picture');
   // (a far crown's picture lies where the near crown is: as wide, from under its lowest cluster to over its highest)
   const C = gold.canon;
