@@ -3,8 +3,8 @@
 // A picture only: the Sim's walls there are the map's boxes, whose drawing a landmark that clears its place takes over
 // (client/real-city-scene.js leaves them out). Asked for after the game has started: nobody waits for them; each is put
 // straight into the scene when it has come, so that client/first-sight.js draws it once before she turns to it.
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { LANDMARKS } from '../shared/config/landmarks.js';
+import { stream, PRIO } from './stream-loader.js';
 
 const DIR = 'assets/models/landmark';
 
@@ -17,7 +17,7 @@ export function buildLandmarks(scene, W) {
   for (const [name, L] of Object.entries(LANDMARKS)) {
     const m = W.realCities.find(c => c.key === L.city);
     if (!L.show || !m) continue;
-    new GLTFLoader().loadAsync(`${DIR}/${name}.glb`).then(
+    stream.glb(`${DIR}/${name}.glb`, PRIO.far).then(
       g => {
         const root = g.scene, at = m.toWorld(L.x, L.y);
         root.traverse(o => {
@@ -31,8 +31,8 @@ export function buildLandmarks(scene, W) {
         root.position.set(at.x, m.y + m.hAt(L.x, L.y) + L.up, at.z);
         root.rotation.y = L.yaw;
         root.name = 'landmark-' + name;
-        scene.add(root);
-        list.set(name, root);
+        // (come while she plays: its shader is built beside the frames first, stream-loader.js built)
+        stream.built([root]).then(() => (scene.add(root), list.set(name, root)));
       },
       e => console.warn('a landmark\'s model did not load:', name, e && e.message),
     );

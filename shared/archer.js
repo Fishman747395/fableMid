@@ -70,7 +70,7 @@ export class Archer {
     const sim = this.sim, h = sim.hero, S = kind === 'arrow' ? ARCHER.shot : ARCHER[kind] || SPEC_SPELLS[kind];
     const dx = Math.sin(h.yaw), dz = Math.cos(h.yaw), plain = sim.loot.blow(), far = S.far * (1 + specK(h, 'far'));
     const { dmg, crit } = kind === 'arrow' ? { dmg: plain.dmg * S.dmg, crit: plain.crit } : this.blow(S.dmg);
-    const left = Math.min(far, sim.world.col.ray(h.x, h.z, dx, dz, far));
+    const left = Math.min(far, sim.world.col.ray(h.x, h.z, dx, dz, far, true, h.y + 1));
     this.arrows.push({ x: h.x, y: h.y, z: h.z, dx, dz, v: S.speed, left, flown: 0, dmg: dmg * (1 + specK(h, 'dmg')), crit, kind, el: ARCHER.quiver.kinds[h.quiver], hit: [] });
     sim.tell('loose', { arrow: kind });
   }
@@ -84,7 +84,7 @@ export class Archer {
       if (m.dead || m.gone || d >= best || Math.abs(m.y - h.y) > MON.level * 2 * m.k) continue;
       if (Math.abs(turnTo(aim, Math.atan2(m.x - h.x, m.z - h.z))) <= S.arc) (best = d), (at = m);
     }
-    const dx = Math.sin(aim), dz = Math.cos(aim), far = Math.min(S.ahead, W.col.ray(h.x, h.z, dx, dz, S.ahead));
+    const dx = Math.sin(aim), dz = Math.cos(aim), far = Math.min(S.ahead, W.col.ray(h.x, h.z, dx, dz, S.ahead, true, h.y + 1));
     const x = at ? at.x : h.x + dx * far, z = at ? at.z : h.z + dz * far;
     this.rains.push({ x, y: at ? at.y : floorAt(W, x, z, h.y), z, t: 0, n: 0, ...this.blow(S.dmg) });
     sim.tell('rain');

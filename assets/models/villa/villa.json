@@ -1,0 +1,19 @@
+{
+ "note": "tools/blender/villa.py from shared/config/villa.js: m; three meshes: villa, villa-far, villa-glow",
+ "size": [
+  32.06,
+  47.95,
+  14.3
+ ],
+ "tris": [
+  3358,
+  502,
+  56
+ ],
+ "materials": [
+  10,
+  5,
+  1
+ ],
+ "bytes": 425536
+}

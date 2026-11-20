@@ -124,7 +124,7 @@ test('a pack far from her is not stepped; near her it lives: it strolls round it
 });
 
 // ---- 2. the fight ----
-test('a creature goes for her when she is near, winds up and strikes; a blow she steps back from misses', () => {
+test('a creature goes for her when she is near, winds up and strikes; a blow she dashes out of misses', () => {
   const sim = alone(), h = stand(sim, X0, Z0), orc = beast(sim, 'orc', X0 + 30, Z0), S = SPECIES.orc;
   play(sim, 2);
   assert.ok(!orc.foe && h.hp === FIGHT.hp, 'it went for her from 30 m');
@@ -133,15 +133,17 @@ test('a creature goes for her when she is near, winds up and strikes; a blow she
   assert.equal(orc.foe, 'hero');
   assert.equal(h.hp, FIGHT.hp - S.dmg, 'its blow did not take what it should');
   assert.ok(flat(orc, h) <= S.range + HERO.r + MON.reach + 0.01, 'it struck from further than its reach');
-  // the next blow: she runs from it as it winds up
-  assert.ok(until(sim, 4, () => orc.swing >= 0), 'it did not wind up again');
+  // the next blow: she dashes out of it as it is about to land (running alone no longer saves her: it winds up on the run, MON.chase)
+  assert.ok(until(sim, 4, () => orc.swing >= S.wind - 0.15), 'it did not wind up again');
   const hp = h.hp, away = Math.sign(h.x - orc.x);
-  play(sim, S.wind + 0.1, go(away, 0));
-  assert.equal(h.hp, hp, 'a blow she ran from landed');
+  sim.step(input({ mx: away, run: true, dash: true, aim: away > 0 ? Math.PI / 2 : -Math.PI / 2 }));
+  play(sim, 0.25, go(away, 0));
+  assert.equal(h.hp, hp, 'a blow she dashed out of landed');
 });
 
 test('what a creature shoots flies: standing she is hit; stepping aside she is not; behind a house it does not shoot', () => {
   const sim = alone(), h = stand(sim, X0, Z0), wisp = beast(sim, 'wispBlue', X0 + 10, Z0), S = SPECIES.wispBlue;
+  wisp.featCd = 600; // (its blink comes by its number, which the map's packs move: this is a test of its shot)
   assert.ok(until(sim, 1, () => sim.monsters.shots.length === 1), 'it did not shoot');
   assert.equal(h.hp, FIGHT.hp, 'a shot hit her the moment it was let go');
   assert.ok(until(sim, 2, () => h.hp < FIGHT.hp) && h.hp === FIGHT.hp - S.dmg && !sim.monsters.shots.length, 'the shot did not hit her standing');
@@ -285,6 +287,61 @@ test('she cannot walk through a creature, and two creatures do not stand in one 
   play(sim, 3, go(1, 0, false));
   assert.ok(flat(h, yeti) >= HERO.r + yeti.r - 0.05 && h.x < yeti.x, 'she walked into a creature');
   assert.ok(flat(a, b) > (a.r + b.r) * 0.7, 'two creatures stand in one place');
+});
+
+// ---- running from a fight (MON.chase), and who shoots in a pack (MON.shooters) ----
+// she runs straight away from a creature that is after her, no dash, no roll: how many of its blows land in `secs`
+function fled(kind, secs = 3.5) {
+  const sim = alone(), h = stand(sim, X0, Z0, Math.PI / 2), m = beast(sim, kind, X0 - 2, Z0);
+  m.foe = 'hero';
+  m.featCd = 600;
+  let blows = 0, hp = h.hp, gap = 0;
+  play(sim, secs, () => {
+    if (h.hp < hp) blows++;
+    hp = h.hp;
+    gap = Math.max(gap, flat(m, h));
+    return go(1, 0);
+  });
+  return { blows, gap, ran: h.x - X0 };
+}
+test('she cannot run from a blow: a creature after her goes no slower than she runs and winds its blow up on the run (each kind that strikes, of the first lands); strolling it walks as slowly as ever; led past its leash it goes home at its own speed', () => {
+  for (const kind of ['wolf', 'wispRed', 'orc', 'skeleton', 'yeti', 'kraken']) {
+    const r = fled(kind);
+    assert.ok(r.ran > 30 && r.blows >= 2 && r.gap < SPECIES[kind].range + SPECIES[kind].r + 2.5, `running from a ${kind} for 3.5 s (${r.ran.toFixed(0)} m): ${r.blows} blows landed, it fell ${r.gap.toFixed(1)} m behind`);
+  }
+  // at home it strolls at its old share of its own speed
+  const sim = alone(), h = stand(sim, X0 + 80, Z0), m = beast(sim, 'orc', X0, Z0);
+  let was = { x: m.x, z: m.z }, top = 0;
+  for (let i = 0; i < 12 / TICK; i++) (sim.step(NO_INPUT), (top = Math.max(top, flat(m, was) / TICK)), (was = { x: m.x, z: m.z }));
+  assert.ok(top > 0.5 && top <= SPECIES.orc.speed * MON.wander.speed + 0.05, `a strolling orc walks at ${top.toFixed(1)} m/s`);
+  // led further than its leash from home it lets her go and walks home at its own speed, whole again there
+  stand(sim, X0 + 3, Z0, Math.PI / 2);
+  m.foe = 'hero';
+  m.featCd = 600;
+  h.hp = 1e9;
+  assert.ok(until(sim, 12, () => m.back, go(1, 0)), 'the orc is after her for good');
+  assert.ok(flat(m, m.home) >= MON.leash - 1 && flat(m, m.home) < MON.leash + 6, `it let her go ${flat(m, m.home).toFixed(0)} m from home`);
+  m.hp = 1;
+  was = { x: m.x, z: m.z };
+  top = 0;
+  for (let i = 0; i < 3 / TICK; i++) (sim.step(go(1, 0)), (top = Math.max(top, flat(m, was) / TICK)), (was = { x: m.x, z: m.z }));
+  assert.ok(Math.abs(top - SPECIES.orc.speed) < 0.1, `it walks home at ${top.toFixed(1)} m/s`);
+  assert.ok(until(sim, 20, () => !m.back && m.hp === m.max, go(1, 0)), 'it is not home and whole');
+});
+
+test('a pack of three or more of a land that has a kind that shoots has one of them (two in a pack of five); a land with none has none; a pack of that kind is all of it', () => {
+  const sim = new Sim(W), S = MON.shooters;
+  let withShot = 0, big = 0;
+  for (const p of sim.monsters.packs) {
+    const kinds = new Set(p.members.map(m => m.kind)), shooters = p.members.filter(m => m.kind !== p.kind);
+    if (p.grade >= 3 || p.layer === 'stop') continue; // (a boss; a den by a stop, whose wolves a task counts: all of its kind)
+    if (p.city === 'hope' && p.kind !== 'wispBlue' && p.kind !== 'kraken' && p.members.length >= S.from) {
+      big++;
+      assert.ok(p.shot === 'wispBlue' && shooters.length === S.n[p.members.length >= S.more ? 1 : 0] && shooters.every(m => m.kind === 'wispBlue' && m.tier === p.tier && m.lv === p.lv), `a pack of ${p.members.length} ${p.kind} in ${p.city} has ${shooters.length} that shoot`);
+      withShot++;
+    } else if (p.city === 'meadows' || p.members.length < S.from || p.kind === 'wispBlue') assert.ok(kinds.size === 1 && kinds.has(p.kind), `a pack of ${p.members.length} ${p.kind} in ${p.city} has another kind in it`);
+  }
+  assert.ok(big > 20 && withShot === big, `${withShot} of ${big} big packs of Берег Надежды have one that shoots`);
 });
 
 test('the same inputs give the same fight (what a server and a replay need)', () => {

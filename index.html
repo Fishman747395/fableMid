@@ -20,7 +20,8 @@
   #players { left: 12px; top: 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; } /* (online: how many play, her ping) */
   #pvp { left: 12px; top: 30px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; } /* (online: her PvP, P) */
   #pvp.on, .tag.pvp span { color: #ff3b30; }
-  #net { right: 12px; top: 28px; max-width: 60%; font-size: 12px; opacity: .75; text-align: right; font-variant-numeric: tabular-nums; } /* (online, the developer's: the wire's numbers) */
+  #details { right: 12px; top: 28px; padding: 2px 9px; border-radius: 6px; background: #0007; font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums; } /* (the details still on their way: client/stream-loader.js) */
+  #net { right: 12px; top: 52px; max-width: 60%; font-size: 12px; opacity: .75; text-align: right; font-variant-numeric: tabular-nums; } /* (online, the developer's: the wire's numbers) */
   /* online: another player's name and health over her head (client/online.js) */
   .tag { left: 0; top: 0; font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; will-change: transform; }
   .tag i { display: block; width: 70px; height: 6px; margin: 3px auto 0; border-radius: 3px; background: #0009; overflow: hidden; }
@@ -115,6 +116,10 @@
   #journal i { display: block; margin-top: 6px; font-size: 11px; font-style: normal; opacity: .55; text-align: right; }
   #kills { right: 28px; bottom: 100px; font-size: 14px; font-weight: 700; } /* (client/kills.js: the creatures she has felled since the page was opened) */
   #kills b { display: inline-block; margin-left: 6px; font-size: 26px; color: #ffd76a; font-variant-numeric: tabular-nums; transform-origin: 50% 60%; }
+  /* what came out of a chest (client/chest-feed.js): a list on the right, each thing in its colour */
+  #loot { right: 26px; top: 36%; max-width: 46%; font-size: 15px; font-weight: 600; line-height: 1.5; }
+  #loot div { width: fit-content; margin: 2px 0 0 auto; padding: 0 10px; border-radius: 6px; background: #0007; white-space: nowrap; transition: opacity 1s; }
+  #loot .head { font-size: 17px; font-weight: 800; margin-top: 8px; }
   #flash { inset: 0; background: #fff; opacity: 0; }
   [hidden] { display: none !important; }
   #start { position: fixed; inset: 0; box-sizing: border-box; padding-top: 16vh; display: grid; place-items: start center; background: #0b1622b0; text-align: center; cursor: pointer; } /* (its words over her head, the cards under her feet) */
@@ -155,6 +160,7 @@
   <div id="hint" hidden></div>
   <div id="speed" hidden><b>0</b> км/ч</div>
   <div id="fps"></div>
+  <div id="details" hidden></div>
   <div id="net" hidden></div>
   <div id="players" hidden></div>
   <div id="pvp" hidden></div>
@@ -172,6 +178,7 @@
   <div id="foe" hidden></div>
   <div id="dead" hidden></div>
   <div id="feed"></div>
+  <div id="loot"></div>
   <div id="pet" hidden></div>
   <div id="lvl"><b id="lvlRank">D</b><span id="lvlText"></span><div id="xp"><div id="xpFill"></div><div id="xpText"></div></div><i id="xpGain" hidden></i></div>
   <div id="hp"><div id="hpFill"></div><div id="hpText"></div></div>
@@ -189,7 +196,7 @@
     В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук<br>
     C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон<br>
     P — PvP (только онлайн): включается сразу, выключается через 10 с; игроки ранят друг друга (удары, стрелы, машины), только когда PvP включён у обоих<br>
-    Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · I — сумка, карты, бестиарий; F — подобрать вещь (карты подбираются сами) · J — журнал · V — вид монстров (low-poly или детальные модели)
+    Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · I — сумка, карты, бестиарий; F — подобрать вещь (карты подбираются сами) · J — журнал
   </div>
 </div>
 <div id="start"><div><h1>Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="dev"></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div></div></div>
@@ -203,6 +210,9 @@
      own computer, no on the public server. -->
 <script>try { localStorage.getItem('gtamidfable.sid') || localStorage.setItem('gtamidfable.sid', 'local'); } catch {}</script>
 <script src="./v/__BUILD__/client/rec.js" data-game="GtaMidFable" data-canvas="view" data-sid="gtamidfable.sid"></script>
+<!-- The models, pictures and sounds as they are now (serve.js assetsOf): an address → its bytes and its mark. The page
+     asks for each by its mark, so the browser keeps it for good (client/stream-loader.js). -->
+<script type="application/json" id="assets">__ASSETS__</script>
 <script type="importmap">{"imports":{"three":"./v/__BUILD__/vendor/three.module.js","three/addons/":"./v/__BUILD__/vendor/addons/"}}</script>
 <script type="module" src="./v/__BUILD__/client/main.js"></script>
 </body>

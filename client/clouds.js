@@ -15,7 +15,8 @@ import { U } from './paint.js';
 const f = n => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
 // the cloud's own numbers, by the hour (Clouds.update)
-const own = () => ({ uCloudLit: { value: new THREE.Color() }, uCloudBelly: { value: new THREE.Color() }, uCloudRim: { value: new THREE.Color() } });
+// (uCloudWx: under a storm's deck they are bigger and lower: how much taller, wider, lower, shares: client/weather.js)
+const own = () => ({ uCloudLit: { value: new THREE.Color() }, uCloudBelly: { value: new THREE.Color() }, uCloudRim: { value: new THREE.Color() }, uCloudWx: { value: new THREE.Vector3() } });
 
 function cloudMaterial(C, uniforms) {
   const crown = 3; // (of the puffs, these sit on the top of the heap)
@@ -27,6 +28,7 @@ function cloudMaterial(C, uniforms) {
     vertexShader: `attribute vec4 aCloud; // the way round the camera (rad), m from it, m its bottom over it, its seed
 attribute vec2 aSize; // m wide, m high
 uniform float uLookTime;
+uniform vec3 uCloudWx;
 varying vec2 vQ;
 varying vec3 vRight, vDir;
 varying float vSeed, vAspect, vElev;
@@ -34,10 +36,11 @@ void main() {
   // (drifting round the camera: m a second along its way)
   float a = aCloud.x + uLookTime * ${f(C.wind)} / aCloud.y;
   vec3 dir = vec3( sin( a ), 0.0, cos( a ) ), right = vec3( - cos( a ), 0.0, sin( a ) ); // (its front to the camera)
-  vec3 p = cameraPosition + dir * aCloud.y + right * position.x * aSize.x + vec3( 0.0, aCloud.z + ( position.y + 0.5 ) * aSize.y, 0.0 );
-  vQ = vec2( position.x * aSize.x / aSize.y, position.y + 0.5 ); // (in the cloud's heights: across, up from its bottom)
+  vec2 size = aSize * ( 1.0 + uCloudWx.yx );
+  vec3 p = cameraPosition + dir * aCloud.y + right * position.x * size.x + vec3( 0.0, aCloud.z * ( 1.0 - uCloudWx.z ) + ( position.y + 0.5 ) * size.y, 0.0 );
+  vQ = vec2( position.x * size.x / size.y, position.y + 0.5 ); // (in the cloud's heights: across, up from its bottom)
   vSeed = aCloud.w;
-  vAspect = aSize.x / aSize.y;
+  vAspect = size.x / size.y;
   vRight = right;
   vDir = dir;
   vec3 rel = p - cameraPosition;
@@ -155,5 +158,19 @@ export class Clouds {
     grey.setScalar(lum(tmp));
     u.uCloudBelly.value.copy(tmp).lerp(grey, 0.2).lerp(WHITE, 0.3 * day).multiplyScalar(0.55 + 0.3 * day);
     u.uCloudRim.value.copy(R.sun).multiplyScalar((0.4 + warm) * day * dim);
+  }
+
+  /**
+   * Under a storm's deck (client/weather.js, after `update`): the heaps are the deck's own dark masses, bigger and lower.
+   * @param {number} k  how closed the sky is, 0..1 @param {THREE.Color} deck  its dark @param {THREE.Color} lit  its paler swells
+   * @param {THREE.Color} gap  the torn sky's light (their edges) @param {{tall:number, wide:number, low:number}} G  the look's weather.clouds
+   */
+  storm(k, deck, lit, gap, G) {
+    const u = this.u;
+    u.uCloudWx.value.set(G.tall * k, G.wide * k, G.low * k);
+    if (k <= 0) return;
+    u.uCloudLit.value.lerp(lit, k);
+    u.uCloudBelly.value.lerp(deck, k);
+    u.uCloudRim.value.lerp(tmp.copy(gap).multiplyScalar(0.35), k);
   }
 }

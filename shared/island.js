@@ -31,6 +31,10 @@ import { doors } from './island-doors.js';
 import { packs, zonePacks } from './island-packs.js';
 import { settleHope } from './hope-village.js';
 import { settleData } from './settle-places.js';
+import { stopPacks, stopData } from './island-stops.js';
+import { villaLots, villaWalls, villaTrees, villaPacks } from './villas.js';
+import { VILLAS } from './config/villa.js';
+import { glenLots, glenPacks } from './glens.js';
 import { props } from './island-props.js';
 import { kits } from './island-kits.js';
 import { ISLE } from './config/island.js';
@@ -66,6 +70,8 @@ export function buildIsland(seed = ISLE.seed) {
   roads(W, G); // (before the first height is asked of the mesh: the roads' beds are in the land)
   water(W, G);
   sites(W, G); // (the places' lots, levelled into the land: before the first height is asked of the mesh)
+  villaLots(W, G); // (the villas' lots at their lanes' ends, the same: villas.js)
+  glenLots(W, G); // (the glens' troughs and the nooks' hollows by the start's place, dug into the land the same way: glens.js)
 
   // ---- what the ground is: a kind of KINDS a cell
   const kind = new Uint8Array(n * n);
@@ -81,7 +87,7 @@ export function buildIsland(seed = ISLE.seed) {
   // In a place of the plan (a town, a village, a camp, a door: ISLE.places.clear m round it, by its kind) there is
   // no forest: its share falls to nothing over the last ISLE.places.fade m outside the place.
   const FE = ISLE.forest.edge, F = G.forest, PL = ISLE.places, PC = 512, placed = new Map();
-  const clear = G.places.map(p => ({ x: p.x, z: p.z, r: PL.clear[p.kind] || 0 })).concat(W.sites.map(s => ({ x: s.x, z: s.z, r: s.r + ISLE.sites.zone }))); // (and a place's lot, wherever by its road it was laid)
+  const clear = G.places.map(p => ({ x: p.x, z: p.z, r: PL.clear[p.kind] || 0 })).concat(W.sites.map(s => ({ x: s.x, z: s.z, r: s.r + ISLE.sites.zone })), W.villas.map(v => ({ x: v.x, z: v.z, r: VILLAS.grounds }))); // (and a place's lot, wherever by its road it was laid)
   for (const p of clear)
     for (let ix = Math.floor((p.x - p.r - PL.fade) / PC); ix <= Math.floor((p.x + p.r + PL.fade) / PC); ix++)
       for (let iz = Math.floor((p.z - p.r - PL.fade) / PC); iz <= Math.floor((p.z + p.r + PL.fade) / PC); iz++) {
@@ -161,18 +167,24 @@ export function buildIsland(seed = ISLE.seed) {
   W.carStart = { x: car.x, z: car.z, yaw };
   W.cars = [{ type: 'sport', color: 0xd93025, x: car.x, z: car.z, yaw, starter: true }];
   settleSites(W); // (the places' houses, boards and waiting cars: before the forest, which keeps clear of them)
+  villaWalls(W); // (the villas' walls, floors and stairs: before anything looks for free ground)
   packs(W, G); // (the packs by their lands' tiers, where the land as it is now lets them stand)
+  stopPacks(W, G); // (the bandits' camps at the first zone's stops: island-stops.js)
   doors(W, G); // (the six dungeons past the east edge, their doors at the plan's places)
 
   // ---- the game's own layers over a map, as on the old one (old-map.js buildMap): the forest (tall trees where the
   // generator's forest map says: never on a way, in water, on rock, on a wall) and the trees
   growForest(W);
   growTrees(W);
+  villaTrees(W); // (the palms of the villas' gardens)
   kits(W, G); // (the zone's dress: the places' props, farms, camps, dens, ruins, piers, what stands by the roads: their walls, ground and trees)
   props(W, G); // (the lands' own things: hoodoos, crystals, skulls, dead trees, columns: clear of all the rest, so last)
   settleHope(W); // (the village of Hope's notice board and signpost: clear of its dress, so after it)
   zonePacks(W, G); // (the first zone's own packs, round the village and between the generator's: no camp at their homes, so after the dress)
+  villaPacks(W, G); // (the villas' crowds, their rooms' packs and bosses: last of the packs, villas.js)
+  glenPacks(W, G); // (the glens' small groups along their beds, the nooks' one or two: after every older pack, glens.js)
   settleData(W); // (the settlements and the quest places as the quests name them: config/settlements.js; last, the packs' levels known)
+  stopData(W); // (the first zone's stops as the quests name them: island-stops.js)
   return W;
 }
 

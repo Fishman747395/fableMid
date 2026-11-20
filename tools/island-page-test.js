@@ -119,7 +119,7 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
   }
   assert.ok(carried >= 1 && surf.every(o => o.renderOrder < 0 && o.material.transparent && !o.material.depthWrite), `the surfaces' corners do not carry what the road is made of (${carried}), or they are not laid over the land as its ground is`);
   const runs = roadRuns(W), dirtM = runs.filter(r => r.kind === 'dirt').reduce((m, r) => m + r.pts.length, 0), settsM = runs.filter(r => r.kind === 'setts').length;
-  assert.ok(dirtM > 2000 && settsM >= 6 && runs.every(r => r.pts.length > 1 && r.w >= 8), `the map's country roads: ${runs.length} stretches`);
+  assert.ok(dirtM > 2000 && settsM >= 6 && runs.every(r => r.pts.length > 1 && r.w >= 5), `the map's country roads: ${runs.length} stretches`);
   console.log(`  ok  the first zone's roads are country roads (${(Lk.dirt.reduce((m, d, ri) => m + d.reduce((k, v, i) => k + (i && v >= 0.5 ? W.roads[ri].len[i] - W.roads[ri].len[i - 1] : 0), 0), 0) / 1000).toFixed(1)} km), cobbled by ${towns.length} places of the Tract; past the zone and on the bridges asphalt; the map has ${runs.length} stretches of them`);
 }
 
@@ -478,6 +478,32 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
   A.update({ x: 1e5, z: 1e5 }, A.t + 0.5);
   assert.ok([...A.pools.values()].every(l => l.every(B => !B.root.visible)), 'a beast is drawn far from the camera');
   console.log(`  ok  the beasts: ${kinds.join(', ')} come; by a herd ${standing.length} ${herd.kind}s stand at their places, idle and graze by turns; none far away`);
+}
+
+// the chests (shared/chests.js; client/chests-view.js, chest-feed.js): the one by her is drawn where it lies, shut; F
+// opens it: its lid goes back, its lights leave it, what was in it is listed; then its place in the pool is free again
+{
+  const { chestsView, chestFeed, input: keys } = game, G = game.sim, h = G.hero;
+  const c = G.chests.pool.near(h.x, h.z, 900, 0).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+  assert.ok(c, 'no chest within 900 m of her');
+  Object.assign(h, { inCar: false, dead: 0, x: c.x + Math.sin(c.yaw) * 1.2, z: c.z + Math.cos(c.yaw) * 1.2, y: c.y, vx: 0, vz: 0, vy: 0, air: false });
+  keys.locked = true;
+  t = await runFrames(45, 1000 / 60, t);
+  const slot = chestsView.of.get(c.id);
+  assert.ok(slot && slot.open < 0 && slot.body.visible && slot.lit.visible && slot.body.position.x === c.x && slot.body.position.y === c.y && slot.body.position.z === c.z, 'the chest by her is not drawn where it lies');
+  assert.ok(chestsView.warm === 0 && chestsView.lights.every(l => !l.sprite.visible) && !slot.soft.visible, 'a shut chest has its beam or its lights');
+  assert.equal(document.getElementById('hint').textContent, 'F — открыть сундук', 'no hint for F by a chest');
+  keys.pressed.add('KeyF');
+  t = await runFrames(12, 1000 / 60, t);
+  const told = G.events.filter(e => e.kind === 'chest');
+  assert.ok(told.length === 1 && told[0].id === c.id && !h.inCar, 'F by a chest did not open it');
+  assert.ok(slot.open > 0 && (!slot.lid || slot.lid.rotation.x < 0) && slot.soft.visible && chestsView.lights.some(l => l.t !== Infinity), 'the opened chest has no beam, no lights, or its lid is shut');
+  assert.ok(chestFeed.lines.length === 1 + told[0].got.length && chestFeed.lines[0].head && chestFeed.lines.every(l => l.text && l.color), 'what was in the chest is not listed');
+  t = await runFrames(300, 1000 / 60, t);
+  assert.ok(!chestsView.of.has(c.id) && !slot.body.visible && !slot.soft.visible && chestsView.lights.every(l => l.t === Infinity && !l.sprite.visible), 'the opened chest, its beam or its lights are still drawn');
+  t = await runFrames(300, 1000 / 60, t);
+  assert.equal(chestFeed.lines.length, 0, 'the list of the chest stays for ever');
+  console.log(`  ok  the chest by her (${c.by}, rarity ${c.rare}) is drawn shut with its hint; F opens it: the lid, the beam, ${told[0].got.length} things listed; then it is gone`);
 }
 
 // the map of the world opens, the frames go on with it

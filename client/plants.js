@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { PLANTS } from '../shared/config.js';
 import { loadModel } from './hero-model.js';
+import { PRIO } from './stream-loader.js';
 
 const NEAR_R = 80; // m: within this of the camera a plant is drawn with its full model
 const MOVE = 6; // m: the near plants are gathered anew when the camera has moved this far
@@ -33,7 +34,7 @@ const near = {}; // kind → geometry of the full model (empty until loaded)
 export function farShapes(make) {
   if (far) return far;
   far = make();
-  loadModel(PLANTS.glb)
+  loadModel(PLANTS.glb, PRIO.land)
     .then(gl => {
       gl.scene.traverse(o => {
         if (!o.isMesh) return;

@@ -57,7 +57,8 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   // every other look: exactly the pieces it says, each once, and a three.js worded otherwise is not let through silently
   // (a painted look also softens the light: the sun wrapped round a thing, the sky's light in its shadows)
   const BASE = ['fog_fragment', 'fog_pars_fragment', 'fog_pars_vertex', 'fog_vertex', 'tonemapping_pars_fragment'];
-  const PAINTED = ['lights_fragment_begin', 'lights_lambert_pars_fragment', 'lights_phong_pars_fragment', 'lights_physical_pars_fragment'];
+  // (and the weather's clouds' shadows: client/weather.js, tools/weather-test.js)
+  const PAINTED = ['lights_fragment_begin', 'lights_lambert_pars_fragment', 'lights_pars_begin', 'lights_phong_pars_fragment', 'lights_physical_pars_fragment'];
   for (const k of LOOK_ORDER.slice(1)) {
     const chunks = { ...THREE.ShaderChunk }, CHANGED = [...BASE, ...(LOOKS[k].paint ? PAINTED : [])].sort();
     lookShaders(LOOKS[k], chunks);

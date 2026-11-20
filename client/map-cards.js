@@ -9,6 +9,9 @@ import { NPCS } from '../shared/config/quests.js';
 import { npcAt } from '../shared/quest-places.js';
 import { TEXT as TASKS } from './quest-view.js';
 import { PEOPLE as NAMES, SIDE_TEXT } from './side-words.js';
+import { STOP } from '../shared/config/stops.js';
+import { VILLAS } from '../shared/config/villa.js';
+import { GLENS, NOOKS } from '../shared/config/glens.js';
 import { FACES, QUEST_KINDS } from '../shared/config/settlements.js';
 
 // a pack's home by the kit laid at it (shared/island-kit-plans.js AT_PACK); a pack with none is «a pack»
@@ -65,6 +68,13 @@ export function placesOf(W) {
   for (const s of (W.kits && W.kits.sets) || []) if (LANDMARKS[s.kind] && typeof s.at === 'string' && s.at.startsWith('poi')) out.push({ k: 'mark', x: s.x, z: s.z, name: LANDMARKS[s.kind], kind: s.kind });
   // the zone's quest places and the village the orcs hold (shared/settle-places.js): their names, what they are
   for (const q of W.questPlaces || []) out.push({ k: 'mark', x: q.x, z: q.z, name: q.name, kind: q.kind, sub: (QUEST_KINDS[q.kind] || {}).word });
+  // the first zone's stops at their lanes' ends (shared/island-stops.js)
+  for (const s of W.stops || []) out.push({ k: 'mark', x: s.x, z: s.z, name: s.name, kind: s.kind, sub: STOP.words[s.kind] });
+  // the villas the creatures hold (shared/villas.js): what it is, the level of its crowd
+  for (const v of W.villas || []) out.push({ k: 'mark', x: v.x, z: v.z, name: v.name, kind: 'villa', sub: `${VILLAS.word} · ур. ${v.lv}` });
+  // the glens and the quiet nooks by the start (shared/glens.js): what each is, a glen's creatures' levels
+  for (const g of W.glens || []) out.push({ k: 'mark', x: g.x, z: g.z, name: g.name, kind: 'glen', sub: `${GLENS.word} · ур. ${g.lv[0] === g.lv[1] ? g.lv[0] : `${g.lv[0]}–${g.lv[1]}`}` });
+  for (const q of W.nooks || []) out.push({ k: 'mark', x: q.x, z: q.z, name: q.name, kind: 'nook', sub: NOOKS.word });
   return out;
 }
 

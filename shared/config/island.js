@@ -148,7 +148,7 @@ export const ISLE = {
   snow: GROUND.snow, // m: snow lies above this (the generator's, for the ground's colours)
   // The roads (island-ways.js, island-roads.js): the generator's ways made roads the game drives.
   roads: {
-    w: { tract: 10, side: 8, rail: 4.5 }, // m: a way's width by its kind (the carriageway; a railway's ballast)
+    w: { tract: 10, side: 8, rail: 4.5, lane: 5.5 }, // m: a way's width by its kind (the carriageway; a railway's ballast)
     shoulder: 6, // m: the bed is level this far past the carriageway each side (the ground is a mesh of 4 m: a narrower shoulder and the carriageway's edge would sag)
     slope: 0.5, // m of height a metre: the sides of a cut and of a bank, out to where the land meets them
     reach: 28, // m past the shoulder: no cut or bank reaches further (a deeper one fades into the land over the last of it)

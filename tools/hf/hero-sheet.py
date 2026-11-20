@@ -2,6 +2,7 @@
 #   out:   assets/models/hero: the models tools/hf/heroes.py made
 #   sheet: where the sheet is written (tools/hf/sheets/heroes.jpg)
 #   only:  a class: only it is drawn
+# A class's detailed model (out/fine/<class>.glb: heroes.py LOOKS) is drawn in the row under its low-poly one.
 # A row a class: at rest from the front, the side and the back (an arrow lies where she looks: -Y, the game's +z),
 # then a moment of each clip the page plays, seen from her front-left. Needs Blender's module (pip install bpy) and PIL.
 import bpy, math, os, sys
@@ -13,7 +14,7 @@ SHEET = args[1] if len(args) > 1 else 'tools/hf/sheets/heroes.jpg'
 ONLY = args[2] if len(args) > 2 else ''
 TILE = int(os.environ.get('TILE', 300))  # px: the side of one picture
 # the moments drawn: a clip and how far into it, as a share
-MOMENTS = [('idle', 0), ('idle', 0.5), ('walk', 0.08), ('walk', 0.17), ('run', 0.25), ('jump', 0.5), ('attack', 0), ('attack', 0.3), ('attack', 0.55), ('attack', 0.8), ('attack', 1)]
+MOMENTS = [('idle', 0), ('idle', 0.5), ('idle2', 0.25), ('idle2', 0.5), ('idle3', 0.25), ('idle3', 0.6), ('walk', 0.08), ('walk', 0.17), ('run', 0.25), ('jump', 0.5), ('attack', 0), ('attack', 0.3), ('attack', 0.55), ('attack', 0.8), ('attack', 1)]
 REST = [0, math.pi / 2, math.pi]  # rad round her: the front, her left side, the back
 YAW = 0.7  # rad: a moment is seen from here
 
@@ -76,7 +77,7 @@ def row(file):
         d = max(high, hi.x - lo.x, hi.y - lo.y) * 1.55
         cam.location = c + Vector((math.sin(yaw) * d, -math.cos(yaw) * d, high * 0.12))
         cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
-        shot = f'/tmp/hero-{os.getpid()}-{os.path.basename(file)}-{len(shots)}.png'
+        shot = f'/tmp/hero-{os.getpid()}-{os.path.relpath(file, OUT).replace(os.sep, "-")}-{len(shots)}.png'
         sc.render.filepath = shot
         bpy.ops.render.render(write_still=True)
         shots.append((name, shot))
@@ -99,9 +100,12 @@ def row(file):
 files = sorted(f for f in os.listdir(OUT) if f.endswith('.glb') and ONLY in f)
 rows = []
 for f in files:
-    shots, high, clips = row(os.path.join(OUT, f))
-    rows.append((f[:-4], shots))
-    print(f'  drawn  {f[:-4]}: {high:.2f} m at rest, clips {", ".join(sorted(clips))}')
+    for look in ['', 'fine']:
+        if not os.path.exists(os.path.join(OUT, look, f)):
+            continue
+        shots, high, clips = row(os.path.join(OUT, look, f))
+        rows.append(((look + ' ' + f[:-4]).strip(), shots))
+        print(f'  drawn  {rows[-1][0]}: {high:.2f} m at rest, clips {", ".join(sorted(clips))}')
 from PIL import Image, ImageDraw
 cols = max(len(shots) for _, shots in rows)
 sheet = Image.new('RGB', (cols * TILE, len(rows) * TILE), 'white')

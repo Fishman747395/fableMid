@@ -3,9 +3,10 @@
 // a price for slope and for turning. A finished way has a height of its own at every point (cuts, banks, decks),
 // never steeper than its kind's grade.
 import { BRIDGE } from '../config/world.js';
-import { GEN, LAND, WAYS, WAY_LIST, ROUTE, PLACE } from '../config/worldgen.js';
+import { GEN, LAND, WAYS, WAY_LIST, ROUTE, PLACE, VILLA_STOPS } from '../config/worldgen.js';
 import { RAD, atan2, hypot, clamp } from './det.js';
 import { Heap, gridOf, at, cellAt, rounded, walked, spread } from './grid.js';
+import { layStops } from './stops.js';
 
 // The steps a path may take: every direction of whole cells up to ROUTE.reach long that is not a shorter one repeated.
 // sector: which sixteenth of a round it points to (for the price of a turn); mids: the cells it passes, and how far along.
@@ -330,9 +331,20 @@ export function buildRoads(W) {
       if (b < 0) break;
       tried.push(b);
       // (it comes to the road it meets from the side: no step along a way, that would run beside it, but the meeting)
+      // (every cell the ways pass, not only those they turn at: between two of those a hamlet's road would cross a way)
       const off = R.ban.slice();
       for (let c = 0; c < R.used.length; c++) if (R.used[c] && c !== b) R.ban[c] = 1;
-      const spec = { id: 'to-' + pl.key, kind: 'side' }, cells = route(R, a, b, spec.kind, ROUTE.corridor) || route(R, a, b, spec.kind, ROUTE.wide), way = cells && straightened(R, cells, spec.kind);
+      const lines = new Uint8Array(R.ban.length);
+      for (const w of ways) for (const part of w.parts) for (let i = 1; i < part.cells.length; i++) along(R, part.cells[i - 1], part.cells[i], c => c !== b && (R.ban[c] = lines[c] = 1));
+      const spec = { id: 'to-' + pl.key, kind: 'side' }, cells = route(R, a, b, spec.kind, ROUTE.corridor) || route(R, a, b, spec.kind, ROUTE.wide);
+      let way = cells && straightened(R, cells, spec.kind);
+      // (a path that runs through the meeting and comes back to it, a hook over the road, ends where it first comes to it)
+      for (let i = 1; way && i < way.length - 1; i++) {
+        const [x0, z0] = [xOf(R, way[i - 1]), zOf(R, way[i - 1])], [x1, z1] = [xOf(R, way[i]), zOf(R, way[i])], n = Math.ceil(hypot(x1 - x0, z1 - z0) / 10);
+        let hit = false;
+        for (let j = 1; j <= n && !hit; j++) hit = cellAt(gridOf(GEN.coarse), x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n) === b;
+        if (hit) way = way.slice(0, i).concat([b]);
+      }
       R.ban.set(off);
       // (a long step of the path may leap the railway's band: such a way is not laid)
       const leaps = way && way.some((c, i) => {
@@ -341,11 +353,28 @@ export function buildRoads(W) {
         for (let j = 1; j < n; j++) if (railBy[cellAt(gridOf(GEN.coarse), x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n)]) return true;
         return false;
       });
-      if (!way || leaps) continue; // (no way within the grade, or over the railway: the next road; none: no issue)
+      // (nor one that steps over a way on its way to the meeting: a long step slips between two cells of a line aslant)
+      const crosses = way && way.some((c, i) => {
+        if (!i) return false;
+        const [x0, z0] = [xOf(R, way[i - 1]), zOf(R, way[i - 1])], [x1, z1] = [xOf(R, c), zOf(R, c)], n = Math.ceil(hypot(x1 - x0, z1 - z0) / 10);
+        for (let j = 0; j <= n; j++) if (lines[cellAt(gridOf(GEN.coarse), x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n)]) return true;
+        return false;
+      });
+      if (!way || leaps || crosses) continue; // (no way within the grade, or over the railway: the next road; none: no issue)
       lay(spec, way).hamlet = true;
       break;
     }
   }
+  // the first zone's stops and their lanes (stops.js), last of all: every way before them is as it was. (A lane crosses
+  // no railway either: its band is still banned here.)
+  const leaps = way => way.some((c, i) => {
+    if (!i) return false;
+    const [x0, z0] = [xOf(R, way[i - 1]), zOf(R, way[i - 1])], [x1, z1] = [xOf(R, c), zOf(R, c)], n = Math.ceil(hypot(x1 - x0, z1 - z0) / 10);
+    for (let j = 1; j < n; j++) if (railBy[cellAt(gridOf(GEN.coarse), x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n)]) return true;
+    return false;
+  });
+  layStops(W, R, { route, straightened, lay, nearest, xOf, zOf, leaps });
+  layStops(W, R, { route, straightened, lay, nearest, xOf, zOf, leaps }, VILLA_STOPS); // (then the villas' spots and their lanes, by the same walk: shared/villas.js)
   R.ban.set(banned);
   finish(W, R);
   const far = new Float32Array(R.nc * R.nc).fill(Infinity);

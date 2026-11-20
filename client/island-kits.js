@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { KITS, HOUSES } from '../shared/config/kits.js';
 import { houseAt } from '../shared/island-places.js';
 import { kitMaterial, kitTint, tintOf, loadKit, kitUniforms } from './zone-kit.js';
+import { stream } from './stream-loader.js';
 
 // (the picture's own numbers, not the game's)
 // near: m from the camera to a square's nearest point (times the graphics' reach): nearer, its things wear their
@@ -23,12 +24,13 @@ import { kitMaterial, kitTint, tintOf, loadKit, kitUniforms } from './zone-kit.j
 // square's near things are made; far: m (times the reach): how far the kits are drawn at all; edge: m over which
 // they thin out there; keep: m past its reach a square's things are kept before they are given back; hide: m past
 // the haze's far edge nothing is drawn; budget: ms of a frame the making of squares may take (one step at least);
+// up: kB of the seeds' shapes first drawn (sent to the video card) in one frame;
 // sink: m a thing stands in the ground, and this share of its reach more; walls: a house's plaster is of one of
 // these; tint: a thing is this much darker .. lighter than its picture; seeds: s the seeds are drawn at least,
 // seedFrames: and until each has been drawn so often, seedWait: s more they wait for the sun's shadow to draw them;
 // wood: a thing this deep in the forest (forest.js forestDepth) has no far look: past the near reach its trunks hide it
 export const VIEW = {
-  near: 96, band: 26, lead: 24, far: 900, edge: 80, keep: 160, hide: 60, budget: 1.2, sink: [0.02, 0.02], seeds: 6, seedFrames: 4, seedWait: 20, wood: 0.5,
+  near: 96, band: 26, lead: 24, far: 900, edge: 80, keep: 160, hide: 60, budget: 1.2, up: 768, sink: [0.02, 0.02], seeds: 6, seedFrames: 4, seedWait: 20, wood: 0.5,
   walls: [0xffffff, 0xfff4dc, 0xf6e3c2, 0xfde9dc, 0xece6da, 0xfffaf0, 0xf0dcb8, 0xe6e0d0], tint: [0.86, 1.08],
 };
 /** The height a thing of the kits stands at: a house on the highest of the ground under its walls (its foot goes on down), a pier over the sea, any other on the lowest of the ground round it, a little in it. */
@@ -73,6 +75,8 @@ export class IslandKits {
     this.kit = W.kits ? loadKit(OWN) : null;
     this.ready = false;
     this.seeds = [];
+    /** The seeds not drawn yet: a seed's shape goes to the video card in the frame it is first drawn, so they are shown VIEW.up kB a frame (all 129 at once are 21 MB in one frame: felt, if the kit comes while she plays). @type {any[]} */
+    this.unseen = [];
     this.seedEnd = Infinity;
     this.drawn = this.shadowed = 0; // how often a seed has been drawn, and drawn into the sun's shadow
     this.built = 0; // squares' steps made so far (for the tests)
@@ -82,7 +86,8 @@ export class IslandKits {
     if (this.kit) this.kit.ready.then(() => this.arrived());
   }
 
-  // the models have come: their materials, and a seed of each
+  // the models have come: their materials, and a seed of each. If the game runs already (the kit is a detail:
+  // stream-loader.js), the seeds' shaders are built beside the frames first, and nothing of the kit is drawn until then
   arrived() {
     for (const [kind, S] of this.kit.shapes) {
       if (S.map) this.own.set(kind, { near: kitMaterial('near', this.fade.near, S.map), far: kitMaterial('far', this.fade.far, S.map) });
@@ -92,7 +97,7 @@ export class IslandKits {
     // (a square's far shape is no instance: its shader is another)
     const any = [...this.kit.shapes.values()].find(S => S.far && !S.map);
     if (any) this.seed(new THREE.Mesh(any.far, this.mats.far), 0.001);
-    this.ready = true;
+    stream.built(this.seeds).then(() => (this.ready = true));
   }
   matOf(kind, how) {
     return this.own.has(kind) ? this.own.get(kind)[how] : this.mats[how];
@@ -105,8 +110,10 @@ export class IslandKits {
     o.castShadow = o.receiveShadow = true;
     o.onBeforeRender = () => void this.drawn++;
     o.onBeforeShadow = () => void this.shadowed++;
+    o.visible = false; // (shown a few a frame: update)
     this.root.add(o);
     this.seeds.push(o);
+    this.unseen.push(o);
   }
 
   /** The graphics setting: how far the kits are drawn. */
@@ -222,6 +229,15 @@ export class IslandKits {
     kitUniforms.kitNight.value = night;
     kitUniforms.kitTime.value = t;
     if (!this.ready) return;
+    // (the seeds' shapes go up VIEW.up kB a frame while she plays, all at once on the start screen; no square is made
+    // before they have: the squares in sight would send every shape of the kit in one frame)
+    for (let kb = 0; this.unseen.length && (kb < VIEW.up || !stream.playing); ) {
+      const s = this.unseen.pop(), g = s.geometry;
+      s.visible = true;
+      kb += (g.index ? g.index.array.byteLength : 0) / 1024;
+      for (const k in g.attributes) kb += g.attributes[k].array.byteLength / 1024;
+    }
+    if (this.unseen.length) return;
     const B = this.size, half = B * 0.7072, fog = this.scene.fog, far = Math.min(this.farR, fog.far + VIEW.hide);
     const ci = Math.floor(eye.x / B), cj = Math.floor(eye.z / B), n = Math.ceil((far + half) / B), work = [];
     for (let bi = ci - n; bi <= ci + n; bi++)
@@ -265,7 +281,7 @@ export class IslandKits {
       // took seconds, as the game began, would else end them before their shadow's shader was built. With no
       // shadows at all, the lowest graphics, they go a while later)
       const n = this.seeds.length * VIEW.seedFrames;
-      if (t > this.seedEnd && this.drawn >= n && (this.shadowed >= n || t > this.seedEnd + VIEW.seedWait)) {
+      if (!this.unseen.length && t > this.seedEnd && this.drawn >= n && (this.shadowed >= n || t > this.seedEnd + VIEW.seedWait)) {
         for (const s of this.seeds) (this.root.remove(s), s.isInstancedMesh && s.dispose());
         this.seeds.length = 0;
       }

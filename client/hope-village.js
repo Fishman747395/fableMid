@@ -137,26 +137,35 @@ export class HopeVillage {
     this.W = W;
     this.H = W.hope ? hopefulsOf(W) : null;
     this.site = W.hope ? W.sites.find(s => s.key === W.hope.key) : null;
-    /** @type {{root:any, mixer:any, clips:Record<string, any>, now:string, yaw:number, ax:number, az:number}[]} */
+    /** @type {({root:any, mixer:any, clips:Record<string, any>, now:string, yaw:number, ax:number, az:number} | null)[]} */
     this.people = [];
     this.warm = LOOK.warm; // frames left in which all of it is drawn, wherever she is
     if (!this.H) return;
     this.root = new THREE.Group();
     scene.add(this.root);
-    for (const p of this.H.people) {
-      const g = gltfs[p.cls];
-      if (!g) continue;
+    // (a person's place in the list is his number in the Sim's: one whose class's model has not come is not drawn yet)
+    this.people = this.H.people.map(() => null);
+    for (const cls in gltfs) this.add(cls, gltfs[cls]);
+    this.signs(W.hope);
+  }
+
+  /** A class's model has come (with the game, or after it began: late-models.js): the people of that class walk in. */
+  add(cls, g) {
+    if (!this.H) return;
+    this.H.people.forEach((p, i) => {
+      if (p.cls !== cls || this.people[i]) return;
       const root = clone(g.scene);
       root.visible = true;
+      root.rotation.set(0, 0, 0); // (a copy of her own model as it is now: hidden, turned, moved by her view)
       root.traverse(o => {
         if (o.isSkinnedMesh) o.frustumCulled = false; // (the box of its rest pose: mid-clip it would vanish at the screen's edge)
         if (o.isMesh) o.castShadow = true;
       });
       this.root.add(root);
       const mixer = new THREE.AnimationMixer(root), clips = Object.fromEntries(g.animations.map(c => [c.name, mixer.clipAction(c)]));
-      this.people.push({ root, mixer, clips, now: '', yaw: 0, ax: 0, az: 0 });
-    }
-    this.signs(W.hope);
+      this.people[i] = { root, mixer, clips, now: '', yaw: 0, ax: 0, az: 0 };
+    });
+    this.warm = LOOK.warm; // (drawn wherever she is in the next frames: on the video card before she comes near)
   }
 
   // the board and the signpost: wood, and pictures of words
@@ -242,6 +251,7 @@ export class HopeVillage {
     this.root.visible = near;
     if (!near) return;
     this.people.forEach((P, i) => {
+      if (!P) return;
       const a = hopefulAt(this.H, i, t, this.W);
       P.root.visible = !!a && a.act !== 'in';
       if (!P.root.visible) return;

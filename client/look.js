@@ -208,6 +208,46 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 //     forest from afar: c (sRGB); from: m over the sea it begins [none, whole]; top: m where it ends [whole, none];
 //     k: how much of it; clump: its patches [1/m of x, of z, how much lighter and darker]; wave: its upper edge
 //     wanders [m, 1/m of x, of z]; snow: m lower the snow lies on them from afar (a near range has its caps).
+//   weather: a storm front over the land (client/weather.js; WHEN the sky closes and how hard it rains is the room's
+//     step's: shared/weather.js). Every part is made with the game; the weather moves numbers only.
+//     slate: the storm's own hue (sRGB): its sky and its haze are this hue at the hour's own brightness times `fog`
+//       (the horizon and the haze), `zenith` (overhead), `deck` (the cloud deck: [its dark masses, their lighter
+//       swells]); hue: how much of the hour's own colour stays in them (a storm at sunset is not a noon's);
+//     gap: where the deck is torn the high sky behind it: [its colour (sRGB), times the hour's brightness]; warm: how
+//       far a low sun colours it;
+//     sun: cut: the share of its light a closed deck takes (less where the sun comes through: the round's `gap`);
+//       pale: how far its colour goes to white;
+//     sky: the sky's light under the deck: up: how much stronger by day (the land stays bright under a dark sky: the
+//       picture's whole point), night: and by night (darker); c: its colour (sRGB), k: how far towards it;
+//     exp: how much brighter the picture's exposure is under the deck;
+//     shade: the clouds' shadows drifting over the land: size: m, a shadow's; fair, storm: [how dark (the share of the
+//       sun's light taken), how much of the land is in shadow (0..1)] on a fair day and under the deck; sky: the share
+//       of the sky's light a shadow takes too (under the deck the sun is weak: the patches are the sky's); wind: m/s
+//       they drift (along the grass's wind); far: m from the camera [from, to] over which, under the deck, the land
+//       goes wholly into shadow (the far land stands in the storm's rain: dark shapes under the dark sky);
+//     clouds: the big cumulus under the deck: tall, wide: how much bigger (a share), low: how much lower their bottoms;
+//     haze: the rain's murk: far, near: the shares of the map's own fog's far edge and near edge it takes in full rain;
+//     rain: drops: streaks round the camera (one draw call); box: m [wide, high] of the box they fall in; fall: m/s;
+//       slant: how far they lean with the wind (a share of the fall); len, wide: m, a streak's; k: how thick it is
+//       (0..1); c: its colour (sRGB), times the hour's brightness;
+//     road: a wet road: dark: its colour times this; rough: its roughness; rut, pot: how much lower the puddles'
+//       levels are (more of them: island-roads.js LOOK.puddle); sheen: how much of the sky all of it mirrors at a
+//       slant; sky: how much of the torn sky's light a puddle mirrors (0: the horizon's own colour);
+//     grass: gust: how gusty the wind's waves are on a fair day (0 an even swell .. 1 patches of calm and of gusts);
+//       sheen: wet blades bent by a gust, seen against the light: [its colour (sRGB), how much];
+//     flash: lightning: c: its colour (sRGB); sky: the sky's light it adds; fog: how far the haze goes to it; deck: how
+//       bright the deck round the bolt is; bolt: the bolt's own brightness; high: the sine of the height its top is at.
+const WEATHER = {
+  slate: 0x4a5a56, hue: 0.1, fog: 0.05, zenith: 0.09, deck: [0.06, 0.17], gap: [0xdfe8e4, 0.95], warm: 0.5,
+  sun: { cut: 0.75, pale: 0.5 }, sky: { up: 0.9, night: -0.3, c: 0xd8e2c8, k: 0.7 }, exp: 0.2,
+  shade: { size: 100, fair: [0.42, 0.36], storm: [0.65, 0.6], sky: 0.3, wind: 9, far: [500, 2200] },
+  clouds: { tall: 0.1, wide: -0.1, low: 0.4 },
+  haze: { far: 0.3, near: 0.6 },
+  rain: { drops: 4800, box: [32, 24], fall: 17, slant: 0.3, len: 0.6, wide: 0.01, k: 0.4, c: 0xb4c4c8 },
+  road: { dark: 0.66, rough: 0.4, rut: 0.36, pot: 0.18, sheen: 0.1, sky: 0.7 },
+  grass: { gust: 0.7, sheen: [0xd8ead8, 0.8] },
+  flash: { c: 0xcfd8ff, sky: 2.4, fog: 0.15, deck: 0.7, bolt: 8, high: 0.36 },
+};
 const PAINT = {
   light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, fill: 0.12, night: 0.75 },
   haze: { density: 0.0021, curve: 1.6, height: 260, max: 0.92, blue: [0.74, 0.88, 1.12] },
@@ -229,15 +269,16 @@ const PAINT = {
   },
   beacon: { glow: [0xff3a50, 0xb050ff], halo: 620, beam: [110, 2600], lift: 160, keep: 0.93, alpha: [0.75, 0.8], day: 1, night: 0.6, beat: [0.9, 0.3], order: 3 },
   far: { wood: { c: 0x2c6a3c, from: [150, 330], top: [760, 1060], k: 0.8, clump: [0.017, 0.011, 0.3], wave: [90, 0.0041, 0.0029] }, snow: 300 },
+  weather: WEATHER,
 };
 
 export const LOOKS = {
   low: { name: 'Как было', light: null, grade: null, air: null, sky: null, shine: null, cycle: null, lights: null, paint: null },
   medium: { name: 'Средняя', light: LIGHT, grade: GRADE, air: AIR, sky: SKY, shine: null, cycle: CYCLE, lights: LIGHTS,
-    paint: { ...PAINT, clouds: { ...PAINT.clouds, count: 16 }, grass: { ...PAINT.grass, near: 14, far: 50, ring: 6, per: [5, 1.1] } } },
+    paint: { ...PAINT, clouds: { ...PAINT.clouds, count: 16 }, grass: { ...PAINT.grass, near: 14, far: 50, ring: 6, per: [5, 1.1] }, weather: { ...WEATHER, rain: { ...WEATHER.rain, drops: 3000 } } } },
   high: { name: 'Высокая', light: { ...LIGHT, shadowBox: 200 }, grade: GRADE, air: AIR, sky: SKY, shine: { cars: 1, paint: { roughness: 0.2, metalness: 0.35 }, world: 0, floor: 0x6a6258 }, cycle: CYCLE, lights: { ...LIGHTS, beam: BEAM }, paint: PAINT },
   ultra: { name: 'Ультра', light: { ...LIGHT, shadowBox: 240 }, grade: GRADE, air: AIR, sky: SKY, shine: { cars: 1, paint: { roughness: 0.16, metalness: 0.4 }, world: 0.25, floor: 0x6a6258 }, cycle: CYCLE, lights: { ...LIGHTS, beam: BEAM },
-    paint: { ...PAINT, clouds: { ...PAINT.clouds, count: 30 }, grass: { ...PAINT.grass, near: 24, far: 90, per: [8, 1.5] } } },
+    paint: { ...PAINT, clouds: { ...PAINT.clouds, count: 30 }, grass: { ...PAINT.grass, near: 24, far: 90, per: [8, 1.5] }, weather: { ...WEATHER, rain: { ...WEATHER.rain, drops: 6500 } } } },
 };
 export const LOOK_ORDER = ['low', 'medium', 'high', 'ultra'];
 export const LOOK_DEFAULT = 'low';

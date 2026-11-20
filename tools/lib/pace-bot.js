@@ -9,6 +9,7 @@ import { NO_INPUT } from '../../shared/sim.js';
 import { TICK, HERO } from '../../shared/config/core.js';
 import { SLOPE } from '../../shared/config/vehicles.js';
 import { SPECIES, MON, TIER, FEATS } from '../../shared/config/bestiary.js';
+import { GRADES } from '../../shared/config/dungeon.js';
 import { ARCHER } from '../../shared/config/classes.js';
 import { SPELLS } from '../../shared/config/core.js';
 import { isFree } from '../../shared/map.js';
@@ -154,7 +155,7 @@ export class Ways {
 export class Bot {
   /**
    * @param {import('../../shared/sim.js').Sim} sim  the page's game alone: levels on, tasks begun, her class set
-   * @param {{log?:(s:string)=>void}} [o]
+   * @param {{log?:(s:string)=>void, only?:(p:any)=>boolean, rooms?:boolean}} [o]
    */
   constructor(sim, o = {}) {
     this.sim = sim;
@@ -175,6 +176,9 @@ export class Bot {
     this.felled = new Set(); // the numbers of the creatures counted fallen
     this.picked = 0; // the step the pack was last chosen at
     this.standoff = null; // where she waits for a fallen pack
+    /** @type {null | ((p: any) => boolean)} The packs she may hunt (null: any). */
+    this.only = o.only || null;
+    this.rooms = !!o.rooms; // may she hunt in a villa's ground floor rooms
     // what is counted
     this.t = { go: 0, fight: 0, rest: 0, wait: 0, flee: 0, talk: 0, dead: 0 };
     this.deaths = 0;
@@ -271,8 +275,8 @@ export class Bot {
       goal = this.pack;
       // (a fallen pack is back only out of her sight: she waits for it out of there)
       if (goal && goal.wait > 0) {
-        const d = flat(goal, h) || 1, off = MON.far + 12;
-        if (d > MON.far + 5 && d < off + 6) return void ((this.mode = 'wait'), (this.inp = NO_INPUT));
+        const far = goal.far || MON.far, d = flat(goal, h) || 1, off = far + 12; // (a villa's pack is back with her nearer: its own `far`)
+        if (d > far + 5 && d < off + 6) return void ((this.mode = 'wait'), (this.inp = NO_INPUT));
         goal = this.standoff && flat(this.standoff, goal) < 1 + off && this.standoff.of === goal ? this.standoff : (this.standoff = { x: goal.x + ((h.x - goal.x) / d) * off, z: goal.z + ((h.z - goal.z) / d) * off, of: goal });
       }
     }
@@ -295,17 +299,26 @@ export class Bot {
     if (best) return best;
     const low = sim.monsters.packs.some(p => p.lv >= h.lvl - BOT.low && p.lv <= h.lvl + BOT.dare && sees(sim, p.tier) && flat(p, h) < BOT.far) ? h.lvl - BOT.low : 0;
     for (const p of sim.monsters.packs) {
-      if (!sees(sim, p.tier) || p.lv > h.lvl + BOT.dare || (p.lv < low && !(q && q.kill && q.kill.includes(p.kind)))) continue;
+      if (!sees(sim, p.tier) || p.lv > h.lvl + BOT.dare || (p.lv < low && !(q && q.kill && q.kill.includes(p.kind))) || !this.fits(p)) continue;
       const d = flat(p, h);
       if (d > BOT.far) continue;
-      const n = p.wait > 0 ? (TIER[p.tier].pack[0] + TIER[p.tier].pack[1]) / 2 : p.members.filter(m => !m.dead).length;
+      const n = p.wait > 0 ? p.size || (TIER[p.tier].pack[0] + TIER[p.tier].pack[1]) / 2 : p.members.filter(m => !m.dead).length;
       if (!n) continue;
-      const go = (d * 1.2) / HERO.run, wait = Math.max(0, p.wait - go), fight = n * (6 + 1.5 * Math.max(0, p.lv - h.lvl));
+      const go = (d * 1.2) / HERO.run, wait = Math.max(0, p.wait - go), fight = n * (6 + 1.5 * Math.max(0, p.lv - h.lvl)) * (p.hp || 1) * GRADES[p.grade || 0].hp; // (a tougher creature takes as much longer)
       let score = (n * killXp(h.lvl, p)) / (go + wait + fight + 15);
       if (q && q.kill && q.kill.includes(p.kind)) score *= BOT.quest;
       if (score > bs) (bs = score), (best = p);
     }
     return best;
+  }
+
+  /**
+   * May she hunt this pack? Not one of a villa's rooms, unless she is sent there (`rooms`): as a dungeon's, they are a
+   * place one goes into on purpose, and her ways are found on the ground (never one on an upper floor, nor the boss);
+   * a bot of one place: only its packs.
+   */
+  fits(p) {
+    return !(p.grade >= 3) && (p.y === undefined || (this.rooms && p.y < this.sim.world.groundAt(p.x, p.z) + 1)) && (!this.only || this.only(p));
   }
 
   // she runs along her way to a goal (found anew when she gets nowhere)

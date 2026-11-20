@@ -5,6 +5,8 @@
 // A talk's line: [who, text], who 'her' or a person's key. LORE.md: she is one of many newcomers out to free МИД from
 // Bane, the Nightmare, and his six riders of fire.
 
+import { STOP_PEOPLE, STOP_TO, STOP_CHAT, STOP_TEXT } from './stop-words.js';
+
 // the people of the places, by their key (config/quests.js NPCS)
 export const PEOPLE = {
   elder: 'Староста',
@@ -307,3 +309,8 @@ export const SIDE_TEXT = {
     ],
   },
 };
+// the first zone's stops: their hosts', their millers' and their tasks' words (client/stop-words.js)
+Object.assign(PEOPLE, STOP_PEOPLE);
+Object.assign(TO, STOP_TO);
+Object.assign(CHAT, STOP_CHAT);
+Object.assign(SIDE_TEXT, STOP_TEXT);

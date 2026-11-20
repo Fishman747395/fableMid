@@ -83,3 +83,18 @@ export async function runFrames(n, ms, from = 0) {
   }
   return t;
 }
+
+/**
+ * Gives the page frames until every detail it asked for has come and been read (client/stream-loader.js: the other
+ * classes' models, the people's, the creatures' come after the first frame, a model a frame).
+ * @param game  the page's game (its `details`: the queue) @param {number} t  ms: the frames' clock
+ * @returns {Promise<number>}  the clock after them
+ */
+export async function allDetails(game, t) {
+  for (let i = 0; i < 2000 && game.details.live; i++) {
+    t = await runFrames(1, 16, t);
+    await new Promise(done => setTimeout(done, 2)); // (a file read from the disk, a model unpacked: real time)
+  }
+  if (game.details.live) throw new Error(`${game.details.live} of the page's details never came`);
+  return t;
+}

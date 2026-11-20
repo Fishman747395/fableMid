@@ -2,12 +2,13 @@
 // of light: forest-air.js). Its trees are trees like any other of the map and are drawn with them (trees.js: the
 // forest's are the kind `gold`); the leaves are laid under the blocks of trees that view draws whole, a step at a time.
 // It decides nothing: where the forest is, is the Sim's (shared/forest.js, W.forest).
-// The fallen leaves are Higgsfield's picture (assets/tex/forest-floor.png); until it has come, or if it never does,
-// their plain colour is drawn.
+// The fallen leaves are Higgsfield's picture (assets/tex/forest-floor.webp, made of its .png by
+// tools/textures/web-pics.py); until it has come, or if it never does, their plain colour is drawn.
 import * as THREE from 'three';
 import { hash2 } from '../shared/noise.js';
 import { ForestAir } from './forest-air.js';
 import { cardShape, fadesFar } from './tree-shapes.js';
+import { stream, PRIO } from './stream-loader.js';
 
 const TAU = Math.PI * 2;
 // (the picture's own numbers, not the game's)
@@ -20,7 +21,8 @@ export const FLOOR = {
   step: 3.2, rows: 10, r: [2.6, 3.8], clear: 0.75, up: 0.1, thin: 0.3, cut: 0.35, plain: 0xd0a030, tints: [0xffffff, 0xfff2d0, 0xffe2b0, 0xf4ffc0, 0xffc8a0],
   summer: [0x6aa84a, 0x5c9a44, 0x78b04e, 0x86a850, 0x4f8c40],
 };
-const PIC = 'assets/tex/forest-floor.png';
+/** The fallen leaves' picture: its material takes another shader when it comes, so the game begins with it (trees.js treePics). */
+export const PIC = 'assets/tex/forest-floor.webp';
 
 const mix = (a, b, k) => a + (b - a) * k;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -38,13 +40,13 @@ export class ForestView {
     this.tints = FLOOR.tints.map(hex => new THREE.Color(hex));
     this.summer = FLOOR.summer.map(hex => new THREE.Color(hex));
     trees.pending++;
-    new THREE.TextureLoader().load(PIC, tex => {
+    stream.pic(PIC, PRIO.first).then(tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       Object.assign(this.mat, { map: tex, alphaTest: FLOOR.cut, needsUpdate: true });
       this.mat.color.set(0xffffff);
       trees.pending--;
-    }, undefined, () => void trees.pending--);
+    }, () => void trees.pending--);
     trees.seed(this.patches(1)); // (its shader is built on the start screen with the trees')
     trees.ground = b => this.lay(b);
     /** The forest's air: its haze and light, the leaves that fall, the shafts of light (forest-air.js). */

@@ -17,6 +17,9 @@ import * as THREE from 'three';
 import { roadTexture } from './scene.js';
 import { ask } from './real-city-pics.js';
 import { roadLook } from '../shared/island-road-look.js';
+import { painted } from './paint.js';
+import { WX } from './weather.js';
+import { stream, PRIO } from './stream-loader.js';
 
 // tile: m: the squares; lift: m a surface lies over its bed (and `step` more for each road in turn, up to `steps`: two
 // roads that meet do not lie at one height); slab: a deck's thickness, m; rail: a parapet's [width, height], m;
@@ -165,7 +168,9 @@ float rNoise(vec2 p) {
 }
 `;
 // (aa: m across a pixel: what is narrower than that far off is drawn as its share, not as a flicker)
-function body(L) {
+// X: the painted looks' weather (client/look.js paint.weather.road), or null: a road wet with rain is darker and
+// glossier, more of its ruts stand in water, and a puddle mirrors the sky's light (uWxWet, uWxMirror: client/weather.js)
+function body(L, X = null) {
   const D = L.dirt, R = L.ruts, K = L.crown, P = L.puddle, T = L.setts, side = 'vRoadB.z';
   const dark = lin(0).setRGB(R.dark[0], R.dark[1], R.dark[2]);
   return `
@@ -205,8 +210,10 @@ float rRough = ${f(L.asphalt.rough)};
     da *= 1.0 - crown;
     // the puddles: long and narrow in a rut, a small round one here and there; wet earth round them; none by the
     // grassy edge or on the crown
-    float pr = (rNoise(vec2(A * 2.2, along * 0.3) + own * 1.7) * 0.6 + rNoise(vec2(A * 5.0, along * 0.8) + 3.3) * 0.4) * smoothstep(0.3, 0.75, rut) - ${f(P.rut)};
-    float pp = rNoise(q * vec2(0.85, 0.6) + 11.0) * 0.65 + rNoise(q * 2.3 + 5.0) * 0.35 - ${f(P.pot)} - fine * 0.3; // (none far off: a speck would sparkle)
+${X ? `    dc *= mix(1.0, ${f(X.dark)}, uWxWet);
+    dr = mix(dr, ${f(X.rough)}, uWxWet * 0.7);
+` : ''}    float pr = (rNoise(vec2(A * 2.2, along * 0.3) + own * 1.7) * 0.6 + rNoise(vec2(A * 5.0, along * 0.8) + 3.3) * 0.4) * smoothstep(0.3, 0.75, rut) - ${f(P.rut)}${X ? ` + ${f(X.rut)} * uWxWet` : ''};
+    float pp = rNoise(q * vec2(0.85, 0.6) + 11.0) * 0.65 + rNoise(q * 2.3 + 5.0) * 0.35 - ${f(P.pot)}${X ? ` + ${f(X.pot)} * uWxWet` : ''} - fine * 0.3; // (none far off: a speck would sparkle)
     float pn = max(pr, pp) - 0.3 * (1.0 - smoothstep(0.4, 1.2, edge)) - crown * 0.5;
     float puddle = smoothstep(0.0, 0.025, pn), rim = smoothstep(-${f(P.rim)}, 0.0, pn) * (1.0 - puddle);
     dc = mix(dc, dc * 0.74, rim);
@@ -214,6 +221,8 @@ float rRough = ${f(L.asphalt.rough)};
     dr = mix(dr, ${f(P.rough)}, puddle);
     float slant = 1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0);
     mirror = puddle * mix(${f(P.sky[0])}, ${f(P.sky[1])}, slant * slant * slant);
+${X ? `    mirror = max(mirror, uWxWet * ${f(X.sheen)} * slant * slant * (1.0 - crown) * da);
+` : ''}
     // the cobbles: by a place; where they begin, in patches, earth in their joints
     if (settsW > 0.001) {
       vec3 sc = mix(${v3(lin(T.mean))}, texture2D(uRoadSetts, vec2(A, along) / ${f(T.m)}).rgb, uRoadPics);
@@ -233,10 +242,10 @@ float rRough = ${f(L.asphalt.rough)};
     rRough = mix(rRough, dr, d);
     mirror *= d;
   }
-  diffuseColor = vec4(col, alpha);
-#ifdef USE_FOG
-  totalEmissiveRadiance += fogColor * mirror;
-#endif
+${X ? `  col = mix(col, col * mix(1.0, ${f(X.dark)}, uWxWet), 1.0 - step(0.001, dirtW));
+  rRough = mix(rRough, mix(rRough, ${f(X.rough)}, uWxWet), 1.0 - step(0.001, dirtW));
+` : ''}  diffuseColor = vec4(col, alpha);
+${X ? '  totalEmissiveRadiance += uWxMirror * mirror;' : '#ifdef USE_FOG\n  totalEmissiveRadiance += fogColor * mirror;\n#endif'}
 }
 `;
 }
@@ -250,28 +259,28 @@ function surfaceMaterial() {
   ask(still => {
     let left = PICS.length;
     for (const [name, file] of PICS)
-      new THREE.TextureLoader().load(file, t => {
+      stream.pic(file, PRIO.near).then(t => {
         if (!still()) return void t.dispose();
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 8;
         uniforms[name].value = t;
         if (--left === 0) uniforms.uRoadPics.value = 1;
-      });
+      }, () => {});
   }, () => {
     uniforms.uRoadPics.value = 0;
     for (const [name] of PICS) (uniforms[name].value?.dispose(), (uniforms[name].value = null));
   });
   // (a hand over its bed, as the kits' ground lies: see-through, after it; over the railway where they cross)
   const mat = new THREE.MeshStandardMaterial({ roughness: LOOK.asphalt.rough, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  const text = body(LOOK);
+  const X = painted() && painted().weather ? painted().weather.road : null, text = body(LOOK, X);
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, X ? { uWxWet: WX.uWxWet, uWxMirror: WX.uWxMirror } : {});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 roadA;\nattribute vec4 roadB;\nvarying vec4 vRoadA;\nvarying vec4 vRoadB;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadA = roadA;\nvRoadB = roadB;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>' + HEAD)
+      .replace('#include <common>', '#include <common>' + HEAD + (X ? 'uniform float uWxWet;\nuniform vec3 uWxMirror;\n' : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + text)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rRough;');
   };

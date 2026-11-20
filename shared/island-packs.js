@@ -26,6 +26,17 @@ import { wallOf } from './island-props.js';
 
 const P = ISLE.packs;
 
+/**
+ * The kind that shoots in a pack of `kind` of a land (MON.shooters; monsters.js fill): the land's first kind with a
+ * shot that stands anywhere in it, of the pack's own tier (a tier her level has not opened never comes with a pack of
+ * one it has); none: the land has no such kind (Южные луга: orcs, skeletons and yetis all strike), or the pack is of it.
+ * @returns {{shot?: string}}  the word for the pack
+ */
+export function shooterOf(L, kind) {
+  const k = (L.kinds || []).find(([q, where]) => !where && SPECIES[q].shot && SPECIES[q].tier === SPECIES[kind].tier);
+  return k && k[0] !== kind ? { shot: k[0] } : {};
+}
+
 // May a pack's home be here? (The land itself, not the mesh: nothing here keeps a square of it.)
 const freeOf = W => {
   const steep = (x, z) => Math.max(Math.abs(W.heightAt(x + 2, z) - W.heightAt(x - 2, z)), Math.abs(W.heightAt(x, z + 2) - W.heightAt(x, z - 2))) / 4;
@@ -41,7 +52,7 @@ const freeOf = W => {
  * land by how near МИД (between its land's furthest pack and its nearest). Its levels are its land's, as far as its
  * tier's band allows. As the generator laid them: the layers of the first zone follow the same rule.
  */
-function levelsOf(W, G) {
+export function levelsOf(W, G) {
   const first = G.places.find(q => q.kind === 'start').land, zone = new Set(Object.keys(P.zone.lands).map(k => LANDS.findIndex(L => L.key === k)));
   const by = (p, land) => (zone.has(land) ? hypot(p.x - W.start.x, p.z - W.start.z) : -fromMid(p.x, p.z)); // (the further along her way, the more)
   const lo = new Map(), hi = new Map();
@@ -70,7 +81,7 @@ export function packs(W, G) {
       continue;
     }
     const tier = SPECIES[p.kind].tier;
-    W.packs.push({ x: at.x, z: at.z, out: 0, city: LANDS[p.land].key, tier, kind: p.kind, lv: levelOf(p.land, at.x, at.z, tier) });
+    W.packs.push({ x: at.x, z: at.z, out: 0, city: LANDS[p.land].key, tier, kind: p.kind, lv: levelOf(p.land, at.x, at.z, tier), ...shooterOf(LANDS[p.land], p.kind) });
   }
 }
 
@@ -97,7 +108,7 @@ export function zonePacks(W, G) {
   const apart = (x, z, d) => W.packs.every(q => hypot(q.x - x, q.z - z) > d);
   const add = (x, z, kind, layer, size) => {
     const land = G.land[cellOf(G, x, z)], tier = SPECIES[kind].tier;
-    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, lv: levelOf(land, x, z, tier), layer, ...(size ? { size } : {}) });
+    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, lv: levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind) });
   };
   const kindsAt = (L, c) => L.kinds.filter(([, where]) => !where || (where === 'coast' ? G.shore[c] < PACKS.coast : G.biome[c] === BIOME.high));
 

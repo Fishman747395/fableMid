@@ -9,13 +9,13 @@
 import { execFileSync } from 'node:child_process';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';
-const OUT = process.argv[2] || '.', ONLY = process.argv[3] || '';
+const OUT = process.argv[2] || '.', ONLY = process.argv[3] || '', GFX = process.env.GFX || 'high'; // GFX: the graphics preset (low: her low-poly model; else her detailed one)
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errs = [];
 page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ReadPixels')) errs.push(m.text().slice(0, 200)); });
 page.on('pageerror', e => errs.push('PAGEERROR ' + String(e).slice(0, 300)));
-await page.addInitScript(() => { try { localStorage.setItem('gtamid.gfx', 'high'); localStorage.setItem('gtamid.lang', 'ru'); } catch {} });
+await page.addInitScript(GFX => { try { localStorage.setItem('gtamid.gfx', GFX); localStorage.setItem('gtamid.lang', 'ru'); } catch {} }, GFX);
 await page.goto(URL, { waitUntil: 'load' });
 await page.waitForFunction(() => window.game, null, { timeout: 180000 });
 const classes = await page.evaluate(async () => {

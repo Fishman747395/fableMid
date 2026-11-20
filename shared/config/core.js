@@ -262,7 +262,7 @@ export const NET = {
   owe: 40,
   perIp: 4, // pages from one address at once at most
   quiet: 10, // s: a page that has said nothing this long is gone
-  idle: 300, // s: a player who has pressed nothing this long gives her place in the room up
+  idle: 3600, // s: a player who has pressed nothing this long gives her place in the room up (an hour: AFK is allowed, a forgotten tab is not)
   ping: 1, // s between two pings of the page (the time there and back)
   pingEase: 0.25, // the share of a new ping taken into the one shown (a mean of the last few: one late packet is no jump)
 };

@@ -95,7 +95,7 @@ export const LOOK = {
   // fewer the deeper: from the open land the forest is a wall of leaves, not a row of poles with crowns on top)
   gold: {
     trunk: 'bent', bark: [[0.78, 0.76, 0.8], [1.15, 1.13, 1.18]], c: 5.4, shape: 'roof', low: 2, edge: 0.5,
-    at: [0.76, 0.88, 0.98, 0.42, 0.58], w: [0.93, 0.93, 0.93, 0.9, 0.95], vary: 0.32, off: 0.44, tip: 0.35, pic: 'assets/tex/forest-crown.png', plain: 0xe0b040,
+    at: [0.76, 0.88, 0.98, 0.42, 0.58], w: [0.93, 0.93, 0.93, 0.9, 0.95], vary: 0.32, off: 0.44, tip: 0.35, pic: 'assets/tex/forest-crown.webp', plain: 0xe0b040,
     tints: [0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xfff0c0, 0xffd9a0, 0xffbe80, 0xff8f66, 0xe8ffb0],
     far: { at: 0.86, wide: 0.9, tall: 0.1, color: 0xe8bc50, share: 0.6 },
   },
@@ -104,13 +104,13 @@ export const LOOK = {
   oak: {
     trunk: 'oak', bark: [[0.7, 0.6, 0.52], [1, 0.86, 0.72]], c: 7, shape: 'clump',
     crown: { from: 0.26, to: 0.97, side: 5, per: 3, span: 1.3, top: 0.68, lobe: [0.58, 0.72], wide: 1.1, rise: 0.9, clump: [0.74, 0.94], tall: 2.4, most: 2 }, round: [0.9, 0.45, 0.5, 0.2],
-    wood: { c: 5.6, from: 0.62, low: 0.2, grow: 1.5, trunk: 'bent' }, pic: 'assets/tex/tree-crown-oak.png', plain: 0x4f8a34,
+    wood: { c: 5.6, from: 0.62, low: 0.2, grow: 1.5, trunk: 'bent' }, pic: 'assets/tex/tree-crown-oak.webp', plain: 0x4f8a34,
     tints: [0xffffff, 0xffffff, 0xf0ffd8, 0xe4f2c4, 0xfff6c8],
     far: { at: 0.64, wide: 1, tall: 0.34, color: 0x86b84a, share: 1 },
   },
   pine: {
     trunk: 'mast', bark: [[0.95, 0.62, 0.5], [1.25, 0.84, 0.66]], c: 4.2, shape: 'roof',
-    at: [0.4, 0.54, 0.67, 0.79, 0.9], w: [1, 0.86, 0.68, 0.5, 0.3], vary: 0.12, off: 0.06, tip: 0, pic: 'assets/tex/tree-crown-pine.png', plain: 0x2f6a4a,
+    at: [0.4, 0.54, 0.67, 0.79, 0.9], w: [1, 0.86, 0.68, 0.5, 0.3], vary: 0.12, off: 0.06, tip: 0, pic: 'assets/tex/tree-crown-pine.webp', plain: 0x2f6a4a,
     tints: [0xffffff, 0xffffff, 0xe6fff0, 0xf4ffd8],
     far: { at: 0.68, wide: 0.62, tall: 0.31, color: 0x3c8560, share: 1 },
   },
@@ -119,7 +119,7 @@ export const LOOK = {
     // taken towards a deeper green, so a birch is a fresh tree among the oaks, not a pale one)
     trunk: 'birch', bark: [[0.86, 0.86, 0.84], [1.05, 1.04, 1]], skin: { pic: 'assets/tex/bark-birch.jpg', mean: [0.745, 0.796, 0.826], lit: 1, plain: 0xd8d6cc }, c: 4.5, shape: 'clump',
     crown: { from: 0.32, to: 0.97, side: 6, per: 3, span: 1.5, top: 0.72, lobe: [0.62, 0.78], wide: 1.04, rise: 0.8, clump: [0.72, 0.92], tall: 3.2, most: 2 }, round: [0.9, 0.45, 0.45, 0.2],
-    wood: { c: 4.6, from: 0.62, low: 0.2, grow: 1.5, trunk: 'pale' }, pic: 'assets/tex/tree-crown-birch-deep.png', plain: 0x6fa83c,
+    wood: { c: 4.6, from: 0.62, low: 0.2, grow: 1.5, trunk: 'pale' }, pic: 'assets/tex/tree-crown-birch-deep.webp', plain: 0x6fa83c,
     tints: [0xffffff, 0xf4ffe0, 0xe8f8d2, 0xffffe6, 0xeef6dc],
     far: { at: 0.68, wide: 0.95, tall: 0.3, color: 0x96c450, share: 1 },
   },
@@ -128,13 +128,13 @@ export const LOOK = {
   lime: {
     as: 'gold', trunk: 'limbed', bark: [[0.78, 0.74, 0.72], [1.15, 1.08, 1.04]], c: 6, shape: 'clump',
     crown: { from: 0.28, to: 0.97, side: 5, per: 3, span: 1.3, top: 0.68, lobe: [0.58, 0.72], wide: 1.1, rise: 0.9, clump: [0.74, 0.94], tall: 2.4, most: 2 }, round: [0.9, 0.45, 0.5, 0.2],
-    wood: { c: 5.6, from: 0.62, low: 0.2, grow: 1.5, trunk: 'bent' }, pic: 'assets/tex/tree-crown-lime.png', plain: 0x4f8f38,
+    wood: { c: 5.6, from: 0.62, low: 0.2, grow: 1.5, trunk: 'bent' }, pic: 'assets/tex/tree-crown-lime.webp', plain: 0x4f8f38,
     tints: [0xffffff, 0xffffff, 0xf2ffd0, 0xdcf0c0, 0xfff4b8, 0xe6ffe0],
     far: { at: 0.66, wide: 1, tall: 0.32, color: 0x6fae44, share: 1 },
   },
   palm: {
     trunk: 'palm', bark: [[1.05, 0.9, 0.74], [1.4, 1.2, 1]], c: 4.5, shape: 'roof',
-    at: [0.955, 0.985], w: [1, 0.8], vary: 0.1, off: 0, tip: 0, pic: 'assets/tex/tree-crown-palm.png', plain: 0x4e8c3a,
+    at: [0.955, 0.985], w: [1, 0.8], vary: 0.1, off: 0, tip: 0, pic: 'assets/tex/tree-crown-palm.webp', plain: 0x4e8c3a,
     tints: [0xffffff, 0xf2ffd4, 0xfff8cc],
     far: { at: 0.97, wide: 0.9, tall: 0.05, color: 0x74aa48, share: 1 },
   },

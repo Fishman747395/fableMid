@@ -271,7 +271,8 @@ function build(W, solids, cfg, P, i, x0, at) {
     if ((s * DUNGEON.keep) % 1 >= DUNGEON.keep - 1e-9 && DUNGEON.keep < 1) continue; // (every other one by a fixed rule: the same on every machine)
     if (!isFloor(mi, mj) || hyp(cx(mi) - d.ent.x, cz(mj) - d.ent.z) < DUNGEON.gate + 6 || d.seal[mj * w + mi] % 2) continue; // (nobody at the door, nobody in the gate)
     const kind = kindOf(f);
-    d.spots.push(spot(mi, mj, kind, share(mi, mj), flags & 1 ? 2 : 1, flags & 4 ? { still: true } : {}));
+    // (a pack stands where MID had one creature: PACK.size of them, in turn; MID's seasoned one is its pack's leader)
+    d.spots.push(spot(mi, mj, kind, share(mi, mj), 1, { n: DEN.pack[0] + (d.spots.length % (DEN.pack[1] - DEN.pack[0] + 1)), ...(flags & 1 ? { lead: true } : {}), ...(flags & 4 ? { still: true } : {}) }));
   }
   for (const p of P.pats) {
     const [f, , count, loop] = p, cells = [];

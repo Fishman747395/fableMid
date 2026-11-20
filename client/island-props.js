@@ -13,8 +13,8 @@
 // pictures are on the video card before the first square of it is made. What shines is the material's own light,
 // more by night: no lamp, no pass over the picture.
 import * as THREE from 'three';
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { ISLE } from '../shared/config/island.js';
+import { stream, PRIO } from './stream-loader.js';
 
 const DIR = 'assets/models/prop';
 // (the picture's own numbers, not the game's)
@@ -63,7 +63,7 @@ export class IslandProps {
   load() {
     for (const kind in ISLE.props.kinds) {
       this.waiting++;
-      new GLTFLoader().loadAsync(`${DIR}/${kind}.glb`).then(
+      stream.glb(`${DIR}/${kind}.glb`, PRIO.land).then(
         g => {
           const mesh = name => /** @type {import('three').Mesh} */ (g.scene.getObjectByName(name));
           const near = mesh(kind), far = mesh(kind + '-far');
@@ -71,9 +71,13 @@ export class IslandProps {
           const from = /** @type {import('three').MeshStandardMaterial} */ (near.material), L = LOOK[kind], K = ISLE.props.kinds[kind];
           const mat = new THREE.MeshLambertMaterial({ map: from.map });
           if (from.emissiveMap && L.glow) Object.assign(mat, { emissiveMap: from.emissiveMap, emissive: new THREE.Color(0xffffff), emissiveIntensity: L.glow[0] });
-          this.kinds.set(kind, { near: near.geometry, far: far.geometry, mat, unit: 2 / (K.size[0] + K.size[1]), glow: mat.emissiveMap ? L.glow : null });
-          for (const shape of [near.geometry, far.geometry]) this.seed(this.thing(shape, mat, 1, true));
-          this.arrived();
+          // (come while the game runs, its shader is built beside the frames before a thing of it is drawn: stream-loader.js built)
+          const seeds = [near.geometry, far.geometry].map(shape => this.thing(shape, mat, 1, true));
+          return stream.built(seeds).then(() => {
+            this.kinds.set(kind, { near: near.geometry, far: far.geometry, mat, unit: 2 / (K.size[0] + K.size[1]), glow: mat.emissiveMap ? L.glow : null });
+            for (const im of seeds) this.seed(im);
+            this.arrived();
+          });
         },
         e => (console.warn("a prop's model did not load:", kind, e && e.message), this.arrived()),
       );

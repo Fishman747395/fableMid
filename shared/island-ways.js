@@ -168,11 +168,16 @@ function rounded(L, grade, apart, id, notes) {
 }
 
 // a line's heights evened out along it: each point goes half the way to the straight line between its neighbours (its two ends stay)
-function evened(L) {
+function evened(L, grade = Infinity) {
   const s = farOf(L), n = L.x.length;
   for (let pass = 0; pass < R.smooth; pass++) {
     const y = L.y.slice();
     for (let i = 1; i < n - 1; i++) L.y[i] = (y[i] + y[i - 1] + ((y[i + 1] - y[i - 1]) * (s[i] - s[i - 1])) / (s[i + 1] - s[i - 1])) / 2;
+  }
+  // (an end on a top stays as its neighbours sink: it comes down with them, to within the kind's grade of the next point)
+  for (const [e, k] of n > 2 ? [[0, 1], [n - 1, n - 2]] : []) {
+    const most = grade * Math.abs(s[e] - s[k]);
+    L.y[e] = Math.max(L.y[k] - most, Math.min(L.y[k] + most, L.y[e]));
   }
 }
 
@@ -261,7 +266,7 @@ function level(L, of, atEnd) {
     if (p.d > on) break;
     L.y[k] = p.y;
   }
-  for (; k > 0 && k < m - 1 + step; k += step) {
+  for (; k >= 0 && k < m && k - step >= 0 && k - step < m; k += step) { // (to its far end, whichever way it is walked: a lane that climbs at its grade all its way)
     const most = G * Math.abs(s[k] - s[k - step]), y = Math.max(L.y[k - step] - most, Math.min(L.y[k - step] + most, L.y[k]));
     if (y === L.y[k]) break;
     L.y[k] = y;
@@ -309,7 +314,7 @@ export function linesOf(G, groundAt) {
       const id = way.parts.length > 1 ? `${way.id}:${k}` : way.id;
       (way.straight ? [lineOf(part)] : unspurred(lineOf(part))).forEach((piece, q) => {
         const L = way.straight ? piece : rounded(piece, WAYS[way.kind].grade, R.w[way.kind] + 2 * R.shoulder + R.apart, way.id, notes);
-        if (!way.straight) evened(L);
+        if (!way.straight) evened(L, WAYS[way.kind].grade);
         lines.push({ id: q ? `${id}:spur${q}` : id, name: way.name, kind: way.kind, ...L });
         raw.push(piece);
       });

@@ -4,9 +4,10 @@
 //   const W = generate(seed)
 // W.g: the grid (n cells a side of g.cell m; a cell's x is ix * cell - half); W.h: heights, m over the sea;
 // W.land: LAND of each cell; W.biome: BIOME; W.forest: 0..255; W.level: the water's level; W.lake, W.lakes;
-// W.ways; W.places, W.pois, W.wrecks, W.packs; W.issues: what of the plan could not be kept (none, if all is well).
+// W.ways; W.places, W.pois, W.wrecks, W.packs; W.knolls, W.stops (the first zone's hills and its stops: knolls.js, stops.js); W.issues: what of the plan could not be kept (none, if all is well).
 // Metres, x east, z south, the world's square round 0, 0; МИД at config/worldgen.js MID.
 import { buildTerrain, rollHills, raiseRim } from './terrain.js';
+import { knolls } from './knolls.js';
 import { erode, digLakes, runWater } from './water.js';
 import { cover } from './cover.js';
 import { settle, scatter } from './places.js';
@@ -22,6 +23,7 @@ export const LAYERS = [
   { name: 'erosion', make: W => erode(W) },
   { name: 'water', make: (W, seed) => (digLakes(W, seed), runWater(W)) },
   { name: 'rolling hills', make: (W, seed) => rollHills(W, seed) },
+  { name: 'knolls', make: (W, seed) => knolls(W, seed) },
   { name: 'mountains', make: (W, seed) => raiseRim(W, seed) },
   { name: 'cover', make: (W, seed) => cover(W, seed) },
   { name: 'places', make: W => settle(W) },
@@ -49,7 +51,7 @@ export function printOf(W) {
     }
   };
   for (const arr of [W.h, W.land, W.biome, W.forest, W.lake, W.level]) eat(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength));
-  const text = JSON.stringify([W.lakes, W.ways.map(w => [w.id, w.parts.map(p => [p.cells, p.y])]), W.places, W.pois, W.wrecks, W.packs, W.issues]);
+  const text = JSON.stringify([W.lakes, W.ways.map(w => [w.id, w.parts.map(p => [p.cells, p.y])]), W.places, W.pois, W.wrecks, W.packs, W.issues, W.stops]);
   eat(Array.from(text, ch => ch.charCodeAt(0) & 255));
   return ((a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0'));
 }

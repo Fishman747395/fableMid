@@ -5,6 +5,12 @@
 // A box with `small` set (a post, a trunk) stops bodies but not spells.
 // A box with `top` (the world height of its top) is low: tires, wrecks, rocks. Something higher than its top passes
 // over it, and a hero can stand on it. A box without `top` is a wall of any height (houses, trees).
+// A box with `base` (the world height of its foot) hangs: a floor of a house's upper storey, a wall or a rail that
+// stands on it, a stair's step up there (shared/villas.js). A body whose head is under its foot walks under it; a
+// point lower than its foot is not in it. One asked with no height at all (where may a tree stand? does a spell's
+// way meet a wall?) does not meet a hanging box: it is asked what stands on the ground.
+
+const HEAD = 1.3; // m over what a body steps onto (`over`: its feet and a step) to its head: a box whose foot is higher hangs over it
 
 export class SparseGrid {
   constructor(cell = 16) {
@@ -71,6 +77,7 @@ export class Collision {
     let hit = null;
     this.near(p.x - r, p.z - r, p.x + r, p.z + r, c => {
       if (c.top !== undefined && c.top <= over) return;
+      if (c.base !== undefined && !(c.base < over + HEAD - 0.05)) return; // (its foot over the body's head, or just on it: a jump under a ceiling; no height given: not met)
       if (skipSmall && c.small && c.top === undefined) return;
       const nx = Math.max(c.minX, Math.min(p.x, c.maxX)), nz = Math.max(c.minZ, Math.min(p.z, c.maxZ));
       const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
@@ -92,11 +99,23 @@ export class Collision {
   }
   // is the point inside a box? big: only boxes that stop spells (skips posts and trunks); y: a point this high passes over low boxes
   blocked(x, z, big = false, y = -Infinity) {
-    return this.near(x, z, x, z, c => !(big && c.small) && !(c.top !== undefined && c.top <= y) && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ);
+    return this.near(x, z, x, z, c => !(big && c.small) && !(c.top !== undefined && c.top <= y) && !(c.base !== undefined && !(c.base <= y)) && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ);
+  }
+  /** The lowest foot of a hanging box over a point at height y, at least `gap` m over it (a ceiling); Infinity: the sky. */
+  roof(x, z, y, gap = 1) {
+    let r = Infinity;
+    this.grid.near(x, z, x, z, c => {
+      if (c.base !== undefined && c.base >= y + gap && c.base < r && x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) r = c.base;
+    });
+    return r;
   }
   // how far a ray from (x,z) along the unit (dx,dz) goes before it meets a wall (at most max)
-  ray(x, z, dx, dz, max, big = true) {
-    for (let s = 0.5; s <= max; s += 0.5) if (this.blocked(x + dx * s, z + dz * s, big)) return s;
+  // y: the ray's height: a box of a house with storeys (`storey`: shared/villas.js) is met only between its foot and
+  // its top; every other box as ever, whatever the height (a spell does not fly over a rock)
+  ray(x, z, dx, dz, max, big = true, y = -Infinity) {
+    const hit = (px, pz) => this.near(px, pz, px, pz, c => !(big && c.small) && !(c.storey && y > -Infinity && ((c.top !== undefined && c.top <= y) || (c.base !== undefined && c.base > y))) &&
+      !(c.base !== undefined && y === -Infinity) && px > c.minX && px < c.maxX && pz > c.minZ && pz < c.maxZ);
+    for (let s = 0.5; s <= max; s += 0.5) if (hit(x + dx * s, z + dz * s)) return s;
     return max;
   }
   // the highest top of a low box under the point that is not higher than `reach` (else `base`, the ground)

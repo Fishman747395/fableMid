@@ -23,6 +23,8 @@ import { ISLE } from './config/island.js';
 import { atan2, hypot, sin, cos, PI, TAU } from './worldgen/det.js';
 import { quarterTo } from './island-places.js';
 import { dressPlace, landKey, treeOf, openTreeOf } from './island-kit-places.js';
+import { layStops } from './island-stops.js';
+import { layGlens } from './glen-kits.js';
 import { townGates } from './island-gate.js';
 import { roadFence, pen, beasts, beastOf } from './island-fences.js';
 
@@ -691,6 +693,8 @@ export function layKits(env, kit) {
     dressPlace(env, k, s);
     k.commit();
   });
+  layStops(env, kit); // ---- 1b. the first zone's stops at their lanes' ends (island-stops.js): before everything laid by rule
+  layGlens(env, kit); // ---- 1c. the glens and the quiet nooks by the start's place (glen-kits.js): the same
   // ---- 2. the plan's points
   const nth = {};
   G.pois.forEach((p, i) => {

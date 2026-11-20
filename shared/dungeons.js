@@ -43,7 +43,7 @@ export function openDen(M, den) {
   let ward = 0;
   den.packs = d.spots.map((s, k) => {
     /** @type {import('./monsters.js').Pack} */
-    const p = { x: s.x, z: s.z, out: 0, city: d.id, tier: SPECIES[s.kind].tier, kind: s.kind, size: s.n || 1, members: [], wait: 0, lv: s.lv, den: d.i, spot: k, grade: s.grade,
+    const p = { x: s.x, z: s.z, out: 0, city: d.id, tier: SPECIES[s.kind].tier, kind: s.kind, size: s.n || 1, members: [], wait: 0, lv: s.lv, den: d.i, spot: k, grade: s.grade, band: true, ...(s.lead ? { lead: true } : {}),
       respawn: s.boss ? DEN.respawn.boss : s.warden ? DEN.respawn.warden : DEN.respawn.mob };
     if (s.warden) p.ward = ward++;
     M.fill(p);
@@ -83,7 +83,7 @@ export function sealsOf(M) {
 export function titleOf(W, m) {
   if (!(m.grade >= 3) || !W.dunAt) return null;
   const d = W.dunAt(m.x, m.z);
-  if (!d) return null;
+  if (!d) return W.bossName ? W.bossName(m) : null; // (a villa's boss: villas.js)
   let best = null, bd = Infinity;
   for (const s of d.chiefs) {
     const k = Math.hypot(s.x - m.x, s.z - m.z);

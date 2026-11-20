@@ -4,7 +4,7 @@
 // the browser (tools/lib/page.js) with a renderer that draws nothing, and plays it: she walks, takes her car, drives.
 // It checks that nothing throws and that the picture follows the Sim. How it LOOKS is still for the owner's eyes.
 import assert from 'node:assert/strict';
-import { frames, runFrames } from './lib/page.js';
+import { frames, runFrames, allDetails } from './lib/page.js';
 document.body.dataset.map = 'world'; // (this file plays the page on the OLD world, said by name as its server says it with MAP=world; the page on the island, the default: tools/island-page-test.js)
 
 const THREE = await import('three');
@@ -36,6 +36,20 @@ assert.ok(game && frames.length === 1, 'the game did not start its frames');
 const { sim, input, carViews, cam } = game;
 console.log(`  ok  the game is built: ${scene.children.length} things on the stage, ${sim.cars.length} cars on the map`);
 
+// The game began with one hero model, the class she is; the rest are details (client/stream-loader.js, late-models.js):
+// fetched after what the game waits for, read after its first frame, a model a frame while the start screen stands.
+{
+  const { OPEN } = await import('../shared/config/classes.js'), { PRIO } = await import('../client/stream-loader.js');
+  assert.deepEqual(Object.keys(game.heroView.rigs), [OPEN[0]], 'the game waited for a hero model she does not wear');
+  assert.ok(Object.keys(game.heroView.fine).length === 0 && game.details.live > 0, 'the game waited for her detailed model, or asked for no details');
+  const first = [...game.details.jobs.values()].filter(j => j.prio === PRIO.first);
+  assert.ok(first.every(j => j.state === 'done') && first.every(j => /hero\/\w+\.glb$|car-\w+\.glb$|hypercar\.glb$|index\.json$|^assets\/tex\/(forest-|tree-crown-|bark-|zone-kit)/.test(j.path)), `the game waits for more than her model, the cars, the creatures' list and the pictures its shaders are built with (the trees', the kit's): ${first.map(j => j.path).join(' ')}`);
+  t = await allDetails(game, t);
+  assert.ok(game.heroView.fine[OPEN[0]] && game.heroView.wears(OPEN[0]) === game.heroView.fine[OPEN[0]], 'her detailed model did not take the low-poly one\'s place when it came');
+  drawn = 0;
+  console.log(`  ok  the game begins with her low-poly model, the cars, the creatures' list and the trees' pictures (${first.length} files); the details come after: ${game.details.jobs.size - first.length} files, her detailed model among them`);
+}
+
 // every class has a model of its own, read by the page's own loader: bones, and the five clips her view plays (a
 // class with no model would be drawn in the blade's, a model with no clip would hang in the pose it was made in)
 const { HERO_MODELS } = await import('../client/views.js');
@@ -56,7 +70,7 @@ t = await runFrames(5, 16, t);
 assert.ok(drawn === 5 && sim.tick === 0, `paused, ${drawn} frames were drawn and the Sim made ${sim.tick} steps`);
 // (the models she does not wear were drawn in the first frames, under her feet, so that the video card has them: after
 // them only hers is drawn)
-assert.ok(game.heroView.warm === 0 && Object.values(game.heroView.rigs).filter(R => R.root.visible).length === 1 && game.heroView.root.visible, 'after the first frames a model she does not wear is still drawn, or hers is not');
+assert.ok(game.heroView.warm === 0 && game.heroView.all.filter(R => R.root.visible).length === 1 && game.heroView.root.visible, 'after the first frames a model she does not wear is still drawn, or hers is not');
 console.log('  ok  paused it draws and the Sim stands');
 
 // a player's game: she is the archer, the rest are dim cards «coming soon» and their lines of the keys' help are hidden;
@@ -268,36 +282,31 @@ console.log('  ok  a thing on the ground: its beam in its tier\'s colour, «F �
 console.log('  ok  enchanting: a cube drawn and picked up, the smith\'s tab, +9 by its button, her weapon\'s glow by its level');
 
 // the creatures' looks (client/monster-looks.js): a kind that has a model is drawn from it once it has come, in one
-// piece; one that has none stays in plain shapes; the look is changed in turn (V), between the models only, and a
-// creature is never missing
+// piece; one that has none stays in plain shapes; the look is the graphics preset's (low-poly only on «Низкие»), no
+// key changes it, and a creature is never missing when the preset changes
 {
-  const { nextLook, lookNow, LOOKS } = await import('../client/monster-looks.js');
+  const { useLook, lookNow } = await import('../client/monster-looks.js');
   const fs = await import('node:fs'), list = 'assets/models/mon/index.json';
   const low = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')).low : [];
   // (further off than they would go for her: nobody fights here)
   const yeti = sim.monsters.add('yeti', h.x - 30, h.z, { home: { x: h.x - 30, z: h.z } }), wisp = sim.monsters.add('wispBlue', h.x - 30, h.z + 6, { home: { x: h.x - 30, z: h.z + 6 } });
+  useLook(true); // («Низкие»)
   t = await runFrames(40, 16, t);
   const view = m => monsterViews.views.get(m.id);
-  assert.equal(lookNow(), 'low', 'a first visit does not begin with the low-poly look');
-  // (the wisps were the last kinds with no model: until theirs have come they are plain shapes, then they are drawn from them)
+  assert.equal(lookNow(), 'low', '«Низкие» does not draw the low-poly models');
   assert.ok(view(wisp) && (low.includes('wispBlue') ? view(wisp).whole && view(wisp).look === 'low' : !view(wisp).whole && view(wisp).look === 'box'), 'a kind with no model is not drawn from plain shapes, or one with a model not from it');
   if (low.includes('yeti')) {
     assert.ok(view(yeti).whole && view(yeti).look === 'low' && view(yeti).legs.length === 0, 'a kind with a model is not drawn from it');
     const tris = view(yeti).lean.children[0].getObjectByProperty('isMesh', true).geometry;
     assert.ok(tris.attributes.color && !tris.attributes.uv, 'the low-poly model has no colours in its corners, or a picture');
   }
-  for (let i = 1; i < LOOKS.length; i++) {
-    nextLook(); // (the detailed look's picture is not read here, tools/lib/page.js says it has come: its models are built with nothing painted on them)
-    t = await runFrames(20, 16, t);
-    assert.ok(view(yeti) && view(wisp) && view(yeti).lean.children.length === 1, `in the look «${lookNow()}» a creature is missing`);
-  }
-  assert.ok(lookNow() === 'fine' && !LOOKS.includes(/** @type {any} */ ('box')), 'V leads to the plain shapes');
-  nextLook();
-  t = await runFrames(5, 16, t);
-  assert.ok(lookNow() === 'low' && view(yeti).whole === low.includes('yeti'), 'the looks do not come round to the first');
+  useLook(false); // (any other preset; the detailed look's picture is not read here, tools/lib/page.js says it has come: its models are built with nothing painted on them)
+  t = await runFrames(20, 16, t);
+  assert.ok(lookNow() === 'fine' && view(yeti) && view(wisp) && view(yeti).lean.children.length === 1, 'a preset above «Низкие» does not draw the detailed models, or a creature is missing');
   sim.monsters.loose = sim.monsters.loose.filter(m => m !== yeti && m !== wisp);
-  console.log(`  ok  the creatures' looks: low-poly models (${low.length} kinds), detailed ones, plain shapes only for a kind with none; changed in turn, nobody missing`);
+  console.log(`  ok  the creatures' looks: low-poly models (${low.length} kinds) only on «Низкие», detailed ones above, plain shapes only for a kind with none; nobody missing`);
 }
+
 
 // the look of a blow: her blade at a creature leaves a trail, throws sparks, shows the number, shakes the camera,
 // stills the creatures a moment; all of it is gone soon after
@@ -423,7 +432,7 @@ mark.dmg = 0;
 sim.monsters.afflict(mark, 'stun', 600);
 game.classPick.pick('archer');
 t = await runFrames(3, 16, t);
-assert.ok(h.cls === 'archer' && heroView.rig === heroView.rigs.archer && heroView.root.visible && !heroView.rigs.blade.root.visible, 'the choice did not make her the archer, or her model is still the blade\'s');
+assert.ok(h.cls === 'archer' && heroView.rig === heroView.wears('archer') && heroView.root.visible && !heroView.rigs.blade.root.visible, 'the choice did not make her the archer, or her model is still the blade\'s');
 assert.ok(text('spells').startsWith('ПКМ Прицельный  ·  E Град  ·  R Пронзающая  ·  1 Капкан  ·  2 Отскок  ·  3 Колчан: огонь  ·  Q Рывок') && text('spells').endsWith('C Машина') && hud.lines.some(l => l.text === 'Герой: Лучник'), `the archer's line of spells says «${text('spells')}»`);
 input.pressed.add('Mouse0');
 let sawArrow = false;
@@ -620,7 +629,7 @@ const stood = sim.tick;
 click('archer');
 t = await runFrames(2, 16, t);
 assert.ok(h.cls === 'archer' && sim.tick === stood && classPick.cards.get('archer').className === 'on' && classPick.cards.get('blade').className === '', 'a click on the archer\'s card did not make her the archer');
-assert.ok(heroView.rig === heroView.rigs.archer && heroView.root.visible && heroView.rig.now === 'idle' && noteEl.textContent === '', 'chosen on the pause, her model is not the archer\'s standing');
+assert.ok(heroView.rig === heroView.wears('archer') && heroView.root.visible && heroView.rig.now === 'idle' && noteEl.textContent === '', 'chosen on the pause, her model is not the archer\'s standing');
 const chaser = sim.monsters.add('wolf', h.x + 6, h.z, { home: { x: h.x + 6, z: h.z } }); // (a fight: a creature is after her)
 chaser.foe = 'hero';
 sim.monsters.near.push(chaser);
@@ -1072,5 +1081,67 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   assert.ok(went > ROLL.far * 0.8 && V.roll < 0 && V.root.rotation.z === 0, `the roll took her ${went.toFixed(1)} m to the camera's left, or she is still turned over`);
   assert.ok(game.sound.played.includes('dash'), 'the roll is not heard');
   console.log('  ok  Ctrl with A rolls her to her left, drawn as one turn over her side about her middle; over, she stands upright');
+}
+
+// Her detailed model (client/hero-looks.js): worn on every graphics preset above «Низкие», the low-poly one on
+// «Низкие»; with no detailed model (a class that has none, a file that did not come) the low-poly one on every preset.
+// And she is alive while she stands (client/hero-life.js): now and then another idle of her model, blended in and
+// back; her head turns to a creature near her; none of it piles up while the game stands.
+// (Played last: she stands for many seconds.)
+{
+  const { HERO_FINE, useHeroLook, heroLookNow, loadFine } = await import('../client/hero-looks.js'), { IDLE } = await import('../client/hero-life.js');
+  const fs = await import('node:fs'), V = game.heroView, h = sim.hero, has = fs.existsSync(HERO_FINE.archer), tris = R => { let n = 0; R.root.traverse(o => o.isMesh && (n += (o.geometry.index || o.geometry.attributes.position).count / 3)); return n; };
+  sim.monsters.loose = [];
+  input.held.clear();
+  input.locked = true;
+  game.classPick.pick('archer');
+  Object.assign(h, { vx: 0, vz: 0, spell: null, swing: -1, rush: null });
+  t = await runFrames(3, 16, t);
+  assert.equal(heroLookNow(), 'fine', 'she is not drawn in her detailed model (on every preset, «Низкие» too)');
+  assert.equal(!!V.fine.archer, has, 'her detailed model is there and was not loaded, or the other way round');
+  assert.ok(h.cls === 'archer' && V.rig === (has ? V.fine.archer : V.rigs.archer) && V.root.visible && V.all.filter(R => R.root.visible).length === 1, 'above «Низкие» the archer is not drawn in her detailed model (or, with none, in the low-poly one), alone');
+  if (has) {
+    for (const clip of ['idle', 'walk', 'run', 'jump', 'attack']) assert.ok(V.fine.archer.clips[clip], `her detailed model has no clip «${clip}»`);
+    assert.ok(V.fine.archer.grip && V.held(new THREE.Vector3(), new THREE.Vector3()), 'her detailed model holds no bow');
+  }
+  useHeroLook(true); // (the low-poly ones, as the tools that compare them ask)
+  t = await runFrames(2, 16, t);
+  assert.ok(V.rig === V.rigs.archer && V.root.visible && V.rig.now === 'idle' && V.all.filter(R => R.root.visible).length === 1, 'asked for the low-poly models she is not drawn in hers, standing, alone');
+  useHeroLook(false);
+  t = await runFrames(2, 16, t);
+  assert.ok(V.rig === V.wears('archer') && V.root.visible && V.rig.now === 'idle', 'her detailed model does not come back');
+  // (a file that is not there: no model, no error; and with no detailed model she wears the low-poly one)
+  assert.deepEqual(await loadFine({ archer: 'assets/models/hero/fine/no-such-file.glb' }), {}, 'a detailed model whose file is missing is not left out quietly');
+  const fine = V.fine;
+  V.fine = {};
+  t = await runFrames(2, 16, t);
+  assert.ok(V.rig === V.rigs.archer && V.root.visible && V.all.filter(R => R.root.visible).length === 1, 'with no detailed model she is not drawn in the low-poly one');
+  V.fine = fine;
+  t = await runFrames(2, 16, t);
+  // standing: the calm idle, then what she does, then the calm idle again
+  const L = V.rig.life, more = IDLE.clips.filter(c => V.rig.clips[c]), seen = [];
+  for (let i = 0; i < (IDLE.after + 8) * 62 && seen.length < 2; i++) {
+    t = await runFrames(1, 16, t);
+    if (V.rig.now !== (seen.length ? seen[seen.length - 1] : 'idle')) seen.push(V.rig.now);
+  }
+  if (more.length) assert.ok(seen.length === 2 && more.includes(seen[0]) && seen[1] === 'idle', `standing ${IDLE.after} s she did not do one of «${more}» (the next in turn) and come back to the calm idle: ${seen}`);
+  else assert.deepEqual(seen, [], 'a model with the calm idle alone plays something else');
+  // a creature at her left hand: her head turns to it, no further than a neck goes; the game paused, nothing piles up
+  const left = { x: h.x + Math.cos(h.yaw) * 9, z: h.z - Math.sin(h.yaw) * 9 }, beast = sim.monsters.add('yeti', left.x, left.z, { home: left });
+  for (let i = 0; i < 50; i++) t = await runFrames(1, 16, t);
+  assert.ok(L.bones.head && L.yaw > 0.5 && L.yaw <= IDLE.head.yaw + 1e-9, `her head did not turn to the creature at her left: ${L.yaw.toFixed(2)} rad`);
+  input.locked = false;
+  t = await runFrames(2, 16, t);
+  const was = L.bones.head.quaternion.clone(), chest = L.bones.chest.scale.clone();
+  t = await runFrames(20, 16, t);
+  assert.ok(L.bones.head.quaternion.angleTo(was) < 1e-6 && L.bones.chest.scale.distanceTo(chest) < 1e-9, 'the game paused, her head\'s turn or her breath piles up frame after frame');
+  // she walks: the standing is over, her head goes back
+  input.locked = true;
+  sim.monsters.loose = sim.monsters.loose.filter(m => m !== beast);
+  input.held.add('KeyW');
+  t = await runFrames(40, 16, t);
+  assert.ok(V.rig.now === 'walk' && L.stood === 0 && Math.abs(L.yaw) < 0.1, 'walking, she still does what she did standing, or her head stays turned');
+  input.held.clear();
+  console.log(`  ok  her model by the preset: ${has ? `detailed above «Низкие» (${tris(V.fine.archer)} triangles), ` : 'no detailed model yet: '}low-poly on «Низкие» (${tris(V.rigs.archer)}) and when the detailed one is missing; standing she ${more.length ? 'does «' + more.join('», «') + '» in turn' : 'has the calm idle alone'}, her head turns to a creature, nothing piles up on the pause`);
 }
 process.exit(0);

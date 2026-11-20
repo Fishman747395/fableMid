@@ -172,6 +172,7 @@ export function arena(sim) {
   sim.garage = new Garage(sim);
   sim.awake.clear();
   sim.dummies = [];
+  sim.chests.share(); // (the chests are the room's, one world of them for everybody: chests.js)
   sim.life = Infinity; // (no street life)
   sim.raid.next = Infinity; // (no invasions)
   sim.monsters = /** @type {any} */ (new Rivals(sim)); // (in the creatures' place: the same face to her blows)

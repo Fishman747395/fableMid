@@ -4,6 +4,7 @@
 // are given to the video card.
 import * as THREE from 'three';
 import { bright } from './glow.js';
+import { stream, PRIO } from './stream-loader.js';
 
 /** The streak's picture (Higgsfield's, tools/hf/): a tail from the share `tail` of its width to a bright head at `head`; four times as long as it is tall. */
 export const STREAK = { pic: 'assets/fx/streak.png', head: 0.92, tail: 0.19 };
@@ -32,7 +33,7 @@ export function heat(things, on) {
 }
 
 /** Loads a picture of light; `put` gets it when it has come (one that never comes: its plain shape stays). */
-export const loadPic = (url, put) => new THREE.TextureLoader().load(url, tex => ((tex.colorSpace = THREE.SRGBColorSpace), put(tex)), undefined, () => {});
+export const loadPic = (url, put) => void stream.pic(url, PRIO.fx).then(tex => ((tex.colorSpace = THREE.SRGBColorSpace), put(tex)), () => {});
 
 /**
  * The shape of a beam: a strip a unit long and a unit wide. The picture's left is its tail and its right its tip;

@@ -14,7 +14,7 @@ import { spellsOf, specOf } from '../shared/spec.js';
 import { titleOf } from '../shared/dungeons.js';
 import { pvpOf } from '../shared/rivals.js';
 
-const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти', talk: 'F — поговорить', pick: 'F — поднять' };
+const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти', talk: 'F — поговорить', pick: 'F — поднять', chest: 'F — открыть сундук' };
 /** F by a thing on the ground (shared/drops.js near): its name and its tier. @param {import('../shared/drops.js').Drop} d */
 const pickHint = d => `F — подобрать: ${itemName(/** @type {import('../shared/loot.js').Item} */ (d.item))} (${LOOT.tiers[d.tier]})`;
 // what the police's news says (shared/police.js Police.news), and for how long, s
@@ -278,8 +278,8 @@ export class Hud {
   /** @param {import('../shared/sim.js').Sim} sim */
   update(sim, dt) {
     const inCar = sim.hero.inCar, h = sim.hero, el = this.el;
-    const side = sim.quests && sim.quests.side.canUse(), drop = !side && sim.drops.near();
-    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : HINTS[side || sim.canUse()]) || ''); // (F: a person, a task's thing, a thing on the ground, then a car: sim.js step)
+    const side = sim.quests && sim.quests.side.canUse(), drop = !side && sim.drops.near(), chest = !side && !drop && sim.chests && sim.chests.near();
+    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : HINTS[side || (chest ? 'chest' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, then a car: sim.js step)
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
     this.show(el.kmh, inCar ? String(Math.round(Math.hypot(sim.car.vx, sim.car.vz) * 3.6)) : '0');
     // her PvP, online (P: shared/rivals.js stepPvp; the room's word); alone there is none

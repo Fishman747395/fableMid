@@ -37,6 +37,9 @@ export const DRESS = {
     rape: { c: 0xe2c93c, grain: 'meadow', a: 1, worn: 0, rows: { every: 0.6, c: 0x8a9a3a, share: 0.72 } },
     flax: { c: 0x8e8ccc, grain: 'meadow', a: 1, worn: 0, rows: { every: 0.6, c: 0x6a8048, share: 0.62 } },
     hay: { c: 0xd3bb68, grain: 'steppe', a: 1, worn: 0, rows: { every: 3.6, c: 0xa3a85e, share: 0.26 } },
+    // a glen's banks: a deep, wet green; its stream's bed: wet pebbles (shared/glen-kits.js)
+    glen: { c: 0x3d7a33, grain: 'turf', a: 0.5, worn: 0.35 },
+    creek: { c: 0x7d7867, grain: 'granite', a: 0.95, worn: 0.12 },
   },
   far: 760, lift: 0.045, step: 2.2, soft: KITS.dress.soft, ragged: 0.55, grain: 0.85, keep: 200, budget: 1.5, piece: 96,
 };

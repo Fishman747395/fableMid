@@ -2,7 +2,8 @@
 // tools/dungeons/import-mid.mjs; shared/world/dungeon.js lays them), played by shared/dungeons.js on this game's own
 // creatures (config/bestiary.js SPECIES). A row of six portals stands just outside МИД (Mid-City), each with its name
 // and its levels over it; one walks in on foot, from the first level of its range (the server decides online).
-// Inside, MID's rules: the creatures stand alone along the way, four times as strong as the open world's; the wardens
+// Inside: packs of 4–5 along the way that notice as one, twice as strong as the open world's (twice the health, twice
+// the blow, twice the experience: the owner's rule, the same as in a villa's rooms; MID's stood alone, four times as strong); the wardens
 // are seals: while one lives, the way to the final boss is shut; a creature stands again a minute after it fell, a
 // warden ten, the boss thirty. Units: metres, seconds, levels.
 
@@ -16,7 +17,7 @@ export const DUNGEON = {
   z0: -700, // m: their north edge
   gap: 200,
   gate: 12, // m round the entrance: no creature stands there (the portal back is there)
-  keep: 0.5, // of MID's single creatures, this share stands (MID's stood every ~12 m: twice as thick as this game's packs)
+  keep: 0.2, // of MID's single creatures' places, this share holds a pack (MID's stood every ~12 m: a pack every ~30 m, DEN.pack creatures each)
   r: 2.2, // m: a portal's ring, walked into on foot
   // the row of portals by МИД: beside the road out of the city its shop stands at (the kiosk, «Лавка Мид-Сити»), `past`
   // m along it beyond the shop, `side` m off the road's middle on the side away from the shop, `gap` m apart along it
@@ -73,14 +74,15 @@ export const DUNGEONS = [
 
 /**
  * How strong a creature is, by its grade (a Mon's `grade`, its place here): × its kind's health and blow at its level,
- * × its size, × the experience it gives. MID: «four times stronger than outside»: health ×3.6 and blow ×2, one in ten
- * seasoned (its health ×2 more, its blow a quarter more, a third bigger: the mean health ×4); the experience follows
- * the health (MID: «experience and gold follow the health»).
+ * × its size, × the experience it gives. A dungeon's and a villa's rooms': twice the health and the blow of the open
+ * world's (they stand in packs of 4–5: a pack is ten of the open world's creatures); a pack's leader here and there is
+ * seasoned (its health ×2 more, its blow a quarter more, a third bigger); the experience follows the health (MID:
+ * «experience and gold follow the health»).
  */
 export const GRADES = [
   { hp: 1, dmg: 1, k: 1, xp: 1 }, // 0: the open world's
-  { hp: 3.6, dmg: 2, k: 1, xp: 3.6 }, // 1: a dungeon's
-  { hp: 7.2, dmg: 2.5, k: 1.3, xp: 7.2 }, // 2: a seasoned one (MID's flag)
+  { hp: 2, dmg: 2, k: 1, xp: 2 }, // 1: a dungeon's, a villa's rooms' (the owner's: twice as strong as outside, in packs)
+  { hp: 4, dmg: 2.5, k: 1.3, xp: 4 }, // 2: a seasoned one (MID's flag)
   { hp: 14, dmg: 2.6, k: 1.7, xp: 14 }, // 3: a warden
   { hp: 45, dmg: 3, k: 2.4, xp: 45 }, // 4: the final boss
 ];
@@ -88,10 +90,12 @@ export const GRADES = [
 /** The creatures of the dungeons (shared/dungeons.js, monsters.js). */
 export const DEN = {
   respawn: { mob: 60, warden: 600, boss: 1800 }, // s after it fell until it stands again where it stood (MID: «крипы 1 минута», wardens 10 min, the boss — the owner's 30 min)
-  leash: { mob: 70, warden: 35, boss: 35 }, // m from its place: further, it lets her go and walks back, whole
+  leash: { mob: 32, warden: 35, boss: 35 }, // m from its place: further, it lets her go and walks back, whole (a pack goes as fast as she runs, MON.chase: from 70 m a flight dragged pack after pack along)
   aggro: 10, // m: a creature of a dungeon notices her this near at most (MID: under the spacing of the creatures, so the one fought does not bring its neighbours)
   patrol: 0.5, // a patrol walks at this share of its speed
   most: 3, // creatures in one patrol at most
+  pack: [4, 5], // creatures in a pack that stands [least, most]: where MID had one creature (the owner's: as the villas' crowds, twice as strong)
+  spread: 1.6, // m round its spot a pack's creatures stand
   every: 4, // a patrol's way: every this many of MID's cells
   deep: 0.7, // a warden's level: at least this share of the way up the dungeon's levels
 };

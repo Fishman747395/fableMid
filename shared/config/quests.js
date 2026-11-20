@@ -3,6 +3,8 @@
 // r m of him (no `who`: within r m of the place's middle; a site's r is its lot's: the town's edge); kill: fell n
 // creatures of these kinds, by her own hand or her pet's. These are stand-ins until the lore is written (LORE.md: the
 // first 20 levels): talk to the elder of Hope, then 15 wolves, then 50 orcs.
+import { STOP_NPCS, STOP_SIDES } from './stop-quests.js';
+
 export const QUESTS = [
   { id: 'hope', go: 'hope', who: 'elder', r: 3 },
   { id: 'wolves', kill: ['wolf'], n: 15 },
@@ -81,3 +83,6 @@ export const SIDES = [
 // offers one (1: she has spoken with the elder: the world is told to her first); talk: m from her to a person F
 // reaches; pick: m from her to a thing F picks up; luck: the side tasks' own stream of luck (the things they give)
 export const SIDE = { most: 5, main: 1, talk: 2.8, pick: 2.2, luck: 0x51de0 };
+// the first zone's stops: their hosts, their millers and their tasks (config/stop-quests.js), after all the others
+Object.assign(NPCS, STOP_NPCS);
+SIDES.push(...STOP_SIDES);

@@ -1,0 +1,69 @@
+--- orig/shared/island-land.js	2026-11-20 14:12:13.918160087 +0300
++++ game/shared/island-land.js	2026-11-20 14:29:18.934301899 +0300
+@@ -70,7 +70,10 @@
+   W.heightAt = (x, z) => (W.bedAt ? W.bedAt(x, z, bare(x, z)) : bare(x, z));
+ 
+   // The mesh's heights, kept by squares of SQ points a side (asked for again and again: every step of every body).
+-  // A square is made when first asked for; the map stays the same whatever was asked and forgotten.
++  // A point is worked out when first asked for (NaN: not yet), not its whole square: the map's builders ask a few
++  // heights in a third of all the squares (a pack's place, a thing's foot), and 4096 heights for each of them was
++  // 9.6 million heights and a quarter of the time the map took to build; so it is under half a million. The map
++  // stays the same whatever was asked and forgotten: a point is the same number whenever it is worked out.
+   const squares = new Map();
+   let lastKey = NaN, last = null;
+   const point = (i, j) => {
+@@ -79,14 +82,16 @@
+       let sq = squares.get(key);
+       if (!sq) {
+         if (squares.size >= ISLE.keep) squares.clear();
+-        sq = new Float32Array(SQ * SQ);
+-        for (let b = 0; b < SQ; b++) for (let a = 0; a < SQ; a++) sq[b * SQ + a] = W.heightAt((ci * SQ + a) * S, (cj * SQ + b) * S);
++        sq = new Float32Array(SQ * SQ).fill(NaN);
+         squares.set(key, sq);
+       }
+       lastKey = key;
+       last = sq;
+     }
+-    return last[(j - cj * SQ) * SQ + (i - ci * SQ)];
++    const sq = last, at = (j - cj * SQ) * SQ + (i - ci * SQ), had = sq[at];
++    if (had === had) return had;
++    sq[at] = W.heightAt(i * S, j * S); // (it may ask the mesh of other points itself: `sq` is this point's square whatever is `last` after it)
++    return sq[at]; // (as it is kept: a 32-bit number, the same when asked again)
+   };
+   // the mesh's triangle over a place: its height there and its rise along x and z (two triangles a cell, as the mesh)
+   const tri = (x, z) => {
+--- orig/shared/island-kits.js	2026-11-20 14:12:13.918103493 +0300
++++ game/shared/island-kits.js	2026-11-20 14:35:53.442329456 +0300
+@@ -313,6 +313,9 @@
+     return false;
+   };
+   const sets = [], list = [], patches = [], trees = [], animals = [];
++  // (the fields among the patches, kept apart: «is a place on a field?» is asked hundreds of thousands of times as the
++  // trails are led, and looking through every patch of the island for it was a seventh of the time the map took)
++  const fields = [], patch = p => (patches.push(p), p.t === 'rect' && FIELDS.has(p.kind) && fields.push(p));
+   // (the trees and the kits laid so far, kept by where they are: asked for at every tree and every kit that is tried)
+   const treeAt = new Map(), setAt = new Map(), fieldAt = new Map(), TREE = 8, SET = 128, FIELD = 64;
+   // (a field laid by a kit: no other kit's wall stands in it; kept by squares of FIELD m)
+@@ -402,11 +405,11 @@
+     },
+     /** Lays a patch of ground that belongs to no kit (the meadow's own: a sward of another green, a drift of flowers). */
+     ground(p) {
+-      patches.push(p);
++      patch(p);
+     },
+     /** Is a place on a field a kit has laid (a field's own ground: a trail goes round it)? */
+     inField(x, z) {
+-      for (const p of patches) if (p.t === 'rect' && FIELDS.has(p.kind) && x > p.x0 - 1 && x < p.x1 + 1 && z > p.z0 - 1 && z < p.z1 + 1) return true;
++      for (const p of fields) if (x > p.x0 - 1 && x < p.x1 + 1 && z > p.z0 - 1 && z < p.z1 + 1) return true;
+       return false;
+     },
+     /** Is a wall that stops a creature within r m of a place? */
+@@ -449,7 +452,7 @@
+       for (const p of kit.parts) (p.set = sets.length), list.push(p);
+       for (const w of kit.walls) W.solids.add(w);
+       for (const p of kit.patches) {
+-        patches.push(p);
++        patch(p);
+         if (p.t === 'rect' && FIELDS.has(p.kind))
+           for (let i = Math.floor(p.x0 / FIELD); i <= Math.floor(p.x1 / FIELD); i++)
+             for (let j = Math.floor(p.z0 / FIELD); j <= Math.floor(p.z1 / FIELD); j++) (fieldAt.get(i * 8192 + j) || fieldAt.set(i * 8192 + j, []).get(i * 8192 + j)).push(p);

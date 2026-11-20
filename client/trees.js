@@ -15,7 +15,8 @@
 // a frame, the nearest first; every material is drawn from the first frame on (the seeds), so no shader is built on
 // the way to a tree. A kind of tree is a line of LOOK: its trunk's shape, its bark's colour, its crown's picture
 // and where its clusters of leaves sit. The bark and the crowns are Higgsfield's pictures (assets/tex/forest-bark,
-// forest-crown, tree-crown-*); until one has come, or if it never does, its plain colour is drawn.
+// forest-crown, tree-crown-*: the crowns' .webp made of their .png by tools/textures/web-pics.py); until one has come,
+// or if it never does, its plain colour is drawn.
 // What lies under the trees of a land is that land's own (the forest's fallen leaves: forest.js, `ground` here).
 import * as THREE from 'three';
 import { TREES } from '../shared/config/core.js';
@@ -23,6 +24,7 @@ import { lightThrough } from './forest-air.js';
 import { trunkShapes, crownShapes, farShape, farPiece, shadowOf, fadesFar, leafLook, bakedLeaf, farLook, WHITE } from './tree-shapes.js';
 import { wearOf, dressOf, rimOf } from './tree-wear.js';
 import { WOOD, LOOK } from './tree-looks.js';
+import { stream, PRIO } from './stream-loader.js';
 
 export { WOOD, LOOK };
 
@@ -39,6 +41,12 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vect
 const _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), LEVEL = new THREE.Quaternion(), NEVER = 1e9;
 const OUT = new THREE.Vector3(1, 0, 0), _d = new THREE.Vector3(), _o = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _roll = new THREE.Quaternion(), GOLDEN = 2.39996;
 const leafy = L => !!(L.crown || L.at.length); // has the look a crown at all?
+/**
+ * The trees' pictures. A material takes another shader when its picture comes (and a kind's far crowns are drawn
+ * anew), so the game begins with them (stream-loader.js PRIO.first): the page asks for them as it starts, and they
+ * come while the map is built. @returns {string[]}
+ */
+export const treePics = () => [BARK, ...Object.values(LOOK).filter(L => L.skin).map(L => L.skin.pic), ...Object.values(LOOK).filter(leafy).map(L => L.pic)];
 
 export class TreesView {
   /** @param scene  the three.js scene @param W  the map (W.trees) @param [renderer]  the game's (it draws the far crowns' pictures once; with none they are the kinds' own pictures) */
@@ -119,12 +127,12 @@ export class TreesView {
   load() {
     const get = (url, put) => {
       this.pending++;
-      new THREE.TextureLoader().load(url, tex => {
+      stream.pic(url, PRIO.first).then(tex => {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
         put(tex);
         this.pending--;
-      }, undefined, () => void this.pending--);
+      }, () => void this.pending--);
     };
     const bark = (m, lit) => tex => {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;

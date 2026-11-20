@@ -21,6 +21,7 @@ import { LOOKS, clockAt, skyWay, nightAt } from './look.js';
 import { DAY, LIGHT as DAYLIGHT } from './daynight.js';
 import { DAYTIME } from '../shared/config/core.js';
 import { usePaint, paintShaders, Paint } from './paint.js';
+import { weatherShaders, SKY_HEAD, skyDeck } from './weather.js';
 
 const f = n => (Number.isInteger(n) ? n.toFixed(1) : String(n)); // a number as a GLSL float
 const v3 = a => `vec3( ${a.map(f).join(', ')} )`;
@@ -64,6 +65,7 @@ export function lookShaders(look, chunks = THREE.ShaderChunk) {
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, ${blue}, fogFactor );`);
   }
   if (P) paintShaders(P, chunks);
+  if (P && P.weather) weatherShaders(P, chunks); // (the clouds' shadows on everything lit: client/weather.js)
 }
 
 // This look's sky: a dome round the camera, behind everything (as the map's: client/daynight.js skyDome). Its
@@ -71,13 +73,14 @@ export function lookShaders(look, chunks = THREE.ShaderChunk) {
 // band and the deep sky, the hour's colours (uDim: as much darker as a dungeon's or the forest's horizon is than the
 // hour's own); warm round the sun, the sun itself, the moon, clouds lit from the sun's side. uMirror 1: the sky as the
 // mirror's picture takes it (no sun's disc, no moon: a point that bright is a row of sparks in a mirror; the ground
-// under the horizon).
-function skyMaterial(S, C, mirror) {
+// under the horizon). W: the look's weather (client/look.js paint.weather): the storm's deck over it all, its bolt.
+function skyMaterial(S, C, mirror, W = null) {
   const K = S.clouds, B = C.band, moon = new THREE.Color(C.moonC).multiplyScalar(C.moonGain);
   const v = () => ({ value: new THREE.Vector3(0, 1, 0) }), c = () => ({ value: new THREE.Color() }), n = () => ({ value: 0 });
   return new THREE.ShaderMaterial({
-    uniforms: { uHorizon: c(), uZenith: c(), uBand: c(), uBandK: n(), uSun: v(), uSunCol: c(), uWarm: n(), uDisc: n(), uMoon: v(), uMoonK: n(), uDim: { value: 1 }, uFloor: c(), uTime: n() },
-    defines: mirror ? { LOOK_MIRROR: 1 } : {},
+    uniforms: { uHorizon: c(), uZenith: c(), uBand: c(), uBandK: n(), uSun: v(), uSunCol: c(), uWarm: n(), uDisc: n(), uMoon: v(), uMoonK: n(), uDim: { value: 1 }, uFloor: c(), uTime: n(),
+      uWxEdge: { value: new THREE.Vector2(99, 99) }, uWx: { value: new THREE.Vector4() }, uWxDeck: c(), uWxLit: c(), uWxGap: c() },
+    defines: mirror ? { LOOK_MIRROR: 1 } : W ? { LOOK_WEATHER: 1 } : {},
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
@@ -96,7 +99,7 @@ float sNoise( vec2 p ) {
   return mix( mix( sHash( i ), sHash( i + vec2( 1.0, 0.0 ) ), u.x ), mix( sHash( i + vec2( 0.0, 1.0 ) ), sHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
 }
 float sFbm( vec2 p ) { return 0.5 * sNoise( p ) + 0.25 * sNoise( p * 2.03 + 7.1 ) + 0.125 * sNoise( p * 4.01 + 3.3 ) + 0.0625 * sNoise( p * 8.1 + 1.7 ); }
-void main() {
+${W ? SKY_HEAD : ''}void main() {
   vec3 d = normalize( vDir );
   // (how bright the horizon is: the sun's glow and the clouds' light go with it, none at night or in a dungeon)
   float day = clamp( dot( uHorizon, vec3( 0.33 ) ) * 2.2, 0.0, 1.0 );
@@ -119,7 +122,7 @@ void main() {
     vec3 cloud = mix( mix( uHorizon, zenith, 0.35 ) * 0.8, mix( vec3( 1.0 ), uSunCol, 0.2 + 0.6 * uWarm ) * mix( 0.2, 1.1, day ), 0.4 + 0.6 * lit );
     c = mix( c, cloud, heap );
   }
-#ifdef LOOK_MIRROR
+${W ? skyDeck(W) : ''}#ifdef LOOK_MIRROR
   c = mix( c, uFloor * day, smoothstep( 0.0, -0.12, d.y ) );
 #else
   c += uSunCol * ( ${f(S.discGain)} * smoothstep( ${f(Math.cos(S.disc * 1.6))}, ${f(Math.cos(S.disc))}, toSun ) * day * clear * ( 1.0 - heap ) * uDisc );
@@ -169,6 +172,8 @@ export class Atmosphere {
     this.now = C ? { ...this.keys[0], fog: col(0), band: col(0), zenith: col(0), sun: col(0), skyC: col(0) } : null;
     this.way = null; // where the sun, the moon and the light stand this frame (look.js skyWay)
     this.hour = -1; // the hour `now` is of
+    this.weather = null; // the weather on the stage (client/weather.js): it tints the hour's row; `stamp`: the weather that row was tinted by
+    this.stamp = -1;
     this.glass = null; // the mirror's mix: its pass, its pictures, the weights it was last mixed with
   }
 
@@ -191,8 +196,8 @@ export class Atmosphere {
 
   /** The table's row of an hour, eased between the two rows round it (into `this.now`). @param {number} hour */
   at(hour) {
-    const K = this.keys, o = this.now;
-    if (hour === this.hour) return o;
+    const K = this.keys, o = this.now, X = this.weather;
+    if (hour === this.hour && (!X || X.stamp === this.stamp)) return o;
     let i = 0;
     while (i < K.length - 2 && K[i + 1].h <= hour) i++;
     const a = K[i], b = K[i + 1], k = Math.max(0, Math.min(1, (hour - a.h) / Math.max(1e-6, b.h - a.h)));
@@ -203,6 +208,7 @@ export class Atmosphere {
     for (const n of ['sunI', 'sky', 'exp', 'glass', 'bandK']) o[n] = a[n] + (b[n] - a[n]) * k;
     this.hour = hour;
     this.way = skyWay(this.look.cycle.way, hour);
+    if (X) (X.tint(o, this.way), (this.stamp = X.stamp)); // (under a storm's deck the hour's light and colours are the storm's)
     return o;
   }
 
@@ -245,7 +251,7 @@ export class Atmosphere {
     // the map's own dome is put out (it is found by what it is: the one shader with a horizon), this look's is put in
     const old = scene.children.find(o => o.isMesh && o.material.isShaderMaterial && o.material.uniforms.uHorizon);
     if (old) old.visible = false;
-    const ball = new THREE.SphereGeometry(1, 32, 16), dome = new THREE.Mesh(ball, skyMaterial(S, C, false));
+    const ball = new THREE.SphereGeometry(1, 32, 16), dome = new THREE.Mesh(ball, skyMaterial(S, C, false, P && P.weather));
     dome.frustumCulled = false; // (it has no place: it is wherever the camera is)
     dome.renderOrder = 2; // after the solid things: only the pixels they left are filled
     dome.onBeforeRender = () => {
@@ -254,6 +260,7 @@ export class Atmosphere {
       u.uTime.value = performance.now() / 1000;
       // (the painted look's numbers of this frame: the horizon is the frame's own, the forest's or a dungeon's dimmed)
       if (this.paint) this.paint.update(this.at(sky.hour), this.way, sky.night, scene.background, u.uTime.value);
+      if (this.weather) this.weather.dress(u, this.paint, sky.stars); // (the storm's deck, its clouds, its wet shine: after the hour's own)
     };
     scene.add(dome);
     if (P) {

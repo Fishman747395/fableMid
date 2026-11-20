@@ -7,6 +7,8 @@
 //    the code (immutable) and asks for none of it at the next visit; a file changed, a new name, all fetched anew. A
 //    name that is not the code's of now (an old page's) is never kept; the page is asked for every time; models and
 //    pictures are sent once and then answered «you have it» (304).
+// 3. Text and models are sent packed (brotli, gzip), pictures as they are; the page lists its models and pictures
+//    with their sizes and marks, and a file asked for by its mark is kept for good (client/stream-loader.js).
 // No browser: the module graph is read by espree, the server answered in this process. The page's real numbers in
 // a browser (requests, bytes, the start's parts): tools/headless/load-probe.mjs.
 import assert from 'node:assert/strict';
@@ -152,6 +154,51 @@ test('the browser keeps the code of the name it is given, and asks again for all
       assert.ok(again.status === 304 && (await again.arrayBuffer()).byteLength === 0, `${url} asked with its mark is sent again`);
     }
     assert.ok(fileFor(`/v/${name}/client/main.js`), 'the code under its name is not served');
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
+test('text and models are sent packed, pictures as they are; a file asked for by its mark is kept for good', async () => {
+  const zlib = await import('node:zlib'), { assetsOf } = await import('../serve.js');
+  const server = http.createServer(answer);
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const port = server.address().port;
+  // (node's own fetch unpacks an answer without a word: asked here as a browser asks, the bytes as they were sent)
+  const get = (url, headers = {}) => new Promise((done, fail) => http.get({ host: '127.0.0.1', port, path: url, headers }, res => {
+    const parts = [];
+    res.on('data', d => parts.push(d)).on('end', () => done({ status: res.statusCode, head: res.headers, body: Buffer.concat(parts) }));
+  }).on('error', fail));
+  try {
+    const list = assetsOf(), glb = 'assets/models/hero/archer.glb', png = 'assets/tex/forest-crown.png', onDisk = f => fs.readFileSync(path.join(ROOT, f));
+    assert.ok(list[glb] && list[glb][0] === onDisk(glb).length && /^[\w-]+$/.test(list[glb][1]) && list[png], 'the list of the models and pictures has no size or mark of a file');
+    const html = (await get('/')).body.toString(), inPage = JSON.parse(/<script type="application\/json" id="assets">([^<]*)<\/script>/.exec(html)[1]);
+    assert.deepEqual(inPage, list, 'the page does not carry the list of its models and pictures');
+    assert.ok(!html.includes('__ASSETS__'));
+    // packed for a browser that takes it, and the same file when unpacked; packed twice it is the same bytes (kept)
+    const name = /\.\/v\/([\w-]+)\/client\/main\.js/.exec(html)[1], js = `v/${name}/vendor/three.module.js`;
+    for (const [file, disk] of [[glb, glb], [js, 'vendor/three.module.js'], ['assets/models/mon/index.json', 'assets/models/mon/index.json']]) {
+      const plain = await get('/' + file), br = await get('/' + file, { 'accept-encoding': 'gzip, deflate, br' }), gz = await get('/' + file, { 'accept-encoding': 'gzip' });
+      assert.ok(plain.status === 200 && !plain.head['content-encoding'] && plain.body.equals(onDisk(disk)), `${file} asked for plain is not sent as it is`);
+      if (onDisk(disk).length < 1024) continue; // (a small file is not worth it)
+      assert.ok(br.head['content-encoding'] === 'br' && zlib.brotliDecompressSync(br.body).equals(onDisk(disk)), `${file} is not sent in brotli, or is another file unpacked`);
+      assert.ok(gz.head['content-encoding'] === 'gzip' && zlib.gunzipSync(gz.body).equals(onDisk(disk)), `${file} is not sent in gzip`);
+      assert.ok(br.body.length < plain.body.length * 0.8 && /accept-encoding/i.test(br.head.vary), `${file} packed is ${br.body.length} of ${plain.body.length} bytes, or a cache is not told it differs by the browser`);
+      assert.ok(br.head.etag !== plain.head.etag && br.head.etag !== gz.head.etag, 'the packed file and the plain one carry one mark');
+      const again = await get('/' + file, { 'accept-encoding': 'br', 'if-none-match': br.head.etag });
+      assert.ok(again.status === 304 && again.body.length === 0, 'a packed file the browser has is sent again');
+    }
+    const pic = await get('/' + png, { 'accept-encoding': 'gzip, deflate, br' });
+    assert.ok(!pic.head['content-encoding'] && pic.body.equals(onDisk(png)), 'a picture, packed already, is packed again');
+    const home = await get('/', { 'accept-encoding': 'br' });
+    assert.ok(home.head['content-encoding'] === 'br' && zlib.brotliDecompressSync(home.body).toString() === html && home.head['cache-control'] === 'no-cache', 'the page is not sent packed, or is kept');
+    // by its mark: kept for good; by another mark (an old page's list) or none: asked about every time
+    for (const file of [glb, png]) {
+      const kept = await get(`/${file}?v=${list[file][1]}`, { 'accept-encoding': 'br' }), old = await get(`/${file}?v=0ld-mark`), bare = await get('/' + file);
+      assert.ok(/immutable/.test(kept.head['cache-control']) && /max-age=\d{7,}/.test(kept.head['cache-control']), `${file} asked for by its mark is not kept (${kept.head['cache-control']})`);
+      assert.ok(old.head['cache-control'] === 'no-cache' && bare.head['cache-control'] === 'no-cache' && old.status === 200, `${file} by an old mark, or by none, is kept without asking`);
+    }
   } finally {
     server.close();
     server.closeAllConnections();

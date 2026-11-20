@@ -16,6 +16,7 @@ import { Monsters, leashOf, aggroOf } from './monsters.js';
 import { inDungeon } from './dungeons.js';
 import { hurtHero } from './life.js';
 import { opens } from './progress.js';
+import { sameStorey } from './storeys.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // what the Sim's systems are asked by the creatures of the game alone, and are not online (no pets, no drops, no invasions)
@@ -63,15 +64,16 @@ export class Herd extends Monsters {
   /** A pack lives if any player whose level has opened its tier is near it; a fallen one is back only out of every player's sight. */
   wakes(p) {
     // (a plain loop: it is asked of every pack every step, and a function made for each ask is garbage the size of the island's packs a step)
+    const far = p.wake || MON.wake;
     for (let i = 0; i < this.players.length; i++) {
       const h = this.players[i].sim.hero;
-      if (Math.abs(p.x - h.x) <= MON.wake && Math.abs(p.z - h.z) <= MON.wake && opens(h.lvl, p.tier)) return true;
+      if (Math.abs(p.x - h.x) <= far && Math.abs(p.z - h.z) <= far && opens(h.lvl, p.tier)) return true;
     }
     return false;
   }
 
   watched(p) {
-    for (let i = 0; i < this.players.length; i++) if (flat(p, this.players[i].sim.hero) <= MON.far) return true;
+    for (let i = 0; i < this.players.length; i++) if (flat(p, this.players[i].sim.hero) <= (p.far || MON.far)) return true;
     return false;
   }
 
@@ -105,7 +107,7 @@ export class Herd extends Monsters {
     let best = null, bd = aggro;
     for (const o of this.players) {
       const h = o.sim.hero, d = flat(m, h);
-      if (fit(h) && h.unseen <= 0 && d < bd && Math.abs(h.y - m.y) < MON.level * 2) (bd = d), (best = o);
+      if (fit(h) && h.unseen <= 0 && d < bd && Math.abs(h.y - m.y) < MON.level * 2 && sameStorey(this.host.world, m, h)) (bd = d), (best = o);
     }
     if (best) return (m.foe = best.id), best.sim.hero;
     if (m.foe) (m.foe = null), (m.back = !!m.home); // (its foe is gone, and nobody else is by: home)
@@ -180,7 +182,7 @@ export class Herd extends Monsters {
     if (took > 0) {
       const all = this.strikers.get(m.id) || new Set();
       this.strikers.set(m.id, all.add(by));
-      if (m.dead) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, x: m.x, z: m.z, all: [...all] }), this.strikers.delete(m.id);
+      if (m.dead) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, ...(m.worth === undefined ? {} : { worth: m.worth }), x: m.x, z: m.z, all: [...all] }), this.strikers.delete(m.id);
     }
     return took;
   }

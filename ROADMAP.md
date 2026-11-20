@@ -49,6 +49,12 @@ bay instead of the twelve rivers. Task file: `tools/worldgen/STAGE3-TASK.md`.
    town), fences along the roads by farms with gates, pens with a shelter, pastures, the beasts' places (their drawer
    waits for Quaternius' «Farm Animals»), the view from the start to МИД's spire (no forest in a wedge towards it).
 
+   — **the road made full, 19 Nov** (`tools/worldgen/ROAD-FILL-TASK.md`; the owner drove it: «much more to see, paths I could not
+   drive into»): knolls (`worldgen/knolls.js`), 40 stops by the zone's roads each with a dirt lane a car drives
+   (`worldgen/stops.js`, `island-stops.js`: inns, camps, keeps, towers, stone circles, mills), 18 side tasks of their hosts
+   and millers (PROTOCOL 13), `tools/road-fill-bot.js` (nothing to turn to: 45 s → 18 s), `tools/side-roads-test.js`.
+   The owner has not driven it yet. Left: a tower she can climb, models for the hosts, footpaths clear of trees.
+
 ## C. Later
 
 The cards (pets that are tamed, cars to ride and collect, AI agents' cards: LORE.md); the new taming is built (17 Nov: cards of any tier from any creature, a 3 s cast, then the kill decides; README «Приручение и карты»), not yet played by the owner; the other lands one by one;

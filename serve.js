@@ -6,6 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { DevGate } from './dev-gate.js';
 
@@ -37,8 +38,12 @@ export function buildOf(root = ROOT) {
 }
 let named = ''; // the name the last page was given: the code under it is kept by the browser (answer)
 
-/** The page, with its code named by the build, and told whether the game is online only here (onlineOnly). */
-export const page = (build = buildOf(), env = process.env) => fs.readFileSync(INDEX, 'utf8').replaceAll('__BUILD__', build).replaceAll('__ONLINE__', onlineOnly(env) ? '1' : '').replaceAll('__MAP__', mapName(env));
+/**
+ * The page, with its code named by the build, told whether the game is online only here (onlineOnly), and given the
+ * list of the models, pictures and sounds as they are now (assetsOf).
+ */
+export const page = (build = buildOf(), env = process.env, root = ROOT) =>
+  fs.readFileSync(INDEX, 'utf8').replaceAll('__BUILD__', build).replaceAll('__ONLINE__', onlineOnly(env) ? '1' : '').replaceAll('__MAP__', mapName(env)).replaceAll('__ASSETS__', JSON.stringify(assetsOf(root)));
 /**
  * The map the game is played on here: the island, or the old world where the server is started with MAP=world
  * (start-world.bat). One word for the page and for the room: both build the map of this name (shared/island.js loadMap).
@@ -49,6 +54,71 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.mp3': 'audio/mpeg',
 };
+
+/**
+ * The models, pictures and sounds as they are now: each file's address from the page → its bytes and its mark
+ * (markOf, without the quotes). The page asks for a file as `<address>?v=<mark>` (client/stream-loader.js): that
+ * address is that very file for good, so the browser keeps it without asking again (answer), and a file that was
+ * changed has another address. The bytes are the page's count of how much of the details has come.
+ * @param root  the game's folder (a test gives another) @returns {Record<string, [number, string]>}
+ */
+export function assetsOf(root = ROOT) {
+  const out = {};
+  const walk = (dir, at) => {
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (f.isDirectory()) walk(path.join(dir, f.name), `${at}/${f.name}`);
+      else if (TYPES[path.extname(f.name)]) {
+        const st = fs.statSync(path.join(dir, f.name));
+        out[`${at}/${f.name}`] = [st.size, markOf(st).slice(1, -1)];
+      }
+    }
+  };
+  walk(path.join(root, 'assets'), 'assets');
+  return out;
+}
+
+// What is sent smaller than it lies on the disk: text (the code is 4.4 MB as it is, about 1 MB packed) and the
+// models (a .glb is numbers: a hero's 1.1 MB goes as 0.6, the zone's kit of 6 MB as 2). Pictures and sounds are packed
+// already. A file is packed once, the first time a browser asks for it, and kept in memory by its mark: brotli where
+// the browser takes it (every browser of today over https, and on this computer), gzip otherwise.
+// least: bytes, a smaller file goes as it is; keep: bytes of packed files kept at most (the oldest are forgotten)
+const PACK = { kinds: ['.html', '.js', '.json', '.glb'], least: 1024, keep: 160e6, brotli: 5, gzip: 6 };
+const packs = new Map(); // `<file> <how>` → {mark, data: a promise of the packed bytes, size}
+let packsSize = 0;
+/** How an answer is packed for this browser: 'br', 'gzip', or '' (as it is). @param accepts  its Accept-Encoding header */
+export const packFor = (file, size, accepts) => {
+  if (!PACK.kinds.includes(path.extname(file)) || size < PACK.least || typeof accepts !== 'string') return '';
+  const takes = accepts.split(',').map(a => a.split(';')[0].trim());
+  return takes.includes('br') ? 'br' : takes.includes('gzip') ? 'gzip' : '';
+};
+const pack = (data, how) =>
+  new Promise((done, fail) => {
+    const then = (err, out) => (err ? fail(err) : done(out));
+    if (how === 'br') zlib.brotliCompress(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: PACK.brotli, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } }, then);
+    else zlib.gzip(data, { level: PACK.gzip }, then);
+  });
+/** A file's bytes, packed (kept from the last time while the file is the same one). @returns {Promise<Buffer>} */
+export function packed(file, mark, how) {
+  const key = `${file}\0${how}`, had = packs.get(key);
+  if (had && had.mark === mark) return had.data;
+  if (had) (packs.delete(key), (packsSize -= had.size));
+  const kept = { mark, size: 0, data: fs.promises.readFile(file).then(data => pack(data, how)) };
+  packs.set(key, kept);
+  kept.data.then(
+    out => {
+      if (packs.get(key) !== kept) return;
+      packsSize += kept.size = out.length;
+      for (const [k, old] of packs) {
+        if (packsSize <= PACK.keep || old === kept) break;
+        packs.delete(k);
+        packsSize -= old.size;
+      }
+    },
+    () => packs.get(key) === kept && packs.delete(key),
+  );
+  return kept.data;
+}
 
 /** The file an address stands for, or null: not ours to give. */
 export function fileFor(url) {
@@ -166,6 +236,12 @@ export function keepRec(req, res, env = process.env, root = ROOT) {
   });
 }
 
+const FOREVER = 'public, max-age=31536000, immutable';
+/** The mark an address asks its file by (`?v=<mark>`), or ''. */
+const versionOf = url => {
+  const q = String(url).split('?')[1] || '', v = /(?:^|&)v=([\w-]+)/.exec(q);
+  return v ? v[1] : '';
+};
 /** A file's mark: another when the file is another (its size, the time it was written). */
 export const markOf = stat => `"${stat.size.toString(36)}-${Math.round(stat.mtimeMs).toString(36)}"`;
 /** Has the browser this very file already? Its If-None-Match header carries the marks of what it keeps. */
@@ -182,19 +258,34 @@ export function answer(req, res) {
   // (no-cache: the browser may keep a file but asks before every use of it; nosniff: it must take a file for what we
   // say it is, never guess)
   const head = { 'Content-Type': TYPES[path.extname(file)], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
-  if (file === INDEX) return res.writeHead(200, head).end(page((named = buildOf()))); // (the page is small and names the build: always sent)
+  const accepts = req.headers['accept-encoding'];
+  // (the page names the build and lists the models as they are: always sent, never kept; packed, it is a few kB)
+  if (file === INDEX) {
+    const html = Buffer.from(page((named = buildOf()))), how = packFor(file, html.length, accepts);
+    head.Vary = 'Accept-Encoding';
+    if (!how) return res.writeHead(200, head).end(html);
+    head['Content-Encoding'] = how;
+    return res.writeHead(200, head).end(how === 'br' ? zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: PACK.brotli } }) : zlib.gzipSync(html));
+  }
   // The code under the name the last page was given is that code for good: the browser keeps it and never asks again
   // (a year; immutable: not even when the page is reloaded). Under another name (an old page's, opened before the code
   // changed) or none, and whatever is not of the code (a model, a picture: the name does not change with them), as
   // before: asked for again at every use.
-  if (named && CODE.some(dir => req.url.startsWith(`/v/${named}/${dir}/`))) head['Cache-Control'] = 'public, max-age=31536000, immutable';
+  if (named && CODE.some(dir => req.url.startsWith(`/v/${named}/${dir}/`))) head['Cache-Control'] = FOREVER;
   fs.stat(file, (err, stat) => {
     if (err || !stat.isFile()) return res.writeHead(404).end('not found');
+    // A model, a picture or a sound asked for by its mark (`?v=<mark>`, the page's list: assetsOf) is that file for
+    // good, as the code under the build's name is: kept for a year, never asked for again. By another mark (an old
+    // page's list) or none: as before, asked about at every use.
+    const mark = markOf(stat), how = packFor(file, stat.size, accepts);
+    if (versionOf(req.url) === mark.slice(1, -1)) head['Cache-Control'] = FOREVER;
+    if (PACK.kinds.includes(path.extname(file))) head.Vary = 'Accept-Encoding'; // (a cache on the way keeps the packed and the plain apart)
     // The browser keeps each file with the mark we give it and asks «still this one?». If it is: 304 and not a byte
     // of the file. The models and pictures (34 MB) are sent once, not at every visit; a file that was changed has
     // another mark and is sent anew.
-    head.ETag = markOf(stat);
+    head.ETag = how ? `${mark.slice(0, -1)}-${how}"` : mark; // (packed, it is other bytes: another mark)
     if (hasAlready(req.headers['if-none-match'], head.ETag)) return res.writeHead(304, head).end();
+    if (how) return void packed(file, mark, how).then(data => res.writeHead(200, { ...head, 'Content-Encoding': how }).end(data), () => res.writeHead(404).end('not found'));
     fs.readFile(file, (err2, data) => (err2 ? res.writeHead(404).end('not found') : res.writeHead(200, head).end(data)));
   });
 }

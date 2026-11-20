@@ -2,6 +2,7 @@
 // (the big lake: a level of its own, the world's edge as the sea is), and the deep sea at the half-ring's capes.
 // Run: node tools/island-forest-test.js ["a part of a test's name"]
 import assert from 'node:assert/strict';
+import { VILLAS } from '../shared/config/villa.js';
 import { TICK, HERO, FOREST } from '../shared/config/core.js';
 import { ISLE } from '../shared/config/island.js';
 import { LANDS, LAND, PROOF, LAKES } from '../shared/config/worldgen.js';
@@ -41,6 +42,7 @@ function stepTo(sim, wheels, x, z, i) {
 // (the forest's trees: the kits plant some of their own, an orchard by a farm, a row round a village; those are
 // looked at in tools/zone-test.js)
 const KIT_TREES = new Set(W.kits.trees.map(t => `${t.x},${t.z}`));
+for (const t of W.trees.villa || []) KIT_TREES.add(`${t.x},${t.z}`); // (and the palms of the villas' gardens: villas.js villaTrees)
 const treesOf = (ix, iz) => W.trees.cell(ix, iz).trees.filter(t => !KIT_TREES.has(`${t.x},${t.z}`));
 const cellsBy = (pts, pad) => {
   const keys = new Set();
@@ -78,7 +80,7 @@ test('the forest stands where the generator\'s forest map says: in each land its
       const l = G.land[i + j * n], x = i * G.g.cell - G.g.half, z = j * G.g.cell - G.g.half;
       all[l]++;
       if (W.forest.depth(x, z) > 0) wood[l]++;
-      if (G.places.some(p => Math.hypot(p.x - x, p.z - z) < ISLE.places.clear[p.kind] + ISLE.places.fade) || W.sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + ISLE.sites.zone + ISLE.places.fade)) {
+      if (G.places.some(p => Math.hypot(p.x - x, p.z - z) < ISLE.places.clear[p.kind] + ISLE.places.fade) || W.sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + ISLE.sites.zone + ISLE.places.fade) || W.villas.some(v => Math.hypot(v.x - x, v.z - z) < VILLAS.grounds + ISLE.places.fade)) {
         // (a place of the plan is a clearing, and so is its lot by the road: no forest in it, and its edge thins out)
         if (G.places.some(p => Math.hypot(p.x - x, p.z - z) < ISLE.places.clear[p.kind])) assert.equal(W.forest.depth(x, z), 0, `forest in a place of the plan at ${x}, ${z}`);
         continue;
@@ -233,7 +235,12 @@ test('a car driven off the Tract into the deep forest hits a trunk and does not 
   let tried = 0;
   for (const T of ['tract', 'tract-n'].map(road))
   for (let k = 0, i = 0; k < 4; k++) {
-    for (i += 40; i < T.pts.length - 2 && !(W.forest.depth(T.pts[i][0] - T.tan[i][1] * 60, T.pts[i][1] + T.tan[i][0] * 60) >= 1 && W.forest.depth(T.pts[i][0], T.pts[i][1]) >= 1 && !T.deck[i]); ) i++;
+    // (deep forest on the road and 60 m to its left, and nothing laid in the car's way there: no lane to a stop, no kit's clearing)
+    const wild = i => [30, 60, 90, 120].every(d => {
+      const px = T.pts[i][0] - T.tan[i][1] * d, pz = T.pts[i][1] + T.tan[i][0] * d;
+      return W.roadClear(px, pz, 25) && !W.kits.sets.some(s => Math.hypot(s.x - px, s.z - pz) < s.r + 25);
+    });
+    for (i += 40; i < T.pts.length - 2 && !(W.forest.depth(T.pts[i][0] - T.tan[i][1] * 60, T.pts[i][1] + T.tan[i][0] * 60) >= 1 && W.forest.depth(T.pts[i][0], T.pts[i][1]) >= 1 && !T.deck[i] && wild(i)); ) i++;
     if (i >= T.pts.length - 2) break;
     const [x, z] = T.pts[i], nx = -T.tan[i][1], nz = T.tan[i][0], sim = carAt(x, z, Math.atan2(nx, nz)), c = sim.car;
     let hit = false, v0 = 0;

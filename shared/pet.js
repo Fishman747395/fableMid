@@ -123,7 +123,7 @@ export class Pet {
   // nothing stands between her and it
   sees(m) {
     const h = this.sim.hero, d = flat(m, h) || 1e-6;
-    return this.sim.world.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d - m.r) >= d - m.r;
+    return this.sim.world.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d - m.r, true, h.y + 1) >= d - m.r;
   }
 
   // T: the taming begins at the creature by her she holds a card of; none, she is told why
@@ -322,7 +322,7 @@ export class Pet {
     }
     const dx = foe.x - p.x, dz = foe.z - p.z, d = Math.hypot(dx, dz) || 1e-6, reach = S.range + (S.shot ? 0 : foe.r);
     const level = Math.abs(foe.y - p.y) < MON.level * foe.k;
-    const open = sim.world.col.ray(p.x, p.z, dx / d, dz / d, d) >= d, clear = !S.shot || open;
+    const open = sim.world.col.ray(p.x, p.z, dx / d, dz / d, d, true, p.y + 0.6) >= d, clear = !S.shot || open;
     // what it does besides its blows: it heals, it cries, it casts from afar, it leaps (in the middle of a blow's
     // wind-up too: a pet that is slow to strike would never find the moment otherwise)
     tick(sim, p, foe, d, reach, open && level);

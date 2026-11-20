@@ -112,7 +112,7 @@ const START = {
   shadow(sim, h, aim) {
     const S = ASSASSIN.shadow, W = sim.world, m = sim.assassin.aimed(aim, S.far, S.arc);
     const d = m ? flat(m, h) || 1e-6 : 0;
-    if (!m || W.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d) < d) return sim.tell('noAim'), false; // (nobody, or a wall between)
+    if (!m || W.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d, true, h.y + 1) < d) return sim.tell('noAim'), false; // (nobody, or a wall between)
     const far = m.r + S.behind + HERO.r;
     const at = freeSpot(W, m.x - Math.sin(m.yaw) * far, m.z - Math.cos(m.yaw) * far, HERO.r, m.y, 4);
     if (!at) return sim.tell('noAim'), false;

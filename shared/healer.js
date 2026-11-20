@@ -147,7 +147,7 @@ export class Healer {
     for (const m of sim.monsters.near) {
       const d = flat(m, h);
       if (!alive(m) || d - m.r >= bd || !level(m, h) || Math.abs(turnTo(aim, Math.atan2(m.x - h.x, m.z - h.z))) > B.arc) continue;
-      if (d > 1e-6 && sim.world.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d) < d) continue;
+      if (d > 1e-6 && sim.world.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d, true, h.y + 1) < d) continue;
       (bd = d - m.r), (best = m);
     }
     return best;
@@ -157,7 +157,7 @@ export class Healer {
   bolt() {
     const sim = this.sim, h = sim.hero, B = HEALER.bolt, blow = sim.loot.blow(), m = this.aimed(h.yaw);
     const dx = Math.sin(h.yaw), dz = Math.cos(h.yaw);
-    const left = m ? B.far : Math.min(B.far, sim.world.col.ray(h.x, h.z, dx, dz, B.far));
+    const left = m ? B.far : Math.min(B.far, sim.world.col.ray(h.x, h.z, dx, dz, B.far, true, h.y + 1));
     this.bolts.push({ x: h.x, y: h.y, z: h.z, dx, dz, to: m ? m.id : 0, left, flown: 0, dmg: blow.dmg * B.dmg, crit: blow.crit });
     sim.tell('bolt');
   }

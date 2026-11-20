@@ -226,6 +226,17 @@ test('a bend at speed holds; the handbrake breaks the grip and it slides sideway
   assert.ok(worst > 4, `on the handbrake it slid at only ${worst.toFixed(2)} m/s`);
 });
 
+test('a handbrake turn is short: from speed, full lock and the handbrake, it swings round and stops within seconds', () => {
+  const sim = quiet(), c = onRunway(sim, -200);
+  play(sim, 8, input({ throttle: 1 }));
+  const v0 = speed(c), yaw = c.yaw;
+  let t = 0;
+  while (speed(c) > 1 && t < 20) (sim.step(input({ steer: -1, handbrake: true })), (t += TICK));
+  assert.ok(v0 > 45, `it reached only ${v0.toFixed(0)} m/s`);
+  assert.ok(t < 3.5, `from ${v0.toFixed(0)} m/s it slid for ${t.toFixed(1)} s`);
+  assert.ok(Math.abs(c.yaw - yaw) > 1.2, `it turned only ${(((c.yaw - yaw) * 180) / Math.PI).toFixed(0)} degrees`);
+});
+
 test('a wall stops the car: head on it loses its speed and stays outside; a glancing blow sends it on along the wall', () => {
   const H = WALL, wall = WALL.z; // (a long wall along x: she drives at it from the north)
   const sim = quiet(), c = seat(sim, H.x + 11, wall - 33, 0);

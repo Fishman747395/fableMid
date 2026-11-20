@@ -139,6 +139,7 @@ test('walking any road of the zone she has something worth a look in sight every
 test('nothing of a kit stands on a road, in water, on a place\'s middle, in a pack\'s home or by the start; a kit\'s house keeps off a place\'s lot', () => {
   const packs = new Map();
   for (const p of W.packs) {
+    if (p.layer === 'glen' || p.layer === 'nook') continue; // (a glen's group stands on its bed between its banks' rocks, a nook's by its things: tools/glens-test.js)
     const key = Math.floor(p.x / 64) * 4096 + Math.floor(p.z / 64);
     (packs.get(key) || packs.set(key, []).get(key)).push(p);
   }

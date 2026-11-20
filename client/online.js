@@ -37,7 +37,7 @@ const players = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n %
 // another player's model: the hero's of every class she may be online (NET.classes), a copy of its own (its bones move
 // by her clips, not by hers), with its own paint (a see-through assassin must not make her see-through)
 function modelsOf(hero) {
-  return Object.fromEntries(NET.classes.map(cls => {
+  return Object.fromEntries(NET.classes.filter(cls => hero[cls]).map(cls => {
     const g = hero[cls], root = clone(g.scene);
     root.traverse(o => o.isMesh && (o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone()));
     return [cls, { scene: root, animations: g.animations }];
@@ -103,6 +103,18 @@ export class Online {
     this.stage = stage;
   }
 
+  /**
+   * A model came after the game began (late-models.js): the others already drawn get their copy of it (those who
+   * come later are made with it).
+   * @param {string} cls @param g  the loaded glTF @param {boolean} fine  the detailed one
+   */
+  model(cls, g, fine) {
+    for (const d of this.drawn.values()) {
+      const mine = modelsOf({ [cls]: g })[cls];
+      if (mine) d.hero.add(cls, mine, fine);
+    }
+  }
+
   /** Once a frame, before her steps: what came from the server (her game is put right by it). */
   receive() {
     for (const m of this.inbox) this.link.take(m);
@@ -126,7 +138,7 @@ export class Online {
     for (const [id, o] of L.others) {
       let d = this.drawn.get(id);
       if (!d) {
-        const hero = new HeroView(S.scene, modelsOf(S.models.hero)), tag = document.createElement('div'), name = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('b');
+        const hero = new HeroView(S.scene, modelsOf(S.models.hero), modelsOf(S.models.fine || {})), tag = document.createElement('div'), name = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('b');
         tag.className = 'tag';
         bar.append(fill);
         tag.append(name, bar);
@@ -155,7 +167,7 @@ export class Online {
     // (one who has gone: her pictures go too)
     for (const [id, d] of this.drawn) {
       if (L.others.has(id)) continue;
-      for (const R of Object.values(d.hero.rigs)) S.scene.remove(R.root);
+      for (const R of d.hero.all) S.scene.remove(R.root);
       S.glow.root.remove(...d.added);
       d.tag.remove();
       this.drawn.delete(id);

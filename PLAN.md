@@ -10,6 +10,22 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The chests (20 Nov, night): the owner's wish, «добавь рандомные сундуки, как в этой игре», built by an agent
+
+Built (`shared/chests.js`, `config/chests.js`, `client/chests-view.js`, `client/chest-feed.js`, `tools/chests-test.js`):
+one chest alive a 256 m square of land, in a hidden place found from the map's seed (by a rock, a ruin, a big tree,
+the water); F opens it at once; four rarities by the land's tier; experience, things of the land's level, alone also
+cubes and a card; back after 5–10 min in another place of its square. Online the room decides (personal loot: each
+player opens a chest once), the wire carries a chest as one number, PROTOCOL 14.
+
+Not built, to decide with the owner:
+- Online what she wears is not kept on the server between visits (`server/players.js` keeps no things): a chest's
+  thing lasts the session. Keeping it is a word `worn` in her record (players' data: the owner's decision).
+- Alone the opened chests are not in her record: a page loaded again has them all back (as its creatures).
+- A chest is no wall: she and a car go through it. A sound of its own (now a thing's: `sound.js TOLD.chest`).
+- The others do not see her open a chest (its lid stays shut for them: personal loot); no key, no trap, no mimic.
+- Balance is a first guess (`CHESTS.xp`, `things`, `cubes`): measure with `tools/pace-bot.js` once it opens chests.
+
 ## The zone's trees (nights of 18 and 19 Nov): crowns of lobes, a summer forest, the swap not seen
 
 The owner's answer of 17 Nov at night («Fable on the trees») and her concept: big summer-green broad-leaved trees with
@@ -1460,3 +1476,31 @@ F8 recorder's own video adds (it reads the canvas back 30 times a second; F9 tur
   player; for 60 it wants the grid.
 - Decided: git is a repository of its own, `fableMid` («The deploy»). To decide: what of GTAMID's
   `docs/GAMEPLAY.md` stays the game's rules. (Its address on the server: decided, see «The deploy».)
+
+## The villas (20 Nov; tools/worldgen/VILLAS-TASK.md)
+
+Built: up to eight modern villas in the first zone, each at a lane of its own (`VILLA_STOPS`), one layout for the Sim's
+boxes and the model (`shared/config/villa.js` → `villa-parts.js`, `tools/blender/villa.py`); she walks in and up its
+stairs (a box of `W.solids` may hang: `base`); a crowd of 8 packs of 4–5 outside (level + 2, back in 30 s, noticing as
+one), packs twice as strong inside, a named boss on the top floor; creatures find the door and the stairs
+(`villa-ways.js`). The dungeons' creatures stand in packs of 4–5 too, twice as strong as the open world's.
+Not built: a cutaway of the roof (the camera stays in the room by its walls and ceilings instead); furniture beyond a
+few blocks; a fence round the grounds; the boss's own fight (it is a big creature of its kind); a villa's own task;
+arrows still meet a creature a floor above or below within 6 m of height; a body wider than 0.75 m takes no stairs.
+
+Kiting (the same day): a creature after somebody goes no slower than she runs and winds its blow up on the run
+(`MON.chase`); packs of three or more in a land with a kind that shoots have one or two of them (`MON.shooters`:
+Берег Надежды's blue wisps; Южные луга has no kind that shoots). Not built: the glens and the quiet nooks by Hope
+(tools/worldgen/VILLAS-TASK.md, phase 7, with notes).
+
+
+## The glens and the quiet nooks (20 Nov; tools/worldgen/GLENS-TASK.md)
+
+Built: by the place the game begins in, up to four glens (a winding trough with a stream dug into the island's land
+down its own slope: `shared/glens.js`, `W.lotCut`; its dress `shared/glen-kits.js`; its water the page's alone,
+`client/glens.js`; numbers `shared/config/glens.js`) with the land's own creatures in groups of 1–3 every 20–30 m of
+the bed, back in 60 s, and five quiet nooks (a blind ravine, a pond, a hut in the wood, a lone oak, a spring). Found by
+rule on the land as it is: the generator's world does not move. On the map (M) by name. `tools/glens-test.js`,
+`tools/glen-bot.js`, `tools/headless/glen-shots.mjs`.
+Not built: the stream is no water to the Sim (no wading sound, no splash); a nook is on the map from the start (not
+only once found); no task leads to a glen; a lane a car drives to a glen (a trodden path leads from the road).

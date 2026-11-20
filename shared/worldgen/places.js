@@ -4,7 +4,7 @@
 // creatures by their lands' tiers.
 import { rng } from '../noise.js';
 import { DUNGEONS } from '../config/dungeon.js';
-import { GEN, STREAM, LAND, LANDS, BIOME, RIM, WAYS, ROUTE, PLACES, DOORS, PORTAL, PLACE, POI, WRECKS, PACKS, WAY_LIST, fromMid } from '../config/worldgen.js';
+import { GEN, STREAM, LAND, LANDS, BIOME, RIM, WAYS, ROUTE, PLACES, DOORS, PORTAL, PLACE, POI, WRECKS, PACKS, WAY_LIST, STOPS, fromMid } from '../config/worldgen.js';
 import { SETTLEMENTS, HAMLET } from '../config/settlements.js';
 import { hypot, sin, cos, TAU } from './det.js';
 import { at, cellAt, sample } from './grid.js';
@@ -124,7 +124,7 @@ export function scatter(W, seed) {
   // ---- the side places
   const pois = (W.pois = []), luck = rng(seed ^ STREAM.poi), hamlets = W.hamlets || [];
   const roadPts = []; // every point of the roads and tracks (not of the railway): a race starts on one
-  for (const way of W.ways) if (way.kind !== 'rail' && !way.straight && !way.hamlet) for (const part of way.parts) for (let i = 0; i < part.pts.length; i += 4) roadPts.push(part.pts[i]);
+  for (const way of W.ways) if (way.kind !== 'rail' && way.kind !== 'lane' && !way.straight && !way.hamlet) for (const part of way.parts) for (let i = 0; i < part.pts.length; i += 4) roadPts.push(part.pts[i]);
   const put = (kind, land, count, road, gap, where = null) => { // road: how far from a way it lies, m [from, to]
     for (let tries = 0, done = 0; tries < POI.tries && done < count; tries++) {
       const [x, z] = kind === 'race' ? roadPts[Math.floor(luck() * roadPts.length)] : [(luck() * 2 - 1) * half, (luck() * 2 - 1) * half], c = cellAt(g, x, z);
@@ -191,7 +191,7 @@ export function scatter(W, seed) {
     const x = (odds() * 2 - 1) * half, z = (odds() * 2 - 1) * half, pick = odds(), c = cellAt(g, x, z), L = LANDS[W.land[c]];
     if (!L.kinds || !dry(W, c) || W.slope[c] > PACKS.steep) continue;
     if (W.places.some(q => hypot(q.x - x, q.z - z) < (q.kind === 'start' ? PACKS.start : q.kind === 'door' ? PACKS.door : PACKS.town))) continue;
-    if (packs.some(q => hypot(q.x - x, q.z - z) < PACKS.gap) || pois.some(q => hypot(q.x - x, q.z - z) < PACKS.poi) || hamlets.some(q => hypot(q.x - x, q.z - z) < HAMLET.pack)) continue;
+    if (packs.some(q => hypot(q.x - x, q.z - z) < PACKS.gap) || pois.some(q => hypot(q.x - x, q.z - z) < PACKS.poi) || hamlets.some(q => hypot(q.x - x, q.z - z) < HAMLET.pack) || (W.stops || []).some(q => hypot(q.x - x, q.z - z) < STOPS.pack)) continue;
     const kinds = L.kinds.filter(([, where]) => !where || (where === 'coast' ? W.shore[c] < PACKS.coast : W.biome[c] === BIOME.high));
     packs.push({ x, z, land: W.land[c], tier: L.tier, kind: kinds[Math.floor(pick * kinds.length)][0] });
   }

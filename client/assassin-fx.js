@@ -13,6 +13,7 @@ import { SPECIES } from '../shared/config/bestiary.js';
 import { bright } from './glow.js';
 import { Sparks, softDot } from './archer-fx.js';
 import { lay } from './monster-views.js';
+import { stream, PRIO } from './stream-loader.js';
 
 // (the picture's own numbers, not the game's)
 const LOOK = {
@@ -162,18 +163,18 @@ export class AssassinFx {
 
     // the pictures, each put where its dot was as soon as it has come. Its colours are its own: the paint is white
     // from then (a sign's: plain white, it keeps its colour; a burst's: brighter than white, it flares)
-    const load = (url, mats, k) => new THREE.TextureLoader().load(url, tex => {
+    const load = (url, mats, k) => stream.pic(url, PRIO.fx).then(tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       for (const m of mats) (m.map = tex), m.color.copy(bright(0xffffff, k));
-    }, undefined, () => {});
+    }, () => {});
     load(PICS.mark, this.markPaint, 1);
     load(PICS.doom, [this.doom.sign.material, this.doom.end.material], 1);
     load(PICS.burst, this.bursts.map(b => b.s.material));
-    new THREE.TextureLoader().load(PICS.smoke, tex => this.smokes.forEach(c => c.paints.forEach(m => (m.alphaMap = tex))), undefined, () => {});
-    new THREE.TextureLoader().load(PICS.circle, tex => {
+    stream.pic(PICS.smoke, PRIO.fx).then(tex => this.smokes.forEach(c => c.paints.forEach(m => (m.alphaMap = tex))), () => {});
+    stream.pic(PICS.circle, PRIO.fx).then(tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       for (const c of this.smokes) (c.pic.material.map = tex), (c.pic.visible = true), (c.ring.visible = false);
-    }, undefined, () => {});
+    }, () => {});
   }
 
   /** The graphics setting: on the lowest one, fewer sparks. */

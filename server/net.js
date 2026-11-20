@@ -45,7 +45,11 @@ export function goOnline(server, world, o = {}) {
     /** @type {import('./room.js').Player | null} */
     let p = null, asked = false;
     let heard = Date.now(), second = 0, said = 0;
-    const quiet = setInterval(() => Date.now() - heard > NET.quiet * 1000 && ws.terminate(), 1000);
+    // (a hidden tab sleeps: after some minutes Chrome runs its timers once a minute, and its page says nothing for
+    // longer than NET.quiet. So the socket itself is pinged each second: a browser answers that ping from its network
+    // code, asleep or not, and its answer counts as heard. A page that answers nothing is gone for real)
+    const quiet = setInterval(() => (Date.now() - heard > NET.quiet * 1000 ? ws.terminate() : ws.readyState === ws.OPEN && ws.ping()), 1000);
+    ws.on('pong', () => (heard = Date.now()));
     ws.on('message', (data, binary) => {
       heard = Date.now();
       // (more messages a second than a page sends is no page: it is shut out before it costs the room its steps)

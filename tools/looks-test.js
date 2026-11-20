@@ -14,8 +14,10 @@ import { HERO } from '../shared/config/core.js';
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'models', 'mon');
 const HEROES = path.join(DIR, '..', 'hero');
 // a hero's model (tools/hf/heroes.py): triangles, KB and paints at most (her body, and what she holds); the clips her
-// view plays (client/views.js); how far over her height her horns, her hood or her antlers may stand, as a share
-const HERO_LOOK = { tris: 10000, kb: 1400, paints: 2, clips: ['idle', 'walk', 'run', 'jump', 'attack'], over: 0.12 };
+// view plays (client/views.js) and those she may have besides (what she does now and then while she stands:
+// client/hero-life.js); how far over her height her horns, her hood or her antlers may stand, as a share.
+// `fine`: her detailed model's own numbers (assets/models/hero/fine/: client/hero-looks.js), the rest as above
+const HERO_LOOK = { tris: 10000, kb: 1500, paints: 2, clips: ['idle', 'walk', 'run', 'jump', 'attack'], spare: ['idle2', 'idle3'], over: 0.12, fine: { tris: 31000, kb: 4500 } };
 // by look: triangles and KB a model at most; pictures it carries
 const BUDGET = { low: { tris: 7000, kb: 600, pictures: 0 }, fine: { tris: 14000, kb: 1600, pictures: 1 } };
 const HIGH = 0.02; // the share a model's height may differ from its kind's
@@ -62,16 +64,19 @@ if (!fs.existsSync(path.join(DIR, 'index.json'))) {
 // The heroes: each a body on bones with the five clips the page plays, standing on 0, about as high as the Sim's hero.
 // (A class of the game is checked to wear one of them where the page's loader reads it: tools/page-test.js.)
 {
-  const files = fs.existsSync(HEROES) ? fs.readdirSync(HEROES).filter(f => f.endsWith('.glb')).sort() : [];
-  const L = HERO_LOOK;
-  for (const f of files) {
+  const list = dir => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.glb')).sort() : []);
+  const files = list(HEROES), fine = list(path.join(HEROES, 'fine')).map(f => 'fine/' + f);
+  for (const f of fine) assert.ok(files.includes(f.slice(5)), `hero/${f}: a detailed model of a class with no model (the page falls back to it)`);
+  let most = 0;
+  for (const f of [...files, ...fine]) {
+    const L = f.startsWith('fine/') ? { ...HERO_LOOK, ...HERO_LOOK.fine } : HERO_LOOK;
     const name = `hero/${f}`, { json: g, kb } = glb(path.join(HEROES, f));
     const prims = g.meshes.flatMap(m => m.primitives);
     assert.ok(g.meshes.length === 1 && prims.length <= L.paints && g.materials.length <= L.paints, `${name}: ${g.meshes.length} meshes, ${prims.length} parts, ${g.materials.length} paints`);
     assert.ok(!(g.extensionsRequired || []).length, `${name}: a packing the page has no reader for`);
     assert.ok((g.skins || []).length === 1 && g.skins[0].joints.length >= 20, `${name}: no skeleton, or more than one`);
     const clips = (g.animations || []).map(a => a.name);
-    assert.deepEqual([...clips].sort(), [...L.clips].sort(), `${name}: its clips are ${clips.join(', ')}`);
+    assert.deepEqual(clips.filter(c => !L.spare.includes(c)).sort(), [...L.clips].sort(), `${name}: its clips are ${clips.join(', ')}`);
     for (const a of g.animations) {
       assert.ok(a.channels.every(c => g.skins[0].joints.includes(c.target.node)), `${name}: the clip ${a.name} moves something that is not a bone`);
       // (a bone a clip leaves out goes back to its rest in the page, whatever the clip meant it to hold: each sets them all)
@@ -81,13 +86,14 @@ if (!fs.existsSync(path.join(DIR, 'index.json'))) {
     const t = prims.reduce((n, p) => n + g.accessors[p.indices].count / 3, 0);
     assert.ok(t <= L.tris, `${name}: ${t} triangles, ${L.tris} at most`);
     assert.ok(kb <= L.kb, `${name}: ${kb.toFixed(0)} KB, ${L.kb} at most`);
+    if (f.startsWith('fine/')) most = Math.max(most, t);
     assert.ok((g.images || []).length <= L.paints && g.images.every(i => i.mimeType === 'image/jpeg'), `${name}: its pictures`);
     // her size: the mesh is written as she stands at rest, in metres (her bones' node carries their own units, not hers)
     const ys = prims.map(p => g.accessors[p.attributes.POSITION]), lo = Math.min(...ys.map(a => a.min[1])), hi = Math.max(...ys.map(a => a.max[1]));
     assert.ok(Math.abs(lo) < 0.03, `${name}: its feet are at ${lo.toFixed(2)} m, not on 0`);
     assert.ok(hi > HERO.h * 0.93 && hi < HERO.h * (1 + L.over), `${name}: ${hi.toFixed(2)} m to its top, the hero is ${HERO.h} m`);
   }
-  console.log(files.length ? `  ok  ${files.length} models of the heroes (${files.map(f => f.slice(0, -4)).join(', ')}): bones, the five clips, on 0, as high as the hero` : '  ok  no models of the heroes');
+  console.log(files.length ? `  ok  ${files.length} models of the heroes (${files.map(f => f.slice(0, -4)).join(', ')}): bones, the five clips, on 0, as high as the hero; detailed: ${fine.length ? fine.map(f => f.slice(5, -4)).join(', ') + `, ${most} triangles at most` : 'none yet'}` : '  ok  no models of the heroes');
 }
 
 // The landmarks (shared/config/landmarks.js; client/landmarks.js): each that is shown has its model, one piece with one

@@ -9,9 +9,9 @@
 // their shaders are built then, never in the frame she first comes by a pen); each frame the pool stands at the
 // places of that kind nearest the camera, within LOOK.near m, the rest of it hidden.
 import * as THREE from 'three';
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { KITS } from '../shared/config/kits.js';
+import { stream, PRIO } from './stream-loader.js';
 
 // have: the kinds whose model is in assets/models/animal (none asked for is fetched: a missing file is an error of
 // the page); near: m: a beast further from the camera is not drawn; pool: so many of a kind at most; clips: our name
@@ -33,7 +33,7 @@ export class IslandAnimals {
     this.pools = new Map();
     this.t = 0;
     const kinds = [...new Set(this.all.map(a => a.kind))].filter(k => KITS.animals.kinds[k] && LOOK.have.includes(k));
-    this.ready = Promise.all(kinds.map(kind => new GLTFLoader().loadAsync(LOOK.file(kind)).then(g => this.pool(kind, g), e => console.warn('a beast\'s model did not load:', kind, e && e.message))));
+    this.ready = Promise.all(kinds.map(kind => stream.glb(LOOK.file(kind), PRIO.land).then(g => stream.built([g.scene]).then(() => this.pool(kind, g)), e => console.warn('a beast\'s model did not load:', kind, e && e.message))));
   }
 
   // a kind's model has come: its pool, hidden under the land until it stands somewhere

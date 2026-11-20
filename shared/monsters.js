@@ -24,6 +24,7 @@ import { BANDS } from './config/progress.js';
 import { GRADES, DEN } from './config/dungeon.js';
 import { densOf, openDen, denHome, inDungeon } from './dungeons.js';
 import { knock, knocked } from './knock.js';
+import { sameStorey } from './storeys.js';
 
 /**
  * @typedef {Object} Mon  a creature
@@ -84,17 +85,20 @@ import { knock, knocked } from './knock.js';
  * @property {number} marks  the assassin's marks on it (assassin.js): 0 to ASSASSIN.mark.most; her finisher spends them
  * @property {number} markT  s the marks still hold
  * @property {true} [seen]  the bestiary has counted it as seen (book.js)
+ * @property {number} [worth]  one of a crowd (a villa's): the share of a kill's experience it gives
  * @property {true} [shared]  online only: it is the room's creature, in her game as a body (herd.js Beast)
  * @property {number} grade  how strong it is for its kind and level (config/dungeon.js GRADES): 0 the open world's, 1-2 a
  *   dungeon's (2 seasoned), 3 a warden, 4 a dungeon's final boss. A dungeon's creature's `home` carries its leash, how near
  *   it notices her, whether it stands, a patrol's way (dungeons.js denHome)
  *
- * @typedef {{x:number, z:number, out:number, city:string, tier:'D'|'C'|'B'|'A'|'S', kind:string, size:number, members:Mon[], wait:number, stand?:number, lv?:number, den?:number, spot?:number, grade?:number, respawn?:number, ward?:number}} Pack
+ * @typedef {{x:number, z:number, out:number, city:string, tier:'D'|'C'|'B'|'A'|'S', kind:string, size:number, members:Mon[], wait:number, stand?:number, lv?:number, den?:number, spot?:number, grade?:number, respawn?:number, ward?:number, band?:boolean, lead?:boolean, far?:number, wake?:number, y?:number, keep?:object, spread?:number, hp?:number, dmg?:number, worth?:number, layer?:string, shot?:string}} Pack
  *   out: m from its city's edge (in the city the game is played in: from where she starts); city: its city's id
  *   ('portals': the pack among the airfield's portals; 'start': the one by where she starts; 'show': one of a show,
  *   a pack of one that looks along `stand`); wait: s until it is back (0: it is there); lv: its creatures' level;
  *   a dungeon's (dungeons.js openDen): den, its dungeon's number; spot, its place's in the map's spots; grade, its
- *   creatures'; respawn: s it waits after it fell (else its tier's); ward: a warden's number (which seal it holds)
+ *   creatures'; respawn: s it waits after it fell (else its tier's); ward: a warden's number (which seal it holds);
+ *   band: its creatures notice as one (rally); lead: its first is seasoned; a villa's (villas.js villaPacks): far, wake,
+ *   y, keep, spread, hp, dmg, worth; shot: the kind that shoots among them (MON.shooters), if its land has one
  * @typedef {{x:number, y:number, z:number, vx:number, vy:number, vz:number, left:number, dmg:number, kind:string}} Shot
  */
 
@@ -210,6 +214,8 @@ export class Monsters {
      */
     this.hits = [];
     this.struck = 0; // how many blows have landed in all
+    /** The packs that live this step and notice as one (rally). @type {Pack[]} */
+    this.banded = [];
   }
 
   // a number between two
@@ -305,36 +311,43 @@ export class Monsters {
       // (a dungeon's: where its spot is, a patrol each a point further along its way)
       const s = this.sim.world.dungeons[p.den].spots[p.spot];
       for (let k = 0; k < p.size; k++) {
-        const i = s.way ? Math.min(k, s.way.length - 1) : 0, x = s.way ? s.way[i][0] : p.x, z = s.way ? s.way[i][1] : p.z;
-        p.members.push(this.make(p.kind, x, z, { home: { x, z }, lv: p.lv, grade: p.grade, den: denHome(s, i) }));
+        // (a pack that stands: round its spot, DEN.spread m from it, each its own place; its leader, if it has one, is seasoned)
+        const i = s.way ? Math.min(k, s.way.length - 1) : 0, a = (k / p.size) * Math.PI * 2, off = s.way || p.size < 2 ? 0 : DEN.spread;
+        const x = (s.way ? s.way[i][0] : p.x) + Math.cos(a) * off, z = (s.way ? s.way[i][1] : p.z) + Math.sin(a) * off;
+        p.members.push(this.make(p.kind, x, z, { home: { x, z }, lv: p.lv, grade: p.lead && k === 0 ? 2 : p.grade, den: denHome(s, i) }));
       }
       return;
     }
     if (p.stand !== undefined) return void p.members.push(this.make(p.kind, p.x, p.z, { home: p, stand: p.stand, lv: p.lv })); // (of the show: where its place is, looking its way)
+    // (a pack of a land that has a kind that shoots: its first one or two are of that kind, MON.shooters; island-packs.js says which)
+    const shots = p.shot && p.size >= MON.shooters.from ? MON.shooters.n[p.size >= MON.shooters.more ? 1 : 0] : 0;
     for (let i = 0; i < p.size; i++) {
-      const a = this.random() * Math.PI * 2, d = this.random() * MON.spread;
-      p.members.push(this.make(p.kind, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, { home: p, lv: p.lv }));
+      const a = this.random() * Math.PI * 2, d = this.random() * (p.spread || MON.spread);
+      // (a pack of a house with storeys says the floor it stands on, how strong, how its creatures keep their place: villas.js)
+      p.members.push(this.make(i < shots ? p.shot : p.kind, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, { home: p, lv: p.lv, grade: p.grade, y: p.y, den: p.keep, hp: p.hp, dmg: p.dmg, worth: p.worth }));
     }
   }
 
   /**
    * A new creature at a place (or the free place nearest to it).
    * @param {string} kind
-   * @param {{home?:{x:number, z:number}, raid?:boolean, boss?:boolean, k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object}} [o]  k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
+   * @param {{home?:{x:number, z:number}, raid?:boolean, boss?:boolean, k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number}} [o]  k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
    * @returns {Mon}
    */
   make(kind, x, z, o = {}) {
     const grade = o.grade || 0, Q = GRADES[grade], W = this.sim.world, S = SPECIES[kind], k = (o.k || 1) * Q.k, r = S.r * k, id = this.nextId++, lv = o.lv || BANDS[S.tier][0], G = monGrow(S.tier, lv);
-    const at = freeSpot(W, x, z, r, W.surfaceAt(x, z), MON.room) || { x, z }, max = Math.round(S.hp * (o.hp || 1) * G.hp * Q.hp);
+    const y0 = o.y === undefined ? W.surfaceAt(x, z) : o.y; // (about where its feet are: the ground, or a floor it is said to stand on)
+    const at = freeSpot(W, x, z, r, y0, MON.room) || { x, z }, max = Math.round(S.hp * (o.hp || 1) * G.hp * Q.hp);
     // (one of the show takes nothing from the creatures' luck: with the show the others get the numbers they got without it)
     const show = o.stand !== undefined;
     return {
-      id, kind, tier: S.tier, lv, x: at.x, z: at.z, y: floorAt(W, at.x, at.z, W.surfaceAt(at.x, at.z)), yaw: show ? o.stand : this.random() * Math.PI * 2,
+      id, kind, tier: S.tier, lv, x: at.x, z: at.z, y: floorAt(W, at.x, at.z, o.y === undefined ? W.surfaceAt(at.x, at.z) : o.y), yaw: show ? o.stand : this.random() * Math.PI * 2,
       k, r, h: S.h * k, hp: max, max, dmg: S.dmg * (o.dmg || 1) * G.dmg * Q.dmg, range: S.shot ? S.range : S.range * k, speed: S.speed, grade,
-      home: o.home ? { x: o.home.x, z: o.home.z, ...o.den } : null, foe: null, back: false, stand: show ? o.stand : null, taunt: 0, swing: -1, cd: 0,
+      home: o.home ? { x: o.home.x, z: o.home.z, ...(o.y === undefined ? {} : { y: o.y }), ...o.den } : null, foe: null, back: false, stand: show ? o.stand : null, taunt: 0, swing: -1, cd: 0,
       slam: -1, slamCd: RAID.slam.cd / 2, feat: -1, featCd: firstWait(kind, id), featAt: null, dash: null, lift: 0, knock: null, down: 0, fury: 0, hit: 0, dead: 0, gone: false, to: null, stroll: show ? 0 : this.between(MON.wander.every), stuck: 0, gain: Infinity, detour: 0,
       side: show || this.random() < 0.5 ? 1 : -1, boss: !!o.boss, guard: o.boss ? RAID.guard.max : 0, open: 0, stage: 0, raid: !!o.raid, tried: false, ranOver: 0, moving: false,
       ail: { stun: 0, fear: 0, blind: 0, soft: 0, weak: 0, burn: 0, seed: 0, slow: 0, sleep: 0 }, burn: 0, burnBy: 'pet', bite: 0, marks: 0, markT: 0,
+      ...(o.worth === undefined ? {} : { worth: o.worth }), // (one of a crowd: the share of a kill's experience it gives, progress.js killXp)
     };
   }
 
@@ -377,6 +390,7 @@ export class Monsters {
     for (const den of dens) for (const p of den.packs) this.live(p, dt, near);
     for (const m of this.loose) near.push(m);
     for (const m of near) this.stepOne(m, dt);
+    this.rally();
     this.apart();
     this.runOver();
     this.stepShots(dt);
@@ -388,6 +402,17 @@ export class Monsters {
     }
   }
 
+  // A pack that notices as one (`band`: a villa's, a dungeon's): one of it is after somebody, and the others that are
+  // after nobody go for that one too (a blow already calls the whole pack: damage)
+  rally() {
+    for (const p of this.banded) {
+      let foe = null;
+      for (const m of p.members) if (m.foe && !m.dead) foe = m.foe;
+      if (foe) for (const m of p.members) if (!m.foe && !m.back && !m.dead && m.stand === null && m.taunt <= 0) m.foe = foe;
+    }
+    this.banded.length = 0;
+  }
+
   // a pack's step: back if its time has come; near her, its creatures live this step
   live(p, dt, near) {
     if (p.wait > 0) {
@@ -397,6 +422,7 @@ export class Monsters {
     }
     if (!this.wakes(p)) return;
     for (const m of p.members) near.push(m);
+    if (p.band) this.banded.push(p);
   }
 
   // the gone are out of their pack; a pack all gone waits to be back
@@ -433,18 +459,19 @@ export class Monsters {
   packOf(m) {
     if (!m.grade) return this.packs.find(p => p.members.includes(m)) || null;
     for (const den of this.dens) if (den.packs) for (const p of den.packs) if (p.members.includes(m)) return p;
-    return null;
+    return this.packs.find(p => p.grade && p.members.includes(m)) || null; // (a villa's: of the map's packs, and strong)
   }
 
   // Does a pack live this step (she is near, and her level has opened its tier), and is its place in her sight (a
   // fallen pack is not back before her eyes)? Online the room's creatures ask it of every player (herd.js).
   wakes(p) {
     const h = this.sim.hero;
-    return Math.abs(p.x - h.x) <= MON.wake && Math.abs(p.z - h.z) <= MON.wake && sees(this.sim, p.tier);
+    const far = p.wake || MON.wake; // (a pack inside a house lives only while somebody is by the house)
+    return Math.abs(p.x - h.x) <= far && Math.abs(p.z - h.z) <= far && sees(this.sim, p.tier);
   }
 
   watched(p) {
-    return flat(p, this.sim.hero) <= MON.far;
+    return flat(p, this.sim.hero) <= (p.far || MON.far);
   }
 
   /**
@@ -480,7 +507,7 @@ export class Monsters {
       return null;
     }
     if (m.back || m.stand !== null) return null; // (one of the show goes for nobody: only a blow gives it a foe, damage())
-    const aggro = m.raid ? RAID.aggro : aggroOf(m), sees = b => b && flat(m, b) < aggro && Math.abs(b.y - m.y) < MON.level * 2;
+    const aggro = m.raid ? RAID.aggro : aggroOf(m), sees = b => b && flat(m, b) < aggro && Math.abs(b.y - m.y) < MON.level * 2 && sameStorey(this.sim.world, m, b);
     if (sees(seen)) return (m.foe = 'hero'), seen;
     if (sees(pet)) return (m.foe = 'pet'), pet;
     return null;
@@ -524,7 +551,7 @@ export class Monsters {
       return this.idle(m, W, dt);
     }
     const dx = foe.x - m.x, dz = foe.z - m.z, d = Math.hypot(dx, dz) || 1e-6;
-    const level = Math.abs(foe.y - m.y) < MON.level * m.k, reach = m.range + (S.shot ? 0 : foe.r);
+    const level = Math.abs(foe.y - m.y) < MON.level * m.k && sameStorey(W, m, foe), reach = m.range + (S.shot ? 0 : foe.r);
     const face = () => (m.yaw += clamp(turnTo(m.yaw, Math.atan2(dx, dz)), -MON.turn * dt, MON.turn * dt));
     if (stepFeat(this, m, foe, dt)) return; // (its own trick, wound up or under way: feats.js)
     // a leader's blow on a circle: seen coming, it falls on everybody within it
@@ -539,8 +566,11 @@ export class Monsters {
       return;
     }
     // its blow: wound up where it stands, it lands if the foe is still within its reach (a shot flies where she was)
+    // (after somebody it is no slower than she runs: MON.chase; one that cannot walk at all stands)
+    const fast = (m.speed > 0 ? Math.max(m.speed, HERO.run * MON.chase) : 0) * (m.ail.slow > 0 ? AIL.slow : 1) * (m.fury > 0 ? FEATS.howl.fast : 1);
     if (m.swing >= 0) {
       face();
+      if (!S.shot && d > reach) goTo(W, m, foe.x, foe.z, fast, dt); // (its foe runs from the blow: it is wound up on the run)
       if ((m.swing += dt) < S.wind) return;
       m.swing = -1;
       m.cd = S.bat * RAID.rage ** m.stage;
@@ -551,20 +581,22 @@ export class Monsters {
       return;
     }
     if (m.boss && m.slamCd <= 0 && level && (d < slamR(m) * 0.8 || (!S.shot && d <= reach))) return void (m.slam = 0); // (she is well inside the circle, or within its plain blow)
-    const clear = !S.shot || W.col.ray(m.x, m.z, dx / d, dz / d, d) >= d;
+    const clear = !S.shot || W.col.ray(m.x, m.z, dx / d, dz / d, d, true, m.y + m.h * 0.6) >= d;
     if (d <= reach && level && clear) {
       face();
       if (m.cd <= 0) m.swing = 0;
       return;
     }
-    goTo(W, m, foe.x, foe.z, m.speed * (m.ail.slow > 0 ? AIL.slow : 1) * (m.fury > 0 ? FEATS.howl.fast : 1), dt);
+    const to = W.wayTo ? W.wayTo(m, foe) : foe; // (a foe on another storey of a house: by the stairs, villas.js)
+    goTo(W, m, to.x, to.z, fast, dt);
   }
 
   // at home: back to its place and whole again if it was led away; else a stroll round it now and then
   idle(m, W, dt) {
     if (!m.home) return;
     if (m.back) {
-      if (flat(m, m.home) > 1.5) return goTo(W, m, m.home.x, m.home.z, m.speed, dt);
+      const to = W.wayTo && m.home.y !== undefined ? W.wayTo(m, m.home) : m.home; // (its place on another storey: by the stairs)
+      if (flat(m, m.home) > 1.5 || to !== m.home) return goTo(W, m, to.x, to.z, m.speed, dt);
       m.back = false;
       m.hp = m.max;
       return;
@@ -591,7 +623,7 @@ export class Monsters {
       if (flat(m, m.to) < 0.4 || m.detour > 0) (m.to = null), (m.detour = 0); // (there, or a wall in its way: the stroll is over)
       else goTo(W, m, m.to.x, m.to.z, m.speed * MON.wander.speed, dt);
     } else if ((m.stroll -= dt) <= 0) {
-      const a = this.random() * Math.PI * 2, d = this.random() * MON.wander.r;
+      const a = this.random() * Math.PI * 2, d = this.random() * (m.home.roam || MON.wander.r);
       m.to = { x: m.home.x + Math.cos(a) * d, z: m.home.z + Math.sin(a) * d };
       m.stroll = this.between(MON.wander.every);
       m.stuck = 0;
@@ -609,7 +641,7 @@ export class Monsters {
   shoot(m, foe, dmg) {
     const S = SPECIES[m.kind], W = this.sim.world, y0 = m.y + m.h * 0.6;
     const dx = foe.x - m.x, dy = foe.y + HERO.h / 2 - y0, dz = foe.z - m.z, flatD = Math.hypot(dx, dz) || 1e-6, d = Math.hypot(flatD, dy);
-    const far = Math.min(m.range * MON.shot.far, W.col.ray(m.x, m.z, dx / flatD, dz / flatD, m.range * MON.shot.far));
+    const far = Math.min(m.range * MON.shot.far, W.col.ray(m.x, m.z, dx / flatD, dz / flatD, m.range * MON.shot.far, true, y0));
     this.shots.push({ x: m.x, y: y0, z: m.z, vx: (dx / d) * S.shot, vy: (dy / d) * S.shot, vz: (dz / d) * S.shot, left: far / ((flatD / d) * S.shot), dmg, kind: m.kind });
   }
 

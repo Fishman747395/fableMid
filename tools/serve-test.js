@@ -164,3 +164,31 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
   web.closeAllConnections();
   console.log('  ok  the game online on the wire: a page comes in at /ws, her keys move her, the snapshots say which were taken; a hidden page is sent none, and stays; another path refused, no more than NET.perIp pages from one address; out when closed');
 }
+
+// A hidden tab sleeps: after some minutes Chrome runs its timers once a minute, so the page says nothing for longer than
+// NET.quiet. The server pings it on the socket itself, and a browser answers such a ping from its network code, asleep
+// or not: a page that answers stays in; one that answers nothing (gone for real) is let go. (NET.quiet shortened here.)
+{
+  const { WebSocket } = await import('ws'), { goOnline } = await import('../server/net.js'), { buildMap } = await import('../shared/old-map.js');
+  const { PROTOCOL } = await import('../shared/protocol.js'), { NET } = await import('../shared/config/core.js');
+  const web = http.createServer(answer);
+  await new Promise(done => web.listen(0, '127.0.0.1', done));
+  const on = goOnline(web, buildMap()), url = `ws://127.0.0.1:${web.address().port}/ws`, quiet = NET.quiet;
+  NET.quiet = 1.5;
+  const come = (autoPong, key) => new Promise((done, fail) => {
+    const ws = new WebSocket(url, { autoPong }), got = [];
+    ws.on('message', d => got.push(JSON.parse(String(d))));
+    ws.on('open', () => (ws.send(JSON.stringify({ t: 'in', v: PROTOCOL, key: key.repeat(30), sid: 'local' })), done({ ws, got })));
+    ws.on('error', fail);
+  });
+  const asleep = await come(true, 'a'), gone = await come(false, 'b');
+  await new Promise(r => setTimeout(r, 4000)); // (both silent for more than NET.quiet)
+  NET.quiet = quiet;
+  assert.equal(asleep.ws.readyState, asleep.ws.OPEN, 'a sleeping page that answers the socket\'s pings was let go as silent');
+  assert.equal(gone.ws.readyState, gone.ws.CLOSED, 'a page that answers nothing was not let go');
+  asleep.ws.close();
+  on.stop();
+  web.close();
+  web.closeAllConnections();
+  console.log('  ok  a sleeping tab stays online: the server pings the socket and the browser answers it asleep; a page that answers nothing is let go');
+}

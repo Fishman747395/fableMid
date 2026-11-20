@@ -25,6 +25,7 @@ import { TICK, NET, RIDE } from '../shared/config/core.js';
 import { turnTo } from '../shared/hero.js';
 import { arena, bodyOf, stepPvp, pvpOf } from '../shared/rivals.js';
 import { PROTOCOL, packInput, readInput, readMon, readShot, readArrow, rideAt } from '../shared/protocol.js';
+import { chestOf } from '../shared/chests.js';
 
 const KEEP = 8; // snapshots kept for the others' past (NET.behind is two of them)
 const TOLD = 40; // events kept for each of the others (as sim.tell keeps hers)
@@ -127,6 +128,8 @@ export class Link {
     this.quest = null;
     /** Her side tasks as the server last said them (null: not yet). @type {import('../shared/protocol.js').SideWire | null} */
     this.side = null;
+    /** The chests in her sight she has not opened, as the room has said them: a chest's number → the chest. @type {Map<number, import('../shared/chests.js').Chest | null>} */
+    this.chests = new Map();
     this.why = ''; // why she was not let in ('full', 'protocol'), or why she is out ('closed')
     this.seq = 0; // the number of her last keys
     /** Her keys sent and not yet stepped by the server, each with the others' bodies and cars as her game had them then. @type {{seq:number, inp:import('../shared/sim.js').Input, near:any[], rides:import('../shared/garage.js').Ride[]}[]} */
@@ -259,6 +262,7 @@ export class Link {
     const car = sim.car && { x: sim.car.x, y: sim.car.y, z: sim.car.z };
     // (copies: her game steps them on, the server's word must stay as it came)
     const B = structuredClone(this.base);
+    if (s.me.worn) (sim.loot.worn = s.me.worn), sim.loot.sum(); // (what she wears: the room's word; before her hero's, which is as the room has her with it)
     Object.assign(h, B.hero);
     sim.garage.load(B.ride);
     A.arrows = B.archer.arrows;
@@ -267,6 +271,10 @@ export class Link {
     sim.tick = s.me.tick;
     Object.assign(pvpOf(sim), { on: B.pv[0] === 1, off: B.pv[1] }); // (her PvP: the room's word, her P since played again over it)
     if (s.sh !== undefined) sim.dungeons.shut = s.sh; // (the dungeons' seals: the room's word, as its creatures are)
+    // (the chests in her sight she has not opened: the room's word, by their numbers; her F by one is foreseen as a key, opened by the room)
+    for (const id of s.ch || []) this.chests.set(id, chestOf(sim.world, id));
+    for (const id of s.chx || []) this.chests.delete(id);
+    if (s.ch || s.chx) sim.chests.list = /** @type {import('../shared/chests.js').Chest[]} */ ([...this.chests.values()].filter(Boolean));
     // (her tasks: given by the server as she came in; where she is in them, the server's last word)
     if (s.me.quest) this.quest = s.me.quest;
     if (this.quest) Object.assign(sim.quests, { given: true, i: this.quest[0], got: this.quest[1] });

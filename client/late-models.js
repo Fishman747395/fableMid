@@ -1,0 +1,57 @@
+// The models that come after the game has begun: her detailed one, the other classes', the people's.
+//
+// The game begins with one hero model: the low-poly one of the class she is (views.js loadModels). The rest are 10 MB
+// she does not need in order to play: her detailed model (it takes the low-poly one's place in the frame it has
+// come), the other classes' models (the cards of the start screen, the would-be heroes of Hope, the givers of side
+// tasks wear them, and the other players online) and the people's own (the elder). They are asked for here, as
+// details (stream-loader.js: fetched after what the game waits for, read after its first frame), and each is handed
+// to the views that wear it when it has come. A model whose shader is not one built at the start (another class's
+// paint: the assassin's is see-through) has it built beside the frames before any view wears it (stream-loader.js
+// built): none is built in the frame that first draws it.
+import { HERO_MODELS } from './views.js';
+import { HERO_FINE } from './hero-looks.js';
+import { loadModel } from './hero-model.js';
+import { dressFigure } from './paint.js';
+import { PRIO, stream } from './stream-loader.js';
+
+/** The models that came with the game, by their files (the people who wear one of them stand from the first frame: npc-view.js). @param {Record<string, any>} hero  a class → its glTF */
+export const filesOf = hero => Object.fromEntries(Object.keys(hero).map(cls => [HERO_MODELS[cls], hero[cls]]));
+
+/**
+ * Asks for every model the game began without, and hands each to its views as it comes.
+ * @param {{models:{hero:Record<string, any>, fine:Record<string, any>}, heroView:import('./views.js').HeroView, npcs:import('./npc-view.js').NpcViews,
+ *   hopeVillage:import('./hope-village.js').HopeVillage, bladeFx:import('./blade-fx.js').BladeFx, net:import('./online.js').Online | null}} on  what wears them
+ * @param {string} cls  the class she is: its detailed model is the first of the details
+ */
+export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net }, cls) {
+  const lost = file => e => console.warn('a model did not load:', file, e && e.message);
+  // the detailed models: hers first
+  for (const c of Object.keys(HERO_FINE).sort((a, b) => Number(b === cls) - Number(a === cls)))
+    loadModel(HERO_FINE[c], c === cls ? PRIO.hers : PRIO.land).then(g => {
+      if (!g.scene || !g.animations.some(clip => clip.name === 'idle')) return; // (no model of hers: the low-poly one stays)
+      dressFigure([g]); // (the painted look's rim, as on every figure: before it is first drawn)
+      models.fine[c] = g;
+      return heroView.add(c, g, true).then(() => net && net.model(c, g, true));
+    }).catch(lost(HERO_FINE[c]));
+  // the other classes' models and the people's, each file once
+  const worn = new Map(); // a file → the people who wear it and wait for it
+  for (const [key, file] of npcs.waiting()) (worn.get(file) || worn.set(file, []).get(file)).push(key);
+  const classOf = file => Object.keys(HERO_MODELS).find(c => HERO_MODELS[c] === file);
+  for (const file of new Set([...Object.values(HERO_MODELS), ...worn.keys()])) {
+    const c = classOf(file);
+    if (c && models.hero[c]) continue; // (it came with the game)
+    loadModel(file, PRIO.land).then(g => {
+      dressFigure([g]);
+      // (her view first: it makes the model see-through if its class may be, and has its shader built)
+      return (c ? heroView.add(c, g) : stream.built([g.scene])).then(() => {
+        // (the people's copies before her view moves the model itself)
+        for (const key of worn.get(file) || []) npcs.dress(key, g);
+        if (!c) return;
+        models.hero[c] = g;
+        hopeVillage.add(c, g);
+        if (c === 'blade') bladeFx.haunt(heroView.rigs.blade);
+        if (net) net.model(c, g, false);
+      });
+    }).catch(lost(file));
+  }
+}

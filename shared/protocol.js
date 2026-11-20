@@ -37,7 +37,7 @@ import { monGrow } from './progress.js';
 import { CARS } from './config/vehicles.js';
 import { specOf } from './car.js';
 
-export const PROTOCOL = 12;
+export const PROTOCOL = 14; // (14: the chests: `ch`, `chx` and `me.worn`, and her F by a chest is the room's to answer: a page of 13 has no chests, and would take a car where the room opens one)
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, the pressed ones as bits (BITS), the spell or 0], and
@@ -59,13 +59,17 @@ export const PROTOCOL = 12;
  * @property {(Hit & {who:number})[]} hits  the blows that landed near her since the last snapshot: `who` the striker's number
  * @property {{kind:string, [more:string]:any}[]} news  what was done to her since the last snapshot (told in her game,
  *   but not by her own keys: a blow, a fall, a player come or gone): the page cannot foresee it
+ * @property {number[]} [ch]  the chests in her sight she has not opened that are new to her page: their numbers (shared/chests.js
+ *   chestOf: a chest's place and rarity come from the map and its number); none new: no word
+ * @property {number[]} [chx]  the chests her page has that are in her sight no more (opened by her, moved on, or far); none: no word
  * @property {number} sh  the dungeons' seals that are shut now, a bit each (shared/dungeons.js sealBit): the room's
  *   creatures hold them, so her game is told (her page's foresees her held back by them)
  *
- * @typedef {{tick:number, hero:Partial<import('./hero.js').Hero>, archer?:Shots, ride?:import('./garage.js').Parked, quest?:QuestWire, side?:SideWire, pv?:PvpWire}} Mine
+ * @typedef {{tick:number, hero:Partial<import('./hero.js').Hero>, archer?:Shots, ride?:import('./garage.js').Parked, quest?:QuestWire, side?:SideWire, pv?:PvpWire, worn?:(import('./loot.js').Item | null)[]}} Mine
  *   hero: her keys that have changed (exact: the page foresees her from them); archer: what she shot, and ride: the
  *   cars of her game (her own, whole: the page foresees it), each when it has changed; quest: her tasks (quests.js),
- *   in the first snapshot and whenever they have changed (a page keeps the last word of each: a WebSocket loses none)
+ *   in the first snapshot and whenever they have changed (a page keeps the last word of each: a WebSocket loses none);
+ *   worn: what she wears, by slot (loot.js), when it has changed (a chest's thing put on: the room's word)
  * @typedef {[number, number]} QuestWire  [the task she is on (QUESTS: its place), the creatures of it she has felled]
  * @typedef {[number, number]} PvpWire  her PvP (rivals.js stepPvp): [1 on, 0 off; the step of her game it goes off at, 0: not
  *   going], when it has changed (none in the first snapshot: off, as she comes in)

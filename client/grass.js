@@ -15,7 +15,8 @@
 // its greens and pitches but not its paths, water or squares; in МИД its lawns (W.urb `g` grass); in the open land
 // every land but the sea, off the roads, the rivers, the ponds, the villages' earth, the airfield and the walls.
 import * as THREE from 'three';
-import { U } from './paint.js';
+import { U, painted } from './paint.js';
+import { WX } from './weather.js';
 
 const CELL = 1; // m: the side of a cell of the map asked whether grass grows there
 const EDGE = CELL * 0.75; // m: a cell's corner from its middle: what is kept off a path's edge, so that no tuft of the cell stands on it
@@ -51,8 +52,12 @@ function grassMaterial(G) {
   const deep = lin(M.deep[0]), gold = lin(M.gold[0]), bloom = M.bloom.colors.map(lin);
   const f = n => (Number.isInteger(n) ? n.toFixed(1) : String(n)), v3 = c => `vec3( ${[c.r, c.g, c.b].map(f).join(', ')} )`;
   const fade = G.ring; // m: the ring, inside `near`, where the near band gives way to the far one
+  // (the weather: client/weather.js. The wind's waves come in gusts, patches of calm between them, the harder the
+  // wind blows; wet blades bent by a gust shine pale, seen against the light)
+  const X = painted() && painted().weather ? painted().weather.grass : null, sheen = X ? lin(X.sheen[0]) : null, cross = [dir[1], -dir[0]];
   m.onBeforeCompile = sh => {
     sh.uniforms.uLookTime = U.uLookTime;
+    if (X) Object.assign(sh.uniforms, { uWxWind: WX.uWxWind, uWxWet: WX.uWxWet, uLookSun: U.uLookSun });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec4 aPos; // m: where the tuft stands (x, y, z) and its turn (rad)
@@ -60,7 +65,7 @@ attribute vec4 aLook; // its height (m: 0 none), the band (0 near, 1 far), its s
 attribute vec3 aTint; // the ground's colour under it
 attribute vec2 aBlade; // the blade's number, how far up it a point is (0..1)
 uniform float uLookTime;
-varying float vGust;`)
+${X ? 'uniform float uWxWind, uWxWet;\nuniform vec3 uLookSun;\nvarying float vSheen;\n' : ''}varying float vGust;`)
       .replace('#include <color_vertex>', `{
 	// (its tip: the meadow's light green; deep green in a lush patch, straw gold going to seed in a dry one; a
 	// flower's colour in a drift of flowers)
@@ -79,18 +84,25 @@ varying float vGust;`)
 	// the wind: a wave running along its way, the tip leaning the most; and each blade's own flutter
 	float gw = 0.5 + 0.5 * sin( dot( aPos.xz, vec2( ${f(dir[0] * k)}, ${f(dir[1] * k)} ) ) - uLookTime * ${f(w.speed * k)} );
 	gw *= gw;
-	float lean = ${f(w.lean)} * ( 0.3 + 0.7 * gw ) + ${f(w.sway)} * sin( uLookTime * 2.7 + aLook.z * 31.0 + aBlade.x * 2.1 );
+${X ? `	// (gusts: broad fronts running a little across the waves, their line bent: where one passes the waves are deep, between two the grass all but stands)
+	float gf = dot( aPos.xz, vec2( ${f(dir[0] * k * 0.23)}, ${f(dir[1] * k * 0.23)} ) ) - uLookTime * ${f(w.speed * k * 0.31)} + 1.9 * sin( dot( aPos.xz, vec2( ${f(cross[0] * k * 0.11)}, ${f(cross[1] * k * 0.11)} ) ) + 0.7 * sin( dot( aPos.xz, vec2( ${f(dir[0] * k * 0.07)}, ${f(dir[1] * k * 0.07)} ) ) ) );
+	float gust = smoothstep( -0.35, 0.8, sin( gf ) );
+	gw = gw * mix( 1.0, 0.25 + 1.15 * gust, ${f(X.gust)} ) * mix( 1.0, 0.75 + 0.25 * uWxWind, gust );
+	float windK = 0.6 + 0.4 * uWxWind;` : '	float windK = 1.0;'}
+	float lean = windK * ( ${f(w.lean)} * ( 0.3 + 0.7 * gw ) + ${f(w.sway)} * sin( uLookTime * 2.7 * windK + aLook.z * 31.0 + aBlade.x * 2.1 ) );
 	float g2 = aBlade.y * aBlade.y;
 	transformed.xz += vec2( ${f(dir[0])}, ${f(dir[1])} ) * lean * g2 * gh;
 	transformed.y -= 0.5 * lean * lean * g2 * gh;
 	transformed += aPos.xyz;
-	vGust = gw * aBlade.y;`);
+${X ? `	vec2 toIt = normalize( aPos.xz - cameraPosition.xz + 0.001 );
+	vSheen = uWxWet * ${f(X.sheen[1])} * aBlade.y * ( 0.3 + 0.7 * min( gw, 1.0 ) ) * ( 0.35 + 0.65 * pow( max( dot( toIt, normalize( uLookSun.xz + 0.001 ) ), 0.0 ), 2.0 ) );
+` : ''}	vGust = gw * aBlade.y;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGust;')
+      .replace('#include <common>', '#include <common>\nvarying float vGust;' + (X ? '\nvarying float vSheen;' : ''))
       // (both sides of a blade lit as its front: the ground's normal, no dark backs)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal );')
       // (a blade leaning in the wind shows more of its light side: the waves are seen running over the field)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= 1.0 + 0.22 * vGust;');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= 1.0 + 0.22 * min( vGust, 1.2 );' + (X ? `\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, ${v3(sheen)}, vSheen );` : ''));
   };
   m.customProgramCacheKey = () => 'paint-grass';
   return m;

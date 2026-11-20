@@ -52,7 +52,10 @@ export const CORE_CAR = {
   roll: 1.2, // m/s²: it slows by this with no pedal
   grip: 20, // m/s²: the most the tyres of a sport car hold across it (a bend asking for more is a slide); the other cars' by their CARS grip
   steerMax: 0.6, steerRate: 2.8, // rad: the front wheels' full lock; rad/s: how fast they follow the keys
-  handbrake: { grip: 6, decel: 9, turn: 1.5 }, // Space: the tyres' hold across, m/s² of braking, × how fast it comes round
+  // Space: the tyres' hold across (m/s²), m/s² of braking, × how fast it comes round. A short slide, not a long one: at
+  // grip 6 the car slid sideways for 7.5 s from 54 m/s (the slide is what the hold across eats); at 14, ~2.5 s, swinging
+  // round 100-150°. decel stays 9: it is also what stops a parked car shoved by another (tools/sim-test.js)
+  handbrake: { grip: 14, decel: 9, turn: 1.5 },
   bounce: 0.25, // a wall gives back this share of the speed into it
   scrape: 0.5, // sliding along a wall it loses this share of the blow's speed
   // a blow to its nose or tail spins it: rad/s for each m/s of the blow and m of lever; spinMax rad/s at most; the tyres

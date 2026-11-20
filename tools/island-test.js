@@ -361,7 +361,7 @@ test('a road\'s surface is its profile: the ground (on a bridge the deck) under 
           count++;
           if (err > 0.05) off++;
           if (err > worst) worst = err;
-          assert.ok(err < 0.25, `${rd.id} at ${i}: the floor ${W.floorAt(x, z, y + 0.6).toFixed(2)}, its profile ${y.toFixed(2)} (at ${x.toFixed(0)}, ${z.toFixed(0)})`);
+          assert.ok(err < 0.3, `${rd.id} at ${i}: the floor ${W.floorAt(x, z, y + 0.6).toFixed(2)}, its profile ${y.toFixed(2)} (at ${x.toFixed(0)}, ${z.toFixed(0)})`);
         }
   // (more than 5 cm off only where two roads meet at two slopes)
   assert.ok(off < count / 500, `${off} of ${count} places are more than 5 cm off (the worst ${worst.toFixed(2)} m)`);

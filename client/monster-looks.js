@@ -1,4 +1,4 @@
-// How the creatures look: the Higgsfield models, low-poly or detailed, changed with a key (V) while the game is played.
+// How the creatures look: the Higgsfield models, low-poly on «Низкие» graphics, detailed on every other preset (gfx.js).
 // The plain shapes are no look a player chooses: they are what a creature is drawn in until its model has come, and
 // for a kind that has no model (a browser that kept «box» from before is given the models all the same).
 //   box:  put together from plain shapes (monster-models.js); every kind has it, nothing is loaded
@@ -9,19 +9,18 @@
 // A model is loaded when a creature of its kind is first drawn in its look. Until it has come, and for a kind that
 // has no model, the creature is drawn from plain shapes: a creature is never missing from the picture, and no look
 // is ever waited for.
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
+import { stream, PRIO } from './stream-loader.js';
 import { monsterModel } from './monster-models.js';
 
-export const LOOKS = /** @type {const} */ (['low', 'fine']); // (V goes round these)
-export const LOOK_NAME = { box: 'из простых фигур', low: 'low-poly модели', fine: 'детальные модели' };
+export const LOOKS = /** @type {const} */ (['low', 'fine']);
 const DIR = 'assets/models/mon';
-const KEPT = 'gtamidfable.look'; // the look chosen is kept in this browser (it is the picture's, not the game's)
-const FIRST = 'low'; // the look of a first visit: the one the heroes and the cars are made in
+const FIRST = 'low'; // until the graphics preset is known (useLook)
+const WARM = 4000; // ms: how long a model that has come waits for its shader at most
 
 const have = { low: new Set(), fine: new Set() }; // the kinds there is a model of, by look (index.json)
 const models = new Map(); // 'low/orc' → its model when it has come; null while it is on its way
 let look = /** @type {string} */ (FIRST);
-let warm = /** @type {((model: any) => void) | null} */ (null);
+let warm = /** @type {((model: any) => any) | null} */ (null);
 
 /**
  * A model that has come is given to `fn` (and those that have come already): the page has its shader built then
@@ -60,16 +59,18 @@ function ready(root, flat, shines) {
   return root;
 }
 
-// asks for a kind's model in a look, once
-function fetchModel(l, kind) {
-  const key = l + '/' + kind;
-  if (models.has(key)) return;
+// asks for a kind's model in a look, once; asked for again sooner (a creature of the kind is in sight), it moves up
+// the queue of the details (stream-loader.js). A model that has come is a creature's look only when its shader is
+// built (warm): the frame that first draws it does not wait for the video card's driver.
+function fetchModel(l, kind, prio = PRIO.far) {
+  const key = l + '/' + kind, file = `${DIR}/${key}.glb`;
+  if (models.has(key)) return void (models.get(key) === null && prio < PRIO.far && stream.glb(file, prio).catch(() => {}));
   models.set(key, null);
-  new GLTFLoader().loadAsync(`${DIR}/${key}.glb`).then(
+  stream.glb(file, prio).then(
     g => {
       const model = ready(g.scene, l === 'low', GLOW.kinds.includes(kind));
-      models.set(key, model);
-      if (warm) warm(model);
+      // (the driver's word is waited for WARM ms at most: a creature is never left in its plain shapes for it)
+      Promise.race([Promise.resolve(warm && warm(model)), new Promise(done => setTimeout(done, WARM))]).then(() => models.set(key, model));
     },
     e => (have[l].delete(kind), console.warn('a creature\'s model did not load:', key, e && e.message)),
   );
@@ -77,31 +78,29 @@ function fetchModel(l, kind) {
 // every model of the look chosen is asked for at once: changing the look, the plain shapes show for a moment only
 const fetchLook = () => look !== 'box' && have[look].forEach(kind => fetchModel(look, kind));
 
-/** Reads the list of the models there are, and the look kept in this browser. No list: every creature from plain shapes. */
+/** Reads the list of the models there are. No list: every creature from plain shapes. */
 export async function loadLooks() {
   try {
-    const res = await fetch(`${DIR}/index.json`), list = res.ok ? await res.json() : {};
+    const list = (await stream.json(`${DIR}/index.json`)) || {};
     for (const l of Object.keys(have)) have[l] = new Set(list[l] || []);
   } catch {}
-  let kept = null;
-  try {
-    kept = localStorage.getItem(KEPT);
-  } catch {}
-  look = LOOKS.includes(kept) ? kept : FIRST;
   fetchLook();
 }
 
 /** The look chosen (a creature whose model is not there is drawn from plain shapes all the same: lookOf). */
 export const lookNow = () => look;
 
-/** The next look in turn; it is kept. @returns {string} the look chosen now */
-export function nextLook() {
-  look = LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length];
-  try {
-    localStorage.setItem(KEPT, look);
-  } catch {}
+/**
+ * The look the graphics preset asks for: low-poly only on «Низкие» (a weak card), detailed on the others. Not a
+ * player's choice: the detailed models are the game's picture, the low-poly ones its cheap fallback. Before or after
+ * loadLooks alike (whichever comes second asks for the models).
+ * @param {boolean} cheap the preset is «Низкие»
+ */
+export function useLook(cheap) {
+  const l = cheap ? 'low' : 'fine';
+  if (l === look) return;
+  look = l;
   fetchLook();
-  return look;
 }
 
 /** The look a creature of this kind is drawn in right now: a view made in another one is to be made again. */
@@ -115,7 +114,7 @@ export function monsterLook(kind) {
   if (look !== 'box' && have[look].has(kind)) {
     const model = models.get(look + '/' + kind);
     if (model) return { model: model.clone(true), whole: true };
-    fetchModel(look, kind);
+    fetchModel(look, kind, PRIO.near);
   }
   return { model: monsterModel(kind), whole: false };
 }

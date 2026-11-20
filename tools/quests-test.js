@@ -482,7 +482,7 @@ test('the side tasks name places and people the island has: each giver stands on
     }
   }
   assert.deepEqual([...kinds].sort(), ['bring', 'deliver', 'find', 'kill'], 'not every sort of side task is there');
-  assert.ok(ids.size >= 10 && ids.size <= 20);
+  assert.ok(ids.size >= 10 && ids.size <= 40); // (the stops' tasks among them: config/stop-quests.js)
   assert.equal(placeOf(W, 'kit:nothing@hope'), null);
   assert.equal(placeOf(W, 'nowhere'), null);
   assert.equal(placeOf({ sites: [], questPlaces: [{ key: 'cave', x: 1, z: 2, spots: [{ x: 3, z: 4 }] }] }, 'cave').key, 'cave', 'a quest place of the settlements is not found by its key');
@@ -688,6 +688,46 @@ test('online her side tasks are the room\'s: her F by a giver takes his task in 
   fs.writeFileSync(path.join(dir, 'b.json'), JSON.stringify({ v: 1, lvl: 3, xp: 5, quest: { i: 1, got: 0 }, side: 'spoiled' }));
   assert.deepEqual(new Players(dir).read('b'), { lvl: 3, xp: 5, quest: { i: 1, got: 0 }, side: { on: [], done: [] } }, 'a spoiled side record lost her level');
   fs.rmSync(dir, { recursive: true });
+});
+
+// ---- the tasks of the first zone's stops (config/stop-quests.js, shared/island-stops.js) ----
+test('the first inn\'s host sends her to the stops by his inn: the camp\'s creatures felled at the camp count, then what lies there is brought; the ruin\'s seal; the tower found; his miller\'s flour and the stone circle', () => {
+  const sim = sided(3), S = sim.quests.side, camp = placeOf(W, 'inn-1.camp'), kill = (x, z) => sim.quests.felled({ kind: camp.kind === 'den' ? 'wolf' : 'orc', x, z });
+  assert.ok(camp && (camp.kind === 'camp' || camp.kind === 'den') && W.stops.find(s => s.key === 'inn-1').kind === 'inn', 'the first inn or its camp is not on the island');
+  assert.equal(S.mark('host1'), '!', 'no task over the host');
+  talkTo(sim, 'host1');
+  assert.equal(S.on[0].id, 'st-camp1');
+  kill(camp.x + 500, camp.z);
+  assert.equal(S.on[0].got, 0, 'an orc far from the camp counted');
+  const q = S.task('st-camp1');
+  for (let k = 0; k < q.n; k++) kill(camp.x + 10, camp.z - 5);
+  assert.ok(S.on[0].got === q.n && S.mark('host1') === '?', 'the camp\'s orcs did not make the task ready');
+  assert.deepEqual(talkTo(sim, 'host1').map(e => [e.kind, e.q]), [['sideDone', 'st-camp1']]);
+  // (his other tasks, one F each; the chest among them now)
+  for (let k = 0; k < 3; k++) talkTo(sim, 'host1');
+  assert.deepEqual(S.on.map(t => t.id).sort(), ['st-chest1', 'st-keep1', 'st-view1']);
+  for (const [id, name] of [['st-chest1', 'inn-1.camp'], ['st-keep1', 'inn-1.keep']]) {
+    const t = thingAt(W, name), by = freeSpot(W, t.x + 1.2, t.z, HERO.r, t.y, 1.5);
+    assert.ok(by, `no room by the thing of ${id}`);
+    put(sim.hero, by.x, by.z);
+    sim.step(F);
+    assert.equal(S.on.find(o => o.id === id).got, 1, `F by the thing of ${id} did not pick it up`);
+  }
+  const tower = placeOf(W, 'inn-1.tower'), at = freeSpot(W, tower.x + 8, tower.z + 8, HERO.r, W.groundAt(tower.x + 8, tower.z + 8), 6);
+  put(sim.hero, at.x, at.z);
+  sim.step(NO_INPUT);
+  assert.equal(S.on.find(o => o.id === 'st-view1').got, 1, 'reaching the tower did not count');
+  for (let k = 0; k < 3; k++) talkTo(sim, 'host1');
+  assert.deepEqual(S.done.slice().sort(), ['st-camp1', 'st-chest1', 'st-keep1', 'st-view1']);
+  // the miller by the first inn: flour for the host, the stone circle
+  talkTo(sim, 'miller1');
+  talkTo(sim, 'miller1');
+  assert.deepEqual(S.on.map(t => t.id).sort(), ['st-circle1', 'st-flour1']);
+  assert.deepEqual(talkTo(sim, 'host1').map(e => [e.kind, e.q, e.by]), [['sideDone', 'st-flour1', 'host1']]);
+  const ring = placeOf(W, 'inn-1.shrine'), r0 = freeSpot(W, ring.x + 6, ring.z + 6, HERO.r, W.groundAt(ring.x + 6, ring.z + 6), 6);
+  put(sim.hero, r0.x, r0.z);
+  sim.step(NO_INPUT);
+  assert.deepEqual(talkTo(sim, 'miller1').map(e => [e.kind, e.q]), [['sideDone', 'st-circle1']]);
 });
 
 run();

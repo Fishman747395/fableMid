@@ -39,6 +39,9 @@ const ON = {
   trod: { thick: 0.09, mix: [['pebble', 3], ['pebble-b', 2], ['grass-wispy', 2.5], ['stone', 0.5]] },
   earth: { thick: 0.085, mix: [['pebble', 4], ['pebble-b', 3], ['grass-wispy', 1.6], ['stone', 0.35]] },
   cobble: { thick: 0.03, mix: [['pebble', 3], ['pebble-b', 2], ['grass-wispy', 2]] },
+  // a glen's banks (tall feathery grass, ferns and flowers, thick) and its stream's bed (pebbles and stones): glen-kits.js
+  glen: { thick: 0.55, mix: [['grass-wispy', 7], ['grass-tall', 5], ['fern', 4], ['daisy', 3], ['buttercup', 2], ['violet', 2.5], ['pink', 2], ['flower-a', 2], ['flower-b', 2], ['clover', 1.5], ['bush', 0.7], ['rosette', 1], ['stone', 0.5]] },
+  creek: { thick: 0.34, mix: [['pebble', 5], ['pebble-b', 4], ['stone', 2.2], ['grass-wispy', 1.2], ['rosette', 0.6]] },
 };
 // a field's crop, by the field's own number: what its rows are made of; a flowering field's flowers
 const CROPS = ['crop', 'cabbage', 'crop', 'grass-tall'];

@@ -85,9 +85,11 @@ test('the room steps her by her keys in their order: keys that come again are dr
 });
 
 test('who presses nothing for NET.idle s gives her place up (a tab left open must not hold it): told why, let go, out of the room; who plays stays', () => {
-  const { room, ps, got } = roomOf(2), closed = [];
+  const { room, ps, got } = roomOf(2), closed = [], idle = NET.idle;
+  NET.idle = 300; // (the rule, played in fewer steps than the real hour)
   ps.forEach((p, j) => (p.close = () => closed.push(j)));
   steps(room, ps, Math.ceil(NET.idle / TICK) + 2, (j, i) => (j === 1 && i % 600 === 0 ? input({ jump: true }) : NO_INPUT));
+  NET.idle = idle;
   assert.deepEqual(closed, [0], 'not the idle one was let go');
   assert.ok(!room.players.has(ps[0].id) && room.players.has(ps[1].id), 'the idle one is still in the room, or the other is not');
   assert.deepEqual(got[0].at(-1), { t: 'no', why: 'idle' }, 'she was not told why');

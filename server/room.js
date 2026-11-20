@@ -23,6 +23,10 @@
 // sent to her page when they change (her snapshot's `me.quest`). What her own keys do of them (she walks up to the
 // elder) her page foresees; a kill comes to it as news. Her side tasks (shared/side-quests.js) the same way (`me.side`):
 // her F by a person is her key, a creature felled for one is counted by the room.
+// The chests are the room's too (shared/chests.js Pool: one world of them for everybody, each player's own to open,
+// once): her F by one is a note of her game (`ask`) answered here: near enough, not opened by her, and what was in it
+// (rolled for her alone, given in her game: experience, a thing to wear). She is sent the numbers of those in her
+// sight she has not opened, when they change (`ch`, `chx`), and what she wears when it changes (`me.worn`).
 // A snapshot carries only what has changed since the last one SHE was sent (protocol.js fresh; the creatures: `sent`),
 // so one may be skipped and nothing is missed: a hidden page is sent none (it draws nothing), and a page behind (her
 // line is slow: what was sent has not gone, or she has not had it) is sent the next only once it has caught up. So a
@@ -39,6 +43,8 @@ import { Herd } from '../shared/herd.js';
 import { sealsOf, sealBit } from '../shared/dungeons.js';
 import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, rideAt, keysOf, fresh, othersOf, milli } from '../shared/protocol.js';
 import { noSide, sideWire } from '../shared/side-quests.js';
+import { Pool, give } from '../shared/chests.js';
+import { CHESTS } from '../shared/config/chests.js';
 
 /**
  * A player in the room.
@@ -65,6 +71,8 @@ import { noSide, sideWire } from '../shared/side-quests.js';
  * @property {{kind:string, [more:string]:any}[]} ev  what she did that the others see and hear, since the last snapshot
  * @property {Map<number, string>} sent  the creatures she has been sent and that are in her sight, each as it was sent last (a snapshot carries only what has changed)
  * @property {string | null} record  whose record her progress is kept in (server/players.js recordOf); null: kept nowhere
+ * @property {number} who  who she is to the chests (shared/chests.js Pool): by her record, so that coming in again opens none anew; with none, her number
+ * @property {Set<number>} chests  the chests her page was sent and has not been told gone
  * @property {import('./players.js').Kept} kept  her level, experience and task as they were last read or written
  * @property {string} quest  her task as her page was last sent it (protocol.js QuestWire, joined; '': not yet)
  * @property {string} side  her side tasks as her page was last sent them (protocol.js SideWire, as JSON; '': not yet)
@@ -76,7 +84,7 @@ import { noSide, sideWire } from '../shared/side-quests.js';
  * @property {number} probed  the room's step the last of them was had
  * @property {boolean} drain  her line is let empty (nothing more is sent her until she has had all): the next shows how quick it is
  * @property {number[]} carried  the room's steps at which she said she had had one more snapshot, of the last NET.span
- * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string}} mine  her own game as her page was last sent it (protocol.js fresh)
+ * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string}} mine  her own game as her page was last sent it (protocol.js fresh)
  * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1}>} theirs  each of the others as her page was last sent her
  * @property {{hits:object[], ev:{id:number, ev:object}[]}} owe  the blows near her and what the others did, of the snapshots she was not sent (behind, not hidden)
  */
@@ -111,6 +119,7 @@ export class Room {
     this.herd = new Herd(world); // the creatures: the packs round the cities, as in the game alone
     this.seals = sealsOf(this.herd); // the dungeons' seals shut now (their wardens are the herd's): every player's game is told
     this.struck = 0; // the number of the herd's last blow taken into `hits`
+    this.chests = new Pool(world); // the chests: which lie where, who has opened which
   }
 
   /**
@@ -145,8 +154,8 @@ export class Room {
     Object.assign(sim.quests, kept.quest).begin();
     if ((h.x !== at.x || h.z !== at.z) && !this.free(h)) Object.assign(h, this.entry(h));
     /** @type {Player} */
-    const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, kept: keptOf(sim), quest: '', side: '',
-      busy: o.busy || (() => false), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0' }, theirs: new Map(), owe: { hits: [], ev: [] } };
+    const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who: record ? parseInt(record.slice(0, 12), 16) : id, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
+      busy: o.busy || (() => false), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: JSON.stringify(sim.loot.worn) }, theirs: new Map(), owe: { hits: [], ev: [] } };
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
     this.players.set(id, p);
     send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '' });
@@ -307,7 +316,9 @@ export class Room {
         if (hit) this.hits.push({ ...hit, who: p.id });
       }
       R.out.length = 0;
+      if (p.sim.chests.ask) this.unlock(p);
     }
+    this.chests.step(this.tick);
     this.herd.step(TICK, this.tick + 1, list);
     this.afterHerd(list);
     this.sealed(list);
@@ -348,6 +359,20 @@ export class Room {
   hitsOf(p) {
     const h = p.sim.hero, near = a => Math.abs(a.x - h.x) <= NET.sight && Math.abs(a.z - h.z) <= NET.sight;
     return this.hits.filter(b => (b.who === p.id || near(b)) && (!b.tier || opens(h.lvl, b.tier))).map(b => ({ ...b, x: milli(b.x), y: milli(b.y), z: milli(b.z) })); // (where: drawn, to a millimetre)
+  }
+
+  /**
+   * Her F by a chest (her game's note: chests.js `ask`): opened if it is the chest alive there, she stands by it on
+   * her feet (where the room has her, CHESTS.slack m allowed: her page is a few steps ahead) and has not opened it;
+   * what was in it is rolled for her and given in her game. True: it was. @param {Player} p
+   */
+  unlock(p) {
+    const S = p.sim.chests, c = this.chests.byId(S.ask), h = p.sim.hero;
+    S.ask = 0;
+    if (!c || h.dead || h.inCar || Math.abs(c.y - h.y) > CHESTS.up || Math.hypot(c.x - h.x, c.z - h.z) > CHESTS.reach + CHESTS.slack) return false;
+    if (!this.chests.open(c, p.who, this.tick)) return false;
+    give(p.sim, c, p.who);
+    return true;
   }
 
   // What the creatures' step has left: the blows that landed on them (each told to its striker's game, as a blow to a
@@ -414,6 +439,7 @@ export class Room {
       near.push(bodyOf(o.id, o.name, c ? { ...o.sim.hero, x: c.x, y: c.y, z: c.z } : { ...o.sim.hero, x: at.x + aside, y: at.y, z: at.z }, o.sim.loot.hpMax, pvpOf(o.sim).on, mine));
     }
     p.sim.garage.meet([...rides.values()]);
+    p.sim.chests.list = this.chests.near(p.sim.hero.x, p.sim.hero.z, NET.sight, p.who); // (the chests by her that she has not opened: her F finds one among them)
     p.sim.step(inp);
     for (const e of p.sim.events) if (e.n > p.seen && PUBLIC.has(e.kind)) p.ev.push(milli({ ...e, x: p.sim.hero.x, y: p.sim.hero.y, z: p.sim.hero.z })); // (drawn: to a millimetre)
     p.seen = p.sim.told;
@@ -458,6 +484,12 @@ export class Room {
     if (p.side !== wasSide) me.side = side;
     const P = pvpOf(p.sim), pv = /** @type {import('../shared/protocol.js').PvpWire} */ ([P.on ? 1 : 0, P.off]), ps = pv.join();
     if (ps !== M.pv) (M.pv = ps), (me.pv = pv);
+    const ws = JSON.stringify(p.sim.loot.worn);
+    if (ws !== M.worn) (M.worn = ws), (me.worn = p.sim.loot.worn); // (what she wears: a chest's thing put on)
+    // the chests in her sight she has not opened: the numbers of those new to her page, and of those gone from it
+    const ch = [], chx = [], lying = new Set();
+    for (const c of this.chests.near(h.x, h.z, NET.sight, p.who)) (lying.add(c.id), p.chests.has(c.id) || (p.chests.add(c.id), ch.push(c.id)));
+    for (const id of p.chests) if (!lying.has(id)) (chx.push(id), p.chests.delete(id));
     // the others: what is drawn of them (worked out once a snapshot), of it what has changed since she was last sent them
     const them = [], ev = p.owe.ev;
     for (const o of list) {
@@ -482,9 +514,13 @@ export class Room {
     for (const id of p.theirs.keys()) if (!this.players.has(id)) p.theirs.delete(id); // (gone: one who comes in is a new number)
     const hits = [...p.owe.hits, ...this.hitsOf(p)];
     p.owe = { hits: [], ev: [] };
-    return {
+    /** @type {any} */
+    const snap = {
       t: 's', k: this.tick, a: p.ack, q: p.keys.length, me, them,
       mons, gone, shots: H.shots.filter(s => near(s) && opens(h.lvl, SPECIES[s.kind].tier)).map(packShot), hits, news: p.news, sh: this.seals,
     };
+    if (ch.length) snap.ch = ch;
+    if (chx.length) snap.chx = chx;
+    return snap;
   }
 }

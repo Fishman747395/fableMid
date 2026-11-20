@@ -8,10 +8,14 @@ import { CARFLY, OWN_CAR, TRAFFIC } from '../shared/config/vehicles.js';
 import { carLand } from '../shared/map.js';
 import { loadModel } from './hero-model.js';
 import { gripOf } from './hero-grip.js';
+import { heroLookNow } from './hero-looks.js';
+import { HeroLife, IDLE } from './hero-life.js';
+import { stream } from './stream-loader.js';
 
 // Her model, by her class: made with Higgsfield and fitted by tools/hf/heroes.py (bones, the five clips this view
 // plays: idle, walk, run, jump, attack; what she holds is bound to her hand). The summoner's model waits beside
-// them: a class gets its line here when it is in CLASSES.
+// them: a class gets its line here when it is in CLASSES. A class may have a detailed model too, drawn on every
+// graphics preset above «Низкие» (hero-looks.js HERO_FINE); standing, she is alive (hero-life.js).
 export const HERO_MODELS = {
   blade: 'assets/models/hero/blade.glb', archer: 'assets/models/hero/archer.glb', assassin: 'assets/models/hero/assassin.glb', healer: 'assets/models/hero/healer.glb',
   warlock: 'assets/models/hero/warlock.glb',
@@ -47,40 +51,48 @@ const DUMMY_LOOK = { straw: 0xd9b66b, wood: 0x7a5533, hit: 0xff5a3c, fall: 9 }; 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
-/** Loads the hero's model of every class, and a car of every kind. @returns {Promise<{hero:Record<string, any>, cars:Map<string, any>}>} */
-export async function loadModels() {
-  const kinds = Object.keys(TRAFFIC), classes = Object.keys(HERO_MODELS), files = [...classes.map(k => HERO_MODELS[k]), OWN_CAR.glb, ...kinds.map(k => TRAFFIC[k])];
-  const all = await Promise.all(files.map(loadModel)), heroes = all.splice(0, classes.length), [hers, ...cars] = all;
-  return { hero: Object.fromEntries(classes.map((k, i) => [k, heroes[i]])), cars: new Map([['hers', hers], ...kinds.map((k, i) => /** @type {[string, any]} */ ([k, cars[i]]))]) };
+/**
+ * Loads what the game does not begin without: the hero's low-poly model of the classes given (the class she is) and a
+ * car of every kind (packed, all ten are 0.3 MB). The other classes' models and the detailed ones come after the game
+ * has begun (late-models.js): `hero` and `fine` are filled as they come.
+ * @param {string[]} classes
+ * @returns {Promise<{hero:Record<string, any>, fine:Record<string, any>, cars:Map<string, any>}>}
+ */
+export async function loadModels(classes) {
+  classes = classes.filter(k => HERO_MODELS[k]);
+  const kinds = Object.keys(TRAFFIC), files = [...classes.map(k => HERO_MODELS[k]), OWN_CAR.glb, ...kinds.map(k => TRAFFIC[k])];
+  const all = await Promise.all(files.map(f => loadModel(f))), heroes = all.splice(0, classes.length), [hers, ...cars] = all;
+  return { hero: Object.fromEntries(classes.map((k, i) => [k, heroes[i]])), fine: {}, cars: new Map([['hers', hers], ...kinds.map((k, i) => /** @type {[string, any]} */ ([k, cars[i]]))]) };
 }
 
 const shadows = root => root.traverse(o => o.isMesh && (o.castShadow = true));
+/** The materials of a class that becomes see-through (UNSEEN), made so from the start: a material made so mid-game takes another shader. @returns {any[]} */
+function unseen(cls, root) {
+  /** @type {any[]} */
+  const mats = [];
+  if (UNSEEN[cls]) root.traverse(o => o.isMesh && mats.push(...[].concat(o.material)));
+  for (const m of mats) m.transparent = true;
+  return mats;
+}
 
 export class HeroView {
-  /** @param scene @param {Record<string, any>} gltfs  her model for each class (loadModels) */
-  constructor(scene, gltfs) {
-    /** Her model for each class: its root, its clips, the clip it plays; its materials if it can be seen-through, and how much of her is seen; what it holds (hero-grip.js). Only her class's is drawn. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string, mats:any[], see:number, grip:any}>} */
+  /**
+   * @param scene @param {Record<string, any>} gltfs  her model for each class (loadModels)
+   * @param {Record<string, any>} [fineGltfs]  the detailed model of the classes that have one (loadModels `fine`)
+   */
+  constructor(scene, gltfs, fineGltfs = {}) {
+    /** Her model for each class: its root, its clips, the clip it plays; its materials if it can be seen-through, and how much of her is seen; what it holds (hero-grip.js); her life while she stands (hero-life.js). Only her class's is drawn. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string, mats:any[], see:number, grip:any, life:HeroLife}>} */
     this.rigs = {};
-    for (const cls in gltfs) {
-      const root = gltfs[cls].scene, mixer = new THREE.AnimationMixer(root);
-      shadows(root);
-      // (a skinned mesh is culled by the box of its rest pose: mid-swing it would vanish at the screen's edge)
-      root.traverse(o => o.isSkinnedMesh && (o.frustumCulled = false));
-      root.visible = false;
-      scene.add(root);
-      const clips = Object.fromEntries(gltfs[cls].animations.map(c => [c.name, mixer.clipAction(c)]));
-      for (const once of ['attack', 'jump']) {
-        if (!clips[once]) continue;
-        clips[once].setLoop(THREE.LoopOnce, 1);
-        clips[once].clampWhenFinished = true;
-      }
-      /** @type {any[]} */
-      const mats = [];
-      if (UNSEEN[cls]) root.traverse(o => o.isMesh && mats.push(...[].concat(o.material)));
-      for (const m of mats) m.transparent = true;
-      this.rigs[cls] = { root, mixer, clips, now: '', mats, see: 1, grip: gripOf(root) };
-    }
+    /** The detailed model of the classes that have one, as `rigs`: worn in its place on every preset above «Низкие» (hero-looks.js). @type {typeof this.rigs} */
+    this.fine = {};
+    this.scene = scene;
+    /** Every model of hers, the low-poly and the detailed. @type {(typeof this.rigs)[string][]} */
+    this.all = [];
+    for (const c in gltfs) this.dress(c, gltfs[c], false);
+    for (const c in fineGltfs) this.dress(c, fineGltfs[c], true);
     this.rig = this.rigs.blade || Object.values(this.rigs)[0]; // the one she wears now (another player online has only her classes' models)
+    /** What she looks at while she stands (hero-life.js gazeOf): set by the page before update; null: ahead. @type {{x:number, y:number, z:number} | null} */
+    this.look = null;
     this.warm = WARM.frames; // frames left in which the models she does not wear are drawn too
     this.last = null; // where she was drawn last
     this.lift = 0; // m: what is left of a step she took (her feet are drawn this much off the Sim's, fading)
@@ -91,6 +103,39 @@ export class HeroView {
     this.rolled = false; // she was in a roll when she was last drawn
     this.y = 0;
     this.play('idle');
+  }
+
+  // a class's model made hers to wear: in the scene, hidden, its clips ready
+  dress(cls, g, fine) {
+    const root = g.scene, mixer = new THREE.AnimationMixer(root);
+    shadows(root);
+    // (a skinned mesh is culled by the box of its rest pose: mid-swing it would vanish at the screen's edge)
+    root.traverse(o => o.isSkinnedMesh && (o.frustumCulled = false));
+    root.visible = false;
+    this.scene.add(root);
+    const clips = Object.fromEntries(g.animations.map(c => [c.name, mixer.clipAction(c)]));
+    for (const once of ['attack', 'jump']) {
+      if (!clips[once]) continue;
+      clips[once].setLoop(THREE.LoopOnce, 1);
+      clips[once].clampWhenFinished = true;
+    }
+    const mats = unseen(cls, root);
+    (fine ? this.fine : this.rigs)[cls] = { root, mixer, clips, now: '', mats, see: 1, grip: gripOf(root), life: new HeroLife(root) };
+    this.all = [...Object.values(this.rigs), ...Object.values(this.fine)];
+  }
+
+  /**
+   * A model that came after the game began (late-models.js): another class's, or a detailed one. She wears it from
+   * the next frame if it is her class's (update); one she does not wear is drawn in the next frames under her feet,
+   * as all were at the start (WARM): its shape is on the video card before she becomes that class.
+   * @param {string} cls @param g  the loaded glTF @param {boolean} [fine]  the detailed one
+   */
+  add(cls, g, fine = false) {
+    unseen(cls, g.scene); // (see-through or not, before its shader is built: it is another shader)
+    return stream.built([g.scene]).then(() => {
+      this.dress(cls, g, fine);
+      this.warm = WARM.frames;
+    });
   }
 
   /** Her model as it is drawn now. */
@@ -113,12 +158,18 @@ export class HeroView {
     return true;
   }
 
-  play(name) {
+  /** The model a class is drawn in now: its detailed one on a preset above «Низкие», if it has one. */
+  wears(cls) {
+    return (heroLookNow() === 'fine' && this.fine[cls]) || this.rigs[cls];
+  }
+
+  /** @param name  a clip @param [fade]  s it blends in over */
+  play(name, fade = FADE) {
     const R = this.rig, clip = R.clips[name] ? name : SPARE[name], next = R.clips[clip];
     if (R.now === clip) return next;
     // (one clip blends into the next; the first one of a model is there at once: chosen while the game stands, she
     // must not hang in the pose her model was made in)
-    if (R.now) (R.clips[R.now].fadeOut(FADE), next.reset().fadeIn(FADE).play());
+    if (R.now) (R.clips[R.now].fadeOut(fade), next.reset().fadeIn(fade).play());
     else next.reset().play();
     R.now = clip;
     return next;
@@ -126,17 +177,17 @@ export class HeroView {
 
   /** @param {import('../shared/hero.js').Hero} h  @param at  her place and yaw, blended between two steps */
   update(h, at, dt) {
-    // (another class: its model takes the place of the one she wore)
-    if (this.rigs[h.cls] && this.rigs[h.cls] !== this.rig) {
+    // (another class, or another graphics preset: its model takes the place of the one she wore)
+    const worn = this.wears(h.cls);
+    if (worn && worn !== this.rig) {
       this.rig.root.visible = false;
-      this.rig = this.rigs[h.cls];
+      this.rig = worn;
       this.rig.mixer.stopAllAction(); // (whatever it played when she last wore it)
       this.rig.now = '';
     }
     if (this.warm > 0) {
       this.warm--;
-      for (const cls in this.rigs) {
-        const R = this.rigs[cls];
+      for (const R of this.all) {
         if (R === this.rig) continue;
         R.root.visible = this.warm > 0;
         R.root.position.set(at.x, at.y - WARM.under, at.z);
@@ -184,6 +235,8 @@ export class HeroView {
       this.root.rotation.z = a;
       this.root.position.set(at.x + Math.cos(at.yaw) * off, this.y + c - c * Math.cos(a), at.z - Math.sin(at.yaw) * off);
     }
+    const life = this.rig.life, stands = !h.spell && !h.plunge && !(h.swing >= 0) && !h.air && !h.moving && !h.dead;
+    if (!stands) life.stir();
     if (h.spell) {
       // a spell holds the pose of the blade's blow; in the storm she spins with it; aiming, she draws her bow as far
       // as she is into it, and gathering the great heal she lifts her sceptre so
@@ -207,8 +260,11 @@ export class HeroView {
       // (a model with no run of its own walks the faster)
       const run = h.run && !!this.rig.clips.run;
       this.play(run ? 'run' : 'walk').timeScale = Math.hypot(h.vx, h.vz) / (run ? HERO.run : HERO.walk);
-    } else this.play('idle').timeScale = 1;
+    } else if (stands) this.play(life.idle(dt, this.rig.clips), this.rig.now.startsWith('idle') ? IDLE.fade : FADE).timeScale = 1; // (calm, and now and then something she does, blended slowly: hero-life.js)
+    else this.play('idle').timeScale = 1;
+    life.undo();
     this.rig.mixer.update(dt);
+    if (!h.dead) life.pose(dt, stands && this.flip < 0 && this.roll < 0, { x: at.x, y: this.y, z: at.z, yaw: at.yaw }, HERO.h, this.look); // (her head and her breath, over the clip's pose)
   }
 }
 

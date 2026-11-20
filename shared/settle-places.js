@@ -467,7 +467,11 @@ function pierBy(W, s, spot) {
   // (its landward end, on the beach: of its two ends along its length the one over higher ground, a step past it)
   const ux = [0, 1, 0, -1][best.q], uz = [1, 0, -1, 0][best.q], L = KITS.things.pier.w[1] * best.s + 1.5;
   const [e, o] = W.groundAt(best.x + ux * L, best.z + uz * L) > W.groundAt(best.x - ux * L, best.z - uz * L) ? [1, -1] : [-1, 1];
-  return spot(best.x + ux * L * e, best.z + uz * L * e, atan2(ux * o, uz * o));
+  // (the first step inland that is no cell of the sea: a pier's foot may stand on the last sand of one)
+  let far = L;
+  const wet = d => [-1, 0, 1].some(k => W.seaAt(best.x + ux * d * e + uz * k, best.z + uz * d * e + ux * k)); // (the spot is looked for a step round: none of that in the sea)
+  while (far < L + 15 && (wet(far) || wet(far + 1.5))) far += 1.5;
+  return spot(best.x + ux * far * e, best.z + uz * far * e, atan2(ux * o, uz * o));
 }
 
 /** The taken village's pack: orcs living at its middle (W.packs, layer 'taken'), TAKEN.size of them, of the level of the orcs nearest it in its land. */

@@ -18,6 +18,7 @@ import { Raid } from './raid.js';
 import { Quests } from './quests.js';
 import { Loot } from './loot.js';
 import { Drops } from './drops.js';
+import { Chests } from './chests.js';
 import { Book } from './book.js';
 import { stepLife } from './life.js';
 import { stepSpells } from './spells.js';
@@ -89,6 +90,7 @@ export class Sim {
     this.told = 0; // how many events there have been
     this.loot = new Loot(this); // her cards, what she wears and what she carries
     this.drops = new Drops(this); // what kills left on the ground (the game alone)
+    this.chests = new Chests(this); // the chests lying about the island, and which of them she has opened (chests.js)
     this.book = new Book(this); // the bestiary: of each kind, how many she has seen, felled, tamed
     this.monsters = new Monsters(this); // the creatures round the cities
     this.pet = new Pet(this); // the taming, and her pet
@@ -144,7 +146,7 @@ export class Sim {
   step(inp, dt = TICK) {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead) inp = NO_INPUT; // (she lies, fallen: nothing she asks for is done)
-    if (inp.use && !this.quests.use() && !this.drops.pick()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then her car)
+    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then her car)
     if (inp.bag) this.loot.act(inp.bag);
     if (inp.spec) chooseWay(this, inp.spec); // (her way, chosen at the elder: spec.js)
     if (inp.swap) this.garage.call(inp.aim); // (C: her car, by her side)
@@ -169,6 +171,7 @@ export class Sim {
     stepLife(this, dt);
     this.monsters.step(dt);
     this.drops.step();
+    this.chests.step();
     this.book.step();
     this.archer.step(dt);
     this.assassin.step(dt);

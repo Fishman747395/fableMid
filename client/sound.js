@@ -10,6 +10,7 @@
 // A recording comes as it happened to come out: one begins after half a second of silence (a blow heard that late
 // is another blow's), one is a whisper and one a shout. So each is measured once, when it has come (`fit`): it is
 // played from where its sound really begins, and as loud at its loudest as every other.
+import { stream, PRIO } from './stream-loader.js';
 
 export const SOUND = {
   vol: 0.1, // how loud everything is, 0..1 (quiet: the clips are loud, and a fight plays many at once)
@@ -36,6 +37,7 @@ const TOLD = {
   bolt: 'bolt', heal: e => (e.great ? 'grace' : e.hp > 0 ? 'heal' : ''), grace: 'graceCast', renew: 'renew', ward: 'ward', wardEnd: e => (e.broke ? 'wardBreak' : ''),
   purge: 'purge', raised: 'raise', haven: 'haven', kept: 'grace', whole: 'click', noFallen: 'click',
   noMana: 'click', noFoe: 'click', noSwap: 'click', class: 'click',
+  chest: 'item', // (a chest opened, chests.js: a thing's sound until it has one of its own)
   card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl',
   cube: 'card', enchanted: 'petLvl', enchantFail: 'tameFail', // (enchanting, enchant.js: the cube's like a card's, the anvil's like a level won or a try lost)
   raid: 'raid', raidOpen: 'guardBreak', died: 'fall',
@@ -124,8 +126,7 @@ export class Sound {
     limit.ratio.value = SOUND.limit.ratio;
     this.out.connect(limit).connect(this.ctx.destination);
     for (const name of FILES)
-      fetch(`${SOUND.dir}${name}.mp3`)
-        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('none'))))
+      stream.raw(`${SOUND.dir}${name}.mp3`, PRIO.far)
         .then(bytes => this.ctx.decodeAudioData(bytes))
         .then(clip => (AIR[name] || this.fits.set(name, fit(clip)), this.clips.set(name, clip))) // (a place's air goes round whole, as it is)
         .catch(() => {}); // (a file that has not come, or that the browser cannot read: silence)

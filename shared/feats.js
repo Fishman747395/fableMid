@@ -129,7 +129,7 @@ export function stepFeat(M, m, foe, dt) {
   const W = M.sim.world, d = flat(m, foe);
   if (d < F.near || d > F.far || Math.abs(foe.y - m.y) > MON.level) return false;
   // (a leap and a charge need a clear way: what stands between is a wall to them)
-  if ((sort === 'leap' || sort === 'charge') && W.col.ray(m.x, m.z, (foe.x - m.x) / d, (foe.z - m.z) / d, d) < d) return false;
+  if ((sort === 'leap' || sort === 'charge') && W.col.ray(m.x, m.z, (foe.x - m.x) / d, (foe.z - m.z) / d, d, true, m.y + 1) < d) return false;
   m.feat = 0;
   m.featAt = { x: foe.x, z: foe.z };
   M.sim.tell('feat', { sort, x: m.x, z: m.z });

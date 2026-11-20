@@ -23,6 +23,8 @@ import { buildIslandRoads } from './island-roads.js';
 import { buildIslandPlaces } from './island-places.js';
 import { IslandProps } from './island-props.js';
 import { IslandKits } from './island-kits.js';
+import { VillaView } from './villa-view.js';
+import { buildGlens } from './glens.js';
 import { IslandAnimals } from './island-animals.js';
 import { IslandDress } from './island-dress.js';
 import { IslandFlora } from './island-flora.js';
@@ -222,6 +224,8 @@ export function buildIslandView(scene, W) {
   const flora = new IslandFlora(scene, W, kits.kit); // (what grows round her feet: flowers, tall grass, bushes, a field's wheat)
   const smoke = new IslandSmoke(scene, W, p => kits.baseOf(p)); // (the hearths' smoke, the camps' fires)
   const animals = new IslandAnimals(scene, W); // (the beasts of the pens and the pastures, near the camera)
+  const villas = new VillaView(scene, W); // (the villas at their lanes' ends: one model, lit panes by night)
+  buildGlens(scene, W); // (the glens' streams and the nooks' ponds: water on their beds, made with the game)
   return {
     group,
     spire,
@@ -233,6 +237,7 @@ export function buildIslandView(scene, W) {
     flora,
     smoke,
     animals,
+    villas,
     /** The graphics setting, for every part that takes one. */
     setQuality(q) {
       props.setQuality(q);
@@ -251,6 +256,7 @@ export function buildIslandView(scene, W) {
       flora.update(cam);
       smoke.update(t, night);
       animals.update(cam, t);
+      villas.update(cam, t, night);
     },
   };
 }

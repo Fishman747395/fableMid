@@ -6,6 +6,11 @@
 #           walk, run, jump, attack), what she holds bound to her hand
 #   config: shared/config/core.js: she is made as high as HERO.h says
 #   only:   a class: only it is made again
+# A class is made in every look of LOOKS it has files for: the low-poly one the game always had (assets/models/hero/
+# <class>.glb, drawn on «Низкие» graphics), and a detailed one (assets/models/hero/fine/<class>.glb, drawn on every
+# other preset: client/hero-looks.js) out of the files in the folder beside raw, tools/hf/raw/model/hero-fine/: the
+# same names, a body of some 30 000 triangles made from a smooth picture. A file the detailed look has none of (a
+# clip, a weapon) is the low-poly look's.
 # Needs Blender's module (pip install bpy). The body is taken from the class's `attack` file. A clip is carried over
 # bone by bone as how far each bone is turned from its rest in the world, not as the numbers in the file: so a clip
 # fits a body rigged apart from it, and a clip one class lacks is borrowed from another class's file (HEROES `from`).
@@ -15,7 +20,7 @@ import bpy, bmesh, math, numpy, os, re, sys
 from mathutils import Matrix, Quaternion, Vector
 
 args = [a for a in sys.argv[1:] if not a.startswith('-')]
-RAW = args[0] if len(args) > 0 else 'tools/hf/raw/model/hero'
+RAW = (args[0] if len(args) > 0 else 'tools/hf/raw/model/hero').rstrip('/\\')
 OUT = args[1] if len(args) > 1 else 'assets/models/hero'
 CONFIG = args[2] if len(args) > 2 else 'shared/config/core.js'
 ONLY = args[3] if len(args) > 3 else ''
@@ -27,21 +32,34 @@ SHOULDER = 0.8
 # how much a picture (the body's, a held thing's) is lightened (1: as it came): Meshy paints shade into it, and
 # under the game's sun she came out dimmer than the world she walks in
 LIGHT = 1.35
-PICTURE = {'body': 1024, 'thing': 256}  # px: the side of the body's picture, of a held thing's
-TRIS = 9000  # triangles a body at most (more are taken off)
-THING_TRIS = 400  # and a held thing
-SHARP = 50  # degrees: an edge sharper than this is drawn as an edge, a softer one is smoothed over
+THING = {'picture': 256, 'tris': 400, 'sharp': 50}  # a held thing: px its picture's side, triangles at most, degrees as `sharp` below
+# The looks a class is made in. `raw`: its files' folder is the low-poly one's with this added to its name; `out`:
+# the folder in `out` it is written into; `tris`: triangles a body at most (more are taken off); `picture`: px, the
+# side of the body's picture; `sharp`: degrees: an edge sharper than this is drawn as an edge, a softer one is
+# smoothed over (the low-poly body shows its faces; the detailed one is round, only a true crease stays: a blade's
+# edge, a plate's rim).
+LOOKS = {
+    'low': {'raw': '', 'out': '', 'tris': 9000, 'picture': 1024, 'sharp': 50},
+    'fine': {'raw': '-fine', 'out': 'fine', 'tris': 30000, 'picture': 2048, 'sharp': 80},
+}
 # The clips every class has, and how each is cut out of Meshy's: [from, to] in shares of the file's clip; `secs`: how
 # long it lasts in the game at its own speed (None: as long as it is in the file); `pin`: her hips stay where they
 # stand (the Sim lifts her in a jump, the clip must not lift her once more; 'flat': they rise and sink but stay over
 # her place: a lunge of a clip is not a step of the Sim's); `turn`: degrees she is turned to her
 # left (Meshy's jump flies a little askew, its calm idle stands a little askew); `file`: the file's name after the
 # class's, when it is not the clip's own (Meshy's first idle, <class>-idle.glb, looks about her and over her shoulder
-# all the time: the calm one is idle2).
+# all the time: the calm one is idle2); `spare`: a clip a class may lack: left out when no file gives it;
+# `mirror`: (the side taken, the side given): the arm of the side given hangs as the other one does, mirrored by her
+# chest (Meshy's calm idle holds her right forearm out to her side as if on a hilt, for the whole clip: standing,
+# she looked as if she had raised her arm and frozen).
+#   idle2, idle3: what she does now and then while she stands (client/hero-life.js plays them in turn): idle2 is
+#   Meshy's first idle (she looks about her and over her shoulder), idle3 is Meshy's Idle_03, of the detailed look
 #   walk: Meshy's casual walk is three slow cycles; the page plays it at 1 when she walks HERO.walk, a brisk pace
 #   jump: from her feet leaving the ground to just before they touch it again
 COMMON = {
-    'idle': {'file': 'idle2', 'cut': (0, 1), 'secs': None, 'turn': 12},
+    'idle': {'file': 'idle2', 'cut': (0, 1), 'secs': None, 'turn': 12, 'mirror': ('Left', 'Right')},
+    'idle2': {'file': 'idle', 'cut': (0, 1), 'secs': None, 'turn': 20, 'spare': True},
+    'idle3': {'file': 'idle3', 'cut': (0, 1), 'secs': None, 'spare': True},
     'walk': {'cut': (0, 1), 'secs': 2.4},
     'run': {'cut': (0, 1), 'secs': None},
     'jump': {'cut': (0.3, 0.58), 'secs': 0.8, 'pin': True, 'turn': 25},
@@ -50,6 +68,8 @@ COMMON = {
 # file: it begins at `cut[0]`, lands at `hit` and ends at `cut[1]` (shares of the file's clip), and the blow lands at
 # the share `at` of the clip written (the page sets the clip by how far the Sim is into her swing: SLASH.at,
 # ARCHER.shot.at, ASSASSIN.stab.at); `holds`: (a thing of THINGS, the hand's bone).
+# A key named as a look of LOOKS (`fine`) holds what is other in that look (the archer's detailed body was given the
+# same clip of Meshy's, Archery_Shot, of the same length: its cut is the low-poly one's, looked at on the sheet).
 HEROES = {
     'blade': {'from': 'blade', 'attack': {'cut': (0.22, 0.5), 'hit': 0.36, 'at': 0.55, 'secs': 0.6}, 'holds': [('katana', 'RightHand')]},
     # (Meshy's archer shoots to her left, her body side-on to the mark: turned, the arrow leaves along her yaw)
@@ -86,10 +106,28 @@ def rot_of(m):
     return m.to_3x3().normalized().to_quaternion()
 
 
-def load(name):
+ARM = ['Shoulder', 'Arm', 'ForeArm', 'Hand']  # an arm's bones after their side's name, for `mirror`
+
+
+def mirrored(q):
+    """A turn as a mirror across her middle (the plane x = 0) shows it."""
+    return Quaternion((q.w, q.x, -q.y, -q.z))
+
+
+def find(names, look):
+    """The first of the files `names` there is: in the look's own folder, then in the low-poly look's. → its path, or None."""
+    for name in names:
+        for folder in dict.fromkeys([RAW + look['raw'], RAW]):
+            path = os.path.join(folder, name + '.glb')
+            if os.path.exists(path):
+                return path
+    return None
+
+
+def load(path):
     """A file as it came, alone in the scene. → its armature, its meshes."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(RAW, name + '.glb'))
+    bpy.ops.import_scene.gltf(filepath=path)
     bpy.context.scene.render.fps = 24  # (the importer's own: a file's frames are counted in it)
     for o in list(bpy.data.objects):
         if o.name.startswith('Icosphere'):  # (the importer's shape for a bone)
@@ -104,15 +142,15 @@ def rest_of(arm):
     return {b.name: (rot_of(W @ b.matrix_local), W @ b.head_local) for b in arm.data.bones}
 
 
-def read_clip(name, cut, frames, hit=None, at=None, turn=0):
+def read_clip(path, cut, frames, hit=None, at=None, turn=0, mirror=None):
     """
     A file's clip, frame by frame, as it is told from one body to another: for each bone the turn from its rest (in
     the world), and for the hips how far they are from their rest, in shares of their height over the ground.
     `frames` frames are taken evenly from the share cut[0] of the clip to cut[1]; with `hit`, the first `at` of them
     run up to the share `hit` and the rest from it (the blow lands where the game wants it). `turn`: degrees the
-    whole of her is turned to her left (a clip made standing askew is set straight).
+    whole of her is turned to her left (a clip made standing askew is set straight). `mirror`: COMMON's.
     """
-    arm, _ = load(name)
+    arm, _ = load(path)
     act = arm.animation_data.action if arm.animation_data and arm.animation_data.action else bpy.data.actions[0]
     if not arm.animation_data or arm.animation_data.action != act:
         arm.animation_data_create().action = act
@@ -131,7 +169,13 @@ def read_clip(name, cut, frames, hit=None, at=None, turn=0):
         t = lo + (hi - lo) * share
         bpy.context.scene.frame_set(int(t), subframe=t - int(t))
         W = arm.matrix_world
-        turns = {pb.name: round_up @ rot_of(W @ pb.matrix) @ rest[pb.name][0].inverted() for pb in arm.pose.bones}
+        turns = {pb.name: rot_of(W @ pb.matrix) @ rest[pb.name][0].inverted() for pb in arm.pose.bones}
+        if mirror:
+            # (by her chest, not by the world: she may stand turned)
+            chest = turns[arm.pose.bones[mirror[0] + ARM[0]].parent.name]
+            for b in ARM:
+                turns[mirror[1] + b] = chest @ mirrored(chest.inverted() @ turns[mirror[0] + b])
+        turns = {b: round_up @ q for b, q in turns.items()}
         out.append((turns, round_up @ (W @ arm.pose.bones['Hips'].matrix.translation - rest['Hips'][1]) / high))
     return out
 
@@ -224,14 +268,14 @@ def thin(ob, most):
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
-def smooth(ob):
+def smooth(ob, sharp):
     """Its corners share their normals (a third of the file: each face had its own three); a sharp edge stays sharp."""
     bpy.ops.object.select_all(action='DESELECT')
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     if ob.data.has_custom_normals:
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
-    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(SHARP))
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(sharp))
 
 
 def strand(ob, ends, half, a, b):
@@ -252,11 +296,11 @@ def strand(ob, ends, half, a, b):
     bm.free()
 
 
-def hold(arm, body, thing, hand):
+def hold(arm, body, thing, hand, look):
     """Brings the thing in and puts it into her fist: a part of her body's mesh, bound whole to the hand's bone."""
     T = THINGS[thing]
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(RAW, 'w-' + thing + '.glb'))
+    bpy.ops.import_scene.gltf(filepath=find(['w-' + thing], look))
     parts = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
     for o in [o for o in bpy.data.objects if o not in before and o.type != 'MESH']:
         bpy.data.objects.remove(o)
@@ -269,9 +313,9 @@ def hold(arm, body, thing, hand):
     ob = bpy.context.view_layer.objects.active
     bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    plain(ob, thing, PICTURE['thing'], LIGHT)
-    thin(ob, T.get('tris', THING_TRIS))
-    smooth(ob)
+    plain(ob, thing, THING['picture'], LIGHT)
+    thin(ob, T.get('tris', THING['tris']))
+    smooth(ob, THING['sharp'])
     me = ob.data
     # its own axes: the longest side is its length, the shortest its thickness
     lo = Vector([min(v.co[i] for v in me.vertices) for i in range(3)])
@@ -331,21 +375,24 @@ def hold(arm, body, thing, hand):
     bpy.ops.object.join()
 
 
-def build(cls, H):
-    hero = HEROES[cls]
+def build(cls, H, look_name):
+    look = LOOKS[look_name]
+    hero = {**HEROES[cls], **HEROES[cls].get(look_name, {})}
+    own = find([f'{cls}-attack'], look)
     clips = {}
     for name, c in COMMON.items():
         file = c.get('file', name)
-        own = os.path.exists(os.path.join(RAW, f'{cls}-{file}.glb'))
-        src = f'{cls}-{file}' if own else f"{hero['from']}-{file}"
+        src = find([f'{cls}-{file}', f"{hero['from']}-{file}"], look)
+        if not src and c.get('spare'):
+            continue
         arm, _ = load(src)
         lo, hi = arm.animation_data.action.frame_range
         secs = c['secs'] or (hi - lo) / 24 * (c['cut'][1] - c['cut'][0])
-        clips[name] = (read_clip(src, c['cut'], round(secs * FPS) + 1, turn=c.get('turn', 0)), c.get('pin', False))
+        clips[name] = (read_clip(src, c['cut'], round(secs * FPS) + 1, turn=c.get('turn', 0), mirror=c.get('mirror')), c.get('pin', False))
     a = hero['attack']
-    clips['attack'] = (read_clip(f'{cls}-attack', a['cut'], round(a['secs'] * FPS) + 1, a['hit'], a['at'], a.get('turn', 0)), a.get('pin', False))
+    clips['attack'] = (read_clip(own, a['cut'], round(a['secs'] * FPS) + 1, a['hit'], a['at'], a.get('turn', 0)), a.get('pin', False))
 
-    arm, meshes = load(f'{cls}-attack')
+    arm, meshes = load(own)
     body = meshes[0]
     arm.animation_data.action = None
     for track in list(arm.animation_data.nla_tracks):  # (the importer's own track of the file's clip)
@@ -363,11 +410,11 @@ def build(cls, H):
     hips = arm.matrix_world @ arm.data.bones['Hips'].head_local
     arm.location = arm.location + Vector((-hips.x, -hips.y, -min(p.z for p in pts)))
     bpy.context.view_layer.update()
-    thin(body, TRIS)
-    smooth(body)
-    plain(body, cls, PICTURE['body'], LIGHT)
+    thin(body, look['tris'])
+    smooth(body, look['sharp'])
+    plain(body, cls, look['picture'], LIGHT)
     for thing, hand in hero['holds']:
-        hold(arm, body, thing, hand)
+        hold(arm, body, thing, hand, look)
     body.name = body.data.name = cls
     arm.name = arm.data.name = cls + '-bones'
     keep = {m.node_tree.nodes['Image Texture'].image for m in body.data.materials}
@@ -384,8 +431,8 @@ def build(cls, H):
     arm.animation_data.action = None
     for pb in arm.pose.bones:
         pb.matrix_basis.identity()
-    dst = os.path.join(OUT, cls + '.glb')
-    os.makedirs(OUT, exist_ok=True)
+    dst = os.path.join(OUT, look['out'], cls + '.glb')
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=dst, export_format='GLB', use_selection=False, export_apply=False, export_yup=True,
         export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_frame_range=False,
@@ -396,7 +443,7 @@ def build(cls, H):
     )
     body.data.calc_loop_triangles()
     top = max((body.matrix_world @ v.co).z for v in body.data.vertices)
-    print(f'  built  {cls}: {len(body.data.loop_triangles)} triangles, {len(body.data.materials)} paints, {len(arm.data.bones)} bones, {top:.2f} m to its top, clips {", ".join(f"{n} {len(c[0]) - 1}" for n, c in clips.items())} frames, {os.path.getsize(dst) / 1024:.0f} KB')
+    print(f'  built  {look_name} {cls}: {len(body.data.loop_triangles)} triangles, {len(body.data.materials)} paints, {len(arm.data.bones)} bones, {top:.2f} m to its top, clips {", ".join(f"{n} {len(c[0]) - 1}" for n, c in clips.items())} frames, {os.path.getsize(dst) / 1024:.0f} KB')
 
 
 H = hero_height()
@@ -406,4 +453,7 @@ for cls in HEROES:
     if not os.path.exists(os.path.join(RAW, cls + '-attack.glb')):
         print(f'  skipped  {cls}: no {cls}-attack.glb in {RAW}')
         continue
-    build(cls, H)
+    for look_name, look in LOOKS.items():
+        # (a look is made of the class's own body: one with no body of its own in the look's folder is not made in it)
+        if os.path.exists(os.path.join(RAW + look['raw'], cls + '-attack.glb')):
+            build(cls, H, look_name)

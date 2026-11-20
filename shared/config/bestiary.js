@@ -67,6 +67,14 @@ export const MON = {
   room: 40, // m: a creature put where a wall is stands at the free place nearest to it, looked for this far
   wake: 120, // m from her: the packs nearer than this live (the others stand as they are, nothing is worked out)
   leash: 48, // m from its pack's place: further, it lets her go, walks home and is whole again
+  // After somebody, a creature goes at least this many times as fast as she runs (HERO.run), whatever its own speed
+  // (strolling and going home: its own); and it winds its blow up on the run while its foe is out of its reach. Without
+  // them she ran from every blow: a wolf goes 8 m/s, she 10, and a blow stood still for its wind-up. Her dash, her
+  // roll and the leash are her ways out.
+  chase: 1.05,
+  // A pack of `from` creatures or more of a land that has a kind that shoots (of the pack's own tier) has `n` of
+  // them in it [in a pack under `more`, in one of `more` or over]: one cannot fight it all at arm's length.
+  shooters: { from: 3, more: 5, n: [1, 2] },
   level: 3, // m of height between a creature and whom it strikes: more, and the blow does not reach
   reach: 0.4, // m more than its range a blow still lands at (she backs off as it falls)
   wander: { r: 6, every: [3, 9], speed: 0.35 }, // at home it walks about: m round its place, s between two walks, the share of its speed

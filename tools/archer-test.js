@@ -3,7 +3,7 @@
 // tools/fight-test.js, with the same helpers (tools/lib/creatures.js).
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH, DUMMY, MANA } from '../shared/config/core.js';
-import { AIL, RAID } from '../shared/config/bestiary.js';
+import { AIL, RAID, MON } from '../shared/config/bestiary.js';
 import { CLASSES, CLASS_KEYS, ARCHER, OPEN, DEV_CLASSES } from '../shared/config/classes.js';
 import { NO_INPUT } from '../shared/sim.js';
 import { setClass, pickClass, openClasses, classesOf } from '../shared/classes.js';
@@ -247,9 +247,10 @@ test('the trap: set after a moment, the first creature to step in it takes a blo
   stand(town, X0, Z0, EAST);
   setClass(town, 'archer');
   cast(town, 'trap');
-  const boss = tame(town.monsters.add('orc', X0 + 1, Z0, { raid: true, boss: true, k: 3, hp: RAID.hp, dmg: RAID.dmg }));
+  // (the leader comes for her through the trap no slower than she runs, MON.chase: it stands far enough to step in it once it is set)
+  const boss = tame(town.monsters.add('orc', X0 + HERO.run * MON.chase * (S.arm + 0.2), Z0, { raid: true, boss: true, k: 3, hp: RAID.hp, dmg: RAID.dmg }));
   stand(town, X0 - 30, Z0, EAST);
-  play(town, S.arm + 0.1);
+  play(town, S.arm + 0.6);
   assert.ok(lost(boss) > 0 && boss.ail.stun === 0 && !town.archer.traps.length, 'a leader in a trap: no blow, or it stands stunned');
 
   const many = range('wolf');

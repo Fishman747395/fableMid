@@ -19,9 +19,9 @@
 // A house's plaster takes its own tint and its tiles another, both the thing's (kitTint): no two houses alike.
 // Until the pictures have come a thing wears its pictures' mean colours.
 import * as THREE from 'three';
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { codeShapes } from './zone-shapes.js';
 import { KITS } from '../shared/config/kits.js';
+import { stream, PRIO } from './stream-loader.js';
 
 const FILE = 'assets/tex/zone-kit', MODELS = 'assets/models/zone';
 /** The layers, in the order of their numbers (tools/blender/zone-kit.py LAYERS: a file packed for another list is not worn). */
@@ -174,9 +174,18 @@ export function kitMaterial(how, fade, map) {
 }
 
 // ---------------------------------------------------------------- the pictures and the models
+/**
+ * The kit's pictures are of the start (stream-loader.js PRIO.first; its models are details): cut into one texture of
+ * 24 MB, a few hundred ms of the frame's own thread and as much for the video card, which must not fall in play. The
+ * island's page asks for them as it starts: they come while the map is built.
+ */
+export function askKitPics() {
+  stream.json(FILE + '.json', PRIO.first).catch(() => {});
+  for (const f of [FILE + '.jpg', FILE + '-a.png']) stream.image(f, PRIO.first).catch(() => {});
+}
 // the pictures: one file of squares, and what is see-through of them, cut into the layers of one texture
 function pictures(info) {
-  const load = url => new Promise((done, fail) => new THREE.ImageLoader().load(url, done, undefined, fail));
+  const load = url => stream.image(url, PRIO.first);
   return Promise.all([load(FILE + '.jpg'), load(FILE + '-a.png')]).then(([img, mask]) => {
     const S = info.size, cols = info.cols, cv = document.createElement('canvas');
     cv.width = img.width;
@@ -202,8 +211,11 @@ function pictures(info) {
     tex.generateMipmaps = true;
     tex.anisotropy = KIT.aniso;
     tex.needsUpdate = true;
-    kitUniforms.kitPic.value = tex;
-    kitUniforms.kitOn.value = 1;
+    // (sent to the video card on the start screen: worn only by the kit's things, which come in play, it would go up then)
+    return stream.send(tex).then(() => {
+      kitUniforms.kitPic.value = tex;
+      kitUniforms.kitOn.value = 1;
+    });
   });
 }
 
@@ -233,21 +245,21 @@ export function loadKit(own = {}) {
     if (g.attributes._kit) (g.setAttribute('kit', g.attributes._kit), g.deleteAttribute('_kit'));
     return g;
   };
-  const meta = typeof fetch === 'undefined' ? Promise.resolve(null) : fetch(FILE + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const meta = typeof fetch === 'undefined' ? Promise.resolve(null) : stream.json(FILE + '.json', PRIO.first).catch(() => null);
   const layers = meta.then(info => {
     if (!info || info.layers.join() !== LAYERS.join()) return void (kit.failed = true);
     kit.info = info;
     kitUniforms.kitMean.value.set(info.mean.flat());
     return typeof document !== 'undefined' && document.createElement('canvas').getContext ? pictures(info).catch(() => {}) : undefined;
   });
-  const models = new GLTFLoader().loadAsync(`${MODELS}/kit.glb`).then(g => {
+  const models = stream.glb(`${MODELS}/kit.glb`, PRIO.near).then(g => {
     const all = new Map();
     g.scene.traverse(o => o.isMesh && all.set(o.name, fix(o.geometry)));
     for (const [name, near] of all) if (!name.endsWith('-far')) kit.shapes.set(name, { near, far: all.get(name + '-far') || null, map: null });
     for (const [name, S] of codeShapes(layer => LAYERS.indexOf(layer))) kit.shapes.set(name, { near: geometryOf(S.near), far: S.far && geometryOf(S.far), map: null });
     for (const [name, K] of Object.entries(KITS.things)) if (K.model && kit.shapes.has(K.model)) kit.shapes.set(name, kit.shapes.get(K.model)); // (a thing drawn with another's model: a road's fence)
   }, e => (console.warn('the kit\'s models did not load:', e && e.message), (kit.failed = true)));
-  const others = Object.entries(own).map(([name, file]) => new GLTFLoader().loadAsync(file).then(g => {
+  const others = Object.entries(own).map(([name, file]) => stream.glb(file, PRIO.land).then(g => {
     const near = /** @type {any} */ (g.scene.getObjectByName(name)), far = /** @type {any} */ (g.scene.getObjectByName(name + '-far'));
     if (!near || !far) throw new Error('no mesh of that name in it');
     kit.shapes.set(name, { near: near.geometry, far: far.geometry, map: near.material.map });

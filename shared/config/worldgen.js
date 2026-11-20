@@ -30,7 +30,7 @@ export const GEN = {
 export const STREAM = {
   rings: 1 << 20, borders: 2 << 20, shore: 3 << 20, hills: 4 << 20, rough: 5 << 20, crest: 6 << 20, forest: 7 << 20,
   lakes: 8 << 20, poi: 9 << 20, wrecks: 10 << 20, packs: 11 << 20, crag: 12 << 20, roll: 13 << 20, swell: 14 << 20,
-  peaks: 15 << 20, spurs: 16 << 20,
+  peaks: 15 << 20, spurs: 16 << 20, knolls: 17 << 20, stops: 18 << 20,
 };
 
 // ---------------------------------------------------------------- the island and the sea
@@ -150,6 +150,45 @@ export const ROUGH = { h: 6, wave: 800, octaves: 3, crag: 1 }; // m: the small u
 //   the plan's lakes' shores: level to the first share of the lake's size past its edge, whole from the second
 export const ROLL = { wave: 650, fine: [0.45, 0.35], soft: 0.025, top: 0.2, swell: [2200, 0.6, 1.3], coast: [90, 420], place: [240, 520], lake: [0.12, 0.4] };
 
+// The knolls (worldgen/knolls.js): hills that stand by themselves over the rolling land, laid once the water is done
+// and before the ways are found: a road winds between them or climbs a shoulder of one, and what lies behind a knoll
+// is hidden until she is round it (the first zone was «a plain that shows everything at once»). One is tried in every
+// square of `every` m of a land that has them (lands: [share of the squares that get one, its height m from, to]);
+// every `big`-th is `tall` times as high; its foot reaches `wide` m a metre of its height (its steepest side is about
+// 1.57 / wide: a car climbs it, a field does not lie on it), drawn out along one side up to `long` times (a ridge);
+// none within `place` m of a place of the plan or of a settlement's plan point [none, whole], within `coast` m of the
+// sea, by a lake (as ROLL.lake), nor in the view from the start (FOREST.view) and `view` m beside it, nor with its foot within `rail` m of the railway's line of the plan
+// (an embankment climbs a quarter as steep as a road: it cannot wind round a hill)
+export const KNOLLS = {
+  every: 1000, lands: { hope: [0.6, 16, 30], meadows: [0.72, 22, 44] }, big: 5, tall: 1.7, wide: 8, long: 2.2,
+  place: [330, 620], coast: [160, 520], view: 160, rail: 260,
+};
+// The stops (worldgen/stops.js): places worth turning off the road for, set by rule along the roads of the first
+// zone's lands, and a lane to each (a way of kind 'lane': a dirt road a car drives). Walking each road of `lands`
+// from its beginning, every `every` m (the first after `first`) a stop is looked for on one side and then the other,
+// `off` m from the road [from, to], up to `along` m before or behind the point; its kind is the next of `kinds`, each
+// with a want: 'top' (the ground that stands highest over the land `ring` m round it, `rise` m at least, in sight of
+// the road), 'hid' (not seen from the road: a rise or a wood between) or 'flat' (the levellest, nearest); a kind that
+// finds no ground gives its turn to the next that is no hidden one (a camp comes only in its own turn). A stop stands on dry ground no steeper than `slope`, `coast` m from the
+// sea, `place` m from a place of the plan, a settlement or a dungeon's door, `apart` m from another stop, `way` m from
+// every way but its own lane; its lane meets the road within `reach` m, where the road climbs no steeper than `meet`, `forks` m from
+// where another way ends (on this road, mostly: two meetings side by side are a tangle of beds). pack: m a pack's home of the plan keeps off it.
+export const STOPS = {
+  lands: ['hope', 'meadows'], every: 520, first: 380, off: [130, 400], along: 160, slope: 0.16, coast: 200, place: 480, apart: 430, way: 110, reach: 560, pack: 260,
+  ring: 150, rise: 1, eye: 2, meet: 0.035, forks: 160,
+  kinds: [['inn', 'flat'], ['camp', 'hid'], ['ruin', 'top'], ['tower', 'top'], ['shrine', 'flat'], ['camp', 'hid'], ['mill', 'flat']],
+};
+// The villas' spots (shared/villas.js; config/villa.js): set after the stops by the same walk along the same roads
+// (worldgen/stops.js layStops with these numbers; each is one more of W.stops, kind 'villa', with a lane of its own):
+// every `every` m of a road, on level ground far round it (the land within `flat` m no more than `lift` m over or
+// under it: a villa's lot is levelled into the land), `apart` m from any other stop, `most` of them at most; and no
+// two as far from the start within `band` m of each other: they are spread along the player's way, one for about
+// three levels of the zone.
+export const VILLA_STOPS = {
+  ...STOPS, every: 500, first: 500, off: [170, 420], along: 240, slope: 0.1, place: 480, apart: 330, band: 800, way: 150, reach: 620,
+  flat: 90, lift: 7, most: 8, kinds: [['villa', 'flat']],
+};
+
 // ---------------------------------------------------------------- the lands
 export const LAND = { sea: 0, hope: 1, meadows: 2, bay: 3, canyons: 4, moon: 5, steppe: 6, swamps: 7, pass: 8, crystal: 9, ash: 10, sky: 11, heart: 12, rim: 13, peak: 14, rift: 15 };
 // Where a land lies (plan v7's rule; the borders wander by WANDER.xy): a box of the plan, km [x from, x to, y from,
@@ -232,6 +271,7 @@ export const WAYS = {
   tract: { grade: BRIDGE.grade, paved: true }, // the player's way: from the start through the lands in the order of their levels, over the pass to МИД
   side: { grade: BRIDGE.grade, paved: true }, // to a place off the Tract
   rail: { grade: 0.04 }, // the abandoned railway along the south: an embankment to walk and drive
+  lane: { grade: BRIDGE.grade }, // a dirt lane from a road to a stop of the first zone (worldgen/stops.js): as a road climbs (where two ways meet at two slopes their beds blend: no steeper)
 };
 // The ways of the plan, in the order they are laid (a later one joins an older one it meets). pts: the points it goes
 // through (a place of the plan that lies on its line is one more); straight: 'bridge': not a path over the land but

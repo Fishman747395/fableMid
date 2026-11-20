@@ -165,7 +165,9 @@ export function stepHero(h, inp, W, dt) {
   }
   if (h.air) {
     h.vy = Math.max(h.vy - JUMP.g * dt, -JUMP.fall);
+    const cap = W.col.roof(h.x, h.z, h.y) - HERO.h; // (a ceiling over her: a house's floor above, grid.js; the sky: none)
     h.y += h.vy * dt;
+    if (h.y > cap) (h.y = cap), (h.vy = Math.min(h.vy, 0));
     if (h.y <= floor) {
       h.y = floor; // (still rising past a ledge she can reach: lifted onto it, the jump goes on)
       if (h.vy <= 0) (h.vy = 0), (h.air = false), (h.jumpCd = JUMP.cd), (h.again = 1);

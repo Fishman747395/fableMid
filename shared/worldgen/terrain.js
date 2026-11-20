@@ -55,7 +55,7 @@ export function rollOf(seed) {
 }
 const SPOTS = [...PLACES.map(q => q.at), PORTAL.at];
 /** How much of its land's rolling hills a place has, 0..1: none by the plan's places and on its lakes' shores. */
-function rollFree(x, z) {
+export function rollFree(x, z) {
   let k = 1;
   for (const [px, pz] of SPOTS) k = Math.min(k, smooth(ROLL.place[0], ROLL.place[1], hypot(x - px, z - pz)));
   for (const L of LAKES) k = Math.min(k, smooth(1 + ROLL.lake[0], 1 + ROLL.lake[1], hypot((x - L.at[0]) / L.a, (z - L.at[1]) / L.b)));

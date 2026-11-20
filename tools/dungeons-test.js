@@ -56,8 +56,9 @@ test('six dungeons by MID\'s plans past the world\'s east edge: each its own nam
       assert.ok(g >= 0 && d.sealAt(s.x, s.z) <= 2 * g, `${d.id}: warden ${s.name} stands behind its own seal`);
     });
     assert.equal(d.sealAt(boss.x, boss.z), 2 * d.gates, `${d.id}: the boss is not behind the seals`);
-    const mobs = d.spots.filter(s => !s.warden && !s.boss && !s.way), seasoned = mobs.filter(s => s.grade === 2).length / mobs.length;
-    assert.ok(mobs.length > 250 && seasoned > 0.06 && seasoned < 0.16, `${d.id}: ${mobs.length} creatures, ${(seasoned * 100).toFixed(0)}% seasoned`);
+    // (packs of 4–5 where MID had one creature in five; a pack here and there has a seasoned leader)
+    const mobs = d.spots.filter(s => !s.warden && !s.boss && !s.way), led = mobs.filter(s => s.lead).length / mobs.length;
+    assert.ok(mobs.length > 100 && mobs.every(s => s.grade === 1 && s.n >= DEN.pack[0] && s.n <= DEN.pack[1]) && mobs.some(s => s.n === DEN.pack[0]) && mobs.some(s => s.n === DEN.pack[1]) && led > 0.04 && led < 0.2, `${d.id}: ${mobs.length} packs, ${(led * 100).toFixed(0)}% with a seasoned leader`);
   }
   // (the sixth is Kyiv's plan, mirrored)
   assert.ok(D[5].w === D[4].w && D[5].ent.x - D[5].x0 === D[4].x1 - D[4].ent.x, 'the throne is not Kyiv\'s plan mirrored');
@@ -161,11 +162,11 @@ test('a seal shuts the way to the final boss while a warden lives: she does not 
 
 test('a creature that falls stands again in its place after DEN.respawn s (a warden\'s and the boss\'s longer), even if she was out of the dungeon meanwhile', () => {
   const d = D[0], sim = down(d), den = denOf(sim, d);
-  const p = den.packs.find(q => q.ward === undefined && q.respawn === DEN.respawn.mob && q.size === 1 && flat(q, d.ent) > MON.far + 30 && flat(q, d.ent) < MON.wake);
+  const p = den.packs.find(q => q.ward === undefined && q.respawn === DEN.respawn.mob && q.size >= DEN.pack[0] && flat(q, d.ent) > MON.far + 30 && flat(q, d.ent) < MON.wake);
   assert.ok(p, 'no creature of the dungeon to fell');
   assert.ok(den.packs.filter(q => q.ward !== undefined).every(q => q.respawn === DEN.respawn.warden) && den.packs.find(q => q.grade === 4).respawn === DEN.respawn.boss, 'a warden or the boss stands again as soon as a creature does');
-  const was = p.members[0];
-  sim.monsters.damage(was, 1e9, 'hero');
+  const was = p.members[0], size = p.size;
+  for (const m of [...p.members]) sim.monsters.damage(m, 1e9, 'hero');
   play(sim, MON.corpse + 0.5);
   assert.ok(!p.members.length && Math.abs(p.wait - (DEN.respawn.mob - 0.5)) < 0.1, 'the fallen creature does not wait to stand again');
   // she goes up into МИД: the dungeon sleeps, its time is counted
@@ -175,10 +176,10 @@ test('a creature that falls stands again in its place after DEN.respawn s (a war
   play(sim, DEN.respawn.mob / 2);
   stand(sim, d.ent.x, d.ent.z);
   sim.step(NO_INPUT);
-  assert.ok(p.members.length === 1 && p.members[0] !== was && p.members[0].hp === p.members[0].max && flat(p.members[0], p) < 3, 'it did not stand again in its place, whole');
+  assert.ok(p.members.length === size && !p.members.includes(was) && p.members.every(m => m.hp === m.max && flat(m, p) < 3), 'it did not stand again in its place, whole');
 });
 
-test('its creatures are four times as strong as the open world\'s (one in ten seasoned, bigger), the wardens and the boss more; deeper is higher; a kill gives as much more experience; a warden and the boss are named', () => {
+test('its creatures are twice as strong as the open world\'s (twice the health, twice the blow, twice the experience; a pack\'s leader here and there seasoned, bigger), the wardens and the boss more; deeper is higher; a kill gives as much more experience; a warden and the boss are named', () => {
   const sim = new Sim(W), d = D[1];
   stand(sim, d.ent.x, d.ent.z);
   sim.step(NO_INPUT);
@@ -188,11 +189,18 @@ test('its creatures are four times as strong as the open world\'s (one in ten se
     assert.ok(Math.abs(m.max / plain.max - Q.hp) < 0.02 && Math.abs(m.dmg / plain.dmg - Q.dmg) < 1e-9 && Math.abs(m.r / plain.r - Q.k) < 1e-9, `a ${m.kind} of grade ${m.grade} is not that much stronger`);
   }
   const mobs = all.filter(m => m.grade <= 2), mean = mobs.reduce((a, m) => a + GRADES[m.grade].hp, 0) / mobs.length;
-  assert.ok(mean > 3.7 && mean < 4.4, `the mean creature has ×${mean.toFixed(2)} the health`);
+  assert.ok(GRADES[1].hp === 2 && GRADES[1].dmg === 2 && GRADES[1].xp === 2 && mean >= 2 && mean < 2.2, `the mean creature has ×${mean.toFixed(2)} the health`);
+  // (they stand in packs of 4–5 that notice as one: she comes near one of a pack, and all of it is after her)
+  const pack = denOf(sim, d).packs.find(p => p.size >= DEN.pack[0] && !p.members[0].home.way && flat(p, d.ent) > 60 && flat(p, d.ent) < MON.wake);
+  assert.ok(pack && pack.band, 'no pack that stands near the door');
+  stand(sim, pack.members[0].x + DEN.aggro - 1.5, pack.members[0].z);
+  sim.hero.y = d.y;
+  play(sim, 0.2);
+  assert.ok(pack.members.every(q => q.foe === 'hero'), `${pack.members.filter(q => q.foe === 'hero').length} of ${pack.size} of a pack are after her`);
   const near = mobs.filter(m => flat(m, d.ent) < 250), far = mobs.filter(m => flat(m, d.ent) > 600), lv = l => l.reduce((a, m) => a + m.lv, 0) / l.length;
   assert.ok(near.length && far.length && lv(far) > lv(near) + 4, `the levels do not rise inward: ${lv(near).toFixed(1)} near the door, ${lv(far).toFixed(1)} far in`);
   const m = mobs.find(q => q.grade === 1), boss = all.find(q => q.grade === 4);
-  assert.ok(killXp(30, m) > killXp(30, { lv: m.lv, tier: m.tier }) * 3, 'a dungeon\'s kill gives no more experience');
+  assert.ok(Math.abs(killXp(30, m) / killXp(30, { lv: m.lv, tier: m.tier }) - 2) < 0.05, 'a dungeon\'s kill does not give twice the experience');
   assert.equal(titleOf(W, boss), DUNGEONS[1].boss[1]);
   assert.ok(all.filter(q => q.grade === 3).every(q => DUNGEONS[1].minis.some(([, n]) => n === titleOf(W, q))) && titleOf(W, m) === null, 'a warden has not its own name');
 });

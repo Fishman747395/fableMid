@@ -49,7 +49,7 @@ const level = (m, h) => Math.abs(m.y - h.y) < MON.level * 2 * m.k;
 // how far off her way of looking (`aim`) a creature is, rad
 const off = (h, m, aim) => Math.abs(turnTo(aim, Math.atan2(m.x - h.x, m.z - h.z)));
 // is a wall between her and a creature d m away?
-const walled = (sim, h, m, d) => d > 1e-6 && sim.world.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d) < d;
+const walled = (sim, h, m, d) => d > 1e-6 && sim.world.col.ray(h.x, h.z, (m.x - h.x) / d, (m.z - h.z) / d, d, true, h.y + 1) < d;
 // how far along the stretch from (x0, z0), `len` m along the unit (dx, dz), the point p is nearest, and how near
 function along(p, x0, z0, dx, dz, len) {
   const t = Math.min(len, Math.max(0, (p.x - x0) * dx + (p.z - z0) * dz));
@@ -119,7 +119,7 @@ export class Warlock {
   /** A bolt of shadow leaves her staff the way she looks: straight, as far as a wall. */
   shade() {
     const sim = this.sim, h = sim.hero, S = WARLOCK.shade, blow = sim.loot.blow(), dx = Math.sin(h.yaw), dz = Math.cos(h.yaw);
-    this.shades.push({ x: h.x, y: h.y, z: h.z, dx, dz, left: Math.min(S.far, sim.world.col.ray(h.x, h.z, dx, dz, S.far)), dmg: blow.dmg * S.dmg, crit: blow.crit });
+    this.shades.push({ x: h.x, y: h.y, z: h.z, dx, dz, left: Math.min(S.far, sim.world.col.ray(h.x, h.z, dx, dz, S.far, true, h.y + 1)), dmg: blow.dmg * S.dmg, crit: blow.crit });
     sim.tell('shade');
   }
 

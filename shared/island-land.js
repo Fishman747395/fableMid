@@ -70,7 +70,10 @@ export function land(W, G) {
   W.heightAt = (x, z) => (W.bedAt ? W.bedAt(x, z, bare(x, z)) : bare(x, z));
 
   // The mesh's heights, kept by squares of SQ points a side (asked for again and again: every step of every body).
-  // A square is made when first asked for; the map stays the same whatever was asked and forgotten.
+  // A point is worked out when first asked for (NaN: not yet), not its whole square: the map's builders ask a few
+  // heights in a third of all the squares (a pack's place, a thing's foot), and 4096 heights for each of them was
+  // 9.6 million heights and a quarter of the time the map took to build; so it is under half a million. The map
+  // stays the same whatever was asked and forgotten: a point is the same number whenever it is worked out.
   const squares = new Map();
   let lastKey = NaN, last = null;
   const point = (i, j) => {
@@ -79,14 +82,16 @@ export function land(W, G) {
       let sq = squares.get(key);
       if (!sq) {
         if (squares.size >= ISLE.keep) squares.clear();
-        sq = new Float32Array(SQ * SQ);
-        for (let b = 0; b < SQ; b++) for (let a = 0; a < SQ; a++) sq[b * SQ + a] = W.heightAt((ci * SQ + a) * S, (cj * SQ + b) * S);
+        sq = new Float32Array(SQ * SQ).fill(NaN);
         squares.set(key, sq);
       }
       lastKey = key;
       last = sq;
     }
-    return last[(j - cj * SQ) * SQ + (i - ci * SQ)];
+    const sq = last, at = (j - cj * SQ) * SQ + (i - ci * SQ), had = sq[at];
+    if (had === had) return had;
+    sq[at] = W.heightAt(i * S, j * S); // (it may ask the mesh of other points itself: `sq` is this point's square whatever is `last` after it)
+    return sq[at]; // (as it is kept: a 32-bit number, the same when asked again)
   };
   // the mesh's triangle over a place: its height there and its rise along x and z (two triangles a cell, as the mesh)
   const tri = (x, z) => {

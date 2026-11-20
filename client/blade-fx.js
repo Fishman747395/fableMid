@@ -12,6 +12,7 @@ import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { bright } from './glow.js';
 import { Sparks, softDot } from './archer-fx.js';
 import { STREAK, HEAT, Streaks, free, heat, loadPic, over } from './fx-parts.js';
+import { stream } from './stream-loader.js';
 
 // (the picture's own numbers, not the game's)
 const LOOK = {
@@ -199,17 +200,16 @@ export class BladeFx {
     this.hits = Array.from({ length: L.hit.n }, () => ({ s: sprite(L.gold[1]), left: 0, size: 1 }));
     this.cuts = Array.from({ length: L.cut.n }, () => ({ s: sprite(L.pale[1]), left: 0 }));
     for (const c of this.cuts) c.s.material.map = this.streaks.line;
-    // the after-images: her model once more, of one colour, standing as she stood (its own bones, set when it is left)
-    const model = heroView.rigs.blade;
-    this.ghosts = model ? Array.from({ length: L.ghost.n }, () => {
-      const body = clone(model.root), paint = new THREE.MeshBasicMaterial({ color: L.pale[0], transparent: true, opacity: 0, depthWrite: false }); // (its colour as it is: brighter, a whole body of light whitens the screen with its glow)
-      body.traverse(o => o.isMesh && ((o.material = paint), (o.castShadow = false)));
-      const mixer = new THREE.AnimationMixer(body), clips = Object.fromEntries(['attack', 'run'].filter(k => model.clips[k]).map(k => [k, mixer.clipAction(model.clips[k].getClip())]));
-      return { body: add(body), paint, mixer, clips, left: 0 };
-    }) : [];
+    // the after-images: her model once more, of one colour, standing as she stood (its own bones, set when it is left).
+    // They are made when the blade's model is there: with the game if she is the blade, else when it has come (haunt)
+    /** @type {{body:any, paint:any, mixer:any, clips:Record<string, any>, left:number}[]} */
+    this.ghosts = [];
+    this.haunted = false; // (the after-images are being made, or are)
+    this.put = add;
 
     /** Everything here that is drawn and is made hidden: given to the video card in the frames of the heat. */
-    this.things = [this.whirl, ...this.waves.map(w => w.mesh), ...this.streaks.list.map(s => s.mesh), ...this.hits.map(o => o.s), ...this.cuts.map(o => o.s), ...this.ghosts.map(g => g.body)];
+    this.things = [this.whirl, ...this.waves.map(w => w.mesh), ...this.streaks.list.map(s => s.mesh), ...this.hits.map(o => o.s), ...this.cuts.map(o => o.s)];
+    this.haunt(heroView.rigs.blade);
     // the pictures, each put where its plain shape was as soon as it has come
     const load = (url, mats) => loadPic(url, tex => {
       for (const m of mats) m.map = tex;
@@ -219,6 +219,26 @@ export class BladeFx {
     load(PICS.whirl, [this.whirl.material]);
     load(PICS.streak, [this.ribbon.mesh.material, ...this.streaks.list.map(s => s.mesh.material), ...this.cuts.map(o => o.s.material)]);
     load(PICS.impact, this.hits.map(o => o.s.material));
+  }
+
+  /** The blade's model is there (late-models.js: it may come after the game began): the after-images are made of it, once. @param model  her view's rig of the blade */
+  haunt(model) {
+    if (!model || this.haunted) return;
+    this.haunted = true;
+    const L = LOOK;
+    const ghosts = Array.from({ length: L.ghost.n }, () => {
+      const body = clone(model.root), paint = new THREE.MeshBasicMaterial({ color: L.pale[0], transparent: true, opacity: 0, depthWrite: false }); // (its colour as it is: brighter, a whole body of light whitens the screen with its glow)
+      body.traverse(o => o.isMesh && ((o.material = paint), (o.castShadow = false)));
+      const mixer = new THREE.AnimationMixer(body), clips = Object.fromEntries(['attack', 'run'].filter(k => model.clips[k]).map(k => [k, mixer.clipAction(model.clips[k].getClip())]));
+      return { body, paint, mixer, clips, left: 0 };
+    });
+    // (come while she plays, their shader is built beside the frames before they are put in: stream-loader.js built)
+    stream.built(ghosts.map(g => g.body)).then(() => {
+      for (const g of ghosts) this.put(g.body);
+      this.ghosts = ghosts;
+      this.things.push(...ghosts.map(g => g.body));
+      this.warm = HEAT.frames;
+    });
   }
 
   /** The graphics setting: on the lowest one, fewer sparks. */

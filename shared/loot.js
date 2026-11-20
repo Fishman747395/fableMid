@@ -116,13 +116,13 @@ export class Loot {
     return tier;
   }
 
-  /** A new thing of a tier and a level: a random slot, its stat by the level, as many properties as its tier. @returns {Item} */
-  roll(tier, lv) {
-    const slot = Math.floor(this.random() * SLOTS.length), q = Math.min(100, lv) / 100, keys = Object.keys(AFFIX), af = [];
+  /** A new thing of a tier and a level: a random slot, its stat by the level, as many properties as its tier; by `R`, another stream than the kills' (a chest's own: chests.js). @returns {Item} */
+  roll(tier, lv, R = this.random) {
+    const slot = Math.floor(R() * SLOTS.length), q = Math.min(100, lv) / 100, keys = Object.keys(AFFIX), af = [];
     while (af.length < tier) {
-      const k = keys.splice(Math.floor(this.random() * keys.length), 1)[0]; // (each property once)
+      const k = keys.splice(Math.floor(R() * keys.length), 1)[0]; // (each property once)
       const top = AFFIX[k].v[1] * LOOT.tm[tier], lo = Math.max(AFFIX[k].v[0] * 0.1, top * mix(LOOT.lo, q)), hi = top * mix(LOOT.hi, q);
-      af.push({ k, v: +(lo + (hi - lo) * this.random()).toFixed(3) });
+      af.push({ k, v: +(lo + (hi - lo) * R()).toFixed(3) });
     }
     return { slot, tier, lv, v: +(SLOTS[slot].v[tier] * levelShare(tier, lv)).toFixed(2), af };
   }

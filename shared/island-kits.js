@@ -257,7 +257,7 @@ export class Kit {
     for (let i = 1; i < pts.length; i++)
       for (let t = 0, l = hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); t <= l; t += 3) {
         const qx = pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * t) / (l || 1), qz = pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * t) / (l || 1);
-        if (!this.env.dry(qx, qz) || this.env.inField(qx, qz) || own(qx, qz)) return false;
+        if (!this.env.dry(qx, qz) || this.env.inField(qx, qz) || own(qx, qz) || this.env.walled(qx, qz, 1.3) || this.env.near(qx, qz, 9)) return false; // (nor through a wall another kit has laid, nor over its middle: a camp's fire)
       }
     this.patches.push({ t: 'path', kind, pts, w });
     return true;
@@ -313,6 +313,9 @@ export function kits(W, G) {
     return false;
   };
   const sets = [], list = [], patches = [], trees = [], animals = [];
+  // (the fields among the patches, kept apart: «is a place on a field?» is asked hundreds of thousands of times as the
+  // trails are led, and looking through every patch of the island for it was a seventh of the time the map took)
+  const fields = [], patch = p => (patches.push(p), p.t === 'rect' && FIELDS.has(p.kind) && fields.push(p));
   // (the trees and the kits laid so far, kept by where they are: asked for at every tree and every kit that is tried)
   const treeAt = new Map(), setAt = new Map(), fieldAt = new Map(), TREE = 8, SET = 128, FIELD = 64;
   // (a field laid by a kit: no other kit's wall stands in it; kept by squares of FIELD m)
@@ -402,11 +405,11 @@ export function kits(W, G) {
     },
     /** Lays a patch of ground that belongs to no kit (the meadow's own: a sward of another green, a drift of flowers). */
     ground(p) {
-      patches.push(p);
+      patch(p);
     },
     /** Is a place on a field a kit has laid (a field's own ground: a trail goes round it)? */
     inField(x, z) {
-      for (const p of patches) if (p.t === 'rect' && FIELDS.has(p.kind) && x > p.x0 - 1 && x < p.x1 + 1 && z > p.z0 - 1 && z < p.z1 + 1) return true;
+      for (const p of fields) if (x > p.x0 - 1 && x < p.x1 + 1 && z > p.z0 - 1 && z < p.z1 + 1) return true;
       return false;
     },
     /** Is a wall that stops a creature within r m of a place? */
@@ -449,7 +452,7 @@ export function kits(W, G) {
       for (const p of kit.parts) (p.set = sets.length), list.push(p);
       for (const w of kit.walls) W.solids.add(w);
       for (const p of kit.patches) {
-        patches.push(p);
+        patch(p);
         if (p.t === 'rect' && FIELDS.has(p.kind))
           for (let i = Math.floor(p.x0 / FIELD); i <= Math.floor(p.x1 / FIELD); i++)
             for (let j = Math.floor(p.z0 / FIELD); j <= Math.floor(p.z1 / FIELD); j++) (fieldAt.get(i * 8192 + j) || fieldAt.set(i * 8192 + j, []).get(i * 8192 + j)).push(p);

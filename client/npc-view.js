@@ -5,16 +5,15 @@
 // and the things her side tasks send her for lie where the Sim says (quest-places.js thingAt), a sack with a gold
 // spark over it, while she is to pick them up. These are made once, in the scene from the first frame, and shrunk to
 // nothing when not shown (never hidden: a hidden thing's shader would be built the frame it is first shown).
-// His model is in the scene from the first frame, wherever she is: a skinned model is never culled (the box of its rest
-// pose is not where its clip puts it), so it is drawn, and its shader built, as the game begins, never in the frame she
-// first comes near him or a talk's camera first turns to him.
+// A person's model comes after the game has begun (late-models.js: the game does not wait for megabytes of people
+// she is not yet near); until then his place, and the marks over it, are there without him. It is a skinned model with
+// a picture, as her own is: it wears the shader built for hers at the start, so none is built when he comes.
 import * as THREE from 'three';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { NPCS, SIDES } from '../shared/config/quests.js';
+import { STOP_LOOK } from './stop-words.js';
 import { npcAt, thingAt } from '../shared/quest-places.js';
 import { turnTo } from '../shared/hero.js';
-import { loadModel } from './hero-model.js';
-import { dressFigure } from './paint.js';
 
 // Each person's model: a rigged .glb, its feet at 0, looking along +z, with the clip `idle` and, if it has one, `talk`
 // (none: he plays idle as he speaks); hide: the names of its materials that are not drawn.
@@ -43,6 +42,7 @@ export const LOOK = {
   // a task's thing on the ground: a sack `sack` m across, its spark `spark` m over the ground, `glint` m across
   thing: { sack: 0.42, cloth: 0x8a6a44, spark: 0.95, glint: 0.16 },
 };
+Object.assign(LOOK, STOP_LOOK); // (the hosts and the millers of the first zone's stops: client/stop-words.js)
 const GONE = 1e-3; // (the scale of what is not shown: drawn, all but nothing)
 
 // «!» and «?»: a few simple shapes, standing (the «?»'s hook a bent tube), their foot at 0, `h` m tall
@@ -67,33 +67,18 @@ function markOf(kind, h, mat) {
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 export class NpcViews {
-  /** Loads the models of the people the map has a spot for, and stands them there. @param scene @param W  the map */
-  static async load(scene, W) {
-    const keys = Object.keys(NPCS).filter(k => npcAt(W, k) && LOOK[k] && LOOK[k].model);
-    const models = await Promise.all(keys.map(k => loadModel(LOOK[k].model)));
-    dressFigure(models); // (the painted look's rim and light at night, as on her figure)
-    return new NpcViews(scene, W, Object.fromEntries(keys.map((k, i) => [k, models[i]])));
-  }
-
-  /** @param scene @param W  the map @param {Record<string, any>} models  a loaded glTF for each person */
-  constructor(scene, W, models) {
-    /** Each person: his spot (the Sim's), his model's root, its clips, the clip it plays. @type {Record<string, {at:any, root:any, mixer:any, clips:Record<string, any>, now:string}>} */
+  /**
+   * @param scene @param W  the map
+   * @param {Record<string, any>} [models]  a model's file → its loaded glTF, of those that have come (the rest: dress)
+   */
+  constructor(scene, W, models = {}) {
+    this.scene = scene;
+    /** Each person the map has a spot for: his spot (the Sim's), and when his model has come (dress) its root, its clips, the clip it plays. @type {Record<string, {at:any, root:any, mixer:any, clips:Record<string, any>, now:string, marks:any}>} */
     this.people = {};
-    for (const key in models) {
-      const at = npcAt(W, key), root = clone(models[key].scene), hide = LOOK[key].hide || [];
-      root.traverse(o => {
-        if (!o.isMesh) return;
-        o.castShadow = true;
-        o.frustumCulled = false; // (the box of its rest pose: mid-clip it would vanish at the screen's edge)
-        if ([].concat(o.material).some(m => hide.includes(m.name))) o.visible = false;
-      });
-      root.position.set(at.x, at.y, at.z);
-      root.rotation.y = at.yaw;
-      if (LOOK[key].s) root.scale.setScalar(LOOK[key].s);
-      scene.add(root);
-      const mixer = new THREE.AnimationMixer(root), clips = Object.fromEntries(models[key].animations.map(c => [c.name, mixer.clipAction(c)]));
-      this.people[key] = { at, root, mixer, clips, now: '', marks: this.marks(scene, at) };
-      this.play(this.people[key], 'idle');
+    for (const key of Object.keys(NPCS).filter(k => npcAt(W, k) && LOOK[k] && LOOK[k].model)) {
+      const at = npcAt(W, key);
+      this.people[key] = { at, root: null, mixer: null, clips: {}, now: '', marks: this.marks(scene, at) };
+      if (models[LOOK[key].model]) this.dress(key, models[LOOK[key].model]);
     }
     /** The things of the side tasks that send her to pick one up: each where it lies, its sack and its spark. @type {Record<string, {at:any, root:any, spark:any}>} */
     this.things = {};
@@ -113,6 +98,37 @@ export class NpcViews {
       this.things[q.id] = { at, root, spark: glint };
     }
     this.t = 0;
+  }
+
+  /** The people whose model has not come, each with its file. @returns {[string, string][]} */
+  waiting() {
+    return Object.keys(this.people).filter(k => !this.people[k].root).map(k => [k, LOOK[k].model]);
+  }
+
+  /**
+   * A person's model has come: a copy of it stands on his spot. (A copy as it was made: the model itself may be
+   * her own class's, hidden and moved by her view.)
+   * @param {string} key  the person @param g  the loaded glTF
+   */
+  dress(key, g) {
+    const P = this.people[key];
+    if (!P || P.root) return;
+    const at = P.at, root = clone(g.scene), hide = LOOK[key].hide || [];
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.frustumCulled = false; // (the box of its rest pose: mid-clip it would vanish at the screen's edge)
+      if ([].concat(o.material).some(m => hide.includes(m.name))) o.visible = false;
+    });
+    root.visible = true;
+    root.position.set(at.x, at.y, at.z);
+    root.rotation.set(0, at.yaw, 0);
+    root.scale.setScalar(LOOK[key].s || 1);
+    this.scene.add(root);
+    P.root = root;
+    P.mixer = new THREE.AnimationMixer(root);
+    P.clips = Object.fromEntries(g.animations.map(c => [c.name, P.mixer.clipAction(c)]));
+    this.play(P, 'idle');
   }
 
   // the «!» and the «?» over a person's head, each with its dark rim (its back faces, a little bigger)
@@ -172,6 +188,7 @@ export class NpcViews {
     }
     for (const key in this.people) {
       const P = this.people[key], near = Math.hypot(her.x - P.at.x, her.z - P.at.z) < LOOK.near || speaking === key;
+      if (!P.root) continue; // (his model has not come yet)
       const yaw = near ? Math.atan2(her.x - P.at.x, her.z - P.at.z) : P.at.yaw;
       P.root.rotation.y += turnTo(P.root.rotation.y, yaw) * ease(LOOK.turn, dt);
       this.play(P, speaking === key ? 'talk' : 'idle');

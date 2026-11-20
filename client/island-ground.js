@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { islandGround, GROUNDS, VARIANT, VARIANTS } from '../shared/island-ground.js';
 import { ask } from './real-city-pics.js';
+import { stream, PRIO } from './stream-loader.js';
 
 // The numbers of the picture (not of the game).
 // grounds: each ground's colours (sRGB): c its plain ground, high its upland, wood its floor under the forest,
@@ -154,10 +155,10 @@ function pictures(uni) {
   let tex = null;
   ask(still => {
     if (typeof fetch === 'undefined') return;
-    fetch(FILE + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null).then(info => {
+    stream.json(FILE + '.json', PRIO.near).catch(() => null).then(info => {
       // (the file's grounds are the game's, in its order: a file packed for another list is not worn)
       if (!info || !still() || info.layers.join() !== GROUNDS.join()) return;
-      new THREE.ImageLoader().load(FILE + '.jpg', img => {
+      stream.image(FILE + '.jpg', PRIO.near).then(img => {
         if (!still() || img.width !== info.size || img.height !== info.size * NG) return;
         const cv = document.createElement('canvas');
         cv.width = img.width;
@@ -174,12 +175,16 @@ function pictures(uni) {
         tex.generateMipmaps = true;
         tex.anisotropy = LOOK.pic.aniso;
         tex.needsUpdate = true;
-        const c = new THREE.Color();
-        GROUNDS.forEach((k, i) => c.setRGB(info.mean[k][0] / 255, info.mean[k][1] / 255, info.mean[k][2] / 255, THREE.SRGBColorSpace).toArray(uni.uGMean.value, i * 3));
-        uni.uGMetres.value = info.metres;
-        uni.uGPic.value = tex;
-        uni.uGOn.value = 1;
-      });
+        const mine = tex;
+        stream.send(mine).then(() => { // (16 MB: to the video card in a frame of its own, stream-loader.js send)
+          if (!still() || tex !== mine) return;
+          const c = new THREE.Color();
+          GROUNDS.forEach((k, i) => c.setRGB(info.mean[k][0] / 255, info.mean[k][1] / 255, info.mean[k][2] / 255, THREE.SRGBColorSpace).toArray(uni.uGMean.value, i * 3));
+          uni.uGMetres.value = info.metres;
+          uni.uGPic.value = tex;
+          uni.uGOn.value = 1;
+        });
+      }, () => {});
     });
   }, () => {
     uni.uGOn.value = 0;

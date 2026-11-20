@@ -25,7 +25,9 @@ const near = (list, x, z) => {
   }
   return best;
 };
-const byKey = (W, key) => ((W.questPlaces || []).find(p => p.key === key) || (W.sites || []).find(s => s.key === key) || null);
+// (a stop of the first zone by its key, or by a host's link to it, 'inn-1.camp': island-stops.js)
+const stopBy = (W, key) => (W.stops || []).find(s => s.key === ((W.stopLinks || {})[key] || key)) || null;
+const byKey = (W, key) => ((W.questPlaces || []).find(p => p.key === key) || (W.sites || []).find(s => s.key === key) || stopBy(W, key));
 
 /** A place by its name (see the head of the file), or null. The map is only read. @param W @param {string} name */
 export function placeOf(W, name) {

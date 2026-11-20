@@ -2,17 +2,14 @@
 // It plays the model's clips (idle, walk, run, attack, jump) by what the snapshot says she does, and turns with her.
 // The same face to the rest of the client as HeroSprite: `spr` (where she is), `hk`, update(), dispose(), the wings.
 import * as THREE from 'three';
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { HEROES, MON, OWN_CAR, PEOPLE, TRAFFIC, heroModel, heroModels } from '../shared/config.js';
 import { HeroSprite, blobMat } from './sprites.js';
 import { freeBones } from './drop.js';
+import { stream, PRIO } from './stream-loader.js';
 
-const loads = new Map(); // url → a promise of the loaded glTF (one load for every hero who wears it)
-export const loadModel = url => {
-  if (!loads.has(url)) loads.set(url, new GLTFLoader().loadAsync(url));
-  return loads.get(url);
-};
+/** @param {string} url @param {number} [prio]  how soon it is wanted (stream-loader.js PRIO): the game waits only for the first */
+export const loadModel = (url, prio = PRIO.first) => stream.glb(url, prio); // (asked for twice, fetched once: the queue's)
 // at boot: load the models (the heroes', the monsters', the cars', the people's) and build their shaders before anyone shows up (built at the first frame
 // one is seen, they froze the page)
 export function warmModels(renderer, camera, scene) {
