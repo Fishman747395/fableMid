@@ -34,6 +34,10 @@ for (let i = 0; i < 400 && !game; i++) t = await runFrames(1, 16, t), frames.len
 await starting; // (an error in the build is thrown here)
 assert.ok(game && frames.length === 1, 'the game did not start its frames');
 const { sim, input, carViews, cam } = game;
+// the menu (client/menu.js): the game is not played before she has chosen whom she plays; she chooses (alone: '')
+assert.ok(!game.menu.done && !document.getElementById('menu').hidden, 'the menu is not on the start screen, or the game may be played before she chose');
+game.menu.choose('');
+assert.ok(game.menu.done, 'her choice in the menu does not let the game be played');
 console.log(`  ok  the game is built: ${scene.children.length} things on the stage, ${sim.cars.length} cars on the map`);
 
 // The game began with one hero model, the class she is; the rest are details (client/stream-loader.js, late-models.js):

@@ -1,0 +1,122 @@
+// The stream studio: run on the home PC beside Streamlabs, never deployed (`node tools/stream/studio.js`, or
+// start-stream.bat). It reads the Twitch chat anonymously (read only: no bot account, no token, nothing secret), keeps
+// the viewers' ideas and the owner's word on them in tools/stream/data/state.json, and serves two pages, to this
+// computer only (STUDIO.host): /overlay for Streamlabs (a browser source, 1920×1080, see-through) and /studio for the
+// owner (through the remote desktop). Its rules: studio-core.js. No dependency: Node 22 has its own WebSocket.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { STUDIO } from './config.js';
+import { emptyState, readState, chat, act, overlayOf, promptOf, parseIrc, cleanChannel, budgetOf } from './studio-core.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DATA = path.join(HERE, 'data'), FILE = path.join(DATA, 'state.json');
+const now = () => Date.now() / 1000;
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+// ---------- the state, kept ----------
+let state = emptyState();
+try {
+  state = readState(JSON.parse(fs.readFileSync(FILE, 'utf8')));
+} catch (e) {
+  if (e.code !== 'ENOENT') {
+    log('the kept state could not be read: put aside, the studio begins empty');
+    try {
+      fs.renameSync(FILE, FILE + '.bad-' + Date.now());
+    } catch {}
+  }
+}
+if (process.env.TWITCH_CHANNEL) state.channel = cleanChannel(process.env.TWITCH_CHANNEL);
+let saving = null;
+const flush = () => {
+  clearTimeout(saving);
+  saving = null;
+  fs.mkdirSync(DATA, { recursive: true });
+  const tmp = FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 1)); // (a stop mid-write leaves the last good file)
+  fs.renameSync(tmp, FILE);
+};
+const save = () => {
+  clearTimeout(saving);
+  saving = setTimeout(flush, STUDIO.save * 1000);
+};
+// (closed with Ctrl+C or its window: what waited to be written is written first)
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => (saving && flush(), process.exit(0)));
+
+// ---------- the chat: Twitch's IRC over a WebSocket, as a guest ----------
+let ws = null, joined = '', wait = 1;
+function connect() {
+  if (!state.channel) return void log('no channel yet: set it on the studio page');
+  joined = state.channel;
+  ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen = () => {
+    wait = 1;
+    // (a guest: «justinfan» and any number is Twitch's read-only login, no password)
+    for (const l of ['CAP REQ :twitch.tv/tags', 'PASS SCHMOOPIIE', `NICK justinfan${10000 + Math.floor(Math.random() * 80000)}`, `JOIN #${joined}`]) ws.send(l);
+    log('reading the chat of', joined);
+  };
+  ws.onmessage = e => {
+    for (const line of String(e.data).split('\r\n')) {
+      const m = line && parseIrc(line);
+      if (!m) continue;
+      if ('ping' in m) ws.send('PONG ' + m.ping);
+      else {
+        const r = chat(state, m.nick, m.text, now());
+        if (r.say) log(m.nick, '→', r.say);
+        if (r.ok) save();
+      }
+    }
+  };
+  ws.onclose = () => {
+    if (joined !== state.channel) return; // (closed on purpose: another channel)
+    log(`the chat's line is lost: again in ${wait} s`);
+    setTimeout(connect, wait * 1000);
+    wait = Math.min(wait * 2, 60);
+  };
+  ws.onerror = () => {}; // (onclose follows)
+}
+const rejoin = () => {
+  if (ws) (joined = ''), ws.close();
+  connect();
+};
+
+// ---------- the pages ----------
+const page = name => fs.readFileSync(path.join(HERE, name));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8' };
+const send = (res, code, body, type = 'application/json; charset=utf-8') => (res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }), res.end(body));
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (req.method === 'GET') {
+    if (url.pathname === '/' || url.pathname === '/studio') return send(res, 200, page('studio.html'), TYPES['.html']);
+    if (url.pathname === '/overlay') return send(res, 200, page('overlay.html'), TYPES['.html']);
+    if (url.pathname === '/overlay-qr.png') return send(res, 200, page('overlay-qr.png'), TYPES['.png']);
+    if (url.pathname === '/overlay.json') return send(res, 200, JSON.stringify(overlayOf(state, now())));
+    if (url.pathname === '/state.json') return send(res, 200, JSON.stringify({ ...state, prompts: Object.fromEntries(state.ideas.filter(i => i.status === 'approved').map(i => [i.n, promptOf(i)])), weights: STUDIO.weights, budgetNow: budgetOf(state, now()), line: ws && ws.readyState === 1 ? joined : '' }));
+    return send(res, 404, '"no"');
+  }
+  if (req.method === 'POST' && url.pathname === '/act') {
+    let body = '';
+    req.on('data', c => (body += c).length > 10000 && req.destroy());
+    req.on('end', () => {
+      let a = null;
+      try {
+        a = JSON.parse(body);
+      } catch {}
+      if (!a || typeof a.act !== 'string') return send(res, 400, '"no"');
+      if (a.act === 'budget') a.t = now(); // (the time is the studio's, not the page's)
+      const before = state.channel, r = act(state, a);
+      if (r.ok) save();
+      if (state.channel !== before) rejoin();
+      log('owner:', a.act, a.n ?? '', '→', r.say);
+      send(res, r.ok ? 200 : 409, JSON.stringify(r));
+    });
+    return;
+  }
+  send(res, 405, '"no"');
+});
+server.listen(STUDIO.port, STUDIO.host, () => {
+  log(`the studio: http://${STUDIO.host}:${STUDIO.port}/studio  ·  Streamlabs: http://${STUDIO.host}:${STUDIO.port}/overlay`);
+  connect();
+});

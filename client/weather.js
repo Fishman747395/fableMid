@@ -22,6 +22,8 @@ import { TICK } from '../shared/config/core.js';
 import { weatherAt, weatherOf, boltAt, bounds, STATES } from '../shared/weather.js';
 import { Rain } from './rain.js';
 
+const LOOK = new THREE.Vector3(); // (where the camera looks: a bolt falls before her)
+
 const f = n => (Number.isInteger(n) ? n.toFixed(1) : String(n)); // a number as a GLSL float
 const TILE = 256; // the shadows' noise repeats every so many of their own size (the drift is kept under it: a small number in the shader)
 const EDGE = 5.5; // the deck's edge in the sky's own plane: from -EDGE to EDGE it has crossed all the sky
@@ -166,16 +168,19 @@ export class Weather {
    * Every frame, after the map's fog is set, before the day sets its light: the weather of this step.
    * @param {number} step  the room's step online, the Sim's alone (a fraction is welcome)
    * @param {boolean} [inside]  is she under the rock (a dungeon)
+   * @param {THREE.Camera} [camera]  where she looks: the bolt falls within flash.view of it
    */
-  update(step, inside = false) {
+  update(step, inside = false, camera = null) {
     const K = this.K, F = this.forced, t = step * TICK;
     let w;
     if (F) {
       const o = stateOf(F.state, F.part);
       w = { ...o, round: 0, ...boltAt(t, o.rain, this.seed) };
     } else w = weatherAt(step, this.seed);
+    if (camera) w.way = Math.atan2(camera.getWorldDirection(LOOK).x, LOOK.z) + (w.way / Math.PI - 1) * K.flash.view;
     if (this.hold) Object.assign(w, this.hold);
     this.now = w;
+    this.t = t;
     this.inside = inside;
     this.stamp++;
     // the shadows' numbers: how far they have drifted (m, kept under the noise's own repeat), how dark, how much of the land
@@ -224,7 +229,9 @@ export class Weather {
   dress(u, paint, stars) {
     const K = this.K, w = this.now, c = w.cloud;
     // the deck comes in from the wind's side (the front) and leaves by the other (the clearing)
-    u.uWxEdge.value.set(w.state === 'front' ? EDGE - 2 * EDGE * c : w.state === 'clear' ? 99 : -99, w.state === 'clearing' ? 2 * EDGE * c - EDGE : 99);
+    // (in the storm's heart its trailing edge stays low over the downwind horizon: a band of bright sky there, wandering)
+    const St = K.storm, trail = EDGE * (2 * (St.open + St.sway * Math.sin((this.t || 0) / St.period)) - 1);
+    u.uWxEdge.value.set(w.state === 'front' ? EDGE - 2 * EDGE * c : w.state === 'clear' ? 99 : -99, w.state === 'clearing' ? Math.min(2 * EDGE * c - EDGE, trail) : w.state === 'storm' ? trail : 99);
     u.uWx.value.set(w.gap, this.inside ? 0 : w.flash, w.shape, w.way);
     u.uWxDeck.value.copy(this.deck);
     u.uWxLit.value.copy(this.lit);

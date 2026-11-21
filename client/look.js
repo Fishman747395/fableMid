@@ -236,7 +236,12 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 //     grass: gust: how gusty the wind's waves are on a fair day (0 an even swell .. 1 patches of calm and of gusts);
 //       sheen: wet blades bent by a gust, seen against the light: [its colour (sRGB), how much];
 //     flash: lightning: c: its colour (sRGB); sky: the sky's light it adds; fog: how far the haze goes to it; deck: how
-//       bright the deck round the bolt is; bolt: the bolt's own brightness; high: the sine of the height its top is at.
+//       bright the deck round the bolt is; bolt: the bolt's own brightness; high: the sine of the height its top is at;
+//       view: rad either side of where she looks a bolt falls (the WHEN is the room's, the WHERE the picture's: a bolt
+//       behind her back is a storm nobody sees);
+//     storm: the deck in the storm's heart does not shut the whole sky: its trailing edge stays low over the downwind
+//       horizon, a band of bright sky on one side: open: where it stands (a share of the sky crossed, 1 = shut), sway:
+//       how far it wanders, period: s of its wander.
 const WEATHER = {
   slate: 0x4a5a56, hue: 0.1, fog: 0.05, zenith: 0.09, deck: [0.06, 0.17], gap: [0xdfe8e4, 0.95], warm: 0.5,
   sun: { cut: 0.75, pale: 0.5 }, sky: { up: 0.9, night: -0.3, c: 0xd8e2c8, k: 0.7 }, exp: 0.2,
@@ -246,7 +251,8 @@ const WEATHER = {
   rain: { drops: 4800, box: [32, 24], fall: 17, slant: 0.3, len: 0.6, wide: 0.01, k: 0.4, c: 0xb4c4c8 },
   road: { dark: 0.66, rough: 0.4, rut: 0.36, pot: 0.18, sheen: 0.1, sky: 0.7 },
   grass: { gust: 0.7, sheen: [0xd8ead8, 0.8] },
-  flash: { c: 0xcfd8ff, sky: 2.4, fog: 0.15, deck: 0.7, bolt: 8, high: 0.36 },
+  flash: { c: 0xcfd8ff, sky: 3.4, fog: 0.22, deck: 0.9, bolt: 14, high: 0.42, view: 0.9 },
+  storm: { open: 0.8, sway: 0.06, period: 70 },
 };
 const PAINT = {
   light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, fill: 0.12, night: 0.75 },

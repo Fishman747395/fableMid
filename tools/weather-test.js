@@ -147,7 +147,7 @@ const atmo = new Atmosphere('high'); // (one for the file: it words three.js's o
   assert.ok(storm.light > fair.light * 0.5 && storm.light < fair.light * 1.5, `the land's light under the storm: ${storm.light.toFixed(2)} of ${fair.light.toFixed(2)}`);
   assert.ok(storm.light / storm.sky > 4 * (fair.light / fair.sky), 'under the storm the land is not brighter against the sky than on a fair day');
   assert.ok(storm.gap > storm.sky * 3 && storm.gap > storm.deck * 8, 'the torn sky is not bright against the deck');
-  assert.ok(storm.drops > K.rain.drops * 0.9 && storm.rainA > 0 && storm.far < 880 * 0.75 && storm.near < 230 * 0.5 && storm.wet === 1 && storm.wind > 2 && storm.grow === K.clouds.tall && storm.cloud < fair.cloud * 0.3 && storm.edge.x < -50 && storm.edge.y > 50 && storm.mirror > storm.sky * 2);
+  assert.ok(storm.drops > K.rain.drops * 0.9 && storm.rainA > 0 && storm.far < 880 * 0.75 && storm.near < 230 * 0.5 && storm.wet === 1 && storm.wind > 2 && storm.grow === K.clouds.tall && storm.cloud < fair.cloud * 0.3 && storm.edge.x < -50 && storm.edge.y > 2 && storm.edge.y < 5.5 && storm.mirror > storm.sky * 2);
   // the front comes in from one side, the clearing leaves by the other; the sun is back before the deck is gone
   assert.ok(front.edge.x > -5.5 && front.edge.x < 5.5 && front.edge.y > 50 && clearing.edge.y > -5.5 && clearing.edge.y < 5.5 && clearing.edge.x < -50);
   assert.ok(front.sky < fair.sky && front.sky > storm.sky && front.drops === 1 && clearing.sun > storm.sun * 1.3 && clearing.wet === 1);

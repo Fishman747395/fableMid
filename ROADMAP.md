@@ -1,61 +1,65 @@
-# The road map (the owner's order, 16 Nov 2026)
+# The road map (the owner's order, 20 Nov 2026)
 
-The order of the work from here, step by step: each step is done, proved and seen by the owner before the next.
-English for the agents; the owner's summary of it is in Russian in the chat. A step's details go into its own task
-file when it starts. Budget: Opus for most; Fable only for hard 3D/look work (`FABLE-LATER.md` lists what Opus did
-that Fable may look at again).
+The way to Grapelz (`VISION.md`: its seven pillars; every stage serves one). English for the agents; the owner's
+summary is in Russian in the chat. Each stage is done, proved by something other than us and seen by the owner
+before the next. The road map before this one (16 Nov: the island v7, the first 20 levels) is in git's history; what
+it built is in `PLAN.md`.
 
-## A. The island anew: plan v7 — **built 17 Nov** (all tests pass; the owner has not played it yet) (`tools/worldgen/plan-v7.py`, `tools/headless/out/worldgen/world-plan-v7.jpg`)
+**Means now:** Fable's budget is about spent and Higgsfield has no credits. Things seen are made by Blender scripts on
+Opus (`tools/blender/`, the technique of `tools/style/ITEMS-PROGRESS.md`) or taken from free models whose licence
+allows a paid game (CC0 first; CC BY with a line in `CREDITS.md`; never fan art of other games: pillar 6). What Fable
+should look at again goes into `FABLE-LATER.md`.
 
-МИД at the top in the middle behind a half-ring of mountains (the sea behind it, one pass in its south); the start as
-before (Город Надежды, south-west); the lands in bands by level from the start up to МИД; one big lake and one sea
-bay instead of the twelve rivers. Task file: `tools/worldgen/STAGE3-TASK.md`.
+## 0. The house in order (one short session)
+Commit what hangs (the weather, `VISION.md`, `tools/blender/items.py`, `tools/style/`); `CLAUDE.md`, `README.md`,
+`TODO.md` told the truth (the game begins at Hope on the island, the police is not Grapelz); `test:fast` split into a
+quick set (≤ 2 min) and the full one.
 
-1. The generator's geometry: МИД off the middle (the crater, the rim, the rift, the peak, the pass measured from МИД,
-   not from 0,0); the half-ring of mountains meeting the north sea; the pass in its south.
-2. The lands by plan v7 (bands by level, borders wandering), not by bearings round МИД.
-3. The water: no rivers; one big lake; the sea bay (Рассветная бухта).
-4. The places, doors, portal, the Tract and the other ways by plan v7.
-5. The island on top of it (`shared/config/island.js`: the spire, the start, the wall) and everything that is laid
-   over the land by rule (forest, ground, props, packs, sites) comes out right by itself; the tests find their places
-   by what they are.
-6. Proof: `worldgen-test` on six seeds, every island test, `test:fast`, pictures from above and on the ground; then
-   the owner plays it.
+## S. The stream with the viewers (21 Nov; `tools/stream/TASK-STREAM.md`)
+From Wednesday the development is streamed: viewers write ideas (`!идея`), vote (`!за`), the owner approves each on
+stream, an agent builds it, its author gets prompter points (tokens at the launch). The studio (`tools/stream/`,
+`start-stream.bat`) is built; part B of its task file (F8 for every player, the idea button, «что нового», `?watch`,
+error reports, a beta address) waits for the owner's yes line by line. The AI's budget: ≤ 14 % Opus or 20 % Fable a day.
 
-## B. The first 20 levels (Берег Надежды 1–10, Южные луга 10–21): a vertical slice
+## 1. Every kill is a loot moment (pillar 1, first)
+1. Things drop as in Fortnite: they burst out of the creature in an arc, lie as their own model turning, the beam of
+   their rarity (`client/drops-view.js` has the beam), a sound by rarity, the name near. First with the two samples
+   and stand-in shapes, so the owner feels it early.
+2. A thing's card: its 3D model, its numbers, better or worse than what she wears.
+3. Things on the hero: the weapon in her hand by rarity, wings or a cloak, a glow of her armour's rarity.
+4. All the models: 6 slots × 5 rarities by `tools/blender/items.py` (`tools/style/ITEM-STYLE.md`).
+5. Things kept on the server (**the owner's yes, 20 Nov**): what she wears and carries is a word of her record in
+   `DATA` (`server/players.js`), read by the rule of the records before it; nothing of value only in the browser.
+Proof: the owner kills 20 creatures on stream and says whether it gives dopamine; `gl-probe` with 30 things on the
+ground; a save test that an old record still loads.
 
-1. The way of the player: a map of the zone with the route, the minutes and the levels; a bot that plays the route
-   and measures the time to level 10 and 20; a test of how long a road goes with nothing worth stopping for.
-2. The talk as a scene «as in GTA San Andreas»: the camera on the two of them, bars top and bottom, the lines. — **built 17 Nov** (`client/talk-scene.js`; the elder's own model `assets/models/npc/elder.glb` by `tools/hf/npc.py`; the owner has not looked yet)
-3. The village of Hope alive: the elder (a rigged model), the other would-be heroes about (LORE.md), signs.
-4. The tasks online (the room counts the kills; needs the owner's yes: it touches the server). — **built 17 Nov**
-   (the room begins them as she comes in, counts a kill for each player who struck it, keeps them with her level in
-   `DATA`; PROTOCOL 8: `me.quest` when it changes, a page of another tongue turned away at the door; `tools/quests-test.js`;
-   the owner has not played it yet)
-5. The zone filled by the route: packs by level, places worth stopping for, landmarks seen from afar, the first
-   dungeon (Бобруйск).
-   — **dressed 17 Nov, first pass** (`tools/worldgen/ZONE1-TASK.md`): MegaKit houses in the places, 22 kinds of
-   kits, fields and paths, 25 plants, smoke; `tools/zone-test.js`. Beside the concept art: `tools/headless/out/zone1-vs-concept.jpg`.
-   Left: the meadows are flat and their horizon empty (the terrain's relief, the mountains far off), the light is
-   noon's; the pace's fixes (`tools/worldgen/ZONE1-PACE.md`); the town's gate and wall (no model).
-   — **second pass 17 Nov** (three agents: `tools/worldgen/AGENTS-17NOV.md`, `MAP-TASK.md`, `RELIEF-TASK.md`,
-   `FILL-TASK.md`): rolling hills (`ROLL`), the far view to 21 km, camps of light tents, patchwork fields, 18 mills,
-   89 km of paths, stone circles on tops, a thing by every road each 75–150 m; the map on M dragged, zoomed, with
-   cards. Left: pictures on the hills (`zone-shots` camp-path, patchwork, circle, strand, crossing, woodcut), the ring
-   seen from the start, fences by farms, animals in the fields, the meadow's grass and the trees' look, the island's
-   houses and fields painted on the map, gl-probe with the far plane on the owner's card.
-   — **evening 17 Nov** (four agents: `tools/worldgen/AGENTS-17NOV-EVENING.md`; WORLD): the hills 1.3 times as steep
-   (fields' slopes with them: as many farms), the Southern Gates (an arch across the Tract, towers, a wall round the
-   town), fences along the roads by farms with gates, pens with a shelter, pastures, the beasts' places (their drawer
-   waits for Quaternius' «Farm Animals»), the view from the start to МИД's spire (no forest in a wedge towards it).
+## 2. Hunt, don't commute (pillar 2)
+1. A density map: a bot measures from every reachable point the seconds to the nearest thing worth stopping for;
+   the «before».
+2. Fields of creatures as in Rappelz along the ways, camps of creatures round a chest, elites, small road events.
+3. A half-abandoned town at the start (the owner, 20 Nov): many people lived here, few are left. **Its era lies
+   between 2020 and Cyberpunk** (concrete, glass, signs and screens, some of them broken neon; some cars of 2026
+   already fly). Taken until the owner says otherwise: it is the start's own town (Hope grows into it), its outer
+   blocks are a hunt (creatures in the empty streets and houses, chests inside), its core alive (survivors, the
+   elder, a trader, fires). First a grey box of blocks the owner runs through, then its dress.
+Proof: on 90 % of the reachable land something is ≤ 15 s away on foot; the owner's run from level 1 to 10.
 
-   — **the road made full, 19 Nov** (`tools/worldgen/ROAD-FILL-TASK.md`; the owner drove it: «much more to see, paths I could not
-   drive into»): knolls (`worldgen/knolls.js`), 40 stops by the zone's roads each with a dirt lane a car drives
-   (`worldgen/stops.js`, `island-stops.js`: inns, camps, keeps, towers, stone circles, mills), 18 side tasks of their hosts
-   and millers (PROTOCOL 13), `tools/road-fill-bot.js` (nothing to turn to: 45 s → 18 s), `tools/side-roads-test.js`.
-   The owner has not driven it yet. Left: a tower she can climb, models for the hosts, footpaths clear of trees.
+## 3. Darker towards МИД (pillar 3)
+The ground's colour, the plants, the ruins, the sky by land: Южные луга plainly bleaker than Берег Надежды.
 
-## C. Later
+## 4. Rappelz's mechanics (pillar 4)
+Pets and taming online; mounts (pets one rides: the transport question too); field bosses; teleports between places.
 
-The cards (pets that are tamed, cars to ride and collect, AI agents' cards: LORE.md); the new taming is built (17 Nov: cards of any tier from any creature, a 3 s cast, then the kill decides; README «Приручение и карты»), not yet played by the owner; the other lands one by one;
-the look polished last.
+## 5. Cars (pillar 5)
+A collection of cars as cards, upgrades, fighting from a car in the field, the near-future look; flying cars (2026:
+some cars fly) — their rules first read from GTA MID's aircraft (archive), written here on the Sim.
+
+## 6. Crypto (pillar 6)
+Waits for the owner's word on what is on-chain. Then the currency's rules and the guard against bots. Whatever signs
+or sends a transaction is prepared by an agent and done by the owner.
+
+## 7. Together (pillar 7)
+Parties; big fights of players as the end game.
+
+## Last
+The code obfuscated before the game opens to people (`TODO.md`); the look polished by Fable (`FABLE-LATER.md`).

@@ -1,0 +1,150 @@
+// The game's menu, on the start screen as the page loads: whom she plays and the settings.
+//   online: «Продолжить героем кошелька» (her hero is kept by her wallet: server/players.js; not signed in yet, her
+//           Phantom signs first and the page loads again), «Продолжить гостем» (this browser has a key and did not
+//           choose the wallet last: a guest of before the menu keeps her hero), «Новая игра гостем» (a new key for this browser: a new player; the old key is put aside, client/dev.js);
+//   alone:  «Продолжить» (the game kept in this browser), «Новая игра» (it is put aside: client/save.js startAnew);
+//   both:   «Настройки» (graphics, the look, the shake, the sound, the language), on the pause's screen too.
+// Online the page joins the room only once she has chosen (game.js waits for `ready`): who she is goes with her first
+// word (client/online.js). A choice is remembered for this tab (sessionStorage), so a load the game does by itself (a
+// lost line, a signature) does not ask again. The menu decides nothing of the game: it picks who joins, and when.
+import { signIn, playsAs, setPlaysAs, signedIn, hadGuest, newGuest } from './dev.js';
+import { hasSave, startAnew } from './save.js';
+import { lang, setLang } from './i18n.js';
+
+const CHOSEN = 'gtamidfable.chosen'; // (sessionStorage: chosen in this tab)
+const T = {
+  wallet: ['Продолжить героем кошелька', 'Твой герой хранится на сервере по кошельку'],
+  walletIn: ['Продолжить героем кошелька', 'Войти через Phantom: подпись текста, без транзакций'],
+  guest: ['Продолжить гостем', 'Герой этого браузера'],
+  newGuest: ['Новая игра гостем', 'Без кошелька: герой живёт в этом браузере'],
+  sure: ['Точно начать заново?', 'Прошлый гость этого браузера будет отложен. Нажми ещё раз'],
+  solo: ['Продолжить', 'Игра, сохранённая в этом браузере'],
+  newSolo: ['Новая игра', 'Начать с первого уровня'],
+  sureSolo: ['Точно начать заново?', 'Сохранение будет отложено. Нажми ещё раз'],
+  settings: ['Настройки', 'Графика, вид, тряска, звук, язык'],
+  signing: 'Подпиши текст в кошельке…',
+  back: 'Назад',
+};
+
+const session = {
+  get: () => {
+    try {
+      return sessionStorage.getItem(CHOSEN) === '1';
+    } catch {
+      return false;
+    }
+  },
+  set: () => {
+    try {
+      sessionStorage.setItem(CHOSEN, '1');
+    } catch {}
+  },
+};
+
+// a click inside the menu is not a click into the game (the start screen takes the mouse on a click)
+const quiet = el => (el.addEventListener('click', e => e.stopPropagation()), el);
+
+const button = ([title, line], onclick) => {
+  const b = quiet(document.createElement('button'));
+  const t = document.createElement('b'), l = document.createElement('span');
+  t.textContent = title;
+  l.textContent = line;
+  b.append(t, l);
+  b.onclick = onclick;
+  return b;
+};
+
+export class Menu {
+  /**
+   * @param {HTMLElement} el  the menu's place on the start screen
+   * @param {HTMLElement} settings  the settings' panel; the panels given move into it
+   * @param {HTMLElement[]} panels  the settings already on the start screen (graphics, look, shake)
+   * @param {{online:boolean}} o
+   */
+  constructor(el, settings, panels, { online }) {
+    this.el = quiet(el);
+    this.settings = quiet(settings);
+    this.online = online;
+    /** Has she chosen (the game may be played)? */
+    this.done = false;
+    /** @type {{toggle():boolean, mute:boolean} | null} the sound, once the game has made it (game.js) */
+    this.sound = null;
+    /** Resolved once she has chosen. @type {Promise<void>} */
+    this.ready = new Promise(done => (this.resolve = done));
+    this.own = document.createElement('div'); // (the settings' own lines: the sound, the language, back)
+    settings.append(...panels, this.own);
+    if (session.get()) this.choose(online ? playsAs() || 'guest' : '');
+    else this.show();
+  }
+
+  /** The first screen: whom she plays. */
+  show() {
+    const items = [];
+    if (this.online) {
+      items.push(signedIn() ? button(T.wallet, () => this.choose('wallet')) : button(T.walletIn, e => this.signIn(/** @type {HTMLButtonElement} */ (e.currentTarget))));
+      if (hadGuest() && playsAs() !== 'wallet') items.push(button(T.guest, () => this.choose('guest')));
+      items.push(this.twice(T.newGuest, T.sure, hadGuest(), () => (newGuest(), this.choose('guest'))));
+    } else {
+      if (hasSave()) items.push(button(T.solo, () => this.choose('')));
+      items.push(this.twice(T.newSolo, T.sureSolo, hasSave(), () => (startAnew(), session.set(), location.reload())));
+    }
+    items.push(button(T.settings, () => this.openSettings()));
+    this.el.replaceChildren(...items);
+    this.el.hidden = false;
+    document.body.classList.add('menu');
+  }
+
+  /** A button whose deed is done on a second click when `ask` (a new game over a kept one). */
+  twice(words, sure, ask, deed) {
+    let asked = false;
+    const b = button(words, () => {
+      if (ask && !asked) return void ((asked = true), b.replaceChildren(...button(sure, null).childNodes));
+      deed();
+    });
+    return b;
+  }
+
+  /** @param {HTMLButtonElement} b */
+  signIn(b) {
+    b.disabled = true;
+    b.querySelector('span').textContent = T.signing;
+    signIn()
+      .then(() => (setPlaysAs('wallet'), session.set(), location.reload()))
+      .catch(err => {
+        b.disabled = false;
+        b.querySelector('span').textContent = String((err && err.message) || err).slice(0, 120);
+      });
+  }
+
+  /** @param {'wallet' | 'guest' | ''} who  (alone: '') */
+  choose(who) {
+    if (who) setPlaysAs(who);
+    session.set();
+    this.done = true;
+    document.body.classList.remove('menu');
+    this.el.replaceChildren(button(T.settings, () => this.openSettings())); // (the pause's screen keeps only the settings)
+    this.resolve();
+  }
+
+  openSettings() {
+    const sound = this.sound;
+    const lines = [];
+    if (sound) {
+      const b = quiet(document.createElement('button'));
+      const word = () => (b.textContent = sound.mute ? 'Звук: выключен' : 'Звук: включён');
+      b.onclick = () => (sound.toggle(), word());
+      word();
+      lines.push(b);
+    }
+    const l = quiet(document.createElement('button'));
+    l.textContent = lang === 'en' ? 'Язык / Language: English → Русский' : 'Язык / Language: Русский → English';
+    l.onclick = () => (this.done && session.set(), setLang(lang === 'en' ? 'ru' : 'en')); // (chosen already: the load does not ask again)
+    const back = quiet(document.createElement('button'));
+    back.textContent = T.back;
+    back.onclick = () => ((this.settings.hidden = true), (this.el.hidden = false));
+    lines.push(l, back);
+    this.own.replaceChildren(...lines);
+    this.el.hidden = true;
+    this.settings.hidden = false;
+  }
+}

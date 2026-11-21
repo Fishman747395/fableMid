@@ -43,6 +43,48 @@ export function playerKey() {
   }
 }
 
+// Who she plays as online, chosen in the menu (client/menu.js): her wallet's hero ('wallet'), or a guest, who is this
+// browser's own key ('guest'). Kept in this browser; '' until she first chooses.
+const AS = 'gtamidfable.as';
+const keep = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {}
+};
+const read = k => {
+  try {
+    return localStorage.getItem(k) || '';
+  } catch {
+    return '';
+  }
+};
+/** Who she plays as online: 'wallet', 'guest', or '' (not chosen yet). */
+export const playsAs = () => {
+  const a = read(AS);
+  return a === 'wallet' || a === 'guest' ? a : '';
+};
+/** @param {'wallet' | 'guest'} a */
+export const setPlaysAs = a => keep(AS, a);
+/** Has she signed in with a wallet in this browser (a session that is not the developer's own computer's word)? */
+export const signedIn = () => !!store.get() && store.get() !== 'local';
+/** Has this browser played as a guest before (it has a key)? */
+export const hadGuest = () => /^[A-Za-z0-9_-]{20,64}$/.test(read(KEY));
+/**
+ * A new guest: this browser gets a new key, so online she is a new player. The old key is not thrown away but kept
+ * aside (KEY.prev: one, the last), for the guest's record on the server is reachable only by it (players' data).
+ */
+export function newGuest() {
+  const old = read(KEY);
+  if (old) keep(KEY + '.prev', old);
+  try {
+    localStorage.removeItem(KEY);
+  } catch {}
+  playerKey();
+  setPlaysAs('guest');
+}
+/** The session the server is told online: her wallet's only when she plays as her wallet's hero. */
+export const sessionToPlay = () => (playsAs() === 'guest' ? '' : session());
+
 const post = (path, body) =>
   fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }).then(r => r.json());
 

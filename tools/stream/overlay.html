@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Grapelz — оверлей</title>
+<!-- Streamlabs: a browser source, 1920×1080, http://127.0.0.1:8093/overlay (tools/stream/studio.js). Its ground is
+     see-through: the game's picture under it shows. It only reads /overlay.json; it decides nothing. -->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; }
+  #side { position: absolute; top: 20px; right: 20px; width: 520px; max-height: 1040px; overflow: hidden; display: grid; gap: 10px; } /* (never past the screen's foot) */
+  .box { padding: 12px 18px; border-radius: 16px; background: #0b1622d9; border: 2px solid #ffffff22; box-shadow: 0 6px 24px #0008; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: 1px; color: #ffd76a; }
+  h1 span { display: block; color: #fff; font-weight: 400; font-size: 17px; letter-spacing: 0; }
+  h2 { margin: 0 0 8px; font-size: 18px; text-transform: uppercase; letter-spacing: 2px; color: #ffd76a; }
+  #call { display: grid; grid-template-columns: 1fr 140px; gap: 14px; align-items: center; border-color: #ffd76a88; }
+  #call b { display: block; font-size: 22px; line-height: 1.25; }
+  #call .cmd { margin-top: 10px; font-size: 19px; }
+  #call code { padding: 1px 8px; border-radius: 6px; background: #ffd76a; color: #111; font-weight: 700; font-family: inherit; }
+  #call img { width: 140px; height: 140px; border-radius: 8px; background: #fff; }
+  #call .url { grid-column: 1 / 3; font-size: 20px; color: #9fd3ff; }
+  #now { border-color: #6ee58c99; }
+  #now .task { font-size: 20px; line-height: 1.3; }
+  #now .by { margin-top: 6px; font-size: 16px; opacity: .8; }
+  ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  #ideas li { display: grid; grid-template-columns: 48px 1fr 50px; gap: 8px; align-items: start; font-size: 17px; line-height: 1.25; }
+  #ideas .n { color: #ffd76a; font-weight: 700; }
+  #ideas .who { display: block; font-size: 14px; opacity: .7; }
+  #ideas .v { text-align: right; font-weight: 700; color: #6ee58c; }
+  #ideas li.poll .n::after { content: ' ★'; }
+  #prompters li { display: flex; justify-content: space-between; font-size: 17px; }
+  #prompters li b { color: #ffd76a; }
+  #ai { padding: 10px 18px; }
+  #ai .row { display: grid; grid-template-columns: 86px 1fr 150px; gap: 10px; align-items: center; font-size: 16px; margin: 4px 0; }
+  #ai .bar { height: 12px; border-radius: 6px; background: #ffffff1f; overflow: hidden; }
+  #ai .bar i { display: block; height: 100%; background: #9fd3ff; }
+  #ai .row.fable .bar i { background: #c792ff; }
+  #ai .day { text-align: right; font-size: 14px; opacity: .85; }
+  #ai .day.over { color: #ff7a7a; opacity: 1; font-weight: 700; }
+  .empty { opacity: .6; font-size: 16px; }
+  .note { margin-top: 8px; font-size: 13px; opacity: .65; }
+</style>
+</head>
+<body>
+<div id="side">
+  <div class="box"><h1>GRAPELZ <span>строим игру вместе со зрителями</span></h1></div>
+  <div class="box" id="call">
+    <div>
+      <b>Зайди в игру → поиграй сам → напиши промт</b>
+      <div class="cmd">идея в чат: <code>!идея …</code></div>
+      <div class="cmd">голос: <code>!за номер</code></div>
+    </div>
+    <img src="/overlay-qr.png" alt="">
+    <div class="url" id="url"></div>
+  </div>
+  <div class="box" id="ai" hidden><h2>Лимиты ИИ на неделю</h2><div id="aiRows"></div></div>
+  <div class="box" id="now" hidden><h2>Сейчас строим</h2><div class="task"></div><div class="by"></div></div>
+  <div class="box"><h2>Идеи зрителей</h2><ol id="ideas"></ol></div>
+  <div class="box"><h2>Промтеры</h2><ol id="prompters"></ol><div class="note">Очки за построенные идеи обменяются на токены при запуске — по правилам, объявленным заранее</div></div>
+</div>
+<script>
+const el = id => document.getElementById(id);
+const li = (cls, parts) => {
+  const l = document.createElement('li');
+  if (cls) l.className = cls;
+  for (const [tag, cl, text] of parts) {
+    const e = document.createElement(tag);
+    if (cl) e.className = cl;
+    e.textContent = text; // (a viewer's words are text, never markup)
+    l.appendChild(e);
+  }
+  return l;
+};
+const empty = text => li('empty', [['span', '', text]]);
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+let every = 2;
+async function look() {
+  try {
+    const o = await (await fetch('/overlay.json', { cache: 'no-store' })).json();
+    every = o.every || 2;
+    el('url').textContent = o.game.replace(/^https?:\/\//, '');
+    const ai = el('ai');
+    ai.hidden = !o.budget;
+    if (o.budget) {
+      const rows = [['Fable', 'fable', o.budget.fable], ['Всего', 'all', o.budget.all], ['Opus', 'opus', o.budget.opus]].filter(r => r[2].left !== null);
+      el('aiRows').replaceChildren(...rows.map(([name, k, b]) => {
+        const r = document.createElement('div'), bar = document.createElement('div'), fill = document.createElement('i'), day = document.createElement('span');
+        r.className = 'row ' + k;
+        const label = document.createElement('span');
+        label.textContent = `${name} ${Math.round(b.left)}%`;
+        bar.className = 'bar';
+        fill.style.width = b.left + '%';
+        bar.appendChild(fill);
+        day.className = 'day' + (b.cap && b.today >= b.cap ? ' over' : '');
+        day.textContent = b.cap ? `сегодня ${b.today} из ${b.cap}%` : '';
+        r.append(label, bar, day);
+        return r;
+      }));
+    }
+    const now = el('now');
+    now.hidden = !o.current;
+    if (o.current) {
+      now.querySelector('.task').textContent = cut(o.current.task, 160);
+      now.querySelector('.by').textContent = `идея №${o.current.n} от ${o.current.nick}`;
+    }
+    el('ideas').replaceChildren(...(o.ideas.length ? o.ideas.map(i => {
+      const l = li(i.poll ? 'poll' : '', [['span', 'n', '№' + i.n], ['span', '', cut(i.text, 90)], ['span', 'v', '▲' + i.votes]]);
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = i.nick;
+      l.children[1].appendChild(who);
+      return l;
+    }) : [empty('Пока пусто — напиши первую: !идея …')]));
+    el('prompters').replaceChildren(...(o.prompters.length ? o.prompters.map((p, k) => li('', [['span', '', `${k + 1}. ${p.nick}`], ['b', '', p.points + ' очк.']])) : [empty('Первая построенная идея — первое место')]));
+  } catch {} // (the studio is not running: the last picture stays)
+  setTimeout(look, every * 1000);
+}
+look();
+</script>
+</body>
+</html>

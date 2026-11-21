@@ -79,6 +79,7 @@ import { askKitPics } from './zone-kit.js';
 import { lateModels, filesOf } from './late-models.js';
 import { Online, isOnline, onlineOnly } from './online.js';
 import { openClasses } from '../shared/classes.js';
+import { Menu } from './menu.js';
 import { spellsOf } from '../shared/spec.js';
 import { OPEN, DEV_CLASSES } from '../shared/config/classes.js';
 
@@ -97,7 +98,7 @@ const BUDGET = { land: 5, city: 4 };
 // builds the tiles by her at once and a further one every sixth time it is asked (a tile is a long frame); asked this
 // many times, it has built every tile in sight (36 of them on the highest graphics) before the first picture
 const CITY_ASKS = 300;
-const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: 'Выбери героя и кликни, чтобы играть', again: 'Кликни в окно игры, чтобы снова управлять' };
+const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: 'Выбери героя и кликни, чтобы играть', menu: 'Как будешь играть?', again: 'Кликни в окно игры, чтобы снова управлять' };
 
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
 const QUIET = { update() {}, setQuality() {} }; // (a drawer of the old map's on the island: nothing to draw)
@@ -114,6 +115,9 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const atmo = new Atmosphere(chosenLook());
   if (mapName() === 'island') islandHaze(undefined, atmo.look.paint ? HAZE_PAINT : HAZE); // (the island's haze lies low: worded into the shaders after the look's, before any is built)
   mountLooks(document.getElementById('look'), atmo.key);
+  // the menu (client/menu.js): whom she plays and the settings, chosen while the world is built; online she joins the
+  // room only once she has chosen (who she is goes with her first word)
+  const menu = new Menu(document.getElementById('menu'), document.getElementById('settings'), ['gfx', 'look', 'jolt'].map(id => document.getElementById(id)), { online: isOnline() });
   const day = new DayClock(!!atmo.look.cycle); // the hour (client/day-clock.js): the room's online, the Sim's alone; `low`'s stands
   // What the game does not begin without (her low-poly model, the cars') is fetched while the map is built: the
   // network works while the processor builds; awaited where it is needed. Everything else is a detail: fetched after
@@ -149,8 +153,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   if (!net) openClasses(sim, OPEN);
   const develop = () => net || openClasses(sim, DEV_CLASSES);
   const devEl = document.getElementById('dev'), netEl = document.getElementById('net');
-  isDeveloper().then(yes => (yes && develop(), (day.dev = yes), devEl && devLine(devEl, yes), netEl && (netEl.hidden = !(yes && net))));
-  if (net) net.connect();
+  isDeveloper().then(yes => (yes && develop(), (day.dev = yes), devEl && yes && devLine(devEl, yes), netEl && (netEl.hidden = !(yes && net))));
+  if (net) menu.ready.then(() => net.connect());
 
   await say(TEXT.scene);
   const { outer, buildingMats } = old ? buildScene(scene, W) : { outer: null, buildingMats: [] };
@@ -256,6 +260,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // V: the creatures' look, in turn (the picture's own choice: the Sim knows nothing of it)
   // the sounds of what happens in the Sim; a browser lets them be heard only after her first click or key. N: off and on (M is the map)
   const sound = new Sound(sim);
+  menu.sound = sound; // (the settings' sound line)
   const worldMap = new WorldMap(document.getElementById('map'), W); // the map of the world, M
   for (const first of ['pointerdown', 'keydown']) addEventListener(first, () => sound.wake());
   addEventListener('keydown', e => e.code === 'KeyN' && !e.repeat && !e.ctrlKey && input.locked && hud.note(sound.toggle() ? 'Звук включён' : 'Звук выключен'));
@@ -288,7 +293,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (net && wasPlaying && !playing) hud.note(TEXT.again);
     wasPlaying = playing;
     played = played || playing;
-    hud.start((net && net.wait) || (playing || (net && played) ? '' : TEXT.play));
+    hud.start(!menu.done ? TEXT.menu : (net && net.wait) || (playing || (net && played) ? '' : TEXT.play));
     classPick.update(!playing, dt);
     // (online the game does not stand while she is on the start screen: the others play on, and so does her game,
     // with no key pressed; what the server said since the last frame puts it right first)
@@ -362,7 +367,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     city.update(eye.x, eye.z, BUDGET.city);
     farMt.update(eye, land.loadR, t, sky.night); // (the island's spire glows by the hour: the night of the frame before)
     if (day.on) game.clock = clockAt(day.hour(net ? dayStep() : sim.tick + part), DAY); // (a look whose day goes round)
-    if (weather) weather.update(net ? dayStep() : sim.tick + part, !!W.dunAt(eye.x, eye.z)); // (after the map's fog is set, before the day's light: the rain's murk, the storm's tint)
+    if (weather) weather.update(net ? dayStep() : sim.tick + part, !!W.dunAt(eye.x, eye.z), camera); // (after the map's fog is set, before the day's light: the rain's murk, the storm's tint)
     sky.update(game.clock, feet, eye);
     atmo.update(); // (the look's light: after the day has set its own, before the forest and a dungeon blend theirs in)
     decor.update(t, eye, null, null, sky.night);
@@ -400,7 +405,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   }
 
   // a click takes the mouse
-  const lock = () => input.capture();
+  const lock = () => menu.done && input.capture(); // (not before she has chosen whom she plays)
   for (const el of [canvas, document.getElementById('start')]) el.addEventListener('click', lock);
   requestAnimationFrame(frame);
   const landmarks = view ? view.buildLandmarks(scene, W) : null; // (the city's known buildings: they come when they come, nobody waits)
@@ -419,7 +424,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, details: stream };
+  const game = { menu, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, details: stream };
   Object.assign(window, { game });
   return game;
 }

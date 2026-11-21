@@ -4,6 +4,11 @@ The owner's budget: Fable is for what truly needs it (hard 3D work, hard look pr
 Each line here is something done on Opus that a Fable session may look at again when the budget allows: what, where,
 and what to check. Newest first.
 
+- 20 Nov: the loot items' style (`tools/blender/items.py`, `tools/style/ITEM-STYLE.md`): Fable built only the gold ring and
+  helmet (its budget ran out; `tools/style/ITEMS-PROGRESS.md` has its technique and its own list of weak points: the ring's
+  flame tongues read as tentacles, the helmet's dome lacks fine carving, the heart reads as a marble, not a nebula, and
+  metalness 1 will look dark in the game with no environment map). The other four slots and rarities, if done on Opus,
+  are worth a Fable pass.
 - 17 Nov: the first zone's dress was begun by Fable and finished on Opus (Fable's budget ran out): Opus added the lone
   trees and hedgerows of the open meadow (`island-kit-plans.js lone, hedge`, `KITS.open.mix`), the windmills and
   towers by the Tract on flat land (`KITS.hill`), the beach's own plants (`island-flora.js sand`), and the sheet

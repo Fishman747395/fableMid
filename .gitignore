@@ -21,3 +21,5 @@ _to_delete/
 /tools/free-assets/
 # what Python leaves beside the tools
 __pycache__/
+# the stream studio's state: viewers' nicknames, ideas, points (kept on this PC, not in git)
+tools/stream/data/

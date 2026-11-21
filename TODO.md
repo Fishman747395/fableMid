@@ -1,6 +1,6 @@
 # TODO — the owner's open requests
 
-A short running list of what the owner has asked for and is not built yet. The finished work and its reasons go in
+A short running list of what the owner has asked for and is not built yet. The order of the work is `ROADMAP.md`. The finished work and its reasons go in
 `PLAN.md`; this is only the backlog. Newest first.
 
 ## Not started
@@ -16,14 +16,16 @@ A short running list of what the owner has asked for and is not built yet. The f
   turned off from the page. Decide with the owner: a tool (e.g. a bundler + javascript-obfuscator) is a new
   dependency and a real change to how the game is served.
 
-## In flight (being built now, 15 Nov night)
+## The old world's (Warsaw, `MAP=world`): not the island's, kept for the record
+
+### In flight on 15 Nov
 - Doors on every house + the landmark models (palace, castle, mermaid, tram) placed in Warsaw.
 - Warsaw map fixes: the floating towers' missing lower floors (InterContinental), the bridge to the far bank, kerbs a
   car can drive over.
 - English for this game's own on-screen text (done, ships with the above).
 - Sound down to 10% with a limiter (done, shipped).
 
-## Known, waiting on the owner's word
+### Known, waiting on the owner's word
 - Warsaw's trees are the small painted ones with huge noisy crowns on thin poles: give it the big-tree system
   (`shared/trees.js`). It needed a change to a copied file; since the fork (15 Nov) every file is ours, so only
   the owner's word is left.

@@ -21,5 +21,5 @@ export const WEATHER = {
   strength: [0.7, 1],
   rain: { in: 0.12, out: 0.45 }, drizzle: [0.75, 0.25], dry: 0.4,
   wind: 2.2, gust: 0.6, gap: 0.35,
-  flash: { slot: 9, chance: 0.5, from: 0.5, life: 0.45, again: [0.14, 0.6], lead: 0.6 },
+  flash: { slot: 6, chance: 0.75, from: 0.45, life: 0.5, again: [0.14, 0.7], lead: 0.6 },
 };

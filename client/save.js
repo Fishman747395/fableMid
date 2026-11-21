@@ -6,6 +6,28 @@ import { saveOf, loadSave } from '../shared/save.js';
 const KEY = 'gtamidfable.save', ASIDE = KEY + '.bad';
 const EVERY = 5; // s between two looks at whether there is something new to write
 
+/** Is a game kept in this browser? @param {{getItem(k:string):string|null}} [store] */
+export function hasSave(store = globalThis.localStorage) {
+  try {
+    return !!store.getItem(KEY);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A new game alone (the menu's «Новая игра»): the kept game is not thrown away but put aside (KEY.prev: one, the
+ * last), so a wrong click costs nothing that cannot be brought back by hand.
+ * @param {{getItem(k:string):string|null, setItem(k:string, v:string):void, removeItem(k:string):void}} [store]
+ */
+export function startAnew(store = globalThis.localStorage) {
+  try {
+    const raw = store.getItem(KEY);
+    if (raw) store.setItem(KEY + '.prev', raw);
+    store.removeItem(KEY);
+  } catch {}
+}
+
 export class Saver {
   /**
    * @param {import('../shared/sim.js').Sim} sim

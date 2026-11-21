@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Grapelz — студия</title>
+<!-- The owner's page (tools/stream/studio.js): the viewers' ideas and her word on each. Opened on the home PC, through
+     the remote desktop: http://127.0.0.1:8093/studio. Every decision is a POST /act; the rules are studio-core.js. -->
+<style>
+  body { margin: 0; padding: 18px 24px 40px; background: #0b1622; color: #eef; font: 15px/1.4 'Segoe UI', Arial, sans-serif; }
+  h1 { margin: 0 0 4px; color: #ffd76a; font-size: 24px; }
+  h2 { margin: 22px 0 8px; font-size: 16px; text-transform: uppercase; letter-spacing: 2px; color: #ffd76a; }
+  #top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  #line { padding: 3px 10px; border-radius: 10px; font-size: 13px; }
+  #line.on { background: #2e7d32; } #line.off { background: #8e2b2b; }
+  input, textarea { background: #ffffff12; color: #fff; border: 1px solid #ffffff40; border-radius: 6px; padding: 5px 8px; font: inherit; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 70px; }
+  button { padding: 5px 11px; border: 1px solid #ffffff40; border-radius: 6px; background: #ffffff14; color: #fff; font: inherit; cursor: pointer; }
+  button:hover { border-color: #ffd76a; }
+  button.yes { background: #2e7d32; } button.no { background: #8e2b2b; } button.gold { background: #ffd76a; color: #111; }
+  .card { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: #ffffff0d; border: 1px solid #ffffff1f; }
+  .card.poll { border-color: #ffd76a; }
+  .head { display: flex; gap: 10px; align-items: baseline; }
+  .head .n { color: #ffd76a; font-weight: 700; }
+  .head .who { opacity: .7; }
+  .head .v { margin-left: auto; color: #6ee58c; font-weight: 700; }
+  .text { margin: 6px 0 8px; font-size: 16px; white-space: pre-wrap; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .task { margin: 6px 0; padding: 8px 10px; border-left: 3px solid #6ee58c; background: #6ee58c14; white-space: pre-wrap; }
+  details summary { cursor: pointer; opacity: .8; }
+  table { border-collapse: collapse; } td { padding: 2px 14px 2px 0; }
+  .hint { opacity: .65; font-size: 13px; }
+  #msg { min-height: 20px; color: #ffd76a; }
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>Студия Grapelz</h1>
+  <span id="line" class="off">чат не читается</span>
+  <label>Канал Twitch: <input id="channel" size="18" placeholder="логин канала"></label><button id="setChannel">Подключить</button>
+  <a href="/overlay" target="_blank" style="color:#9fd3ff">оверлей ↗</a>
+</div>
+<div class="hint">Зрители пишут в чат <b>!идея …</b> и голосуют <b>!за номер</b>. Ничего не делается без тебя: одобрить → агент получает задачу → построено → автору очки.</div>
+<div id="msg"></div>
+
+<h2>Лимиты ИИ</h2>
+<div class="hint">Впиши, сколько осталось на неделю (%, со страницы лимитов в настройках Claude): Claude сам эти цифры не видит. Твоё правило: в день не больше 14% Opus и 20% Fable.</div>
+<div class="row" style="margin:8px 0">
+  <label>Все модели <input id="bAll" type="number" min="0" max="100" style="width:70px">%</label>
+  <label>Opus <input id="bOpus" type="number" min="0" max="100" style="width:70px">%</label>
+  <label>Fable <input id="bFable" type="number" min="0" max="100" style="width:70px">%</label>
+  <button id="bSet" class="gold">Записать</button>
+</div>
+<div id="bNow"></div>
+
+<h2>Сейчас строим</h2><div id="approved"></div>
+<h2>Новые идеи</h2><div id="open"></div>
+<h2>Промтеры</h2><table id="points"></table>
+<h2>Архив</h2>
+<details><summary>Построено</summary><div id="built"></div></details>
+<details><summary>Отклонено</summary><div id="rejected"></div></details>
+
+<script>
+const el = id => document.getElementById(id);
+const make = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text; // (a viewer's words are text, never markup)
+  return e;
+};
+const btn = (text, cls, on) => {
+  const b = make('button', cls, text);
+  b.onclick = on;
+  return b;
+};
+const say = t => ((el('msg').textContent = t), setTimeout(() => el('msg').textContent === t && (el('msg').textContent = ''), 4000));
+async function act(a) {
+  const r = await (await fetch('/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) })).json();
+  say(r.say);
+  look(true);
+}
+
+let editing = 0; // the idea whose task she is wording now: the page is not redrawn under her hands
+
+function card(i, s) {
+  const c = make('div', 'card' + (i.status === 'poll' ? ' poll' : ''));
+  const h = make('div', 'head');
+  h.append(make('span', 'n', '№' + i.n), make('span', 'who', i.nick), make('span', 'v', '▲ ' + i.votes.length));
+  c.append(h, make('div', 'text', i.text));
+  const row = make('div', 'row');
+  if (i.status === 'new' || i.status === 'poll') {
+    row.append(
+      btn(i.status === 'poll' ? 'Убрать из опроса' : 'В опрос ★', '', () => act({ act: 'poll', n: i.n })),
+      btn('Одобрить…', 'yes', () => {
+        editing = i.n;
+        const t = make('textarea');
+        t.value = i.text;
+        const go = btn('Одобрить с этой задачей', 'yes', () => ((editing = 0), act({ act: 'approve', n: i.n, task: t.value })));
+        const back = btn('Отмена', '', () => ((editing = 0), look(true)));
+        c.append(make('div', 'hint', 'Перепиши своими словами, что именно делаем (это увидят зрители):'), t, make('div', 'row'));
+        c.lastChild.append(go, back);
+        t.focus();
+      }),
+      btn('Отклонить', 'no', () => act({ act: 'reject', n: i.n })),
+    );
+  } else if (i.status === 'approved') {
+    c.append(make('div', 'task', i.task));
+    row.append(
+      btn('Скопировать промт для Claude', 'gold', async () => {
+        try {
+          await navigator.clipboard.writeText(s.prompts[i.n]);
+          say('Промт скопирован: вставь его в чат с Claude');
+        } catch {
+          say('Не скопировалось: выдели текст вручную');
+        }
+      }),
+      make('span', 'hint', 'Построено, автору:'),
+      ...s.weights.map(w => btn('+' + w, 'yes', () => act({ act: 'built', n: i.n, weight: w }))),
+      btn('Вернуть в новые', '', () => act({ act: 'reopen', n: i.n })),
+    );
+  } else if (i.status === 'rejected') row.append(btn('Вернуть в новые', '', () => act({ act: 'reopen', n: i.n })));
+  else if (i.status === 'built') c.append(make('div', 'task', `${i.task || i.text}  ·  +${i.weight} ${i.nick}`));
+  c.append(row);
+  return c;
+}
+
+async function look(now) {
+  if (!now && editing) return;
+  try {
+    const s = await (await fetch('/state.json', { cache: 'no-store' })).json();
+    el('line').textContent = s.line ? 'читаю чат #' + s.line : 'чат не читается';
+    el('line').className = s.line ? 'on' : 'off';
+    if (document.activeElement !== el('channel')) el('channel').value = s.channel;
+    const B = s.budgetNow, line = (name, b) => {
+      if (b.left === null) return null;
+      const d = make('div', '', `${name}: осталось ${b.left}%` + (b.cap ? ` · сегодня потрачено ${b.today}% из ${b.cap}%` : ''));
+      if (b.cap) d.style.color = b.today >= b.cap ? '#ff7a7a' : b.today >= b.cap * 0.75 ? '#ffd76a' : '#6ee58c';
+      return d;
+    };
+    el('bNow').replaceChildren(...[line('Все модели', B.all), line('Opus', B.opus), line('Fable', B.fable)].filter(Boolean));
+    if (!el('bNow').children.length) el('bNow').replaceChildren(make('div', 'hint', 'Цифр ещё нет'));
+    const of = st => s.ideas.filter(i => st.includes(i.status));
+    const open = of(['new', 'poll']).sort((a, b) => b.votes.length - a.votes.length || a.n - b.n);
+    el('approved').replaceChildren(...(of(['approved']).map(i => card(i, s)) || []));
+    if (!of(['approved']).length) el('approved').replaceChildren(make('div', 'hint', 'Ничего не одобрено'));
+    el('open').replaceChildren(...(open.length ? open.map(i => card(i, s)) : [make('div', 'hint', 'Идей пока нет')]));
+    el('built').replaceChildren(...of(['built']).reverse().map(i => card(i, s)));
+    el('rejected').replaceChildren(...of(['rejected']).reverse().map(i => card(i, s)));
+    el('points').replaceChildren(...Object.entries(s.points).sort((a, b) => b[1] - a[1]).map(([n, p]) => {
+      const r = make('tr');
+      r.append(make('td', '', n), make('td', '', p + ' очк.'));
+      return r;
+    }));
+  } catch {
+    el('line').textContent = 'студия не отвечает';
+    el('line').className = 'off';
+  }
+}
+el('setChannel').onclick = () => act({ act: 'channel', channel: el('channel').value });
+el('bSet').onclick = () => act({ act: 'budget', all: el('bAll').value, opus: el('bOpus').value, fable: el('bFable').value });
+look(true);
+setInterval(() => look(false), 2000);
+</script>
+</body>
+</html>

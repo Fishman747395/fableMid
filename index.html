@@ -139,6 +139,19 @@
   #dev button { padding: 5px 12px; border: 1px solid #ffffff40; border-radius: 8px; background: #ffffff14; color: #fff; font: inherit; cursor: pointer; }
   [data-cls][hidden] { display: none; }
   #classNote { min-height: 20px; margin-top: 8px; font-size: 14px; color: #ffb347; }
+  #menu { display: grid; gap: 10px; justify-items: center; margin-top: 22px; cursor: default; } /* (the game's menu: client/menu.js) */
+  #menu button { width: 340px; padding: 10px 16px; border: 2px solid #ffffff30; border-radius: 10px; background: #ffffff14; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+  #menu button:hover { border-color: #ffd76a; background: #ffd76a2e; }
+  #menu button b { display: block; font-size: 19px; }
+  #menu button span { font-size: 13px; opacity: .8; }
+  #menu button:disabled { opacity: .6; cursor: default; }
+  body:not(.menu) #menu button { width: auto; padding: 5px 14px; } /* (on the pause's screen: only «Настройки», small) */
+  body:not(.menu) #menu button span { display: none; }
+  body:not(.menu) #menu button b { font-size: 15px; }
+  body.menu #classes, body.menu #classNote, body.menu #mode { display: none; } /* (first whom she plays, then which hero) */
+  #settings { margin-top: 10px; padding: 12px 18px 16px; border-radius: 12px; background: #0b1622d0; cursor: default; }
+  #settings > div:last-child { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+  #settings > div:last-child button { padding: 6px 14px; border: 1px solid #ffffff40; border-radius: 8px; background: #ffffff14; color: #fff; font: inherit; cursor: pointer; }
   #gfx { margin-top: 22px; font-size: 14px; cursor: default; }
   #gfx button { margin: 0 3px; padding: 4px 10px; border: 0; border-radius: 6px; background: #ffffff26; color: #fff; font: inherit; cursor: pointer; }
   #gfx button.on { background: #ffd76a; color: #222; }
@@ -199,7 +212,7 @@
     Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · I — сумка, карты, бестиарий; F — подобрать вещь (карты подбираются сами) · J — журнал
   </div>
 </div>
-<div id="start"><div><h1>Fable</h1><p id="startText">Загрузка…</p><div id="classes" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="dev"></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div></div></div>
+<div id="start"><div><h1>Fable</h1><p id="startText">Загрузка…</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classes" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="dev"></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div></div></div>
 
 <!-- __BUILD__ is put in by serve.js: the code's own name (buildOf: its files as they are). The same code keeps its
      address, and the browser keeps it between visits without asking; changed code has a new address, so no browser
