@@ -30,8 +30,16 @@ import { IslandDress } from './island-dress.js';
 import { IslandFlora } from './island-flora.js';
 import { IslandSmoke } from './island-smoke.js';
 
-/** The map this page plays on, as its server says (serve.js: <body data-map>): 'island' (the default), or 'world'. */
-export const mapName = () => (typeof document !== 'undefined' && document.body?.dataset?.map) || 'island';
+/**
+ * The map this page plays on, as its server says (serve.js: <body data-map>): 'island' (the default), or 'world'; or
+ * the one a portal to the other map sent her to (?map= in the address: client/map-way.js). Online the server has a
+ * room on each, and the page says which it is on (client/online.js).
+ */
+export const mapName = () => {
+  const named = (typeof document !== 'undefined' && document.body?.dataset?.map) || 'island';
+  const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('map') : null;
+  return asked === 'island' || asked === 'world' ? asked : named;
+};
 
 // The far land. every: it takes each so-manyth of the generator's cells (40 m); tiles: a side: so many pieces, each
 // left out when the camera looks away; sink: m it lies under the true land (where both are drawn, the true one is

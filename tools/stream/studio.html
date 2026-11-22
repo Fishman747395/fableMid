@@ -43,7 +43,7 @@
 <div id="msg"></div>
 
 <h2>Лимиты ИИ</h2>
-<div class="hint">Впиши, сколько осталось на неделю (%, со страницы лимитов в настройках Claude): Claude сам эти цифры не видит. Твоё правило: в день не больше 14% Opus и 20% Fable.</div>
+<div class="hint">Сколько осталось на неделю (%, со страницы «Настройки → Использование» Claude): Claude записывает сам в начале стрима и перед большой задачей; можно вписать и руками. Твоё правило: в день не больше 14% Opus и 20% Fable.</div>
 <div class="row" style="margin:8px 0">
   <label>Все модели <input id="bAll" type="number" min="0" max="100" style="width:70px">%</label>
   <label>Opus <input id="bOpus" type="number" min="0" max="100" style="width:70px">%</label>
@@ -127,7 +127,7 @@ async function look(now) {
   if (!now && editing) return;
   try {
     const s = await (await fetch('/state.json', { cache: 'no-store' })).json();
-    el('line').textContent = s.line ? 'читаю чат #' + s.line : 'чат не читается';
+    el('line').textContent = s.line ? 'читаю чат #' + s.line : s.problem ? 'чат не читается: ' + s.problem : s.channel ? 'подключаюсь к #' + s.channel + '…' : 'чат не читается';
     el('line').className = s.line ? 'on' : 'off';
     if (document.activeElement !== el('channel')) el('channel').value = s.channel;
     const B = s.budgetNow, line = (name, b) => {
@@ -155,7 +155,7 @@ async function look(now) {
     el('line').className = 'off';
   }
 }
-el('setChannel').onclick = () => act({ act: 'channel', channel: el('channel').value });
+el('setChannel').onclick = () => ((el('line').textContent = 'подключаю…'), act({ act: 'channel', channel: el('channel').value }).catch(() => say('Студия не отвечает: запусти start-stream.bat и открой страницу заново')));
 el('bSet').onclick = () => act({ act: 'budget', all: el('bAll').value, opus: el('bOpus').value, fable: el('bFable').value });
 look(true);
 setInterval(() => look(false), 2000);

@@ -66,6 +66,9 @@ function roomOf(n) {
 const putIn = (h, x, z, yaw = 0) => Object.assign(h, { x, z, yaw, y: floorAt(W, x, z, Infinity), vx: 0, vz: 0, vy: 0, air: false, safe: 0 });
 
 // ------------------------------------------------------------------ 1. the places
+// the packs that fight: the drill line's dummies (island-drill.js, last of W.packs) stand where the game begins, in its place, by their own rules (tools/drill-test.js)
+const PACKS = W.packs.filter(p => !p.dummy);
+
 test('every town, village and camp of the plan is built by its kind\'s template: a lot by its road, in the plan\'s clearing, all its houses, its board, its car', () => {
   const plan = G.places.filter(p => BUILT_KINDS.includes(p.kind));
   assert.equal(plan.length, PLACES.length, 'the plan\'s places are not all of the kinds that are built');
@@ -196,11 +199,11 @@ test('she walks about a place: from its middle to its road; a house stops her; t
 test('a place is safe: no pack\'s home within a creature\'s leash of its edge, and no creature of a full game stands in one', () => {
   const sim = new Sim(W);
   for (const s of W.sites) {
-    const near = Math.min(...W.packs.map(p => flat(p, s)));
+    const near = Math.min(...PACKS.map(p => flat(p, s)));
     assert.ok(near > s.r + S.zone + MON.leash + MON.spread, `${s.name}: a pack's home ${near.toFixed(0)} m from its middle`);
   }
   // (a villa's grounds are its crowd's, and no pack of the land's stands there: tools/villas-test.js)
-  for (const p of sim.monsters.packs) for (const m of p.members) assert.ok(p.layer === 'villa' || W.zoneAt(m.x, m.z) !== 'village', `a ${m.kind} stands in a place`);
+  for (const p of sim.monsters.packs) for (const m of p.members) assert.ok(p.layer === 'villa' || p.dummy || W.zoneAt(m.x, m.z) !== 'village', `a ${m.kind} stands in a place`);
 });
 
 // ------------------------------------------------------------------ 2. where she rises
@@ -331,7 +334,7 @@ test('the portal to Warsaw stands at the plan\'s place by Порт Рассве�
   const P = planOf('warsaw'), ring = W.portals.find(p => p.id === 'warsaw_in'), sim = new Sim(W);
   assert.ok(P.kind === 'portal' && ring && ring.closed && ring.x === P.x && ring.z === P.z && ring.di === undefined && ring.name === P.name && ring.lv === P.lv, 'no stone of the portal at the plan\'s place');
   assert.ok(flat(P, planOf('port')) < 2500 && W.zoneAt(ring.x, ring.z) === 'village' && isFree(W, ring.x, ring.z, HERO.r, ring.y), 'it does not stand free in its clearing by Порт Рассвет');
-  assert.equal(W.portals.filter(p => p.di === undefined).length, 1);
+  assert.equal(W.portals.filter(p => p.di === undefined && !p.map).length, 1); // (and the two to the old world by Город Надежды: map-ways-test.js)
   const h = into(sim, ring, 4, 2);
   assert.ok(flat(h, ring) >= ring.r - 0.3 && flat(h, ring) < 5 && !W.dunAt(h.x, h.z), `she is ${flat(h, ring).toFixed(1)} m from the stone: taken somewhere, or not stopped`);
   assert.ok(told(sim, 'wayShut').length === 1 && told(sim, 'wayShut')[0].name === P.name, `told ${told(sim, 'wayShut').length} times that the way is shut`);
@@ -344,7 +347,7 @@ test('the packs are the generator\'s, by their lands: a land\'s kinds and tier, 
   assert.ok(gen.length >= G.packs.length - 8 && gen.length > 250 && W.packsLeft === G.packs.length - gen.length && W.packs.slice(0, gen.length).every(p => !p.layer), `${gen.length} packs of the generator's ${G.packs.length}, or not first in the list`);
   const byLand = new Map();
   // (a villa's packs are its land's kinds some levels over the land's: tools/villas-test.js)
-  for (const p of W.packs.filter(q => q.layer !== 'villa')) {
+  for (const p of PACKS.filter(q => q.layer !== 'villa')) {
     const L = LANDS.find(l => l.key === p.city), c = Math.round((p.x + G.g.half) / G.g.cell) + Math.round((p.z + G.g.half) / G.g.cell) * G.g.n;
     assert.ok(L && LANDS[G.land[c]] === L, `a pack of ${p.city} stands in ${LANDS[G.land[c]].key}`);
     assert.ok(L.kinds.some(k => k[0] === p.kind) && SPECIES[p.kind].tier === p.tier && p.tier === L.tier, `a ${p.kind} (${p.tier}) in ${L.key} (${L.tier})`);
@@ -399,14 +402,14 @@ test('the first zone has packs of its own: young ones of levels 1–2 round the 
 test('a pack stands where it may: in no place, off the roads, out of the water, all on one bank, on no wall nor steep land, apart from the others; in the game its creatures stand round it', () => {
   const sim = new Sim(W), P = ISLE.packs;
   assert.equal(sim.monsters.packs.length, W.packs.length);
-  W.packs.forEach((p, i) => {
+  PACKS.forEach((p, i) => {
     assert.ok((p.layer === 'villa' || !['village', 'water'].includes(W.zoneAt(p.x, p.z))) && !W.seaAt(p.x, p.z) && W.waterAt(p.x, p.z) < W.groundAt(p.x, p.z), `a pack of ${p.city} in a place or in water`);
     assert.ok(W.roadClear(p.x, p.z, P.clear - 0.01) && !W.riverAt(p.x, p.z, P.water - 0.01) && (p.y !== undefined || !W.col.blocked(p.x, p.z, true)), `a pack of ${p.city} on a road, by a river or in a wall`);
     assert.ok(Math.abs(p.x) < W.edge - 60 && Math.abs(p.z) < W.edge - 60 && !W.dunAt(p.x, p.z));
     // (a villa's crowd stands close together on its grounds, and its rooms' packs in its rooms: tools/villas-test.js;
     // a glen's groups every few steps of its bed, on a short leash, and a nook's: tools/glens-test.js)
     const near = o => o.layer === 'villa' || o.layer === 'glen' || o.layer === 'nook';
-    for (const q of W.packs.slice(i + 1)) assert.ok(near(p) || near(q) || flat(p, q) > 2 * MON.leash, `two packs ${flat(p, q).toFixed(0)} m apart`);
+    for (const q of PACKS.slice(i + 1)) assert.ok(near(p) || near(q) || flat(p, q) > 2 * MON.leash, `two packs ${flat(p, q).toFixed(0)} m apart`);
     const g = sim.monsters.packs[i], T = TIER[p.tier].pack;
     assert.ok(g.x === p.x && g.z === p.z && g.kind === p.kind && g.lv === p.lv && (p.size ? g.members.length === p.size : g.members.length >= T[0] && g.members.length <= T[1]), 'the game\'s pack is not the map\'s');
     for (const m of g.members) {
@@ -464,7 +467,7 @@ test('nobody near: the island\'s packs cost a step nothing to speak of (a pack f
   const sim = new Sim(W);
   stand(sim, siteOf('hope').x, siteOf('hope').z);
   play(sim, 1);
-  assert.equal(sim.monsters.near.length, 0);
+  assert.equal(sim.monsters.near.filter(m => !m.dummy).length, 0);
   const t0 = performance.now();
   play(sim, 10);
   const ms = (performance.now() - t0) / (10 / TICK);

@@ -65,14 +65,14 @@ export function marksOf(sim) {
   out.push(...sideMarks(sim)); // (her side tasks: who gives one, where each leads: map-cards.js)
   // (not the packs of a tier her level has not opened: they are not there for her, shared/progress.js)
   for (const p of sim.monsters.packs) {
-    if (p.wait > 0 || p.city === 'show' || !sees(sim, p.tier)) continue;
+    if (p.wait > 0 || p.city === 'show' || p.dummy || !sees(sim, p.tier)) continue; // (nor the drill line's dummies: no pack to hunt)
     let alive = 0;
     for (const m of p.members) if (!m.dead && !m.gone) alive++;
     if (alive) out.push({ k: 'pack', x: p.x, z: p.z, tier: p.tier, kind: p.kind, lv: p.lv, alive, size: p.members.length });
   }
   // (online the packs are the room's, not her game's (shared/herd.js): where they stand is the world's; how many of
   // them are alive her game does not know)
-  if (!sim.monsters.packs.length && sim.world.packs) for (const p of sim.world.packs) if (sees(sim, p.tier)) out.push({ k: 'pack', x: p.x, z: p.z, tier: p.tier, kind: p.kind, lv: p.lv });
+  if (!sim.monsters.packs.length && sim.world.packs) for (const p of sim.world.packs) if (!p.dummy && sees(sim, p.tier)) out.push({ k: 'pack', x: p.x, z: p.z, tier: p.tier, kind: p.kind, lv: p.lv });
   const R = sim.raid.on;
   if (R) {
     for (const m of R.mob) if (!m.dead && !m.gone) out.push({ k: 'mob', x: m.x, z: m.z });

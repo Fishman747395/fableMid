@@ -57,7 +57,7 @@ export class Journal {
       const s = (W.sites || []).find(p => p.key === what), r = s && s.r + LORE.near;
       return !!s && (s.x - h.x) ** 2 + (s.z - h.z) ** 2 <= r * r;
     }
-    if (kind === 'sees') return (sim.monsters.near || []).some(m => m.kind === what && !m.dead && (m.x - h.x) ** 2 + (m.z - h.z) ** 2 <= LORE.sight ** 2);
+    if (kind === 'sees') return (sim.monsters.near || []).some(m => m.kind === what && !m.dead && !m.dummy && (m.x - h.x) ** 2 + (m.z - h.z) ** 2 <= LORE.sight ** 2); // (a dummy of the drill line is no creature met)
     return false;
   }
   /** Her journal as a record keeps it. */

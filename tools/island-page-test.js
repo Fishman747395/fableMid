@@ -36,10 +36,10 @@ for (let i = 0; i < 400 && !game; i++) t = await runFrames(1, 16, t);
 await starting;
 assert.ok(game && frames.length === 1, 'the game did not start its frames');
 const { sim, input } = game, W = sim.world, h = sim.hero;
-const town = W.sites.find(s => s.key === 'hope'), out = Math.hypot(h.x - town.x, h.z - town.z);
-assert.ok(W.island && sim.quests.now?.id === 'hope' && out > 200, `the page did not build the island, or a new heroine is not out of the town on her first task (${out.toFixed(0)} m)`);
+const town = W.sites.find(s => s.key === 'hope'), at = Math.hypot(h.x - W.begin.x, h.z - W.begin.z); // (where the game begins: by the drill line, shared/island-drill.js)
+assert.ok(W.island && sim.quests.now?.id === 'hope' && at < 1, `the page did not build the island, or a new heroine does not begin where the game begins, on her first task (${at.toFixed(0)} m off)`);
 assert.ok(!document.getElementById('quest').hidden, 'her task is not on the screen');
-console.log(`  ok  the game is built on the island: ${scene.children.length} things on the stage; a new heroine stands ${out.toFixed(0)} m out of ${W.start.name}, her task on the screen`);
+console.log(`  ok  the game is built on the island: ${scene.children.length} things on the stage; a new heroine begins where the game begins, by the drill line, her task on the screen`);
 Object.assign(h, { x: W.start.x, z: W.start.z, y: W.groundAt(W.start.x, W.start.z), yaw: W.start.yaw }); // (the rest is looked at from the start, in the town)
 
 // the island's own things: the far land in pieces and the sea, in one group far-cull.js leaves alone
@@ -161,7 +161,7 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
     assert.ok(bp.count === 12 && Math.hypot(mid.x - s.sign.x, mid.z - s.sign.z) < 0.1 && mid.y > W.groundAt(s.sign.x, s.sign.z) + 1.5, `${s.name}: its board is not by its road`);
   });
   const { ISLE } = await import('../shared/config/island.js');
-  assert.ok(W.dungeons.length === 6 && W.portals.filter(q => q.id.endsWith('_in')).length === 7 && W.dungeons[0].x0 === ISLE.dens.x0, 'the island has not its six dungeons and seven ways in');
+  assert.ok(W.dungeons.length === 6 && W.portals.filter(q => q.id.endsWith('_in') && !q.map).length === 7 && W.portals.filter(q => q.map).length === 2 && W.dungeons[0].x0 === ISLE.dens.x0, 'the island has not its six dungeons and seven ways in, and two to the old world (shared/map-ways.js)');
   assert.ok(sim.dungeons.rings.length === W.portals.length, 'the game does not know the island\'s rings');
   console.log(`  ok  the places are on the stage: ${boards.length} boards on their posts, two materials; six dungeons and their doors`);
 }

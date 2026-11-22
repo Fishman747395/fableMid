@@ -46,6 +46,8 @@ function element(tag) {
 const byId = new Map();
 /** The frames the page has asked for and not been given yet: the test gives them (runFrames). */
 export const frames = [];
+/** What the page asked the window to tell it (its `addEventListener`): a kind → the listeners. A test calls them. */
+export const windowTold = {};
 const store = new Map([['gtamid.lang', 'ru']]); // (the page's language is the game's own: Russian)
 Object.assign(globalThis, {
   window: globalThis,
@@ -58,7 +60,7 @@ Object.assign(globalThis, {
   localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => void store.set(k, String(v)) },
   location: { search: '', href: 'http://localhost/', pathname: '/' },
   devicePixelRatio: 1, innerWidth: 800, innerHeight: 600,
-  addEventListener() {}, removeEventListener() {},
+  addEventListener: (kind, fn) => void (windowTold[kind] ||= []).push(fn), removeEventListener() {},
   requestAnimationFrame: fn => frames.push(fn),
   ProgressEvent: class {}, // (three.js tells of a file's loading with it)
   // (a file of the folder, as the page's own server would give it; three.js asks with a Request)

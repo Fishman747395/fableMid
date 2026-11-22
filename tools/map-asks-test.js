@@ -40,6 +40,9 @@ const COMING = {
 };
 // What only the island has.
 const ISLE_ONLY = {
+  drill: 'the drill line of dummies (island-drill.js): the island\'s; the page names them (client/drill-names.js) where a map has one',
+  begin: 'where the game begins on the island, by the drill line (island-drill.js); the old world begins at its HQ (map.js startOf)',
+  beginCar: 'her car where the island\'s game begins (island-drill.js); the old world\'s waits by its HQ (map.js carStartOf)',
   island: 'the generated world: the page draws its far land and its water from it (client/island.js), built only there (game.js)',
   start: 'a map that says where the game begins: map.js startOf asks `W.start ||`', carStart: 'as `start`: map.js carStartOf',
   waterAt: 'the island\'s water over a place (island-water.js: its edge, its zones); the page\'s grass asks `W.waterAt &&` (terrain.js, grass.js)',

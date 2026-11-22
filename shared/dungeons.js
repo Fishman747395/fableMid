@@ -4,6 +4,7 @@
 //     server's game decides, the page only foresees it), the one by the entrance takes her back beside it; the pads of
 //     the Amber Labyrinth take her between its sectors. A ring fires as she steps into it, not while she stands in it.
 //     A ring of the map marked `closed` (a way not open yet) takes her nowhere: she is told so.
+//     A ring to the other map (`map`: shared/map-ways.js) keeps her here too and tells `mapWay`: the page loads that map.
 //   - Their seals: while a warden of a seal lives, the way behind it is shut: she does not step from before a gate into it
 //     (nor past it), the Labyrinth's last pad does not take her. `shut` holds them: alone it is worked out from her own
 //     game's creatures every step; online it is the room's word (server/room.js; client/link.js), as the creatures are.
@@ -11,6 +12,7 @@
 //     somebody first comes in, and stepped only while somebody is inside: thousands of them cost nothing to a world with
 //     nobody below. Asleep, a dungeon only counts the time: its fallen are back when one comes in again as if it had not slept.
 // The Sim decides and tells (sim.tell); the page draws the rings, the seals and the words.
+import { MAP_WAYS } from './config/map-ways.js';
 import { DEN } from './config/dungeon.js';
 import { TICK } from './config/core.js';
 import { SPECIES } from './config/bestiary.js';
@@ -101,7 +103,7 @@ export class Dungeons {
     this.toldAt = -Infinity; // the step a refusal was last told (not every step she presses on against it)
     this.known = false; // (the seals have been worked out once: a change after that is news)
     /** The rings of the dungeons (not the real cities'), from the map; and a ring whose way is not open yet (`closed`: the island's portal to Warsaw). */
-    this.rings = (sim.world.portals || []).filter(p => p.di !== undefined || p.closed);
+    this.rings = (sim.world.portals || []).filter(p => p.di !== undefined || p.closed || p.map);
   }
 
   // the ring a place is in, or null
@@ -139,9 +141,27 @@ export class Dungeons {
     const p = this.rings.length ? this.ringAt(h.x, h.z, h.y) : null;
     if (!p || this.ringAt(was.x, was.z, was.y) === p) return;
     if (p.closed) return this.back(was, 'wayShut', { name: p.name }); // (a way that is not open yet: she is told so)
+    // (a way to the other map: she stays, and is told where it leads: the page goes there, client/map-way.js)
+    if (p.map) return this.back(was, 'mapWay', { name: p.name, map: p.map, key: p.key });
     if (p.seal !== undefined && this.isShut(p.di, p.seal)) return this.back(was, 'sealShut', { name: W.dungeons[p.di].name });
     if (!p.inner && p.id.endsWith('_in') && sim.levels && (h.lvl || 1) < p.lv[0]) return this.back(was, 'dunLocked', { name: p.name, lv: p.lv[0] });
     this.through(p);
+  }
+
+  /** The ring to the other map she stands by on foot (within MAP_WAYS.use m), or null: F takes her through it (use). */
+  wayNear() {
+    const h = this.sim.hero;
+    if (h.inCar || h.dead || h.air) return null;
+    for (const p of this.rings) if (p.map && Math.abs(p.y - h.y) < 3 && Math.hypot(p.x - h.x, p.z - h.z) < MAP_WAYS.use) return p;
+    return null;
+  }
+
+  /** F by a ring to the other map: told where it leads, as a step into it is (the page goes there). False: no ring by her. */
+  use() {
+    const p = this.wayNear();
+    if (!p) return false;
+    this.sim.tell('mapWay', { name: p.name, map: p.map, key: p.key });
+    return true;
   }
 
   // she stays where she was; why is told (now and then: she may press on against it)

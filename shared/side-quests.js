@@ -137,7 +137,7 @@ export class SideQuests {
         let bd = Infinity;
         for (const p of W.packs || []) {
           const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2;
-          if (q.kill.includes(p.kind) && d < bd) (g = p), (bd = d);
+          if (q.kill.includes(p.kind) && !p.dummy && d < bd) (g = p), (bd = d); // (a dummy of the drill line is felled for nothing)
         }
       }
       if (g) out.push({ id: q.id, x: g.x, z: g.z });

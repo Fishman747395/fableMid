@@ -10,6 +10,7 @@
 // has no model, the creature is drawn from plain shapes: a creature is never missing from the picture, and no look
 // is ever waited for.
 import { stream, PRIO } from './stream-loader.js';
+import * as THREE from 'three';
 import { monsterModel } from './monster-models.js';
 
 export const LOOKS = /** @type {const} */ (['low', 'fine']);
@@ -35,6 +36,21 @@ export function warmLooks(fn) {
 // A spirit is fire: its model gives out light of its own, as its plain shapes do (by night and in a dungeon a matt
 // one would be a dark lump), and casts no shadow. by: how much of its own colour it gives out with no light on it.
 const GLOW = { kinds: ['wispBlue', 'wispRed'], by: 0.6 };
+
+// A kind with no model of its own drawn in another kind's, its colours multiplied by `tint`: the skeleton pirate is a
+// skeleton gone green in the sea (the owner's choice: a skeleton repainted, not a model of Higgsfield's).
+const AS = { pirate: { kind: 'skeleton', tint: 0x9fc9a8 } };
+
+// another kind's model given colours of its own: its meshes and paints copied (the file is loaded once for both kinds)
+function tinted(root, tint) {
+  const copy = root.clone(true);
+  copy.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    o.material.color.multiply(new THREE.Color(tint));
+  });
+  return copy;
+}
 
 // a low-poly model has no picture to shine with: each face gives out the colour in its corners
 function shineByCorners(shader) {
@@ -63,12 +79,12 @@ function ready(root, flat, shines) {
 // the queue of the details (stream-loader.js). A model that has come is a creature's look only when its shader is
 // built (warm): the frame that first draws it does not wait for the video card's driver.
 function fetchModel(l, kind, prio = PRIO.far) {
-  const key = l + '/' + kind, file = `${DIR}/${key}.glb`;
+  const as = AS[kind], key = l + '/' + kind, file = `${DIR}/${l}/${as ? as.kind : kind}.glb`;
   if (models.has(key)) return void (models.get(key) === null && prio < PRIO.far && stream.glb(file, prio).catch(() => {}));
   models.set(key, null);
   stream.glb(file, prio).then(
     g => {
-      const model = ready(g.scene, l === 'low', GLOW.kinds.includes(kind));
+      const model = ready(as ? tinted(g.scene, as.tint) : g.scene, l === 'low', GLOW.kinds.includes(kind));
       // (the driver's word is waited for WARM ms at most: a creature is never left in its plain shapes for it)
       Promise.race([Promise.resolve(warm && warm(model)), new Promise(done => setTimeout(done, WARM))]).then(() => models.set(key, model));
     },
@@ -83,6 +99,7 @@ export async function loadLooks() {
   try {
     const list = (await stream.json(`${DIR}/index.json`)) || {};
     for (const l of Object.keys(have)) have[l] = new Set(list[l] || []);
+    for (const [kind, as] of Object.entries(AS)) for (const l of Object.keys(have)) if (have[l].has(as.kind)) have[l].add(kind);
   } catch {}
   fetchLook();
 }

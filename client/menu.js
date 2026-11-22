@@ -1,27 +1,33 @@
 // The game's menu, on the start screen as the page loads: whom she plays and the settings.
 //   online: «Продолжить героем кошелька» (her hero is kept by her wallet: server/players.js; not signed in yet, her
 //           Phantom signs first and the page loads again), «Продолжить гостем» (this browser has a key and did not
-//           choose the wallet last: a guest of before the menu keeps her hero), «Новая игра гостем» (a new key for this browser: a new player; the old key is put aside, client/dev.js);
-//   alone:  «Продолжить» (the game kept in this browser), «Новая игра» (it is put aside: client/save.js startAnew);
-//   both:   «Настройки» (graphics, the look, the shake, the sound, the language), on the pause's screen too.
+//           choose the wallet last: a guest of before the menu keeps her hero), «Создать героя» (a new key for this browser: a new player; the old key is put aside, client/dev.js);
+//   alone:  «Продолжить» (the game kept in this browser: her class and level said once it is read), «Создать героя»
+//           (it is put aside: client/save.js startAnew);
+//   both:   «Выбрать героя» (the class cards, at once: client/class-pick.js), «Настройки» (graphics, the look, the
+//           shake, the sound, the language; on the pause's screen too), «Токеномика» (not yet: config/token.js SHOW_TOKEN).
+// The first line is what she most likely wants: the page draws it as the big one (index.html #menu).
 // Online the page joins the room only once she has chosen (game.js waits for `ready`): who she is goes with her first
 // word (client/online.js). A choice is remembered for this tab (sessionStorage), so a load the game does by itself (a
 // lost line, a signature) does not ask again. The menu decides nothing of the game: it picks who joins, and when.
 import { signIn, playsAs, setPlaysAs, signedIn, hadGuest, newGuest } from './dev.js';
 import { hasSave, startAnew } from './save.js';
 import { lang, setLang } from './i18n.js';
+import { CLASSES } from '../shared/config/classes.js';
 
 const CHOSEN = 'gtamidfable.chosen'; // (sessionStorage: chosen in this tab)
 const T = {
   wallet: ['Продолжить героем кошелька', 'Твой герой хранится на сервере по кошельку'],
   walletIn: ['Продолжить героем кошелька', 'Войти через Phantom: подпись текста, без транзакций'],
   guest: ['Продолжить гостем', 'Герой этого браузера'],
-  newGuest: ['Новая игра гостем', 'Без кошелька: герой живёт в этом браузере'],
+  newGuest: ['Создать героя', 'Новый гость: без кошелька, герой живёт в этом браузере'],
   sure: ['Точно начать заново?', 'Прошлый гость этого браузера будет отложен. Нажми ещё раз'],
   solo: ['Продолжить', 'Игра, сохранённая в этом браузере'],
-  newSolo: ['Новая игра', 'Начать с первого уровня'],
+  newSolo: ['Создать героя', 'Новая игра с первого уровня'],
   sureSolo: ['Точно начать заново?', 'Сохранение будет отложено. Нажми ещё раз'],
   settings: ['Настройки', 'Графика, вид, тряска, звук, язык'],
+  pick: ['Выбрать героя', 'Клинок, лучник и другие классы'],
+  token: ['Токеномика', 'Скоро'],
   signing: 'Подпиши текст в кошельке…',
   back: 'Назад',
 };
@@ -88,10 +94,23 @@ export class Menu {
       if (hasSave()) items.push(button(T.solo, () => this.choose('')));
       items.push(this.twice(T.newSolo, T.sureSolo, hasSave(), () => (startAnew(), session.set(), location.reload())));
     }
-    items.push(button(T.settings, () => this.openSettings()));
+    items.push(button(T.pick, () => document.body.classList.toggle('pick')), button(T.settings, () => this.openSettings()));
+    const token = button(T.token, null);
+    token.disabled = true; // (the coin is not told of yet: config/token.js SHOW_TOKEN)
+    items.push(token);
     this.el.replaceChildren(...items);
     this.el.hidden = false;
     document.body.classList.add('menu');
+  }
+
+  /**
+   * Her game as it was kept is read (alone: client/save.js): «Продолжить» says whom she goes on as.
+   * @param {{cls:string, lvl:number}} hero
+   */
+  whose(hero) {
+    const first = this.el.firstElementChild;
+    if (this.online || this.done || !hasSave() || !first || !CLASSES[hero.cls]) return;
+    first.querySelector('span').textContent = `${CLASSES[hero.cls].name} · ур. ${hero.lvl} — игра этого браузера`;
   }
 
   /** A button whose deed is done on a second click when `ask` (a new game over a kept one). */
@@ -121,7 +140,7 @@ export class Menu {
     if (who) setPlaysAs(who);
     session.set();
     this.done = true;
-    document.body.classList.remove('menu');
+    document.body.classList.remove('menu', 'pick');
     this.el.replaceChildren(button(T.settings, () => this.openSettings())); // (the pause's screen keeps only the settings)
     this.resolve();
   }

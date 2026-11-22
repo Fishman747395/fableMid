@@ -114,7 +114,7 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
   const { packInput, PROTOCOL } = await import('../shared/protocol.js'), { NO_INPUT } = await import('../shared/sim.js'), { NET } = await import('../shared/config/core.js');
   const web = http.createServer(answer);
   await new Promise(done => web.listen(0, '127.0.0.1', done));
-  const on = goOnline(web, buildMap()), url = `ws://127.0.0.1:${web.address().port}`;
+  const on = goOnline(web, { world: buildMap() }), url = `ws://127.0.0.1:${web.address().port}`;
   const open = (path = '/ws') => new Promise((done, fail) => {
     const ws = new WebSocket(url + path), got = [];
     ws.on('message', d => got.push(JSON.parse(String(d))));
@@ -173,7 +173,7 @@ console.log(`  ok  a file the browser has is not sent again: 304 for a model of 
   const { PROTOCOL } = await import('../shared/protocol.js'), { NET } = await import('../shared/config/core.js');
   const web = http.createServer(answer);
   await new Promise(done => web.listen(0, '127.0.0.1', done));
-  const on = goOnline(web, buildMap()), url = `ws://127.0.0.1:${web.address().port}/ws`, quiet = NET.quiet;
+  const on = goOnline(web, { world: buildMap() }), url = `ws://127.0.0.1:${web.address().port}/ws`, quiet = NET.quiet;
   NET.quiet = 1.5;
   const come = (autoPong, key) => new Promise((done, fail) => {
     const ws = new WebSocket(url, { autoPong }), got = [];

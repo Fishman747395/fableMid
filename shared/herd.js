@@ -32,7 +32,7 @@ const NONE = { it: null, hidden: () => false, gain() {}, hurt() {}, drop() {}, f
  */
 
 /** @param {import('./monsters.js').Mon} m @param {{x:number, y:number, z:number}} at  where it is put @returns {Beast} */
-export const beastBody = (m, at) => ({ id: -m.id, shared: true, kind: m.kind, tier: m.tier, lv: m.lv, x: at.x, y: at.y, z: at.z, yaw: m.yaw, r: m.r, h: m.h, k: m.k, hp: m.hp, max: m.max, dead: m.dead, gone: m.gone, boss: false, foe: m.foe, ail: m.ail, grade: m.grade });
+export const beastBody = (m, at) => ({ id: -m.id, shared: true, kind: m.kind, tier: m.tier, lv: m.lv, x: at.x, y: at.y, z: at.z, yaw: m.yaw, r: m.r, h: m.h, k: m.k, hp: m.hp, max: m.max, dead: m.dead, gone: m.gone, boss: false, foe: m.foe, ail: m.ail, grade: m.grade, ...(m.dummy ? { dummy: true } : {}) });
 
 export class Herd extends Monsters {
   /** @param world  the map (island.js loadMap) */
@@ -67,7 +67,7 @@ export class Herd extends Monsters {
     const far = p.wake || MON.wake;
     for (let i = 0; i < this.players.length; i++) {
       const h = this.players[i].sim.hero;
-      if (Math.abs(p.x - h.x) <= far && Math.abs(p.z - h.z) <= far && opens(h.lvl, p.tier)) return true;
+      if (Math.abs(p.x - h.x) <= far && Math.abs(p.z - h.z) <= far && (p.dummy || opens(h.lvl, p.tier))) return true;
     }
     return false;
   }
@@ -158,7 +158,7 @@ export class Herd extends Monsters {
   seen(at, k, lvl = Infinity) {
     const out = [];
     for (const m of this.near) {
-      if (Math.abs(m.x - at.x) > NET.sight || Math.abs(m.z - at.z) > NET.sight || !opens(lvl, m.tier)) continue;
+      if (Math.abs(m.x - at.x) > NET.sight || Math.abs(m.z - at.z) > NET.sight || !(m.dummy || opens(lvl, m.tier))) continue;
       const t = this.trails.get(m.id);
       let i = t ? t.length - 1 : -1;
       while (i > 0 && t[i].k > k) i--; // (the newest of its places not after that step; none so old: the oldest kept)
@@ -182,7 +182,7 @@ export class Herd extends Monsters {
     if (took > 0) {
       const all = this.strikers.get(m.id) || new Set();
       this.strikers.set(m.id, all.add(by));
-      if (m.dead) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, ...(m.worth === undefined ? {} : { worth: m.worth }), x: m.x, z: m.z, all: [...all] }), this.strikers.delete(m.id);
+      if (m.dead && !m.dummy) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, ...(m.worth === undefined ? {} : { worth: m.worth }), x: m.x, z: m.z, all: [...all] }), this.strikers.delete(m.id);
     }
     return took;
   }

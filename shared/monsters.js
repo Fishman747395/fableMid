@@ -86,6 +86,7 @@ import { sameStorey } from './storeys.js';
  * @property {number} markT  s the marks still hold
  * @property {true} [seen]  the bestiary has counted it as seen (book.js)
  * @property {number} [worth]  one of a crowd (a villa's): the share of a kill's experience it gives
+ * @property {boolean} [dummy]  a dummy of the drill line (island-drill.js): it stands, strikes nobody, gives nothing, is seen by every level
  * @property {true} [shared]  online only: it is the room's creature, in her game as a body (herd.js Beast)
  * @property {number} grade  how strong it is for its kind and level (config/dungeon.js GRADES): 0 the open world's, 1-2 a
  *   dungeon's (2 seasoned), 3 a warden, 4 a dungeon's final boss. A dungeon's creature's `home` carries its leash, how near
@@ -318,7 +319,7 @@ export class Monsters {
       }
       return;
     }
-    if (p.stand !== undefined) return void p.members.push(this.make(p.kind, p.x, p.z, { home: p, stand: p.stand, lv: p.lv })); // (of the show: where its place is, looking its way)
+    if (p.stand !== undefined) return void p.members.push(this.make(p.kind, p.x, p.z, { home: p, stand: p.stand, lv: p.lv, k: p.k, hp: p.hp, dummy: p.dummy })); // (of the show, or a dummy of the drill line: where its place is, looking its way)
     // (a pack of a land that has a kind that shoots: its first one or two are of that kind, MON.shooters; island-packs.js says which)
     const shots = p.shot && p.size >= MON.shooters.from ? MON.shooters.n[p.size >= MON.shooters.more ? 1 : 0] : 0;
     for (let i = 0; i < p.size; i++) {
@@ -331,7 +332,7 @@ export class Monsters {
   /**
    * A new creature at a place (or the free place nearest to it).
    * @param {string} kind
-   * @param {{home?:{x:number, z:number}, raid?:boolean, boss?:boolean, k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number}} [o]  k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
+   * @param {{home?:{x:number, z:number}, raid?:boolean, boss?:boolean, k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number, dummy?:boolean}} [o]  k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
    * @returns {Mon}
    */
   make(kind, x, z, o = {}) {
@@ -348,6 +349,7 @@ export class Monsters {
       side: show || this.random() < 0.5 ? 1 : -1, boss: !!o.boss, guard: o.boss ? RAID.guard.max : 0, open: 0, stage: 0, raid: !!o.raid, tried: false, ranOver: 0, moving: false,
       ail: { stun: 0, fear: 0, blind: 0, soft: 0, weak: 0, burn: 0, seed: 0, slow: 0, sleep: 0 }, burn: 0, burnBy: 'pet', bite: 0, marks: 0, markT: 0,
       ...(o.worth === undefined ? {} : { worth: o.worth }), // (one of a crowd: the share of a kill's experience it gives, progress.js killXp)
+      ...(o.dummy ? { dummy: true } : {}), // (of the drill line, island-drill.js: it stands, strikes nobody, gives nothing, is seen by every level)
     };
   }
 
@@ -417,7 +419,7 @@ export class Monsters {
   live(p, dt, near) {
     if (p.wait > 0) {
       // (back only out of her sight: nothing appears before her eyes; but one of the show, which she stands before to look at)
-      if ((p.wait -= dt) <= 0) p.city === 'show' || !this.watched(p) ? this.fill(p) : (p.wait = dt);
+      if ((p.wait -= dt) <= 0) p.city === 'show' || p.dummy || !this.watched(p) ? this.fill(p) : (p.wait = dt);
       return;
     }
     if (!this.wakes(p)) return;
@@ -467,7 +469,7 @@ export class Monsters {
   wakes(p) {
     const h = this.sim.hero;
     const far = p.wake || MON.wake; // (a pack inside a house lives only while somebody is by the house)
-    return Math.abs(p.x - h.x) <= far && Math.abs(p.z - h.z) <= far && sees(this.sim, p.tier);
+    return Math.abs(p.x - h.x) <= far && Math.abs(p.z - h.z) <= far && (p.dummy || sees(this.sim, p.tier));
   }
 
   watched(p) {
@@ -536,6 +538,7 @@ export class Monsters {
       if (m.dead) return;
     }
     if (thrown) return;
+    if (m.dummy) return void (m.swing = m.slam = -1); // (a dummy stands where it is: no blow, no trick, no running from fear)
     // (a leader whose guard is worn through stands stunned)
     if (m.open > 0) return void (m.open = Math.max(0, m.open - dt));
     if (m.ail.stun > 0 || m.ail.sleep > 0) return void ((m.swing = m.slam = -1), stopFeat(m));
@@ -736,8 +739,8 @@ export class Monsters {
     const took = Math.min(m.hp, dmg);
     m.hp -= took;
     m.hit = MON.flash;
-    const pack = this.packOf(m);
-    for (const o of pack ? pack.members : [m])
+    const pack = m.dummy ? null : this.packOf(m);
+    for (const o of pack ? pack.members : m.dummy ? [] : [m])
       if (o === m || !o.foe) {
         // (a pet that hides behind her: what it strikes goes for her all the same)
         if (o.taunt <= 0) o.foe = by === 'pet' && this.sim.pet.hidden() ? 'hero' : by;
@@ -745,19 +748,22 @@ export class Monsters {
       }
     // (where it landed: the creature's side that faces whoever struck it, at the height of its chest)
     const from = (by === 'pet' && this.sim.pet.it) || this.sim.hero, k = Math.min(1, m.r / (Math.hypot(m.x - from.x, m.z - from.z) || 1));
-    this.hits.push({ n: ++this.struck, tick: this.sim.tick, x: m.x + (from.x - m.x) * k, y: m.y + (m.lift || 0) + m.h * 0.6, z: m.z + (from.z - m.z) * k, dmg: took, crit, by, kind: by === 'pet' ? 'pet' : kind, fell: m.hp <= 0, boss: m.boss, tier: m.tier });
+    this.hits.push({ n: ++this.struck, tick: this.sim.tick, x: m.x + (from.x - m.x) * k, y: m.y + (m.lift || 0) + m.h * 0.6, z: m.z + (from.z - m.z) * k, dmg: took, crit, by, kind: by === 'pet' ? 'pet' : kind, fell: m.hp <= 0, boss: m.boss, tier: m.dummy ? '' : m.tier }); // (a dummy's blow is seen by every level: no tier)
     if (this.hits.length > MON.hits) this.hits.shift();
-    if (by !== 'pet') knock(m, from, kind, crit);
+    if (by !== 'pet' && !m.dummy) knock(m, from, kind, crit); // (a dummy is not thrown: it stands in its line)
     // a leader's rage: under each mark of its health it strikes the oftener
     const stage = m.boss ? RAID.stages.filter(share => m.hp <= m.max * share).length : 0;
     if (stage > m.stage && m.hp > 0) (m.stage = stage), this.sim.tell('raidStage', { stage });
     if (m.hp <= 0) {
       m.dead = MON.corpse;
       m.swing = m.slam = -1;
-      this.sim.loot.drop(m);
-      this.sim.pet.gain(m);
-      this.sim.raid.fell(m);
-      killed(this.sim, m); // (her experience: progress.js)
+      if (!m.dummy) {
+        // (a dummy gives nothing: no thing, no card, no experience, no task's kill)
+        this.sim.loot.drop(m);
+        this.sim.pet.gain(m);
+        this.sim.raid.fell(m);
+        killed(this.sim, m); // (her experience: progress.js)
+      }
     }
     return took;
   }

@@ -117,7 +117,7 @@ export class Pet {
   // a creature that may be tamed at all: alive and not walking home (done with her: whole there), not a leader nor a
   // dungeon's warden or master (they keep their posts), not the room's (online: shared, nobody's to tame yet)
   mayTame(m) {
-    return !m.dead && !m.gone && !m.back && !m.boss && !m.shared && (m.grade || 0) < 3;
+    return !m.dead && !m.gone && !m.back && !m.boss && !m.shared && !m.dummy && (m.grade || 0) < 3; // (a dummy of the drill line is no creature to tame)
   }
 
   // nothing stands between her and it

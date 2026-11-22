@@ -49,7 +49,7 @@ export function placeOf(W, name) {
     return p && Math.hypot(p.x - at.x, p.z - at.z) < PART ? { key: name, x: p.x, z: p.z } : null;
   }
   if (what === 'pack') {
-    const p = near((W.packs || []).filter(p => p.kind === kind), at.x, at.z);
+    const p = near((W.packs || []).filter(p => p.kind === kind && !p.dummy), at.x, at.z); // (not the drill line's dummy of that kind)
     return p ? { key: name, x: p.x, z: p.z } : null;
   }
   return null;

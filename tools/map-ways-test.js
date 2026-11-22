@@ -1,0 +1,153 @@
+// The portals between the two maps, run in Node with no browser:  node tools/map-ways-test.js ["a part of a test's name"]
+// On the island two stand by Город Надежды, to Minsk and to Warsaw of the old world; in each of those cities one stands
+// back to Город Надежды (shared/map-ways.js, config/map-ways.js). Stepping into one she stays before it and the Sim
+// tells `mapWay` (the page loads the other map: client/map-way.js); online the room is one map, and she is told so.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { Sim, NO_INPUT } from '../shared/sim.js';
+import { isFree } from '../shared/map.js';
+import { arrivalOf } from '../shared/map-ways.js';
+import { MAP_WAYS } from '../shared/config/map-ways.js';
+import { HERO } from '../shared/config/core.js';
+import { W as ISLE, stand as standIsle, test, run, input, until, flat } from './lib/isle.js';
+import { W as OLD, stand as standOld } from './lib/creatures.js';
+
+const ways = W => W.portals.filter(p => p.map);
+const told = (sim, kind) => sim.events.filter(e => e.kind === kind);
+// she walks into a ring from 4 m before it (a ring looks the way one comes to it); returns her after `most` s or once she is off
+function into(sim, p, most = 2) {
+  const at = { x: p.x + Math.sin(p.yaw) * 4, z: p.z + Math.cos(p.yaw) * 4 }, h = (sim.world === ISLE ? standIsle : standOld)(sim, at.x, at.z, p.yaw + Math.PI);
+  const dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz);
+  until(sim, most, () => flat(h, at) > 7, input({ mx: dx / d, mz: dz / d }));
+  return h;
+}
+
+test('the island: two portals by where she starts in Город Надежды, to Minsk and to Warsaw of the old world, standing free, off the road and off the line she runs along from the start, clear of her car and the dummies, facing her', () => {
+  const R = ways(ISLE), S = ISLE.start;
+  assert.deepEqual(R.map(p => [p.key, p.map, p.name]), MAP_WAYS.cities.map(c => [c.key, 'world', c.name]));
+  for (const p of R) {
+    const d = flat(p, S);
+    assert.ok(d >= MAP_WAYS.ahead[0] - 1 && d < MAP_WAYS.ahead[1] + 20, `${p.name}: ${d.toFixed(0)} m from the start`);
+    assert.ok(isFree(ISLE, p.x, p.z, MAP_WAYS.room, p.y) && ISLE.roadClear(p.x, p.z, MAP_WAYS.room), `${p.name}: not free, or on a road`);
+    assert.ok(flat(p, ISLE.carStart) > MAP_WAYS.keep && Math.abs(p.y - ISLE.groundAt(p.x, p.z)) < 0.01, `${p.name}: by her car, or off the ground`);
+    assert.ok(flat({ x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) }, S) < d, `${p.name}: it does not look at the start`);
+    const side = (p.x - S.x) * -Math.cos(S.yaw) + (p.z - S.z) * Math.sin(S.yaw); // (m to her right of the line she looks along)
+    assert.ok(Math.abs(side) >= MAP_WAYS.path + MAP_WAYS.r, `${p.name}: ${side.toFixed(1)} m off the line she runs along from the start: she would step into it by chance`);
+    const to = arrivalOf(ISLE, p.key);
+    assert.ok(Math.abs(flat(to, p) - MAP_WAYS.out) < 0.01 && isFree(ISLE, to.x, to.z, HERO.r, ISLE.groundAt(to.x, to.z)), `${p.name}: one who comes back does not stand free before it`);
+  }
+  assert.ok(Math.abs(flat(R[0], R[1]) - MAP_WAYS.apart) < 0.01);
+});
+
+test('the old world: in Minsk and in Warsaw a portal back to Город Надежды; one who comes from the island stands before it in the city', () => {
+  const R = ways(OLD);
+  assert.deepEqual(R.map(p => [p.key, p.map, p.name]).sort(), MAP_WAYS.cities.map(c => [c.key, 'island', MAP_WAYS.home]).sort());
+  for (const p of R) {
+    const city = OLD.realCityAt(p.x, p.z), to = arrivalOf(OLD, p.key);
+    assert.ok(city && city.key === p.key, `${p.key}: the portal back is not in its city`);
+    assert.ok(OLD.realCityAt(to.x, to.z) === city && isFree(OLD, to.x, to.z, HERO.r, OLD.surfaceAt(to.x, to.z)), `${p.key}: one who comes from the island does not stand free in the city`);
+    assert.ok(Math.abs(to.yaw - p.yaw) < 1e-9, `${p.key}: she does not look away from the portal`);
+  }
+  assert.equal(arrivalOf(OLD, 'nowhere'), null);
+  assert.equal(arrivalOf(OLD, null), null);
+});
+
+test('she steps into one: she stays before it and is told where it leads (once), on either map, alone and online alike; in Russian on the page', () => {
+  for (const [W, p] of [[ISLE, ways(ISLE)[0]], [OLD, ways(OLD)[1]]]) {
+    const sim = new Sim(W);
+    const h = into(sim, p);
+    assert.ok(flat(h, p) >= p.r - 0.3 && flat(h, p) < 5, `${p.name}: she is ${flat(h, p).toFixed(1)} m from it`);
+    const e = told(sim, 'mapWay');
+    assert.ok(e.length === 1 && e[0].map === p.map && e[0].key === p.key && e[0].name === p.name, `told ${e.length} times`);
+  }
+  const hud = fs.readFileSync(new URL('../client/hud.js', import.meta.url), 'utf8');
+  assert.ok(/mapWay: e => `[^`]*[а-я]/.test(hud), 'the page has no Russian words for it');
+});
+
+test('F by a portal takes her through it as a step into it does (before her car, which stands near the start); away from it F is her car\'s again; the page names the portal over the key', () => {
+  const p = ways(ISLE)[1], sim = new Sim(ISLE);
+  const at = { x: p.x + Math.sin(p.yaw) * (MAP_WAYS.use - 1), z: p.z + Math.cos(p.yaw) * (MAP_WAYS.use - 1) };
+  standIsle(sim, at.x, at.z, p.yaw + Math.PI);
+  sim.step(NO_INPUT);
+  assert.equal(sim.dungeons.wayNear(), p, 'standing before it, she is not by it');
+  sim.step(input({ use: true }));
+  const e = told(sim, 'mapWay');
+  assert.ok(e.length === 1 && e[0].key === p.key && e[0].map === 'world' && !sim.hero.inCar, `told ${e.length} times, or she got into a car`);
+  const far = new Sim(ISLE), S = ISLE.start;
+  standIsle(far, S.x, S.z, S.yaw);
+  far.step(NO_INPUT);
+  assert.equal(far.dungeons.wayNear(), null, 'at the start she is by a portal');
+  assert.ok(/F — войти: \$\{way\.name\}/.test(fs.readFileSync(new URL('../client/hud.js', import.meta.url), 'utf8')), 'the page does not say F takes her in');
+});
+
+test('the page goes to the other map as it is now: online (?online) online, alone where the server is online only (?solo) alone', async () => {
+  const { wayAddress } = await import('../client/map-way.js'), was = globalThis.location;
+  const at = search => ((globalThis.location = /** @type {any} */ ({ search })), wayAddress('world', 'warsaw'));
+  try {
+    assert.equal(at(''), './?map=world&at=warsaw');
+    assert.equal(at('?online'), './?online&map=world&at=warsaw');
+    // (the public server is online only: «Одиночная игра» is ?solo, and a portal that dropped it took her back online, to the island)
+    assert.equal(at('?solo&map=island&at=minsk'), './?solo&map=world&at=warsaw');
+    assert.equal(at('?look=high'), './?map=world&at=warsaw');
+  } finally {
+    globalThis.location = was;
+  }
+});
+
+test('online: a room on the old world takes in one who came through the portal before its twin, looking away from it; with somebody there, beside her', async () => {
+  const { Room } = await import('../server/room.js');
+  const room = new Room(OLD);
+  for (const key of ['minsk', 'warsaw']) {
+    const to = arrivalOf(OLD, key), a = room.join(() => {}, () => {}, null, { at: key }), b = room.join(() => {}, () => {}, null, { at: key });
+    assert.ok(flat(a.sim.hero, to) < 0.5 && Math.abs(a.sim.hero.yaw - to.yaw) < 1e-9 && OLD.realCityAt(a.sim.hero.x, a.sim.hero.z)?.key === key, `${key}: she came in ${flat(a.sim.hero, to).toFixed(1)} m from before its portal`);
+    assert.ok(flat(b.sim.hero, a.sim.hero) >= 2 * HERO.r && flat(b.sim.hero, to) < 15, `${key}: the second came into the first, or far away`);
+  }
+  const plain = room.join(() => {}, () => {}, null, { at: 'nowhere' });
+  assert.ok(!OLD.realCityAt(plain.sim.hero.x, plain.sim.hero.z), 'a word of no portal put her in a city');
+});
+
+test('online on the wire: a room a map; she goes through a portal from the island\'s room into the old world\'s with her level, her other page let go; the places are counted over every room', async () => {
+  const http = await import('node:http'), os = await import('node:os'), path = await import('node:path');
+  const { WebSocket } = await import('ws'), { goOnline } = await import('../server/net.js'), { PROTOCOL } = await import('../shared/protocol.js'), { NET } = await import('../shared/config/core.js');
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'map-ways-'));
+  const web = http.createServer((q, r) => r.end());
+  await new Promise(done => web.listen(0, '127.0.0.1', done));
+  const on = goOnline(web, { island: ISLE, world: OLD }, { data }), url = `ws://127.0.0.1:${web.address().port}/ws`;
+  const isle = on.rooms.get('island'), old = on.rooms.get('world');
+  const come = word => new Promise((done, fail) => {
+    const ws = new WebSocket(url), got = [];
+    ws.on('message', d => got.push(JSON.parse(String(d))));
+    ws.on('open', () => (ws.send(JSON.stringify({ t: 'in', v: PROTOCOL, sid: 'local', ...word })), done({ ws, got })));
+    ws.on('error', fail);
+  });
+  const until = async (ok, ms = 8000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 20))) if (ok()) return true;
+    return false;
+  };
+  try {
+    assert.ok(on.room === isle && isle.world === ISLE && old.world === OLD, 'the first map\'s room is not the one a page that names none comes to');
+    const key = 'p'.repeat(30), a = await come({ key, map: 'island' });
+    assert.ok(await until(() => a.got.some(m => m.t === 'hi')) && isle.players.size === 1 && old.players.size === 0, 'a page on the island did not come into the island\'s room');
+    [...isle.players.values()][0].sim.hero.lvl = 17; // (what she earned on the island)
+    const b = await come({ key, map: 'world', at: 'warsaw' });
+    assert.ok(await until(() => b.got.some(m => m.t === 'hi')), 'the page in Warsaw was not let in');
+    assert.ok(await until(() => a.got.some(m => m.t === 'no' && m.why === 'elsewhere')) && isle.players.size === 0 && old.players.size === 1, 'her page on the island was not let go as she came into the old world\'s room');
+    const h = [...old.players.values()][0].sim.hero, to = arrivalOf(OLD, 'warsaw');
+    assert.ok(h.lvl === 17 && flat(h, to) < 0.5, `she came into Warsaw at level ${h.lvl}, ${flat(h, to).toFixed(1)} m from before the portal back`);
+    // (a page that names a map there is none of, or none: the first room)
+    const c = await come({ key: 'q'.repeat(30), map: 'mars' });
+    assert.ok(await until(() => c.got.some(m => m.t === 'hi')) && isle.players.size === 1, 'a page of no map was not let into the first room');
+    // (the places are the rooms' together: the island's and the old world's fill NET.players, and one more is turned away)
+    for (let n = isle.players.size + old.players.size; n < NET.players; n++) old.join(() => {});
+    const d = await come({ key: 'r'.repeat(30), map: 'island' });
+    assert.ok(await until(() => d.got.some(m => m.t === 'no' && m.why === 'full')) && isle.players.size + old.players.size === NET.players, 'more players than NET.players were let into the rooms together');
+    for (const x of [b, c, d]) x.ws.close();
+  } finally {
+    on.stop();
+    web.close();
+    web.closeAllConnections();
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
+
+run();

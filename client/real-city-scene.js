@@ -20,6 +20,7 @@ import { LANDMARKS, under } from '../shared/config/landmarks.js';
 import { groundMaterial, groundUniforms } from './real-city-ground.js';
 import { crownMaterial, barkMaterial, fallingLeaves } from './real-city-wood.js';
 import { signs, SIGNS } from './real-city-signs.js';
+import { fronts } from './real-city-fronts.js';
 import { cityUniforms } from './city-chunks.js';
 import { rng } from '../shared/noise.js';
 
@@ -132,7 +133,7 @@ function city(scene, W, m, look) {
   const tiles = [], wide = { items: bucket(), g: null };
   for (let iz = 0; iz < n; iz++)
     for (let ix = 0; ix < n; ix++)
-      tiles.push({ ix, iz, x0: -half + ix * TILE, x1: Math.min(-half + (ix + 1) * TILE, half), z0: -half + iz * TILE, z1: Math.min(-half + (iz + 1) * TILE, half), items: bucket(), parks: [], g: null, trees: null, places: [], own: [], signs: null });
+      tiles.push({ ix, iz, x0: -half + ix * TILE, x1: Math.min(-half + (ix + 1) * TILE, half), z0: -half + iz * TILE, z1: Math.min(-half + (iz + 1) * TILE, half), items: bucket(), parks: [], g: null, trees: null, patches: [], own: [], signs: null });
   const at = v => Math.max(0, Math.min(n - 1, Math.floor((v + half) / TILE)));
   const box = l => {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -160,7 +161,14 @@ function city(scene, W, m, look) {
   D.b.forEach((b, i) => put('houses', i, b[3]));
   (D.areas || []).forEach((a, i) => put('areas', i, a[1]));
   // the places (their signs) and the trees the map has one by one: each in the tile it stands in
-  (D.places || []).forEach((p, i) => tiles[at(-p[1] / 10) * n + at(p[0] / 10)].places.push(i));
+  // (a tile's places in squares of SIGNS.patch m: a square's signs are made while one is near it, so that a busy street's
+  // hundreds are drawn where one walks, not the thousand of the tile at once)
+  m.places.forEach((p, i) => {
+    const t = tiles[at(-p[1] / 10) * n + at(p[0] / 10)], px = Math.floor(p[0] / 10 / SIGNS.patch), pz = Math.floor(-p[1] / 10 / SIGNS.patch);
+    let P = t.patches.find(q => q.px === px && q.pz === pz);
+    if (!P) t.patches.push((P = { px, pz, x: (px + 0.5) * SIGNS.patch, z: (pz + 0.5) * SIGNS.patch, list: [], signs: null }));
+    P.list.push(i);
+  });
   for (let i = 0; D.trees && i < D.trees.length; i += 2) tiles[at(-D.trees[i + 1] / 10) * n + at(D.trees[i] / 10)].own.push(i);
 
   // A piece (a tile, or the wide one) built and put into the scene
@@ -302,7 +310,7 @@ function city(scene, W, m, look) {
   const drop = t => {
     scene.remove(t.g);
     t.trees = null;
-    if (t.signs) t.signs = void t.signs.dispose();
+    for (const P of t.patches || []) if (P.signs) P.signs = void P.signs.dispose();
     t.g.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       if (o.isInstancedMesh) o.dispose();
@@ -450,15 +458,14 @@ function city(scene, W, m, look) {
             t.trees.trunks.count = k;
             t.trees.crowns.count = k ? t.trees.upTo[k - 1] : 0;
           }
-          // the signs of its places: there while one is near enough to read them
-          if (t.g && t.places.length && !t.signs && d < SIGNS.near) {
-            t.signs = signs(t.places.map(i => D.places[i]), D.placeKinds, hAt);
-            t.g.add(t.signs.mesh);
-          } else if (t.signs && d > SIGNS.far) {
-            t.g.remove(t.signs.mesh);
-            t.signs = void t.signs.dispose();
-          }
-          if (t.signs) t.signs.night(cityUniforms.uNight.value);
+          // the signs of its places: a square's there while one is near enough to read them
+          if (t.g)
+            for (const P of t.patches) {
+              const pd = Math.hypot(P.x - lx, P.z - lz);
+              if (!P.signs && pd < SIGNS.near) (P.signs = street(m, P.list, D.placeKinds, hAt)), t.g.add(P.signs.mesh);
+              else if (P.signs && pd > SIGNS.far) t.g.remove(P.signs.mesh), (P.signs = void P.signs.dispose());
+              if (P.signs) P.signs.night(cityUniforms.uNight.value);
+            }
         } else if (d < NOW) (make(t), made++);
         else if (d < far + SHOW && d < nd) (nd = d), (next = t);
       }
@@ -473,6 +480,15 @@ function city(scene, W, m, look) {
       return null;
     },
   };
+}
+
+// a square's places as they stand in the street: their signs and, under them, their fronts (client/real-city-fronts.js)
+function street(m, list, kinds, hAt) {
+  const places = list.map(i => m.places[i]), S = signs(places, kinds, hAt, m.brands), F = fronts(places, list.map(i => m.wide[i] || 0), kinds, hAt, m.brands);
+  const g = new THREE.Group();
+  g.add(S.mesh);
+  if (F) g.add(F.mesh);
+  return { mesh: g, night: k => (S.night(k), F && F.night(k)), dispose: () => (S.dispose(), F && F.dispose()) };
 }
 
 // a number 0…1 of three whole numbers, the same every time (a tree's jitter in its park)

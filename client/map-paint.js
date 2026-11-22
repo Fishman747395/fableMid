@@ -150,7 +150,7 @@ export function paintCity(m) {
   g.lineCap = g.lineJoin = 'round';
   g.fillStyle = C.ground;
   g.fillRect(0, 0, px, px);
-  for (const a of D.areas) shape(a.slice(1), PAINT.ground.plaza);
+  for (const a of D.areas || []) shape(a.slice(1), PAINT.ground.plaza); // (Minsk's map has no squares drawn: tools/real-city)
   for (const p of D.green) shape(p.slice(1), PAINT.ground.grass);
   for (const w of D.water) shape(w, PAINT.water);
   for (const l of D.streams) line(l, C.stream, PAINT.water);

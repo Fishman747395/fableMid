@@ -179,9 +179,9 @@ test('the map (M) names them: a glen with its creatures\' levels, a nook as a qu
 test('nothing of the generator\'s world moved, and no older pack: the glens are the island\'s own layer', () => {
   assert.equal(printOf(generate(W.seed)), printOf(G));
   // (the packs laid before them are where they were but those moved out of a trough or off a nook: each still in its land, off the beds)
-  const older = W.packs.filter(p => !mine(p));
-  assert.equal(W.packs.length - older.length, W.packs.filter(mine).length);
-  assert.ok(W.packs.slice(older.length).every(mine), 'the glens\' packs are not the last');
+  const packs = W.packs.filter(p => !p.dummy), older = packs.filter(p => !mine(p)); // (the drill line's dummies come after every pack: island-drill.js)
+  assert.equal(packs.length - older.length, packs.filter(mine).length);
+  assert.ok(packs.slice(older.length).every(mine), 'the glens\' packs are not the last');
   for (const p of older.filter(p => p.layer === 'zone' || p.layer === 'first')) for (const q of troughs) {
     const t = troughAt(q.line, p.x, p.z);
     assert.ok(t.d > t.b + 2, `an older pack's home on ${q.key}'s bed`);

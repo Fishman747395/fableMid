@@ -10,7 +10,8 @@ const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ
 const SPELL_KEYS = ['Mouse2', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
 // An order to the pet is the right button, or Ctrl + the left one. With Ctrl held the browser takes the keys for
 // its own (Ctrl+S saves the page, Ctrl+D bookmarks it): while the game is played every key with Ctrl is kept from
-// it. Ctrl+W (close the tab) no page can keep: the browser is made to ask before it closes a game that is on.
+// it. Ctrl+W (close the tab) no page can keep, and the page does not ask the browser to: the tab closes at once (the
+// game alone is written as the page hides, client/save.js; online her level is the server's).
 
 // The mouse's false moves. With the mouse captured, Chrome on Windows now and then reports a move that never was: one
 // huge one right after the capture, or, in the middle of a turn, one many times the moves round it. Taken as they
@@ -112,7 +113,6 @@ export class Input {
       else if (e.button === 0) this.pressed.add('Mouse0');
     });
     el.addEventListener('contextmenu', e => e.preventDefault()); // (the right button is a spell's)
-    addEventListener('beforeunload', e => this.playing && e.preventDefault());
     document.addEventListener('mousemove', e => {
       if (!this.locked) return;
       this.trace.move(e.timeStamp); // (the F8 log: when the browser made the move, and when a frame took it)

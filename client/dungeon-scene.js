@@ -356,8 +356,8 @@ function glowTex() {
   x.fillRect(0, 0, 64, 64);
   return (glow = new THREE.CanvasTexture(c));
 }
-// the name over a portal; lv: [from, to], the levels it is for, a line under it in gold
-function nameSprite(text, lv = null) {
+/** The name over a portal (lv: [from, to], the levels it is for) or a dummy of the drill line (lv: its level), a line under it in gold. */
+export function nameSprite(text, lv = null) {
   const c = document.createElement('canvas'), tall = lv ? 160 : 96;
   c.width = 512;
   c.height = tall;
@@ -374,7 +374,7 @@ function nameSprite(text, lv = null) {
     x.fillText(word, 256, y);
   };
   line(tr(text).toUpperCase(), 48, 44, '#bff8ee'); // (in the page's language: client/i18n.js)
-  if (lv) line(`${tr('ур.')} ${lv[0]}–${lv[1]}`, 118, 40, '#ffd76a');
+  if (lv) line(Array.isArray(lv) ? `${tr('ур.')} ${lv[0]}–${lv[1]}` : `${tr('ур.')} ${lv}`, 118, 40, '#ffd76a');
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   s.scale.set(9, (1.7 * tall) / 96, 1);
   return s;

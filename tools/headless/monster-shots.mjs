@@ -1,5 +1,5 @@
 // Pictures of the creatures for an agent with no browser of the owner's (see shots.mjs for how a headless Chrome draws
-// the game): all eighteen kinds in three rows on the old world's runway (flat tarmac, nothing in the way), a fight with a pack, the look of a blow, her pet and the list of
+// the game): all nineteen kinds in three rows on the old world's runway (flat tarmac, nothing in the way), a fight with a pack, the look of a blow, her pet and the list of
 // her things, the taming (its cast and its mark), her chain and her three spells, an invasion with its leader (stunned too), her fall.  shot-<name>.jpg in the folder given (or the current one).
 //   1. the game's server:   MAP=world node serve.js            (in the game's folder)
 //      (MAP=world: these pictures stand on the old world's places; the plain server plays the island)
@@ -37,7 +37,7 @@ await page.evaluate(() => {
 const shots = [
   // where she comes into the world: the square in Warsaw, the tower before her, the show on her left (more of Warsaw: warsaw-shots.mjs)
   ['start', () => { const g = window.game; g.cam.yaw = g.sim.hero.yaw; g.cam.pitch = 0.12; }, 5],
-  ['zoo-D', () => { const x = window.F.x + 30, z = window.F.z; window.put(x, z - 4); window.row(['wolf', 'orc', 'yeti', 'skeleton', 'wispBlue', 'wispRed', 'kraken'], x, z + 4, 2.4); }, 6],
+  ['zoo-D', () => { const x = window.F.x + 30, z = window.F.z; window.put(x, z - 4); window.row(['wolf', 'orc', 'yeti', 'skeleton', 'wispBlue', 'wispRed', 'kraken', 'pirate'], x, z + 4, 2.4); }, 6],
   ['zoo-CB', () => { const g = window.game; g.sim.monsters.loose = []; const x = window.F.x + 60, z = window.F.z; window.put(x, z - 5); window.row(['salamander', 'predator', 'nightmare', 'unicorn', 'centaur', 'naga'], x, z + 4, 3); }, 6],
   ['zoo-AS', () => { const g = window.game; g.sim.monsters.loose = []; const x = window.F.x + 95, z = window.F.z; window.put(x, z - 9, 0, 0.1); window.row(['cerberus', 'djinn', 'angel', 'dragon', 'deathTyrant'], x, z + 4, 4.6); }, 6],
   ['fight', () => { const g = window.game, s = g.sim; s.monsters.loose = []; const x = window.F.x + 30, z = window.F.z; window.put(x, z, 0, 0.25); s.hero.safe = 0;

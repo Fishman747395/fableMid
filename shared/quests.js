@@ -69,7 +69,7 @@ export class Quests {
     let best = null, bd = Infinity;
     for (const p of W.packs || []) {
       const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2;
-      if (q.kill.includes(p.kind) && d < bd) (best = p), (bd = d);
+      if (q.kill.includes(p.kind) && !p.dummy && d < bd) (best = p), (bd = d); // (a dummy of the drill line is felled for nothing: never a task's goal)
     }
     return best;
   }
@@ -111,13 +111,15 @@ export class Quests {
   }
   /**
    * The game has begun (after her record is read): a heroine who has done nothing yet stands out of the town, facing
-   * it (ARRIVE), and is given her first task. Nothing else is moved: her car waits in the town.
+   * it (ARRIVE), unless the map says where the game begins (W.begin), and is given her first task. Nothing else is
+   * moved: her car waits in the town.
    */
   begin() {
     this.given = true;
     if (!this.on()) return;
     const q = QUESTS[this.i];
-    if (this.i === 0 && this.got === 0 && q.go) {
+    // (a map that says where the game begins, the island by its drill line (island-drill.js), begins her there: she is not put out of the town)
+    if (this.i === 0 && this.got === 0 && q.go && !this.sim.world.begin) {
       const W = this.sim.world, h = this.sim.hero, s = this.target(), S = W.start;
       for (let far = ARRIVE.far; far > q.r; far -= ARRIVE.step) {
         const x = S.x + Math.sin(S.yaw) * far, z = S.z + Math.cos(S.yaw) * far;

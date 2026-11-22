@@ -294,12 +294,12 @@ export class Bot {
     if (q && q.kill)
       for (const p of sim.monsters.packs) {
         const d = flat(p, h);
-        if (q.kill.includes(p.kind) && sees(sim, p.tier) && p.lv <= h.lvl + BOT.dare && p.wait < d / HERO.run && d < BOT.far && (!best || d < flat(best, h))) best = p;
+        if (q.kill.includes(p.kind) && !p.dummy && sees(sim, p.tier) && p.lv <= h.lvl + BOT.dare && p.wait < d / HERO.run && d < BOT.far && (!best || d < flat(best, h))) best = p;
       }
     if (best) return best;
-    const low = sim.monsters.packs.some(p => p.lv >= h.lvl - BOT.low && p.lv <= h.lvl + BOT.dare && sees(sim, p.tier) && flat(p, h) < BOT.far) ? h.lvl - BOT.low : 0;
+    const low = sim.monsters.packs.some(p => !p.dummy && p.lv >= h.lvl - BOT.low && p.lv <= h.lvl + BOT.dare && sees(sim, p.tier) && flat(p, h) < BOT.far) ? h.lvl - BOT.low : 0;
     for (const p of sim.monsters.packs) {
-      if (!sees(sim, p.tier) || p.lv > h.lvl + BOT.dare || (p.lv < low && !(q && q.kill && q.kill.includes(p.kind))) || !this.fits(p)) continue;
+      if (p.dummy || !sees(sim, p.tier) || p.lv > h.lvl + BOT.dare || (p.lv < low && !(q && q.kill && q.kill.includes(p.kind))) || !this.fits(p)) continue;
       const d = flat(p, h);
       if (d > BOT.far) continue;
       const n = p.wait > 0 ? p.size || (TIER[p.tier].pack[0] + TIER[p.tier].pack[1]) / 2 : p.members.filter(m => !m.dead).length;

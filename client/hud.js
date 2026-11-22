@@ -91,6 +91,7 @@ const SAY = {
   dunPad: e => `Портал: ${e.name}`,
   dunLocked: e => `«${e.name}» — с ${e.lv} ур.`,
   wayShut: e => `${e.name}: путь пока закрыт`,
+  mapWay: e => `${e.name}: переход…`,
   sealShut: () => 'Путь к хозяину подземелья запечатан: сначала одолей стражей',
   sealOpen: e => `Стражи пали: путь к хозяину открыт («${e.name}»)`,
   sealBack: e => `Страж снова на посту: путь к хозяину закрыт («${e.name}»)`,
@@ -279,7 +280,8 @@ export class Hud {
   update(sim, dt) {
     const inCar = sim.hero.inCar, h = sim.hero, el = this.el;
     const side = sim.quests && sim.quests.side.canUse(), drop = !side && sim.drops.near(), chest = !side && !drop && sim.chests && sim.chests.near();
-    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : HINTS[side || (chest ? 'chest' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, then a car: sim.js step)
+    const way = !side && !drop && !chest && sim.dungeons && sim.dungeons.wayNear();
+    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : HINTS[side || (chest ? 'chest' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
     this.show(el.kmh, inCar ? String(Math.round(Math.hypot(sim.car.vx, sim.car.vz) * 3.6)) : '0');
     // her PvP, online (P: shared/rivals.js stepPvp; the room's word); alone there is none

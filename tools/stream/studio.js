@@ -13,7 +13,17 @@ import { emptyState, readState, chat, act, overlayOf, promptOf, parseIrc, cleanC
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(HERE, 'data'), FILE = path.join(DATA, 'state.json');
 const now = () => Date.now() / 1000;
-const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+// every line also goes to data/studio.log, so that what went wrong can be read later (no secrets are ever logged here)
+const log = (...a) => {
+  const line = [new Date().toISOString().slice(0, 19), ...a].join(' ');
+  console.log(line);
+  try {
+    fs.mkdirSync(DATA, { recursive: true });
+    fs.appendFileSync(path.join(DATA, 'studio.log'), line + '\n');
+  } catch {}
+};
+let problem = ''; // what keeps the chat from being read, for the studio's page
+process.on('uncaughtException', e => (log('error:', e && e.stack ? e.stack : e), (problem = String((e && e.message) || e))));
 
 // ---------- the state, kept ----------
 let state = emptyState();
@@ -48,10 +58,15 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => (saving
 let ws = null, joined = '', wait = 1;
 function connect() {
   if (!state.channel) return void log('no channel yet: set it on the studio page');
+  if (typeof WebSocket === 'undefined') {
+    problem = `Node ${process.version} без WebSocket: нужен Node 22 или новее (nodejs.org)`;
+    return void log(problem);
+  }
   joined = state.channel;
   ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
   ws.onopen = () => {
     wait = 1;
+    problem = '';
     // (a guest: «justinfan» and any number is Twitch's read-only login, no password)
     for (const l of ['CAP REQ :twitch.tv/tags', 'PASS SCHMOOPIIE', `NICK justinfan${10000 + Math.floor(Math.random() * 80000)}`, `JOIN #${joined}`]) ws.send(l);
     log('reading the chat of', joined);
@@ -71,6 +86,7 @@ function connect() {
   ws.onclose = () => {
     if (joined !== state.channel) return; // (closed on purpose: another channel)
     log(`the chat's line is lost: again in ${wait} s`);
+    problem = 'нет связи с чатом Twitch, пробую снова';
     setTimeout(connect, wait * 1000);
     wait = Math.min(wait * 2, 60);
   };
@@ -92,9 +108,15 @@ const server = http.createServer((req, res) => {
     if (url.pathname === '/' || url.pathname === '/studio') return send(res, 200, page('studio.html'), TYPES['.html']);
     if (url.pathname === '/overlay') return send(res, 200, page('overlay.html'), TYPES['.html']);
     if (url.pathname === '/overlay-qr.png') return send(res, 200, page('overlay-qr.png'), TYPES['.png']);
-    if (url.pathname === '/overlay.json') return send(res, 200, JSON.stringify(overlayOf(state, now())));
-    if (url.pathname === '/state.json') return send(res, 200, JSON.stringify({ ...state, prompts: Object.fromEntries(state.ideas.filter(i => i.status === 'approved').map(i => [i.n, promptOf(i)])), weights: STUDIO.weights, budgetNow: budgetOf(state, now()), line: ws && ws.readyState === 1 ? joined : '' }));
+    // (the game's page reads it too, for F6's clip: client/clip.js; a page of another address is let read it, nothing else)
+    if (url.pathname === '/overlay.json') return res.setHeader('Access-Control-Allow-Origin', '*'), send(res, 200, JSON.stringify(overlayOf(state, now())));
+    if (url.pathname === '/state.json') return send(res, 200, JSON.stringify({ ...state, prompts: Object.fromEntries(state.ideas.filter(i => i.status === 'approved').map(i => [i.n, promptOf(i)])), weights: STUDIO.weights, budgetNow: budgetOf(state, now()), problem, node: process.version, line: ws && ws.readyState === 1 ? joined : '' }));
     return send(res, 404, '"no"');
+  }
+  // (a page of the public address asking this computer: Chrome asks first whether it may, Private Network Access)
+  if (req.method === 'OPTIONS' && url.pathname === '/overlay.json') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Allow-Methods': 'GET' });
+    return res.end();
   }
   if (req.method === 'POST' && url.pathname === '/act') {
     let body = '';

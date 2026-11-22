@@ -68,12 +68,19 @@ test('the elder stands by the middle of Hope, on free dry ground, facing its roa
   console.log(`      (he stands ${far.toFixed(1)} m from the middle of ${s.name})`);
 });
 
-test('a new heroine stands out of the town, on dry ground, facing the elder', () => {
-  const sim = begun(), h = sim.hero, s = hope(), far = Math.hypot(h.x - s.x, h.z - s.z);
-  assert.ok(far > s.r + 100 && far < ARRIVE.far + 150, `she stands ${far.toFixed(0)} m from the town`);
+test('a new heroine begins where the island says the game begins (by the drill line, island-drill.js), on dry ground, given her first task; a map that says nothing puts her out of the town, facing the elder', () => {
+  const sim = begun(), h = sim.hero, s = hope();
+  assert.ok(Math.hypot(h.x - W.begin.x, h.z - W.begin.z) < 0.5 && Math.abs(h.yaw - W.begin.yaw) < 1e-9, 'she was moved off where the game begins');
   assert.ok(W.waterAt(h.x, h.z) <= W.groundAt(h.x, h.z), 'she stands in water');
   assert.ok(Math.abs(h.y - W.groundAt(h.x, h.z)) < 1.5, `she stands ${(h.y - W.groundAt(h.x, h.z)).toFixed(1)} m over the ground`);
-  assert.ok(faces(h, elder()) < 0.01, 'she does not face the elder');
+  assert.ok(sim.events.some(e => e.kind === 'questNew'), 'she was given no task');
+  // (a map with no spawn: out of the town, facing the elder, as before the drill line)
+  const plain = new Sim(Object.create(W, { begin: { value: undefined }, beginCar: { value: undefined } }));
+  plain.levels = true;
+  plain.quests.begin();
+  const p = plain.hero, far = Math.hypot(p.x - s.x, p.z - s.z);
+  assert.ok(far > s.r + 100 && far < ARRIVE.far + 150, `she stands ${far.toFixed(0)} m from the town`);
+  assert.ok(faces(p, elder()) < 0.01, 'she does not face the elder');
   sim.step(NO_INPUT);
   assert.ok(Math.hypot(sim.hero.x - h.x, sim.hero.z - h.z) < 0.5, 'she was moved off her place by the first step');
 });
@@ -213,7 +220,7 @@ test('what she has done is kept between visits; an older record is read the righ
   back.quests.begin();
   assert.equal(back.quests.now.id, 'wolves');
   assert.equal(back.quests.got, 7);
-  assert.ok(Math.hypot(back.hero.x - sim.hero.x, back.hero.z - sim.hero.z) > 1, 'a heroine on her second task was put out of the town again');
+  assert.ok(Math.hypot(back.hero.x - startOf(W).x, back.hero.z - startOf(W).z) < 0.5, 'a heroine on her second task was moved off where the game begins');
   const old = copy(rec);
   delete old.quest;
   const played = new Sim(W);
@@ -272,12 +279,12 @@ function pageOf(got) {
   return page;
 }
 
-test('online the room gives her the tasks as alone: a new heroine comes in out of the town, facing the elder, and her page is told her task; a second comes in beside her, not in her; one past the first task comes in by the start, on hers; the elder stands in the room\'s world', () => {
+test('online the room gives her the tasks as alone: a new heroine comes in where she does alone (where the game begins: the drill line), and her page is told her task; a second comes in beside her, not in her; one past the first task comes in by the start, on hers; the elder stands in the room\'s world', () => {
   const dir = scratch(), store = new Players(dir);
   fs.writeFileSync(path.join(dir, 'old.json'), JSON.stringify({ v: 1, lvl: 2, xp: 0 })); // (a record kept before there were tasks: she has played)
   const room = roomOf(store), A = enter(room), B = enter(room), C = enter(room, 'old'), [a, b, c] = [A, B, C].map(P => P.p.sim.hero);
   const alone = begun().hero, S = startOf(W);
-  assert.ok(Math.hypot(a.x - alone.x, a.z - alone.z) < 1e-9 && faces(a, elder()) < 0.01 && A.p.sim.quests.now.id === 'hope', 'a new heroine online does not stand where she stands alone, facing the elder, on her first task');
+  assert.ok(Math.hypot(a.x - alone.x, a.z - alone.z) < 1e-9 && Math.abs(a.yaw - alone.yaw) < 1e-9 && A.p.sim.quests.now.id === 'hope', 'a new heroine online does not stand where she stands alone, looking her way, on her first task');
   const ab = Math.hypot(a.x - b.x, a.z - b.z);
   assert.ok(ab >= 2 * HERO.r - 1e-9 && ab <= 2 * NET.entry && Math.abs(b.y - W.groundAt(b.x, b.z)) < 0.05 && B.p.sim.quests.now.id === 'hope', `the second new heroine stands ${ab.toFixed(2)} m from the first, or not on the ground, or not on her first task`);
   assert.ok(Math.hypot(c.x - S.x, c.z - S.z) < 3 * NET.entry && C.p.sim.quests.now.id === 'wolves' && C.p.sim.quests.got === 0, 'one who has played (a record kept before the tasks) does not come in by the start, on the wolves');

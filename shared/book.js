@@ -21,7 +21,7 @@ export class Book {
   step() {
     const h = this.sim.hero, far = DROPS.sight * DROPS.sight;
     for (const m of this.sim.monsters.near) {
-      if (m.seen || m.shared || m.dead || m.gone || !Object.hasOwn(SPECIES, m.kind)) continue; // (online the room's creatures and the players are bodies here: not counted)
+      if (m.seen || m.shared || m.dead || m.gone || m.dummy || !Object.hasOwn(SPECIES, m.kind)) continue; // (online the room's creatures and the players are bodies here: not counted; nor a dummy of the drill line: no creature met)
       const dx = m.x - h.x, dz = m.z - h.z;
       if (dx * dx + dz * dz > far) continue;
       m.seen = true;

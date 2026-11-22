@@ -146,7 +146,7 @@ export class Sim {
   step(inp, dt = TICK) {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead) inp = NO_INPUT; // (she lies, fallen: nothing she asks for is done)
-    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then her car)
+    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then her car)
     if (inp.bag) this.loot.act(inp.bag);
     if (inp.spec) chooseWay(this, inp.spec); // (her way, chosen at the elder: spec.js)
     if (inp.swap) this.garage.call(inp.aim); // (C: her car, by her side)

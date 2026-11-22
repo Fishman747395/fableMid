@@ -28,6 +28,8 @@ import { water } from './island-water.js';
 import { roads } from './island-roads.js';
 import { sites, settleSites } from './island-places.js';
 import { doors } from './island-doors.js';
+import { islandWays } from './map-ways.js';
+import { drillLine } from './island-drill.js';
 import { packs, zonePacks } from './island-packs.js';
 import { settleHope } from './hope-village.js';
 import { settleData } from './settle-places.js';
@@ -180,11 +182,13 @@ export function buildIsland(seed = ISLE.seed) {
   kits(W, G); // (the zone's dress: the places' props, farms, camps, dens, ruins, piers, what stands by the roads: their walls, ground and trees)
   props(W, G); // (the lands' own things: hoodoos, crystals, skulls, dead trees, columns: clear of all the rest, so last)
   settleHope(W); // (the village of Hope's notice board and signpost: clear of its dress, so after it)
+  islandWays(W); // (the portals to Minsk and Warsaw of the old world, by where she starts: clear of the board, so after it)
   zonePacks(W, G); // (the first zone's own packs, round the village and between the generator's: no camp at their homes, so after the dress)
   villaPacks(W, G); // (the villas' crowds, their rooms' packs and bosses: last of the packs, villas.js)
   glenPacks(W, G); // (the glens' small groups along their beds, the nooks' one or two: after every older pack, glens.js)
   settleData(W); // (the settlements and the quest places as the quests name them: config/settlements.js; last, the packs' levels known)
   stopData(W); // (the first zone's stops as the quests name them: island-stops.js)
+  drillLine(W); // (the dummies of every kind, and where the game begins: last, it moves nothing laid before it)
   return W;
 }
 

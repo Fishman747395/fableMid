@@ -15,14 +15,14 @@ import { HERO, HQ } from './config/core.js';
  * the square before it, facing it. (Warsaw's own square is W.home.start: its police and its tests.)
  * @returns {{x:number, z:number, yaw:number, name:string}}
  */
-export const startOf = W => W.start || (HQ.spawn === 'airfield' ? airfieldStart(W) : W.hq.start); // (a map that says where the game begins: the island, island.js)
+export const startOf = W => W.begin || W.start || (HQ.spawn === 'airfield' ? airfieldStart(W) : W.hq.start); // (a map that says where the game begins: the island, by its drill line, island-drill.js)
 /**
  * Where one who fell at (x, z) rises: on a map with safe places of its own (the island: island-places.js W.riseAt) in
  * the nearest of them; else where the game begins. @returns {{x:number, z:number, yaw:number, name:string}}
  */
 export const riseOf = (W, x, z) => (W.riseAt ? W.riseAt(x, z) : startOf(W));
 /** Where her own car waits for her: at the kerb by her side there. @returns {{x:number, z:number, yaw:number}} */
-export const carStartOf = W => W.carStart || (HQ.spawn === 'airfield' ? W.decor.airfield.carAt : W.hq.car);
+export const carStartOf = W => W.beginCar || W.carStart || (HQ.spawn === 'airfield' ? W.decor.airfield.carAt : W.hq.car);
 
 // At the airfield: by the pad, facing the middle of the show across the runway (monsters.js: the show stands
 // MON.show.off m past the runway's far edge, all along it).

@@ -34,7 +34,7 @@ const wild = p => OLD.W.cities.some(c => c.id === p.city); // a pack round a cit
 test('packs stand round every city, on open land outside it, apart; all eighteen kinds are there', () => {
   const { W } = OLD; // (the old world)
   const P = new Sim(W).monsters.packs.filter(wild); // (the pack by the portals and the show by the runway have their own tests)
-  assert.equal(Object.keys(SPECIES).length, 18);
+  assert.equal(Object.keys(SPECIES).length, 19);
   for (const c of W.cities) assert.ok(P.filter(p => p.city === c.id).length >= MON.least, `${c.name} has too few packs`);
   for (const p of P) {
     assert.ok(!W.cityAt(p.x, p.z) && !W.seaAt(p.x, p.z) && !W.col.blocked(p.x, p.z), `a pack of ${p.kind} stands in a city, in the sea or in a wall`);
@@ -109,11 +109,12 @@ test('the old world\'s show: one creature of every kind stands along the runway,
 });
 
 test('a pack far from her is not stepped; near her it lives: it strolls round its place and stays by it', () => {
-  const sim = new Sim(W), p = dpack(sim), was = JSON.stringify(sim.monsters.packs);
+  const sim = new Sim(W), p = dpack(sim), packs = () => JSON.stringify(sim.monsters.packs.filter(q => !q.dummy)), was = packs(); // (the drill line's dummies live by her: island-drill.js)
   sim.life = sim.raid.next = Infinity;
-  play(sim, 20); // (she at the start, the nearest pack over a kilometre off)
-  assert.equal(sim.monsters.near.length, 0, 'creatures live though she is a kilometre away');
-  assert.equal(JSON.stringify(sim.monsters.packs), was, 'a pack far from her changed');
+  stand(sim, W.start.x, W.start.z); // (by the Tract, where the town's road begins: the nearest pack over a kilometre off; only the drill line's dummies are near, island-drill.js)
+  play(sim, 20);
+  assert.equal(sim.monsters.near.filter(m => !m.dummy).length, 0, 'creatures live though she is a kilometre away');
+  assert.equal(packs(), was, 'a pack far from her changed');
   stand(sim, p.x + 40, p.z); // (out of their sight)
   const from = p.members.map(m => ({ x: m.x, z: m.z }));
   play(sim, 30);

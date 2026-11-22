@@ -2,35 +2,46 @@
 // shared/world/minsk-data.js, warsaw-data.js, made by tools/real-city/osm-to-scene.py from OpenStreetMap), laid past the edge of the world. A step of the world after the dungeons:
 // it wraps the ground, the zones and the edge of the world the same way, so every system (the heroes, the cars, the camera, the
 // browser's prediction) finds a city's ground, its bridges and its houses where they are.
-//   W.realCities       [{id, key, name, sub, x, z, y, half, x0, x1, z0, z1, map, at, hAt, decks, hub}] — map: decimetres, x east, y north
+//   W.realCities       [{id, key, name, sub, x, z, y, half, x0, x1, z0, z1, map, places, brands, wide, at, hAt, decks, hub}] — map: decimetres, x east, y north
 //     .at(x, z)        true inside its square (and `near` m round it)
 //     .hAt(x, y)       the ground's height over its y at the map's local metres (x east, y north): the triangles the browser draws
 //     .decks           the bridges: [{r, hs}] — r a street of map.r, hs its deck's height over its y at each of its points
 //     .hub             its safe place (W.hubs), where one steps out of the portal
 //   W.realCityAt(x, z) the real city there, or null
-//   W.portals          + a pair for each: to it and back (shared/sim/dungeons.js walks one through)
+//   W.portals          + a pair for each: to it and back (not walked: the old world's game begins in Warsaw), and
+//                      a ring back to Город Надежды on the island where the way back stood (shared/map-ways.js)
+import { homeWay } from '../map-ways.js';
 import { MINSK } from '../config/minsk.js';
 import { WARSAW } from '../config/warsaw.js';
 import { MINSK_MAP } from './minsk-data.js';
 import { WARSAW_MAP } from './warsaw-data.js';
+import { WARSAW_PLACES } from './warsaw-places.js';
 
-const CITIES = /** @type {[typeof MINSK, any][]} */ ([[MINSK, MINSK_MAP], [WARSAW, WARSAW_MAP]]); // each city's settings and its map
+// each city's settings and its map; Warsaw's places (its signs) are all of OpenStreetMap's shops, cafés, banks… now
+// (tools/real-city/osm-places.mjs), their chains named the game's way
+// (beside the map, not in a copy of it: shared/floors.js knows a map it has settled by the very object)
+const CITIES = /** @type {[typeof MINSK, any, any][]} */ ([[MINSK, MINSK_MAP, null], [WARSAW, WARSAW_MAP, WARSAW_PLACES]]);
 const PORTAL_R = 2.2; // as the dungeons' portals
 
 export function realCities(C) {
   const { W } = C;
   W.realCities = [];
   W.realCityAt = (x, z) => W.realCities.find(m => m.at(x, z)) || null;
-  for (const [cfg, map] of CITIES) city(C, cfg, map);
+  for (const [cfg, map, signs] of CITIES) city(C, cfg, map, signs);
 }
 
-/** @param {any} C @param {typeof MINSK} cfg @param {any} map */
-function city(C, cfg, map) {
+/** @param {any} C @param {typeof MINSK} cfg @param {any} map @param {any} signs its places and chains, when not the map's own */
+function city(C, cfg, map, signs) {
   const { W, solids } = C;
   const half = map.half, near = cfg.near, G = ground(map, half);
   const x0 = cfg.x - half, x1 = cfg.x + half, z0 = cfg.z - half, z1 = cfg.z + half;
   const m = {
     ...cfg, half, x0, x1, z0, z1, map,
+    // the signs: [[x, y (dm), deg, kind (map.placeKinds), name, chain?]…] and the chains' colours
+    places: signs ? signs.places : map.places || [],
+    brands: signs ? signs.brands : [],
+    // dm: how wide a place's shop front is under its sign (0: its sign only: client/real-city-fronts.js)
+    wide: signs ? signs.wide : [],
     at: (/** @type {number} */ x, /** @type {number} */ z) => x >= x0 - near && x < x1 + near && z >= z0 - near && z < z1 + near,
     // the map's local metres (x east, y north) → the world (x east, z south)
     toWorld: (/** @type {number} */ x, /** @type {number} */ y) => ({ x: cfg.x + x, z: cfg.z - y }),
@@ -102,6 +113,7 @@ function city(C, cfg, map) {
   pIn.to = { x: arrive.x, z: arrive.z, yaw: Math.PI };
   pOut.to = { x: pIn.x, z: pIn.z + 6, yaw: 0 };
   W.portals.push(pIn, pOut);
+  homeWay(W, cfg.key, pOut, arrive); // (the island's twin of it stands by Город Надежды: one who comes from there stands at `arrive`)
   if (W.clearVeg) W.clearVeg({ minX: pIn.x - 8, maxX: pIn.x + 8, minZ: pIn.z - 8, maxZ: pIn.z + 8 });
 
   // the hub: the city's safe place, where one who dies here comes back when the nearest safe place is the rule (SPAWN=city on a server)

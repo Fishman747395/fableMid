@@ -9,6 +9,7 @@ import { PROTOCOL } from '../shared/protocol.js';
 import { HeroView } from './views.js';
 import { ArcherFx } from './archer-fx.js';
 import { playerKey, sessionToPlay } from './dev.js';
+import { mapName } from './island.js';
 
 // the others' names and health over their heads: m over the top of her head; further than `far` m they are not shown
 const TAG = { up: 0.5, far: 80 };
@@ -68,7 +69,8 @@ export class Online {
     const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`));
     // (her first word: the tongue this page speaks, and who she is, her wallet's session or this browser's own key; her
     // level and task are kept by it: server/players.js. A server of another tongue turns her away: SAY.protocol)
-    ws.onopen = () => this.link.say({ t: 'in', v: PROTOCOL, key: playerKey(), sid: sessionToPlay() }); // (a guest is her key only: client/menu.js)
+    // (and the room she comes into: the map this page is on, and the portal she came through from the other, shared/map-ways.js)
+    ws.onopen = () => this.link.say({ t: 'in', v: PROTOCOL, key: playerKey(), sid: sessionToPlay(), map: mapName(), at: new URLSearchParams(location.search).get('at') }); // (a guest is her key only: client/menu.js)
     // (her number is taken as it comes, not at the next frame: the page may be building the world for many seconds
     // more, and the timer's pings that keep her in the room meanwhile (NET.quiet) go only once she is in; waiting for
     // its first frame, a slow computer's page would be let go as silent and load itself again, and again)

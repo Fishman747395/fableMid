@@ -1148,4 +1148,31 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   input.held.clear();
   console.log(`  ok  her model by the preset: ${has ? `detailed above «Низкие» (${tris(V.fine.archer)} triangles), ` : 'no detailed model yet: '}low-poly on «Низкие» (${tris(V.rigs.archer)}) and when the detailed one is missing; standing she ${more.length ? 'does «' + more.join('», «') + '» in turn' : 'has the calm idle alone'}, her head turns to a creature, nothing piles up on the pause`);
 }
+
+// the real cities' pictures for the map (client/map-paint.js paintCity): each city's map is painted, whatever layers its
+// data has (Minsk's has no squares: its picture threw every frame once she stood in Minsk, through the portal from the
+// island: shared/map-ways.js)
+{
+  const { paintCity } = await import('../client/map-paint.js');
+  const { MINSK_MAP } = await import('../shared/world/minsk-data.js'), { WARSAW_MAP } = await import('../shared/world/warsaw-data.js');
+  for (const [name, map] of [['Minsk', MINSK_MAP], ['Warsaw', WARSAW_MAP]]) assert.ok(paintCity({ half: map.half, map }), `${name}'s picture for the map is not painted`);
+  console.log('  ok  the real cities are painted for the map, Minsk with no squares in its data too');
+}
+
+// a portal to the other map (shared/map-ways.js): F by it, while she plays, takes the page there (client/map-way.js),
+// and nothing of the page holds its leaving: it never asks the browser to keep it (a game that asked as it closed,
+// input.js beforeunload, kept the page, and she stood before the portal told «переход…» again and again)
+{
+  const { windowTold } = await import('./lib/page.js');
+  const W = sim.world, p = W.portals.find(q => q.map && q.key === 'warsaw'), h = sim.hero;
+  const x = p.x + Math.sin(p.yaw) * 3, z = p.z + Math.cos(p.yaw) * 3;
+  Object.assign(h, { inCar: false, x, z, y: W.surfaceAt(x, z), vx: 0, vz: 0, vy: 0, air: false, dead: 0, hp: sim.loot.hpMax, yaw: p.yaw + Math.PI });
+  input.locked = true;
+  input.held.clear();
+  input.pressed.add('KeyF');
+  t = await runFrames(6, 16, t);
+  assert.equal(location.href, './?map=island&at=warsaw', `F by the portal in Warsaw did not take the page to the island: ${location.href}`);
+  assert.ok(input.playing && !(windowTold.beforeunload || []).length, 'the page asks the browser to keep it as it closes');
+  console.log('  ok  F by a portal to the other map takes the page there, and nothing holds its leaving');
+}
 process.exit(0);

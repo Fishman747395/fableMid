@@ -23,3 +23,6 @@ _to_delete/
 __pycache__/
 # the stream studio's state: viewers' nicknames, ideas, points (kept on this PC, not in git)
 tools/stream/data/
+
+# OpenStreetMap exports as downloaded (tools/real-city/queries.md fetches them again): only what is made of them goes to git
+/tools/real-city/osm/

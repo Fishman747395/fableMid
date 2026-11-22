@@ -1,0 +1,50 @@
+// The drill line (numbers: config/drill.js): every kind of creature as a dummy, in a row before where the game begins,
+// and the place itself: where she comes into the world and rises after a fall, her car by her side.
+//   drillLine(W)   once, as the island is built, last of all (it moves nothing the island laid before it):
+//                  W.drill   {list: [{kind, lv, k, x, z, yaw}]}: the dummies' places, for the page's names over them
+//                  W.packs   + a pack of one dummy at each place (monsters.js: `dummy`), a layer of its own ('drill')
+//                  W.begin, W.beginCar   where the game begins, and her car (map.js startOf, carStartOf); the start's
+//                  place rises her there too (island-places.js W.riseAt)
+// Plain functions of the map: no DOM, no three.js, no Math.random, no clock.
+import { DRILL } from './config/drill.js';
+import { SPECIES, MON, TIERS } from './config/bestiary.js';
+import { BANDS } from './config/progress.js';
+import { freeSpot, isFree } from './map.js';
+import { atan2, sin, cos } from './worldgen/det.js';
+
+/** The kinds of the line, weakest first, then the three dragons: {kind, lv, k, hp}. */
+export function drillKinds() {
+  const kinds = Object.keys(SPECIES).filter(k => k !== 'dragon');
+  kinds.sort((a, b) => TIERS.indexOf(SPECIES[a].tier) - TIERS.indexOf(SPECIES[b].tier) || SPECIES[a].hp - SPECIES[b].hp);
+  return [...kinds.map(kind => ({ kind, lv: BANDS[SPECIES[kind].tier][0], k: 1, hp: 1 })), ...DRILL.dragons.map(d => ({ kind: 'dragon', ...d }))];
+}
+
+/** The drill line and the spawn, on the island W (after everything else is laid). */
+export function drillLine(W) {
+  const S = DRILL.spawn, fx = sin(S.yaw), fz = cos(S.yaw), rx = -cos(S.yaw), rz = sin(S.yaw); // (her look; her right)
+  const at = freeSpot(W, S.x, S.z, 1, W.groundAt(S.x, S.z), 30) || S;
+  W.begin = { x: at.x, z: at.z, yaw: S.yaw, name: W.start.name }; // (the start's place's name: Город Надежды)
+  const car = freeSpot(W, at.x + rx * DRILL.car, at.z + rz * DRILL.car, 2.5, W.groundAt(at.x, at.z), 20) || at;
+  W.beginCar = { x: car.x, z: car.z, yaw: S.yaw };
+  for (const s of W.sites || []) if (s.kind === 'start') s.rise = W.begin; // (she rises where the game begins)
+
+  // the line: from her right (the road's side) to her left, each dummy on free, dry ground off the road, facing her
+  const list = [];
+  let along = -DRILL.gap; // (m to her left of the line's first point, where the last dummy's round ends)
+  const x0 = at.x + fx * DRILL.ahead - rx * 6, z0 = at.z + fz * DRILL.ahead - rz * 6; // (its first point: 6 m to her left of straight ahead, clear of her way to the road)
+  for (const d of drillKinds()) {
+    const r = SPECIES[d.kind].r * d.k;
+    let s = along + DRILL.gap + r, x = 0, z = 0;
+    for (let tries = 0; tries < 60; tries++, s += 1) {
+      (x = x0 - rx * s), (z = z0 - rz * s);
+      const g = W.groundAt(x, z);
+      if (isFree(W, x, z, r, g) && W.roadClear(x, z, r + 1) && !(W.waterAt(x, z) > g - 0.3)) break;
+    }
+    along = s + r;
+    const yaw = atan2(at.x - x, at.z - z);
+    list.push({ kind: d.kind, lv: d.lv, k: d.k, x, z, yaw });
+    W.packs.push({ x, z, out: 0, city: 'drill', layer: 'drill', tier: SPECIES[d.kind].tier, kind: d.kind, size: 1, members: [], wait: 0, stand: yaw, lv: d.lv, k: d.k, hp: d.hp, respawn: Math.max(0.1, DRILL.back - MON.corpse), wake: DRILL.wake, dummy: true });
+    W.clearVeg({ minX: x - r - 1, maxX: x + r + 1, minZ: z - r - 1, maxZ: z + r + 1 });
+  }
+  W.drill = { list };
+}

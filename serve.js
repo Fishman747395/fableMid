@@ -53,6 +53,7 @@ const PUBLIC = ['/client/', '/shared/', '/vendor/', '/assets/']; // the game's c
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.mp3': 'audio/mpeg',
+  '.woff2': 'font/woff2', // (the menu's title, index.html @font-face: assets/font, with its licence)
 };
 
 /**
@@ -314,10 +315,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // (the map is built for the room once, in a few seconds; the pages are served meanwhile)
   // (a player who signed in with her wallet is kept by it; the developer may set her level: on her own computer,
   // whoever plays, on the public server only her wallet's session)
+  // (every map has its room, built now, the server's own first: a page that names none comes there. Never while
+  // somebody plays: a map takes the server's thread for seconds, and every room would stand meanwhile, server/net.js)
   if (isOnline())
     Promise.all([import('./server/net.js'), import('./shared/island.js')])
-      .then(async ([{ goOnline }, { loadMap }]) => {
-        const on = goOnline(server, await loadMap(mapName()), { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir() });
+      .then(async ([{ goOnline }, { loadMap, MAPS }]) => {
+        const maps = {};
+        for (const name of [mapName(), ...MAPS.filter(n => n !== mapName())]) maps[name] = await loadMap(name);
+        const on = goOnline(server, maps, { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir() });
         // (stopped, by Ctrl+C or by its service at a deploy: every player's progress is written first)
         const bye = () => (on.save(), process.exit(0));
         process.once('SIGINT', bye);

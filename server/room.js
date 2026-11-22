@@ -37,6 +37,7 @@ import { opens, killed, setLevel } from '../shared/progress.js';
 import { FIGHT, MON, SPECIES } from '../shared/config/bestiary.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { startOf, isFree } from '../shared/map.js';
+import { arrivalOf } from '../shared/map-ways.js';
 
 import { arena, bodyOf, deal, stepPvp, pvpOf } from '../shared/rivals.js';
 import { Herd } from '../shared/herd.js';
@@ -128,9 +129,10 @@ export class Room {
    * The same player in the room already (another page of hers): that page is let go first. Null: the room is full.
    * @param {(msg:object) => void} send  how she is told something @param {() => void} [close]  how her page is let go
    * @param {string | null} [record]  whose record her progress is (server/players.js recordOf); none: kept nowhere
-   * @param {{from?:string | null, by?:string, busy?:() => boolean}} [o]  from: a record to begin with while hers has none yet (her
+   * @param {{from?:string | null, by?:string, busy?:() => boolean, at?:string | null}} [o]  from: a record to begin with while hers has none yet (her
    *   browser's, the first time she comes in with her wallet: what she earned goes with her); by: what her record is
-   *   kept by, for her page to say ('wallet', 'browser'); busy: has what was sent to her page not gone yet (her socket)
+   *   kept by, for her page to say ('wallet', 'browser'); busy: has what was sent to her page not gone yet (her socket);
+   *   at: the portal from the other map she came through (shared/map-ways.js): she comes in before its twin here
    */
   join(send, close = () => {}, record = null, o = {}) {
     const twin = record && [...this.players.values()].find(o => o.record === record);
@@ -153,6 +155,9 @@ export class Room {
     sim.quests.side.load(kept.side || noSide());
     Object.assign(sim.quests, kept.quest).begin();
     if ((h.x !== at.x || h.z !== at.z) && !this.free(h)) Object.assign(h, this.entry(h));
+    // (come through a portal from the other map: before its twin, looking away from it, whoever she is: as alone, client/map-way.js arrive)
+    const came = arrivalOf(this.world, o.at);
+    if (came) Object.assign(h, this.entry(came), { yaw: came.yaw });
     /** @type {Player} */
     const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who: record ? parseInt(record.slice(0, 12), 16) : id, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
       busy: o.busy || (() => false), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: JSON.stringify(sim.loot.worn) }, theirs: new Map(), owe: { hits: [], ev: [] } };
@@ -463,7 +468,7 @@ export class Room {
     const h = p.sim.hero, H = this.herd, near = a => Math.abs(a.x - h.x) <= NET.sight && Math.abs(a.z - h.z) <= NET.sight;
     const mons = [], gone = [], seen = new Set();
     for (const m of H.near) {
-      if (!near(m) || !opens(h.lvl, m.tier)) continue;
+      if (!near(m) || !(m.dummy || opens(h.lvl, m.tier))) continue; // (a dummy of the drill line: seen by every level)
       let w = packed.get(m);
       if (!w) packed.set(m, (w = { a: packMon(m), s: '' })), (w.s = w.a.join());
       seen.add(-m.id);
