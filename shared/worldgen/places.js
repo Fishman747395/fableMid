@@ -193,7 +193,8 @@ export function scatter(W, seed) {
     if (W.places.some(q => hypot(q.x - x, q.z - z) < (q.kind === 'start' ? PACKS.start : q.kind === 'door' ? PACKS.door : PACKS.town))) continue;
     if (packs.some(q => hypot(q.x - x, q.z - z) < PACKS.gap) || pois.some(q => hypot(q.x - x, q.z - z) < PACKS.poi) || hamlets.some(q => hypot(q.x - x, q.z - z) < HAMLET.pack) || (W.stops || []).some(q => hypot(q.x - x, q.z - z) < STOPS.pack)) continue;
     const kinds = L.kinds.filter(([, where]) => !where || (where === 'coast' ? W.shore[c] < PACKS.coast : W.biome[c] === BIOME.high));
-    packs.push({ x, z, land: W.land[c], tier: L.tier, kind: kinds[Math.floor(pick * kinds.length)][0] });
+    const [kind, , sub] = kinds[Math.floor(pick * kinds.length)];
+    packs.push({ x, z, land: W.land[c], tier: L.tier, kind, ...(sub ? { sub } : {}) });
   }
 }
 /** The Tract's points from the start to its end, every ROUTE.step m: its pieces on the land, in their order (not its bridges). */

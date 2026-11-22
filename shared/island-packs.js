@@ -81,7 +81,7 @@ export function packs(W, G) {
       continue;
     }
     const tier = SPECIES[p.kind].tier;
-    W.packs.push({ x: at.x, z: at.z, out: 0, city: LANDS[p.land].key, tier, kind: p.kind, lv: levelOf(p.land, at.x, at.z, tier), ...shooterOf(LANDS[p.land], p.kind) });
+    W.packs.push({ x: at.x, z: at.z, out: 0, city: LANDS[p.land].key, tier, kind: p.kind, ...(p.sub ? { sub: p.sub } : {}), lv: levelOf(p.land, at.x, at.z, tier), ...shooterOf(LANDS[p.land], p.kind) });
   }
 }
 
@@ -106,9 +106,9 @@ export function zonePacks(W, G) {
   const offSites = (x, z) => W.sites.every(s => hypot(x - s.x, z - s.z) > s.r + ISLE.sites.zone + MON.leash + MON.spread + Z.site);
   const home = W.sites.find(s => s.key === ISLE.start.place); // (the village the game begins in: its young packs' ring is theirs)
   const apart = (x, z, d) => W.packs.every(q => hypot(q.x - x, q.z - z) > d);
-  const add = (x, z, kind, layer, size) => {
+  const add = (x, z, kind, layer, size, sub) => {
     const land = G.land[cellOf(G, x, z)], tier = SPECIES[kind].tier;
-    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, lv: levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind) });
+    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, ...(sub ? { sub } : {}), lv: levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind) });
   };
   const kindsAt = (L, c) => L.kinds.filter(([, where]) => !where || (where === 'coast' ? G.shore[c] < PACKS.coast : G.biome[c] === BIOME.high));
 
@@ -155,8 +155,8 @@ export function zonePacks(W, G) {
         for (let t = 0; t < Z.tries; t++) {
           const x = gx + luck() * every, z = gz + luck() * every, pick = luck(), c = cellOf(G, x, z), L = LANDS[G.land[c]];
           if (G.land[c] !== land || G.slope[c] > PACKS.steep || !room(x, z) || !offSites(x, z) || !apart(x, z, Z.apart) || (home && hypot(x - home.x, z - home.z) < F.ring[1] + Z.apart / 2)) continue;
-          const kinds = kindsAt(L, c);
-          add(x, z, kinds[Math.floor(pick * kinds.length)][0], 'zone');
+          const kinds = kindsAt(L, c), [kind, , sub] = kinds[Math.floor(pick * kinds.length)];
+          add(x, z, kind, 'zone', undefined, sub);
           break;
         }
       }

@@ -61,7 +61,8 @@ export class Gfx {
     this.samples = [];
     this.fpsBox = document.createElement('div');
     this.fpsBox.id = 'fpsbox';
-    this.fpsBox.style.cssText = 'position:fixed;left:8px;top:8px;z-index:30;font:700 12px system-ui;color:#9dff9d;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px;pointer-events:none';
+    // (its place is index.html's #fpsbox: top left, under the online lines when she plays online)
+    this.fpsBox.style.cssText = 'position:fixed;z-index:30;font:700 12px system-ui;color:#9dff9d;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px;pointer-events:none';
     this.fpsLine = this.fpsBox.appendChild(document.createElement('div'));
     this.noteLine = this.fpsBox.appendChild(document.createElement('div')); // a line under it (how many are online: client/online-count.js)
     this.fpsBox.style.display = this.showFps ? 'block' : 'none';

@@ -33,13 +33,14 @@ import { NO_INPUT } from './sim.js';
 import { CLASSES, SPEC_SPELLS } from './config/classes.js';
 import { WAYS } from './spec.js';
 import { SPECIES } from './config/bestiary.js';
+import { beastOf, SUB_KEYS } from './subs.js';
 import { GRADES } from './config/dungeon.js';
 import { TICK, RIDE } from './config/core.js';
 import { monGrow } from './progress.js';
 import { CARS } from './config/vehicles.js';
 import { specOf } from './car.js';
 
-export const PROTOCOL = 16; // (16: a kind of creature more, the skeleton pirate: a kind goes as its place in SPECIES. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
+export const PROTOCOL = 16; // (16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, the pressed ones as bits (BITS), the spell or 0], and
@@ -198,13 +199,14 @@ const AILS = /** @type {const} */ (['stun', 'fear', 'blind', 'soft', 'weak', 'bu
 const GRADE_AT = 16 << AILS.length; // (a creature's grade, times this, after them: three bits)
 const THROWN = { fly: GRADE_AT << 3, down: GRADE_AT << 4 }; // (thrown by her blow: in the air, lying where it landed; knock.js)
 const DUMMY = GRADE_AT << 5; // (a dummy of the drill line, island-drill.js: its size and whole health follow, its own, not its kind's)
+const SUB_AT = GRADE_AT << 6; // (its sort, config/bestiary.js SUBS: its place in SUB_KEYS + 1, none 0; four bits)
 const cm = v => Math.round(v * 100) / 100;
 
 /** A creature for the wire. @param {import('./monsters.js').Mon} m @returns {MonWire} */
 export function packMon(m) {
   let bits = (m.foe ? MON_BITS.foe : 0) | (m.hit > 0 ? MON_BITS.hit : 0) | (m.dash ? MON_BITS.dash : 0) | (m.dead > 0 ? MON_BITS.dead : 0);
   AILS.forEach((k, i) => m.ail[k] > 0 && (bits |= 16 << i));
-  bits += (m.grade || 0) * GRADE_AT + (m.knock && m.knock.air ? THROWN.fly : 0) + (m.down > 0 ? THROWN.down : 0) + (m.dummy ? DUMMY : 0);
+  bits += (m.grade || 0) * GRADE_AT + (m.knock && m.knock.air ? THROWN.fly : 0) + (m.down > 0 ? THROWN.down : 0) + (m.dummy ? DUMMY : 0) + (m.sub ? (SUB_KEYS.indexOf(m.kind + '/' + m.sub) + 1) * SUB_AT : 0);
   const a = [-m.id, KINDS.indexOf(m.kind), m.lv, cm(m.x), cm(m.y), cm(m.z), cm(m.yaw), Math.round(m.hp * 10) / 10, bits];
   if (m.dummy) return a.push(m.k, m.max), a; // (a dummy never strikes, never is thrown: no blow's words follow)
   if (m.swing >= 0 || m.feat >= 0 || m.dash || m.lift > 0) a.push(cm(m.swing), cm(m.feat), cm(m.featAt ? m.featAt.x : 0), cm(m.featAt ? m.featAt.z : 0), cm(m.lift));
@@ -217,12 +219,13 @@ export function packMon(m) {
  * @param {MonWire} a
  */
 export function readMon(a) {
-  const [id, kind, lv, x, y, z, yaw, hp, bits] = a, name = KINDS[kind], S = SPECIES[name], dummy = !!(bits & DUMMY);
+  const [id, kind, lv, x, y, z, yaw, hp, bits] = a, name = KINDS[kind], subAt = Math.floor(bits / SUB_AT) & 15, sub = subAt ? SUB_KEYS[subAt - 1].split('/')[1] : undefined;
+  const S = beastOf(name, sub), dummy = !!(bits & DUMMY);
   const [swing = -1, feat = -1, ax = 0, az = 0, lift = 0] = dummy ? [] : a.slice(9);
   const grade = Math.floor(bits / GRADE_AT) & 7, Q = dummy ? { ...GRADES[0], k: a[9] } : GRADES[grade] || GRADES[0];
   const ail = /** @type {import('./monsters.js').Mon['ail']} */ (Object.fromEntries(AILS.map((k, i) => [k, bits & (16 << i) ? 1 : 0])));
   return {
-    id, shared: /** @type {true} */ (true), kind: name, tier: S.tier, lv, x, y, z, yaw, k: Q.k, r: S.r * Q.k, h: S.h * Q.k, hp, max: dummy ? a[10] : Math.round(S.hp * monGrow(S.tier, lv).hp * Q.hp), grade, ...(dummy ? { dummy: true } : {}), dead: bits & MON_BITS.dead ? 1 : 0, gone: false, boss: /** @type {false} */ (false),
+    id, shared: /** @type {true} */ (true), kind: name, tier: S.tier, lv, x, y, z, yaw, k: Q.k, r: S.r * Q.k, h: S.h * Q.k, hp, max: dummy ? a[10] : Math.round(S.hp * monGrow(S.tier, lv).hp * Q.hp), grade, ...(sub ? { sub } : {}), ...(dummy ? { dummy: true } : {}), dead: bits & MON_BITS.dead ? 1 : 0, gone: false, boss: /** @type {false} */ (false),
     foe: bits & MON_BITS.foe ? 1 : null, hit: bits & MON_BITS.hit ? 1 : 0, swing, feat, featAt: feat >= 0 || bits & MON_BITS.dash ? { x: ax, z: az } : null, dash: bits & MON_BITS.dash ? {} : null, lift,
     slam: -1, open: 0, ail, tried: false, marks: 0, knock: bits & THROWN.fly ? { air: true } : null, down: bits & THROWN.down ? 1 : 0,
   };

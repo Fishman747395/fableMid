@@ -4,10 +4,11 @@
 // moves them 60 times a second; the screen draws oftener); how it walks, winds up, shows a blow and falls is made
 // here from that state.
 import * as THREE from 'three';
-import { SPECIES, RAID, FEATS } from '../shared/config/bestiary.js';
+import { RAID, FEATS } from '../shared/config/bestiary.js';
 import { turnTo } from '../shared/hero.js';
 import { slamR } from '../shared/monsters.js';
 import { monsterLook, lookOf } from './monster-looks.js';
+import { beastOf } from '../shared/subs.js';
 
 const DRAW = 170; // m from the camera: the creatures nearer than this are drawn
 const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45 }; // a creature's health over its head: m wide, high, over it; shown from this near
@@ -62,15 +63,17 @@ function groundRing(scene, color, filled = false) {
 }
 
 class BeastView {
-  /** @param kind  its kind @param size  times its kind's size @param {'foe' | 'boss' | 'pet'} who */
-  constructor(scene, kind, size, who) {
+  /** @param kind  its kind @param sub  its sort (SUBS) @param size  times its kind's size @param {'foe' | 'boss' | 'pet'} who */
+  constructor(scene, kind, sub, size, who) {
     this.scene = scene;
     this.kind = kind;
+    this.sub = sub;
+    const look = sub || kind; // (a sort has a look of its own, under its own key: monster-looks.js, monster-models.js)
     this.root = new THREE.Group(); // where it stands, where it looks
     this.lean = new THREE.Group(); // its body: it leans, falls, hovers
     this.lean.rotation.order = 'YXZ';
-    const { model, whole } = monsterLook(kind);
-    this.look = lookOf(kind); // (its model may come later: then lookOf() says another look, and the view is made again)
+    const { model, whole } = monsterLook(look);
+    this.look = lookOf(look); // (its model may come later: then lookOf() says another look, and the view is made again)
     this.whole = whole;
     this.going = 0; // 0: it stands, 1: it walks (a model in one piece rocks by it)
     this.lean.add(model);
@@ -106,7 +109,7 @@ class BeastView {
 
   // where its trick will fall, while it is wound up (and a leap's landing while it flies)
   warnOf(m, A, t, W) {
-    const sort = SPECIES[this.kind].feat, F = FEATS[sort], on = m.feat >= 0 || (sort === 'leap' && !!m.dash);
+    const sort = beastOf(this.kind, this.sub).feat, F = FEATS[sort], on = m.feat >= 0 || (sort === 'leap' && !!m.dash);
     if (!on && !this.warn) return;
     if (!this.warn) {
       const lane = new THREE.Group();
@@ -140,7 +143,7 @@ class BeastView {
    * @param lies  it has fallen @param eye  the camera's place @param t  s, for what moves by itself @param W  the map
    */
   update(m, lies, eye, dt, t, W) {
-    const S = SPECIES[this.kind], k = ease(LOOK.follow, dt);
+    const S = beastOf(this.kind, this.sub), k = ease(LOOK.follow, dt);
     if (!this.at || Math.hypot(m.x - this.at.x, m.z - this.at.z) > 6) this.at = { x: m.x, y: m.y, z: m.z, yaw: m.yaw }; // (new, or put elsewhere: where it is)
     const A = this.at, was = { x: A.x, z: A.z };
     A.x += (m.x - A.x) * k;
@@ -232,10 +235,10 @@ export class MonsterViews {
     const show = (key, m, who, lies) => {
       let v = this.views.get(key);
       // (another kind under the same number, or another look of its kind: the look was changed, or its model has come)
-      const was = v && v.kind === m.kind ? v : null;
-      if (v && (v.kind !== m.kind || v.look !== lookOf(m.kind))) (v.drop(), (v = null));
+      const was = v && v.kind === m.kind && v.sub === m.sub ? v : null;
+      if (v && (!was || v.look !== lookOf(m.sub || m.kind))) (v.drop(), (v = null));
       if (!v) {
-        this.views.set(key, (v = new BeastView(this.scene, m.kind, m.k || 1, who)));
+        this.views.set(key, (v = new BeastView(this.scene, m.kind, m.sub, m.k || 1, who)));
         if (was) Object.assign(v, { at: was.at, walked: was.walked, fallen: was.fallen }); // (it goes on from where it stood)
       }
       v.update(m, lies, eye, dt, t, sim.world);

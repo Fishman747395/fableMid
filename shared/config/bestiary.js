@@ -36,9 +36,6 @@ export const SPECIES = {
   wispBlue: { name: 'Синий огонёк', tier: 'D', h: 1.0, r: 0.45, hp: 90, dmg: 14, bat: 1.6, wind: 0.5, range: 14, speed: 6.2, aggro: 16, shot: 16, float: 0.9, feat: 'blink' },
   wispRed: { name: 'Красный огонёк', tier: 'D', h: 1.0, r: 0.45, hp: 100, dmg: 9, bat: 0.7, wind: 0.25, range: 1.3, speed: 8.8, aggro: 15, float: 0.9, feat: 'charge' },
   kraken: { name: 'Спрут', tier: 'D', h: 1.3, r: 0.9, hp: 260, dmg: 22, bat: 1.5, wind: 0.55, range: 2.6, speed: 4, aggro: 11, feat: 'slam' },
-  // a skeleton three times as strong (its health and its blow), a land's creatures being of its tier (Рассветная
-  // бухта is D's); it shoots its pistol from afar and rushes in with its sabre (charge)
-  pirate: { name: 'Скелет-пират', tier: 'D', h: 1.9, r: 0.4, hp: 330, dmg: 48, bat: 1.1, wind: 0.4, range: 10, speed: 8, aggro: 16, shot: 22, feat: 'charge' },
   // C
   salamander: { name: 'Саламандра', tier: 'C', h: 0.9, r: 0.8, hp: 420, dmg: 30, bat: 1.6, wind: 0.5, range: 12, speed: 6.2, aggro: 15, shot: 18, feat: 'leap' },
   predator: { name: 'Хищник', tier: 'C', h: 1.3, r: 0.7, hp: 480, dmg: 34, bat: 0.9, wind: 0.28, range: 1.7, speed: 9.2, aggro: 17, feat: 'leap' },
@@ -56,6 +53,19 @@ export const SPECIES = {
   deathTyrant: { name: 'Тиран смерти', tier: 'S', h: 3.8, r: 1.2, hp: 8000, dmg: 190, bat: 1.9, wind: 0.7, range: 3.2, speed: 6.2, aggro: 20, feat: 'howl' },
 };
 
+/**
+ * A kind's sorts (subspecies). Card, taming, pet, bestiary: the kind's. Own: name; hp, dmg: × the kind's; speed,
+ * aggro, range, shot, feat: in the place of the kind's (shared/subs.js). Look: under the sort's key. Packs of it: a
+ * land's kind with the sort as its third word (LANDS); mix: in land `in`, a pack of `from`+ has its last `n` of it.
+ * @type {Record<string, Record<string, {name:string, hp:number, dmg:number, speed?:number, aggro?:number, range?:number, shot?:number, feat?:Species['feat'], mix?:{in:string, from:number, n:number}}>>}
+ */
+export const SUBS = {
+  skeleton: {
+    // a pistol from afar, a rush with its sabre
+    pirate: { name: 'Скелет-пират', hp: 3, dmg: 3, speed: 8, aggro: 16, range: 10, shot: 22, feat: 'charge', mix: { in: 'bay', from: 3, n: 1 } },
+  },
+};
+
 // The monsters round the cities (monsters.js).
 export const MON = {
   ring: [50, 420], // m from a city's edge: its packs stand this far out
@@ -65,7 +75,7 @@ export const MON = {
   portals: { kind: 'yeti', size: 4 }, // one pack more stands among the airfield's portals, by where she comes into the world
   // the show: one creature of every kind along the far edge of the airfield's runway, each alone: m between two of
   // them, m from the runway's edge. They stand and go for nobody; one that is struck fights, alone
-  show: { gap: 10, off: 4 },
+  show: { gap: 11, off: 4 },
   spread: 5, // m: the creatures of a pack stand this far round its place
   room: 40, // m: a creature put where a wall is stands at the free place nearest to it, looked for this far
   wake: 120, // m from her: the packs nearer than this live (the others stand as they are, nothing is worked out)

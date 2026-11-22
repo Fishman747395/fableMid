@@ -229,21 +229,6 @@ export const KITS = {
       storm('Клинок рыцаря хаоса', { k: 1.6, crit: true }),
     ],
   },
-  pirate: {
-    role: 'стрелок и абордаж', bond: { dmK: 0.05, crit: 3 }, belt: { dmK: 0.05, crit: 3 },
-    skills: [
-      hit(1, 'Выстрел из пистоля', { k: 1.4, far: true, cd: 6 }),
-      taunt(),
-      heavy('Удар саблей'),
-      dark('Порох в глаза'),
-      shock('Удар рукоятью'),
-      gift(35, 'Пиратская удача', { crit: 4 }),
-      own(40, 'Залп в упор', { twice: 0.15 }),
-      gift(55, 'Воодушевление: сила', { dmK: 0.08 }),
-      triple('Тройной залп'),
-      storm('Бортовой залп', { r: 5 }),
-    ],
-  },
   wispBlue: {
     role: 'чистый лекарь', bond: { mpRegen: 2 }, belt: { mp: 20 },
     skills: [

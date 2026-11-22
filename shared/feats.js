@@ -4,7 +4,8 @@
 // miss whoever is in the air.
 // Called by monsters.js stepOne for a creature that has a foe. No luck is taken: when a creature first tries its
 // trick is its own by its number, so the creatures' and the street's numbers are what they were without them.
-import { SPECIES, FEATS, MON } from './config/bestiary.js';
+import { FEATS, MON } from './config/bestiary.js';
+import { beastOf } from './subs.js';
 import { HERO } from './config/core.js';
 import { floorAt, freeSpot } from './map.js';
 import { turnTo } from './hero.js';
@@ -14,7 +15,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** s a new creature waits for its trick in its first fight: a share of the wait, its own (by its number). */
-export const firstWait = (kind, id) => FEATS[SPECIES[kind].feat].cd * (0.25 + 0.5 * ((id * 0.618034) % 1));
+export const firstWait = (feat, id) => FEATS[feat].cd * (0.25 + 0.5 * ((id * 0.618034) % 1));
 
 /** A trick wound up or under way is over (the creature is stunned, afraid, or after nobody). @param m  a creature */
 export function stopFeat(m) {
@@ -71,7 +72,7 @@ const BEGIN = {
       if (!o.foe && !o.back && o.stand === null) o.foe = m.foe;
       if (o.foe) o.fury = F.secs;
     }
-    M.sim.tell('howl', { name: SPECIES[m.kind].name });
+    M.sim.tell('howl', { name: beastOf(m.kind, m.sub).name });
   },
 };
 
@@ -89,7 +90,7 @@ function stepDash(M, m, F, sort, dt) {
     m.y = floorAt(W, m.x, m.z, m.y + HERO.step);
     m.moving = true;
     const struck = within(M, m.x, m.y, m.z, m.r + 0.3, m)[0];
-    if (struck) return hit(M, m, struck.who, struck.b, F.dmg, m.x - dx, m.z - dz, F.throw), stopFeat(m), void (m.cd = SPECIES[m.kind].bat);
+    if (struck) return hit(M, m, struck.who, struck.b, F.dmg, m.x - dx, m.z - dz, F.throw), stopFeat(m), void (m.cd = beastOf(m.kind, m.sub).bat);
     if (D.left <= 0) stopFeat(m);
     return;
   }
@@ -105,7 +106,7 @@ function stepDash(M, m, F, sort, dt) {
   m.y = floorAt(W, m.x, m.z, m.y);
   for (const { who, b } of within(M, m.x, m.y, m.z, F.r, m)) hit(M, m, who, b, F.dmg, m.x, m.z, F.r * 3);
   stopFeat(m);
-  m.cd = SPECIES[m.kind].bat; // (it gathers itself before its plain blow)
+  m.cd = beastOf(m.kind, m.sub).bat; // (it gathers itself before its plain blow)
 }
 
 /**
@@ -113,7 +114,7 @@ function stepDash(M, m, F, sort, dt) {
  * waits. @param M  the monsters (monsters.js) @param m  a creature with a foe @param foe  the foe's body
  */
 export function stepFeat(M, m, foe, dt) {
-  const sort = SPECIES[m.kind].feat, F = FEATS[sort];
+  const sort = beastOf(m.kind, m.sub).feat, F = FEATS[sort];
   if (m.dash) return stepDash(M, m, F, sort, dt), true;
   if (m.feat >= 0) {
     const to = sort === 'slam' || sort === 'howl' ? foe : m.featAt;

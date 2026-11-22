@@ -40,3 +40,28 @@ out center tags;
 ```
 
 Not used yet: the street's things are the next step.
+
+## The metro and the Central station (warsaw-metro.json)
+
+The lines M1 and M2 (their stations in order: the route relations' members), the tunnels, the entrances, the platforms,
+the stations' buildings and what is mapped underground (level below 0) inside the map's square. In overpass-turbo:
+Export → raw OSM data (JSON) → save as `tools/real-city/osm/warsaw-metro.json`.
+
+```
+[out:json][timeout:180];
+relation["route"="subway"](52.15,20.85,52.35,21.15)->.lines;
+.lines out body;
+(
+  way["railway"="subway"](52.2175,20.9656,52.2625,21.0390);
+  node["railway"="subway_entrance"](52.2175,20.9656,52.2625,21.0390);
+  nwr["station"="subway"](52.2175,20.9656,52.2625,21.0390);
+  nwr["railway"="platform"](52.2175,20.9656,52.2625,21.0390);
+  nwr["public_transport"="platform"]["subway"="yes"](52.2175,20.9656,52.2625,21.0390);
+  nwr["railway"="station"](52.2175,20.9656,52.2625,21.0390);
+  way["building"="train_station"](52.2175,20.9656,52.2625,21.0390);
+  way["building"="transportation"](52.2175,20.9656,52.2625,21.0390);
+  way["highway"~"steps|footway|corridor"]["level"~"^-"](52.2175,20.9656,52.2625,21.0390);
+  way["indoor"](52.2175,20.9656,52.2625,21.0390);
+);
+out geom;
+```

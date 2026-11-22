@@ -337,8 +337,7 @@ test('the show by where she starts: one creature of every kind in a row spaced a
     // (it looks across the row, to the side she comes in on)
     assert.ok(Math.abs(Math.sin(m.yaw) * ux + Math.cos(m.yaw) * uz) < 1e-6 && Math.sin(m.yaw) * (h.x - p.x) + Math.cos(m.yaw) * (h.z - p.z) > 0, `the ${p.kind} does not look her way`);
     // in plain sight: it lives as she comes in (so the page draws it), no wall stands between her and it, and it is not upon her
-    // (with an odd count of kinds the middle one stands at `before` itself, give or take a float's last digit)
-    assert.ok(sim.monsters.wakes(p) && d >= WILDS.show.before - 1e-6 && W.col.ray(h.x, h.z, (p.x - h.x) / d, (p.z - h.z) / d, d) >= d, `the ${p.kind} is upon her, behind a wall, or too far to be seen from where she comes in`);
+    assert.ok(sim.monsters.wakes(p) && d >= WILDS.show.before && W.col.ray(h.x, h.z, (p.x - h.x) / d, (p.z - h.z) / d, d) >= d, `the ${p.kind} is upon her, behind a wall, or too far to be seen from where she comes in`);
   });
   // (she rises before its middle, the row on her left, the dummies' side free; the strongest at the end she looks to,
   // the Palace's; without turning her head she sees eight of them and more, the tower behind them)

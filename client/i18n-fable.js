@@ -736,7 +736,6 @@ export const EXACT = {
   'боец и защитник': 'fighter and defender',
   защитник: 'defender',
   'быстрые удары': 'fast hits',
-  'стрелок и абордаж': 'gunner and boarder',
   'чистый лекарь': 'pure healer',
   'маг огня': 'fire mage',
   'маг проклятий': 'curse mage',
@@ -877,14 +876,6 @@ export const EXACT = {
   'Ярость вампира': 'Vampire’s fury',
   'Ярость скелета': 'Skeleton’s fury',
   'Ярость тирана': 'Tyrant’s fury',
-  'Выстрел из пистоля': 'Pistol shot',
-  'Удар саблей': 'Sabre cut',
-  'Порох в глаза': 'Powder in the eyes',
-  'Удар рукоятью': 'Pistol-whip',
-  'Пиратская удача': 'Pirate’s luck',
-  'Залп в упор': 'Point-blank volley',
-  'Тройной залп': 'Triple volley',
-  'Бортовой залп': 'Broadside',
   'Целительный свет': 'Healing light',
 
   // ---------- the F8 replay's notes on the screen (client/rec.js, GTA MID's: its log stays Russian, it is the developer's)

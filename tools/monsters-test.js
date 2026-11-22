@@ -9,7 +9,9 @@
 // invasions, only what the test puts on the field.
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH } from '../shared/config/core.js';
-import { MON, SPECIES, TIER, TIERS, FIGHT, RAID } from '../shared/config/bestiary.js';
+import { MON, SPECIES, SUBS, TIER, TIERS, FIGHT, RAID } from '../shared/config/bestiary.js';
+import { beastOf } from '../shared/subs.js';
+import { packMon, readMon } from '../shared/protocol.js';
 import { isFree, startOf, riseOf } from '../shared/map.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { kindsOf } from '../shared/monsters.js';
@@ -34,7 +36,7 @@ const wild = p => OLD.W.cities.some(c => c.id === p.city); // a pack round a cit
 test('packs stand round every city, on open land outside it, apart; all eighteen kinds are there', () => {
   const { W } = OLD; // (the old world)
   const P = new Sim(W).monsters.packs.filter(wild); // (the pack by the portals and the show by the runway have their own tests)
-  assert.equal(Object.keys(SPECIES).length, 19);
+  assert.equal(Object.keys(SPECIES).length, 18);
   for (const c of W.cities) assert.ok(P.filter(p => p.city === c.id).length >= MON.least, `${c.name} has too few packs`);
   for (const p of P) {
     assert.ok(!W.cityAt(p.x, p.z) && !W.seaAt(p.x, p.z) && !W.col.blocked(p.x, p.z), `a pack of ${p.kind} stands in a city, in the sea or in a wall`);
@@ -392,6 +394,32 @@ test('five minutes of wild keys in a city under invasion after invasion: never a
   });
   assert.ok(raids >= 3 && falls >= 1 && !h.dead === (h.hp > 0), `${raids} invasions, she fell ${falls} times`);
   assert.ok(sim.told > 20 && sim.monsters.shots.every(s => Number.isFinite(s.x + s.y + s.z)));
+});
+
+test('a sort of a kind (SUBS): a skeleton pirate is a skeleton three times as strong that shoots from afar and rushes in; the bay has packs of them, and a big pack of its skeletons has one; the wire keeps the sort', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), plain = beast(sim, 'skeleton', X0 + 60, Z0 + 40), pir = beast(sim, 'skeleton', X0 + 9, Z0, { sub: 'pirate' }), U = SUBS.skeleton.pirate;
+  assert.ok(pir.kind === 'skeleton' && pir.sub === 'pirate' && pir.tier === plain.tier, 'a pirate is not a skeleton of its own sort (its card and its taming are its kind\'s)');
+  assert.ok(pir.max === plain.max * U.hp && Math.abs(pir.dmg - plain.dmg * U.dmg) < 1e-9 && pir.range === U.range, 'a pirate is not three times as strong, or does not reach as far as its pistol');
+  assert.equal(beastOf('skeleton', 'pirate').feat, 'charge');
+  pir.featCd = 600; // (this is a test of its shot; its rush is the feats' test)
+  assert.ok(until(sim, 1.5, () => sim.monsters.shots.length === 1) && flat(pir, h) > 7, 'it did not shoot from afar');
+  assert.ok(until(sim, 2, () => h.hp < FIGHT.hp) && h.hp === FIGHT.hp - pir.dmg, 'its shot did not hit her with its own blow');
+  // its rush: a charge from afar, its own trick and not the skeleton's leap
+  const rush = alone(), her = stand(rush, X0, Z0), p2 = beast(rush, 'skeleton', X0 + 10, Z0, { sub: 'pirate' });
+  p2.featCd = 0;
+  assert.ok(until(rush, 1, () => p2.feat >= 0) && until(rush, 3, () => her.hp < FIGHT.hp), 'it did not rush at her');
+  // where they stand: packs of pirates by the bay's sea; in the bay a pack of three skeletons or more has its last one a pirate
+  const bay = W.packs.filter(p => p.city === 'bay');
+  assert.ok(bay.some(p => p.kind === 'skeleton' && p.sub === 'pirate') && !W.packs.some(p => p.sub && p.city !== 'bay'), 'no packs of pirates by the bay, or some elsewhere');
+  const mixed = { x: X0 + 80, z: Z0, out: 0, city: 'bay', tier: 'D', kind: 'skeleton', size: 3, members: [], wait: 0, lv: 20 };
+  sim.monsters.fill(mixed);
+  assert.deepEqual(mixed.members.map(m => m.sub || ''), ['', '', 'pirate'], 'a big pack of the bay\'s skeletons has no pirate at its end');
+  const small = { ...mixed, size: 2, members: [] }, meadow = { ...mixed, city: 'meadows', members: [] };
+  sim.monsters.fill(small), sim.monsters.fill(meadow);
+  assert.ok(![...small.members, ...meadow.members].some(m => m.sub), 'a small pack, or one of another land, has a pirate');
+  // the wire: the page gets the sort, and with it its whole health
+  const back = readMon(packMon(pir));
+  assert.ok(back.sub === 'pirate' && back.max === pir.max && !readMon(packMon(plain)).sub, 'the wire lost the sort');
 });
 
 run();

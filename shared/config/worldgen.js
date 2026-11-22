@@ -199,7 +199,7 @@ const round = (x, y, r) => ({ at: p(x, y), r: r * KM });
 /**
  * The eleven lands by the player's way (1..12: the numbers of the plan's legend; 8 is the pass), and what is not a
  * land (13..15). lv: the levels it is for; tier: its creatures' (config/bestiary.js TIER); kinds: [a kind of SPECIES,
- * where: 'coast' by the sea, 'foot' on its upland (BIOME.high), none: anywhere]; where: where it lies (above); inside:
+ * where: 'coast' by the sea, 'foot' on its upland (BIOME.high), none: anywhere; a sort of the kind (config/bestiary.js SUBS): its packs are all of it]; where: where it lies (above); inside:
  * within the crater (the heart: all within the rift);
  * hilly: how hilly (HILLS.h times it); roll: m: how high its rolling hills are (ROLL; the owner's choice: 1.3 times the first hills' 9, 15, 11 m); forest: the share of it under thick forest; damp: how wet its ground is by
  * itself, 0..1; soft: how easily water cuts it (1: as everywhere); lift: m its ground lies higher (a plateau);
@@ -210,7 +210,7 @@ export const LANDS = [
   { key: 'sea', name: 'Море' },
   { key: 'hope', name: 'Берег Надежды', lv: [1, 10], tier: 'D', kinds: [['wolf'], ['wispBlue'], ['wispRed'], ['kraken', 'coast']], where: box(0, 7.3, 13.2, 20), roll: 11.7, hilly: 0.6, forest: 0.3, damp: 0.25, high: 45, wreck: 4000, poi: [1, 2, 3, 3], farm: 4 },
   { key: 'meadows', name: 'Южные луга', lv: [10, 21], tier: 'D', kinds: [['orc'], ['skeleton'], ['yeti', 'foot']], where: box(7.3, 12.8, 13.2, 20), roll: 19.5, hilly: 1.0, forest: 0.24, damp: 0.2, high: 60, wreck: 3500, poi: [1, 2, 3, 3], farm: 4, ghost: 1, spring: 1 },
-  { key: 'bay', name: 'Рассветная бухта', lv: [18, 24], tier: 'D', kinds: [['orc'], ['skeleton'], ['yeti', 'foot'], ['kraken', 'coast'], ['pirate', 'coast']], where: box(12.8, 20, 12.6, 20), roll: 14.3, hilly: 0.5, forest: 0.12, damp: 0.2, high: 45, wreck: 2500, poi: [1, 0, 2, 2], farm: 2 },
+  { key: 'bay', name: 'Рассветная бухта', lv: [18, 24], tier: 'D', kinds: [['orc'], ['skeleton'], ['yeti', 'foot'], ['kraken', 'coast'], ['skeleton', 'coast', 'pirate']], where: box(12.8, 20, 12.6, 20), roll: 14.3, hilly: 0.5, forest: 0.12, damp: 0.2, high: 45, wreck: 2500, poi: [1, 0, 2, 2], farm: 2 },
   { key: 'canyons', name: 'Красные каньоны', lv: [22, 33], tier: 'C', kinds: [['salamander'], ['predator']], where: box(12.8, 20, 0, 12.6), hilly: 1.4, forest: 0.07, damp: 0, soft: 1.8, lift: 40, high: 85, wreck: 2000, poi: [1, 2, 3, 3], farm: 1, ghost: 2 },
   { key: 'moon', name: 'Лунный лес', lv: [33, 44], tier: 'C', kinds: [['unicorn'], ['nightmare']], where: box(0, 5.6, 0, 13.2), hilly: 0.8, forest: 0.74, damp: 0.35, high: 65, wreck: 1800, poi: [1, 2, 3, 3], farm: 1, ghost: 2, spring: 1 },
   { key: 'steppe', name: 'Янтарная степь', lv: [45, 52], tier: 'B', kinds: [['centaur']], where: box(5.6, 12.8, 0, 13.2), hilly: 0.8, forest: 0.1, damp: 0.05, high: 60, wreck: 1300, poi: [1, 2, 3, 3], ghost: 3 },

@@ -12,6 +12,7 @@ import { ENCHANT } from '../shared/config/enchant.js';
 import { spellLevel } from '../shared/progress.js';
 import { spellsOf, specOf } from '../shared/spec.js';
 import { titleOf } from '../shared/dungeons.js';
+import { beastOf } from '../shared/subs.js';
 import { pvpOf } from '../shared/rivals.js';
 
 const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти', talk: 'F — поговорить', pick: 'F — поднять', chest: 'F — открыть сундук' };
@@ -342,7 +343,7 @@ export class Hud {
       if (!m.dead && !m.gone && d < fd) (fd = d), (foe = m);
     }
     if (foe && foe.player) this.show(el.foe, `${foe.name} · ур. ${foe.lvl || 1} · ${Math.ceil(foe.hp)}/${Math.round(foe.max)}`);
-    else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || SPECIES[foe.kind].name} [${foe.tier}]${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${foe === sim.pet.mark ? ' · метка приручения' : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
+    else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || beastOf(foe.kind, foe.sub).name} [${foe.tier}]${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${foe === sim.pet.mark ? ' · метка приручения' : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
     this.feed(sim, dt);
 
     this.frames++;
