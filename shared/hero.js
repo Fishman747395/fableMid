@@ -134,7 +134,7 @@ export function stepHero(h, inp, W, dt) {
   }
 
   // rock too steep to stand on carries her down it, whatever the keys say (she got there from above: up it is a wall)
-  const s = !h.air && h.y <= W.surfaceAt(h.x, h.z) + HERO.deck ? W.slopeAt(h.x, h.z) : null;
+  const s = !h.air && h.y <= W.surfaceAt(h.x, h.z) + HERO.deck && !W.underAt(h.x, h.z, h.y) ? W.slopeAt(h.x, h.z) : null; // (under the land its slope is not hers: under.js)
   h.slide = !!s && s.s > SLOPE.walk;
   if (h.slide) (h.vx = (-s.sx / s.s) * SLOPE.slide), (h.vz = (-s.sz / s.s) * SLOPE.slide);
 

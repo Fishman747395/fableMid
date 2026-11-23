@@ -29,6 +29,7 @@ import { Assassin } from './assassin.js';
 import { Healer } from './healer.js';
 import { Warlock } from './warlock.js';
 import { Dungeons } from './dungeons.js';
+import { Shops } from './shops.js';
 import { Garage } from './garage.js';
 
 /**
@@ -107,6 +108,7 @@ export class Sim {
     this.healer = new Healer(this); // the healer's bolts, and what she lays on her friends: renewals, shields, the sanctuary
     this.warlock = new Warlock(this); // the warlock's bolts, her curses on the creatures, the thread of her leech, her rune
     this.dungeons = new Dungeons(this); // their portals and their seals (their creatures are the monsters')
+    this.shops = new Shops(this); // the shops' doors in Warsaw and the room they lead into (shops.js)
     this.seed = (W.seed ^ 0x9e3779b9) >>> 0; // where the game's own random numbers are (random())
     // the dummies: by the start, on her right
     const right = { x: -Math.cos(at.yaw), z: Math.sin(at.yaw) }, ahead = { x: Math.sin(at.yaw), z: Math.cos(at.yaw) };
@@ -146,7 +148,7 @@ export class Sim {
   step(inp, dt = TICK) {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead) inp = NO_INPUT; // (she lies, fallen: nothing she asks for is done)
-    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then her car)
+    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use() && !this.shops.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then a shop's door; then her car)
     if (inp.bag) this.loot.act(inp.bag);
     if (inp.spec) chooseWay(this, inp.spec); // (her way, chosen at the elder: spec.js)
     if (inp.swap) this.garage.call(inp.aim); // (C: her car, by her side)

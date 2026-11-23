@@ -8,6 +8,8 @@
 // 7.6 MB) are fetched by a page only when this map is asked for (island.js loadMap); the island's page never
 // fetches them (tools/load-test.js). Node imports it as it is (the tests, the server).
 // Plain functions of a seed: no DOM, no three.js, no Math.random, no clock.
+import { digUnder } from './under.js';
+import { clearDoors } from './world/shop-room.js';
 import { buildWorld } from './world.js';
 import { buildDecor } from './gta/decor.js';
 import { growForest } from './forest.js';
@@ -24,6 +26,8 @@ export function buildMap(seed) {
   growForest(W); // (after the map: its trees keep clear of everything built before them)
   growTrees(W); // (every tree of the map, the forest's too, is one kind of thing from here on)
   settle(W); // (where the game is played in Warsaw, found in the map as it stands)
-  settleHq(W); // (last: the Defenders' headquarters in МИД, where the game begins)
+  settleHq(W); // (the Defenders' headquarters in МИД, where the game begins)
+  clearDoors(W); // (the shops' street doors where she can stand: after every wall and tree)
+  digUnder(W); // (last: what is dug under the land is stood on, not the land over it)
   return W;
 }

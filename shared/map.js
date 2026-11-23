@@ -130,7 +130,7 @@ export function floorAt(W, x, z, y) {
 export function footWall(W, ox, oz, x, z, y, air) {
   const reach = y + HERO.step, floor = W.standAt(x, z, reach);
   if (floor > reach) return true;
-  if (air || floor <= y + 0.02 || floor > W.surfaceAt(x, z) + HERO.deck) return false;
+  if (air || floor <= y + 0.02 || floor > W.surfaceAt(x, z) + HERO.deck || W.underAt(x, z, y)) return false; // (under the land: no slope of it, under.js)
   const s = W.slopeAt(x, z);
   return s.s > SLOPE.walk && s.sx * (x - ox) + s.sz * (z - oz) > 0;
 }

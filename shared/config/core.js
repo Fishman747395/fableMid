@@ -216,6 +216,11 @@ export const FLOORS = {
   step: 2, // m: the grid its footprint is looked under at (the houses' walls are cut on the same)
 };
 
+// What is dug under the land (shared/under.js): rooms, later the metro. cell: m of the grid a space is looked up in;
+// below: m under a space's floor a point is still in it; roof: m over its ceiling (the earth over it: she is never put
+// onto the street over a room, whatever pushes her up)
+export const UNDER = { cell: 64, below: 2, roof: 8 };
+
 // The game online (rivals.js; server/room.js; client/link.js). Every player has her own game on the server, stepped
 // TICK by TICK by her keys; the page steps it at once by the same keys (prediction) and puts it right by what the
 // server sends (reconciliation); the others it draws `behind` steps in the past, between two snapshots (interpolation).

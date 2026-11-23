@@ -1172,6 +1172,8 @@ export const TPL = [
   // the bag's window (I) and what lies on the ground
   ['F — подобрать: {0} ({1})', 'F: pick up {0} ({1})'],
   ['F — войти: {0}', 'F: enter {0}'],
+  ['F — выйти на улицу', 'F: go out to the street'],
+  ['{0}: добро пожаловать!', '{0}: welcome!'],
   ['На земле: {0} ({1})', 'On the ground: {0} ({1})'],
   ['В сумке: {0} ({1})', 'In the bag: {0} ({1})'],
   ['ПРОТИВ НАДЕТОГО: {0}', 'AGAINST WHAT YOU WEAR: {0}'],

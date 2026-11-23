@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 import { WARSAW_MAP as M } from '../shared/world/warsaw-data.js';
 import { WARSAW_PLACES as P } from '../shared/world/warsaw-places.js';
+import { WARSAW_LOOK as LOOK } from '../shared/world/warsaw-look.js';
+import { WARSAW_PLATES as PL } from '../shared/world/warsaw-plates.js';
 import { BRANDS } from './real-city/brands.mjs';
 
 const CELL = 20, grid = new Map(), key = (i, j) => i * 100000 + j;
@@ -60,5 +62,20 @@ L.forEach((p, i) => {
       }
 });
 assert.equal(over, 0, `${over} fronts cover the next one on their wall`);
+// the houses' look (shared/world/warsaw-look.js, made by tools/real-city/osm-look.mjs): of houses of the map, of a known
+// form; a roof is a ridge or a dome no higher than the house
+const looks = Object.entries(LOOK.bc), roofs = Object.entries(LOOK.roofs);
+assert.ok(looks.length > 2000 && roofs.length > 500, `${looks.length} houses' looks, ${roofs.length} roofs: the export was not read`);
+assert.ok(looks.every(([i, c]) => M.b[+i] && c.length === 4 && c.slice(0, 2).every(v => Number.isInteger(v) && v >= -1 && v <= 0xffffff) && (c[2] === 0 || c[2] === 1) && c[3] >= -1 && c[3] < LOOK.mats.length), 'a house\'s look of no form');
+assert.ok(roofs.every(([i, r]) => M.b[+i] && (r[0] === 1 || r[0] === 2) && r[1] > 0 && r[1] <= M.b[+i][0] && r.slice(2).every(Number.isInteger)), 'a roof of no form, or higher than its house');
+console.log(`  ok  Warsaw's houses: ${looks.length} wear their own look (${looks.filter(([, c]) => c[3] >= 0).length} by what they are made of), ${roofs.length} their own roof`);
+// the plates (shared/world/warsaw-plates.js, made by tools/real-city/osm-plates.mjs): an address's names its street and
+// its number; a street plate its street; each on a wall (an angle), of a known area or none
+const named = (st, a) => Number.isInteger(st) && PL.names[st] && (a === -1 || PL.areas[a]);
+assert.ok(PL.plates.length > 4000 && PL.streets.length > 800, `${PL.plates.length} address plates, ${PL.streets.length} street plates: the exports were not read`);
+assert.ok(PL.plates.every(p => p.length === 7 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && Number.isInteger(p[2]) && named(p[3], p[5]) && p[4] && (p[6] === 0 || p[6] === 1)), 'an address plate of no form');
+assert.ok(PL.streets.every(p => p.length === 6 && Number.isInteger(p[2]) && named(p[3], p[4]) && (p[5] === 0 || p[5] === 1)), 'a street plate of no form');
+assert.ok(PL.plates.some(p => p[6] === 1) && PL.plates.some(p => PL.names[p[3]] === 'Marszałkowska'), 'no brown plate (the Royal Route), or none on Marszałkowska');
+console.log(`  ok  Warsaw's plates: ${PL.plates.length} addresses' and ${PL.streets.length} streets' on ${PL.names.length} streets, ${PL.plates.filter(p => p[6]).length} brown, ${PL.plates.filter(p => p[5] >= 0).length} with their area's name`);
 console.log(`  ok  Warsaw's places: ${wide.filter(Boolean).length} of them have a shop front, none covering another`);
 console.log(`  ok  Warsaw's places: ${L.length} signs, ${names.filter(n => n === 'Rzabka').length} Rzabkas among ${P.brands.length} chains, ${blind.length} in a gap between two houses`);

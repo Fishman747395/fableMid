@@ -99,7 +99,7 @@ export class FollowCam {
     const cam = this.camera;
     cam.position.set(this.at.x + back.x * this.dist, this.at.y + back.y * this.dist, this.at.z + back.z * this.dist);
     // never under a hill (on a bridge the land is far below: nothing to do)
-    cam.position.y = Math.max(cam.position.y, this.W.surfaceAt(cam.position.x, cam.position.z) + CAM.floor);
+    if (!(this.W.underAt && this.W.underAt(cam.position.x, cam.position.z, cam.position.y))) cam.position.y = Math.max(cam.position.y, this.W.surfaceAt(cam.position.x, cam.position.z) + CAM.floor); // (under the land: a room's own walls hold it, under.js)
     cam.lookAt(this.at.x, this.at.y, this.at.z);
     const fov = Math.min(m.fovMax || m.fov, m.fov + v * (m.fovPerSpeed || 0));
     this.fov += (fov - this.fov) * ease(CAM.ease.fov, dt);

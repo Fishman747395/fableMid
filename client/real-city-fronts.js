@@ -5,6 +5,7 @@
 // one canvas (a cell a place) and are one mesh that reads its cells, as the signs are; made and freed with them.
 // Nothing here is a wall: she walks through a café's table as through a lamp post (the Sim's walls are the houses').
 import * as THREE from 'three';
+import { frontDoor } from '../shared/world/shop-room.js';
 
 // px: canvas pixels a metre; cell: a place's cell on the canvas, px (its front, its awning's stripes, its swatches);
 // cols: cells a row; tall: m of a front from the ground (its fascia to the top; the sign hangs over it: SIGNS.up);
@@ -16,7 +17,7 @@ import * as THREE from 'three';
 export const FRONTS = {
   px: 24, cell: [128, 104], cols: 8, tall: 3, skirt: 0.4, out: 0.1, door: 1,
   awning: { out: 1.1, drop: 0.5, edge: 0.22 }, blade: { side: 0.55, up: 3.95 }, atm: { w: 0.7, h: 1.05, out: 0.14, up: 0.85, room: 2.6 },
-  table: { out: 1.35, per: 2.2 }, glow: [0.06, 1.1],
+  table: { out: 1.35, per: 2.2 }, glow: [0.06, 0.75],
 };
 // the frame's colour of a place of no chain, by its kind; and of a chain: its board's (tools/real-city/brands.mjs)
 const FRAME = { shop: '#3b3f45', eat: '#5a3a24', health: '#2c7a4b', bank: '#2d3f5c' };
@@ -49,7 +50,7 @@ export function fronts(places, wide, kinds, hAt, chains = []) {
     const [px, py, deg, kind, name, chain] = p, own = chain === undefined ? null : chains[chain], kn = kinds[kind];
     const cx = (i % FRONTS.cols) * CW, cy = Math.floor(i / FRONTS.cols) * CH, seed = hash(px, py);
     const frame = own ? own.board : FRAME[kn], ink = own ? own.text : '#ffffff';
-    const fw = Math.min(CW, Math.round(w * FRONTS.px)), door = seed < 0.5 ? 0 : 1; // (the door at its left or its right)
+    const fw = Math.min(CW, Math.round(w * FRONTS.px)), door = frontDoor(px, py, w).right ? 1 : 0; // (the door at its left or its right: where F takes her in, shared/world/shop-room.js)
     const awning = own ? kn !== 'bank' && kn !== 'health' : hash(px + 7, py) < AWNING[kn];
     const sw = n => [cx + n * SW + 2, cy + FH + AH + 2, cx + (n + 1) * SW - 2, cy + FH + AH + SW - 2];
     paint(x, l, { cx, cy, fw, kn, frame, ink, door, seed, name, own });
@@ -217,7 +218,7 @@ function glass(x, l, gx, gy, gw, gh, seed, kn) {
         x.fillRect(q, Math.round(s) - 5, 3, 5);
       }
     }
-    l.fillStyle = '#c9c2a8';
+    l.fillStyle = '#a49c84';
     l.fillRect(gx + 1, gy + gh * 0.25, gw - 2, gh * 0.75 - 1);
   } else if (kn === 'eat') {
     // warm lamps, tables' backs
@@ -229,8 +230,14 @@ function glass(x, l, gx, gy, gw, gh, seed, kn) {
       x.fillStyle = 'rgba(40,28,20,0.7)';
       x.fillRect(q - 6, gy + gh * 0.68, 12, 3);
     }
-    l.fillStyle = '#d8a560';
+    l.fillStyle = '#8a6438';
     l.fillRect(gx + 1, gy + 1, gw - 2, gh - 2);
+    l.fillStyle = '#ffd59a';
+    for (let q = gx + 8; q < gx + gw - 4; q += 18) {
+      l.beginPath();
+      l.arc(q, gy + gh * 0.28, 5, 0, Math.PI * 2);
+      l.fill();
+    }
   } else if (kn === 'bank') {
     // a counter, a poster
     x.fillStyle = 'rgba(230,235,240,0.7)';

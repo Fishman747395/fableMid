@@ -188,7 +188,8 @@ export function buildIsland(seed = ISLE.seed) {
   glenPacks(W, G); // (the glens' small groups along their beds, the nooks' one or two: after every older pack, glens.js)
   settleData(W); // (the settlements and the quest places as the quests name them: config/settlements.js; last, the packs' levels known)
   stopData(W); // (the first zone's stops as the quests name them: island-stops.js)
-  drillLine(W); // (the dummies of every kind, and where the game begins: last, it moves nothing laid before it)
+  drillLine(W); // (the dummies of every kind, and where the game begins: it moves nothing laid before it)
+  W.underAt = () => null; // (nothing is dug under the island yet: asked as on the old world, shared/under.js)
   return W;
 }
 

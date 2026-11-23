@@ -33,6 +33,8 @@ const OLD_ONLY = {
   kiosk: 'the old world\'s kiosk: scene.js, built only on the old map',
   lighthouse: 'the port\'s lighthouse: scene-outer.js, built only on the old map', CELL: 'the old city\'s grid: scene-outer.js', BLOCK: 'the old city\'s grid: scene-outer.js',
   rampAt: 'the stunt ramps: gta-scene/stunts.js, built only on the old map',
+  under: 'what is dug under the land: only the old world digs (under.js, imported by old-map.js); the island answers W.underAt with null',
+  shopRoom: 'the shop room under Warsaw: shops.js near() returns before it on a map without; the page builds it only `W.shopRoom ?` (real-city-scene.js)', shopDoors: 'the shops\' street doors in Warsaw: asked only after `W.shopRoom` (shops.js near)',
   coastZ: 'the old world\'s builder (roadside.js)', lots: 'the old world\'s builder (roadside.js)', mesas: 'the old world\'s builder (roadside.js)',
 };
 // What another branch is giving the island now (merged: move it to ISLE_ONLY): on no map yet, never on the old world.

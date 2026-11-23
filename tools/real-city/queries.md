@@ -65,3 +65,48 @@ relation["route"="subway"](52.15,20.85,52.35,21.15)->.lines;
 );
 out geom;
 ```
+
+## The look of the houses (warsaw-look.json)
+
+Their colours, roofs, materials, parts; and every address (its point and its number). In overpass-turbo: Export → raw OSM data (JSON) → `tools/real-city/osm/warsaw-look.json`.
+
+```
+[out:json][timeout:240];
+(
+  nwr["building"]["building:colour"](52.2175,20.9656,52.2625,21.0390);
+  nwr["building"]["roof:colour"](52.2175,20.9656,52.2625,21.0390);
+  nwr["building"]["roof:shape"](52.2175,20.9656,52.2625,21.0390);
+  nwr["building"]["building:material"](52.2175,20.9656,52.2625,21.0390);
+  nwr["building:part"](52.2175,20.9656,52.2625,21.0390);
+);
+out geom;
+nwr["addr:housenumber"]["addr:street"](52.2175,20.9656,52.2625,21.0390);
+out center tags;
+
+```
+
+## The streets' own things (warsaw-streets2.json)
+
+Tram lines, the streets with their names, cobbles, cycleways, crossings, monuments, artworks, fountains, benches, kiosks, parks. In overpass-turbo: Export → raw OSM data (JSON) → `tools/real-city/osm/warsaw-streets2.json`.
+
+```
+[out:json][timeout:240];
+(
+  way["railway"="tram"](52.2175,20.9656,52.2625,21.0390);
+  way["highway"]["name"](52.2175,20.9656,52.2625,21.0390);
+  way["highway"]["surface"~"sett|cobblestone|paving_stones|unhewn_cobblestone"](52.2175,20.9656,52.2625,21.0390);
+  way["highway"="cycleway"](52.2175,20.9656,52.2625,21.0390);
+  way["cycleway"~"lane|track"](52.2175,20.9656,52.2625,21.0390);
+  way["cycleway:right"~"lane|track"](52.2175,20.9656,52.2625,21.0390);
+  way["cycleway:left"~"lane|track"](52.2175,20.9656,52.2625,21.0390);
+  way["footway"="crossing"](52.2175,20.9656,52.2625,21.0390);
+  node["highway"="crossing"](52.2175,20.9656,52.2625,21.0390);
+  nwr["historic"~"memorial|monument"](52.2175,20.9656,52.2625,21.0390);
+  nwr["tourism"="artwork"](52.2175,20.9656,52.2625,21.0390);
+  nwr["amenity"~"fountain|bicycle_rental|bench|waste_basket|telephone|post_box|clock"](52.2175,20.9656,52.2625,21.0390);
+  nwr["shop"="kiosk"](52.2175,20.9656,52.2625,21.0390);
+  nwr["man_made"~"flagpole|street_cabinet"](52.2175,20.9656,52.2625,21.0390);
+  nwr["leisure"~"playground|park"](52.2175,20.9656,52.2625,21.0390);
+);
+out geom;
+```

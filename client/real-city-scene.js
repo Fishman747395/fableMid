@@ -21,6 +21,8 @@ import { groundMaterial, groundUniforms } from './real-city-ground.js';
 import { crownMaterial, barkMaterial, fallingLeaves } from './real-city-wood.js';
 import { signs, SIGNS } from './real-city-signs.js';
 import { fronts } from './real-city-fronts.js';
+import { buildShopRoom } from './shop-room.js';
+import { plates } from './real-city-plates.js';
 import { cityUniforms } from './city-chunks.js';
 import { rng } from '../shared/noise.js';
 
@@ -78,12 +80,20 @@ const STYLE = { apartments: 4, residential: 1, dormitory: 1, hotel: 1, house: 1,
 //   WEAR.panel: m — a house of flats taller than this is of panels (five storeys and a roof)
 //   WEAR.red: a wall is brick-red where its red is this many times its green, and its blue, and it is not pale (its green
 //     under the third number, of 1: pink plaster is not brick)
-const WEAR = { panel: 22, red: [1.45, 1.6, 0.22], office: new Set(['office', 'commercial', 'retail']) };
-/** @param {number} style @param {boolean} glass @param {string} kind @param {number} high @param {THREE.Color} c @param {boolean} own */
-function frontOf(style, glass, kind, high, c, own) {
+//   WEAR.mat: by what its walls are made of (tools/real-city/osm-look.mjs MATS), the picture it wears (its window style, its height m)
+const WEAR = {
+  panel: 22, red: [1.45, 1.6, 0.22], office: new Set(['office', 'commercial', 'retail']),
+  mat: {
+    plaster: s => (s === 5 ? 'house' : 'plaster'), brick: () => 'brick', glass: () => 'glass', wood: () => 'house',
+    concrete: (s, h) => (s === 6 ? 'hall' : h > WEAR.panel ? 'panel' : 'office'), stone: () => 'office', metal: s => (s === 6 ? 'hall' : 'office'),
+  },
+};
+/** @param {number} style @param {boolean} glass @param {string} kind @param {number} high @param {THREE.Color} c @param {boolean} own @param {string | null} mat what its walls are made of, where the map says */
+function frontOf(style, glass, kind, high, c, own, mat = null) {
   const k = name => FRONT_KINDS.indexOf(name);
   if (style === 0) return -1;
   if (glass) return k('glass');
+  if (mat) return k(WEAR.mat[mat](style, high));
   if (own && c.r > c.g * WEAR.red[0] && c.r > c.b * WEAR.red[1] && c.g < WEAR.red[2]) return k('brick');
   if (style === 6) return k('hall');
   if (style === 5) return k('house');
@@ -96,6 +106,7 @@ export function buildRealCities(scene, W) {
   // (what the graphics settings ask of a real city: the share of its trees drawn; the reach of its tiles follows the fog's)
   const look = { trees: 1 };
   let frame = 0;
+  const shop = W.shopRoom ? buildShopRoom(scene, W) : null; // (the room under Warsaw every Rzabka's door leads into)
   return {
     // the graphics settings (client/gfx.js): how many of the trees (whether the cities wear their pictures or their
     // painted look is thrown for every map by the page: game.js, real-city-pics.js)
@@ -105,6 +116,7 @@ export function buildRealCities(scene, W) {
     // cam: the camera's position. The city the camera is in is drawn round it; one it has left is freed whole
     update(cam) {
       frame++;
+      if (shop) shop.update(cam);
       for (const c of cities) {
         if (c.m.at(cam.x, cam.z)) (c.drawn ??= city(scene, W, c.m, look)).update(cam, frame);
         else if (c.drawn) c.drawn = c.drawn.free();
@@ -163,12 +175,16 @@ function city(scene, W, m, look) {
   // the places (their signs) and the trees the map has one by one: each in the tile it stands in
   // (a tile's places in squares of SIGNS.patch m: a square's signs are made while one is near it, so that a busy street's
   // hundreds are drawn where one walks, not the thousand of the tile at once)
-  m.places.forEach((p, i) => {
+  // (and the plates of the houses, the addresses' and the streets', in the same squares)
+  const patchOf = p => {
     const t = tiles[at(-p[1] / 10) * n + at(p[0] / 10)], px = Math.floor(p[0] / 10 / SIGNS.patch), pz = Math.floor(-p[1] / 10 / SIGNS.patch);
     let P = t.patches.find(q => q.px === px && q.pz === pz);
-    if (!P) t.patches.push((P = { px, pz, x: (px + 0.5) * SIGNS.patch, z: (pz + 0.5) * SIGNS.patch, list: [], signs: null }));
-    P.list.push(i);
-  });
+    if (!P) t.patches.push((P = { px, pz, x: (px + 0.5) * SIGNS.patch, z: (pz + 0.5) * SIGNS.patch, list: [], homes: [], streets: [], signs: null }));
+    return P;
+  };
+  m.places.forEach((p, i) => patchOf(p).list.push(i));
+  m.plates.plates.forEach(p => patchOf(p).homes.push(p));
+  m.plates.streets.forEach(p => patchOf(p).streets.push(p));
   for (let i = 0; D.trees && i < D.trees.length; i += 2) tiles[at(-D.trees[i + 1] / 10) * n + at(D.trees[i] / 10)].own.push(i);
 
   // A piece (a tile, or the wide one) built and put into the scene
@@ -249,7 +265,7 @@ function city(scene, W, m, look) {
     // the houses: walls tinted per house, roofs grey; aWin tells the window shader the style, the storey's height, a seed, the base;
     // aWall, which wall of the house a point is on (where it starts, how long it is: real-city-walls.js) for its entrances.
     // On a slope a house stands on the mean ground under its corners (its height counts from there); its walls reach down under the lowest.
-    // Where the map knows a house's look (D.bc, D.roofs: OpenStreetMap's colours, glass, the roof's shape), it is drawn by it: its own
+    // Where the map knows a house's look (m.bc, m.roofs: OpenStreetMap's colours, glass, what its walls are made of, the roof's shape), it is drawn by it: its own
     // colours, glass only where it is glass (a stone tower is not), the walls up to the eaves and a pitched roof or a dome over them.
     const houses = [];
     for (const bi of I.houses) {
@@ -262,7 +278,7 @@ function city(scene, W, m, look) {
         sum += gh;
       }
       const mid = sum / (r0.length / 2), hm = h / 10, bm = base / 10, bottom = bm > 0 ? mid + bm : lo - SINK, top = mid + hm;
-      const look = D.bc ? D.bc[bi] : null, rf = D.roofs ? D.roofs[bi] : null, eaves = top - (rf ? rf[1] / 10 : 0);
+      const look = m.bc ? m.bc[bi] : null, rf = m.roofs ? m.roofs[bi] : null, eaves = top - (rf ? rf[1] / 10 : 0);
       const seed = Math.abs((r0[0] * 7 + r0[1] * 13) | 0), own = look && look[0] >= 0;
       col.setHex(own ? look[0] : WALLS[seed % WALLS.length]);
       roof.setHex(look && look[1] >= 0 ? look[1] : ROOF[seed % ROOF.length]);
@@ -274,7 +290,7 @@ function city(scene, W, m, look) {
       const raised = bm > 1;
       if (raised && style === 4) style = 1;
       // (aWin's first number: the style + 16 × (the picture's kind + 1) + 256 if it is raised)
-      const code = (raised ? 256 : 0) + style + 16 * (frontOf(style, glass && style === 2, D.buildingKinds[D.bk[bi]], hm - bm, col, !!own) + 1);
+      const code = (raised ? 256 : 0) + style + 16 * (frontOf(style, glass && style === 2, D.buildingKinds[D.bk[bi]], hm - bm, col, !!own, look && look[3] >= 0 ? m.mats[look[3]] : null) + 1);
       // (one piece: the walls with their flat top, or a pitched roof; coloured by the face — a top is the roof's, a side the walls')
       const piece = (geo, walls) => {
         const flat2 = geo.index ? geo.toNonIndexed() : geo, cnt = flat2.attributes.position.count, ny = flat2.attributes.normal.array;
@@ -462,7 +478,7 @@ function city(scene, W, m, look) {
           if (t.g)
             for (const P of t.patches) {
               const pd = Math.hypot(P.x - lx, P.z - lz);
-              if (!P.signs && pd < SIGNS.near) (P.signs = street(m, P.list, D.placeKinds, hAt)), t.g.add(P.signs.mesh);
+              if (!P.signs && pd < SIGNS.near) (P.signs = street(m, P, D.placeKinds, hAt)), t.g.add(P.signs.mesh);
               else if (P.signs && pd > SIGNS.far) t.g.remove(P.signs.mesh), (P.signs = void P.signs.dispose());
               if (P.signs) P.signs.night(cityUniforms.uNight.value);
             }
@@ -482,13 +498,14 @@ function city(scene, W, m, look) {
   };
 }
 
-// a square's places as they stand in the street: their signs and, under them, their fronts (client/real-city-fronts.js)
-function street(m, list, kinds, hAt) {
-  const places = list.map(i => m.places[i]), S = signs(places, kinds, hAt, m.brands), F = fronts(places, list.map(i => m.wide[i] || 0), kinds, hAt, m.brands);
+// a square's places as they stand in the street: their signs and, under them, their fronts (client/real-city-fronts.js);
+// the plates of its houses (client/real-city-plates.js)
+function street(m, P, kinds, hAt) {
+  const places = P.list.map(i => m.places[i]), S = places.length ? signs(places, kinds, hAt, m.brands) : null, F = fronts(places, P.list.map(i => m.wide[i] || 0), kinds, hAt, m.brands);
+  const L = plates(P.homes, P.streets, m.plates, hAt), all = [S, F, L].filter(Boolean);
   const g = new THREE.Group();
-  g.add(S.mesh);
-  if (F) g.add(F.mesh);
-  return { mesh: g, night: k => (S.night(k), F && F.night(k)), dispose: () => (S.dispose(), F && F.dispose()) };
+  for (const a of all) g.add(a.mesh);
+  return { mesh: g, night: k => all.forEach(a => a.night(k)), dispose: () => all.forEach(a => a.dispose()) };
 }
 
 // a number 0…1 of three whole numbers, the same every time (a tree's jitter in its park)
