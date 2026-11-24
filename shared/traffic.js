@@ -15,6 +15,8 @@
 // The drivers live round her: new ones appear on a road out of sight, those left far behind are gone (streetLife).
 // So do the cars parked along the streets of the city the game is played in (parkedLife).
 // Everything random (which way at a junction, where a new one appears) comes from the Sim's own seeded numbers.
+import { BUSES } from './config/city-life.js';
+import { busWant } from './buses.js';
 import { DRIVERS as T, POLICE, HOME, CRASH } from './config/core.js';
 import { forwardSpeed, specOf } from './car.js';
 import { turnTo } from './hero.js';
@@ -228,6 +230,7 @@ export function driverPedals(sim, c, dt) {
   // what is in its way
   const way = wayAhead(sim, c, at, far);
   want = Math.min(want, stopFor(way.room) + way.speed);
+  if (c.type === 'bus') want = Math.min(want, busWant(sim, c, d, dt, stopFor)); // (its stops: buses.js)
   // behind a car nobody drives: patience, then round it (a car that stands with a driver in it: a longer patience)
   d.wait = way.room < 2 && (way.still || way.speed < 0.3) ? d.wait + dt : 0;
   if (d.wait > (d.rush ? 0 : way.still ? T.patience : T.jam)) (d.pass = T.passFor), (d.wait = 0);
@@ -280,8 +283,10 @@ function arrive(sim) {
   const h = sim.hero, at = roadPlace(sim, h.x, h.z, T.near[0], T.near[1]);
   if (!at) return null;
   const patrol = sim.random() < T.patrol;
-  const type = patrol ? 'police' : T.types[Math.floor(sim.random() * T.types.length)];
-  const color = patrol ? POLICE.color : T.colors[Math.floor(sim.random() * T.colors.length)];
+  const types = sim.world.realCityAt(at.x, at.z) ? BUSES.types : T.types; // (a real city's streets: buses, more taxis)
+  const type = patrol ? 'police' : types[Math.floor(sim.random() * types.length)];
+  // (the paint drawn as ever, a bus's then laid over it: the numbers the other drivers get stay the same)
+  const paint = patrol ? POLICE.color : T.colors[Math.floor(sim.random() * T.colors.length)], color = type === 'bus' ? BUSES.color : paint;
   const c = sim.addCar({ type, color, x: at.x, z: at.z, yaw: at.yaw });
   const v = speedOf(sim.world.roads[at.ri]) * T.start;
   c.tmp = true;

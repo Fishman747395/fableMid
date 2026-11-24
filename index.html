@@ -15,6 +15,13 @@
   /* while the map is open it is the screen: the other lines are hidden under it (but the news, a blow felt, her fall) */
   body.map-open #hud > :not(#map):not(#news):not(#hurt):not(#flash):not(#dead):not(#fps):not(#net):not(#players) { visibility: hidden; }
   #dot { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fffc; box-shadow: 0 0 2px #000; }
+  #ride { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(#0b0f16f2, #020305fb); font-size: 22px; font-weight: 600; } /* (a ride in the metro: shared/metro-ride.js) */
+  #ride[hidden] { display: none; }
+  #ride::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 260px, #ffe7a02e 260px 290px, transparent 290px 520px); animation: tunnel .4s linear infinite; } /* (the tunnel's lamps going by) */
+  #ride > * { position: relative; }
+  @keyframes tunnel { to { background-position: -520px 0; } }
+  #ride i { display: block; width: 280px; height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; }
+  #ride span { display: block; width: 0; height: 100%; background: #f0c419; }
   #hint { left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 14px; border-radius: 8px; background: #0008; font-size: 16px; }
   #speed { right: 28px; bottom: 22px; font-size: 16px; }
   #speed b { font-size: 44px; font-variant-numeric: tabular-nums; }
@@ -119,6 +126,8 @@
   #journal .entry em { display: block; font-style: normal; color: #9fd3ff; font-size: 13px; }
   #journal .none { opacity: .6; }
   #journal i { display: block; margin-top: 6px; font-size: 11px; font-style: normal; opacity: .55; text-align: right; }
+  #aimDot { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.7); pointer-events: none; z-index: 5; } /* (client/aim.js: where the archer's arrows go) */
+  #aimDot[hidden] { display: none; }
   #kills { right: 28px; bottom: 100px; font-size: 14px; font-weight: 700; } /* (client/kills.js: the creatures she has felled since the page was opened) */
   #kills b { display: inline-block; margin-left: 6px; font-size: 26px; color: #ffd76a; font-variant-numeric: tabular-nums; transform-origin: 50% 60%; }
   /* what came out of a chest (client/chest-feed.js): a list on the right, each thing in its colour */
@@ -218,10 +227,12 @@
 </head>
 <body data-online="__ONLINE__" data-map="__MAP__"><!-- (serve.js: online "1" where the game is online only: the public server; map: the map the game is played on here, the page's and the room's) -->
 <canvas id="view"></canvas>
+<div id="aimDot" hidden></div>
 <div id="hud">
   <canvas id="map" hidden></canvas>
   <div id="dot"></div>
   <div id="hint" hidden></div>
+  <div id="ride" hidden><b id="rideText"></b><i><span id="rideFill"></span></i></div>
   <div id="speed" hidden><b>0</b> км/ч</div>
   <div id="fps"></div>
   <div id="details" hidden></div>

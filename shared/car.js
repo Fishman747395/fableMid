@@ -31,7 +31,7 @@ export function specOf(c) {
   let S = SPECS.get(c.type);
   if (!S) {
     const T = CARS[c.type];
-    SPECS.set(c.type, (S = { ...CORE_CAR, len: T.len, maxSpeed: T.maxSpeed, accel: T.accel, wheelbase: T.len * CORE_CAR.wheelbase,
+    SPECS.set(c.type, (S = { ...CORE_CAR, len: T.len, width: T.width || CORE_CAR.width, maxSpeed: T.maxSpeed, accel: T.accel, wheelbase: T.len * CORE_CAR.wheelbase,
       grip: (CORE_CAR.grip * T.grip) / CARS.sport.grip, rough: true }));
   }
   return S;

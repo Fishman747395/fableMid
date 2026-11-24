@@ -8,7 +8,9 @@
 #   armor: an armoured van with slit windows and a ram bumper;
 #   amb: the ambulance (a truck on a call: `svc` in the snapshot) — a cab and a tall box, a red band, our own medical mark (a red
 #   diamond with a white pulse line), a light bar;  fire: the fire engine — a red cab and body, shuttered lockers, a ladder on
-#   the roof, a hose reel, a light bar.
+#   the roof, a hose reel, a light bar;  bus: a twelve-metre city bus — one long box, a band of windows, three glass doors on
+#   its right, a destination board over the windscreen, a red skirt under the game's paint (Warsaw's buses are yellow and
+#   red: the traffic paints this one yellow, shared/config/core.js DRIVERS.bus), big wheels.
 # The size of the game's cars (CARS: 4.6 × 2.0 m, the truck and the van 5.4 m; wheels of 0.38 m at z ±(len/2 − 0.85)),
 # so what one sees is what collides. No skeleton: rigid parts — the body, the two front wheels (each its own: they steer) and
 # the rear axle (both rear wheels in one part: they turn together about one axis) — client/views.js CarView spins and steers
@@ -29,7 +31,8 @@ TRACK = 0.8  # m: the wheels' x — the tyre's outer face a few cm out of the fl
 TRACK_LONG = 0.87  # (the truck and the van are wider)
 TYRE_W = 0.26  # m
 DETAIL = 0.8  # of the segments round the round shapes: ~3–4.5k triangles a car, dozens on screen downtown
-TYPES = ('sedan', 'taxi', 'police', 'sport', 'super', 'truck', 'armor', 'amb', 'fire')
+TYPES = ('sedan', 'taxi', 'police', 'sport', 'super', 'truck', 'armor', 'amb', 'fire', 'bus')
+BUS = {'len': 12.0, 'half': 1.25, 'tall': 3.0, 'wheel': 0.5, 'track': 1.02, 'axle': 3.78}  # m (CARS.bus: 12 m; its axles 0.63 of it apart)
 LONG = ('truck', 'armor', 'amb', 'fire')  # 5.4 m long; the rest 4.6
 
 
@@ -65,44 +68,49 @@ def sec(y, z, rx, ry):
 
 
 def axles(kind):
-    y = 1.85 if kind in LONG else 1.45
+    y = BUS['axle'] if kind == 'bus' else 1.85 if kind in LONG else 1.45
     return -y, y  # front, rear
 
 
 def track(kind):
-    return TRACK_LONG if kind in LONG else TRACK
+    return BUS['track'] if kind == 'bus' else TRACK_LONG if kind in LONG else TRACK
+
+
+def wheel_r(kind):
+    return BUS['wheel'] if kind == 'bus' else WHEEL_R
 
 
 # ---------- the parts every car has
 def wheels(b, kind):
     yf, yr = axles(kind)
+    R = wheel_r(kind)
     for part, y, sides in (('wheel_FL', yf, (1,)), ('wheel_FR', yf, (-1,)), ('wheel_R', yr, (1, -1))):
         for s in sides:
             x, h = s * track(kind), TYRE_W / 2
-            b.loft(part, 'rubber', [((x - h, y, WHEEL_R), 0.3, 0.3), ((x - h + 0.03, y, WHEEL_R), WHEEL_R, WHEEL_R),
-                                    ((x + h - 0.03, y, WHEEL_R), WHEEL_R, WHEEL_R), ((x + h, y, WHEEL_R), 0.3, 0.3)], n=20)
+            b.loft(part, 'rubber', [((x - h, y, R), 0.3, 0.3), ((x - h + 0.03, y, R), R, R),
+                                    ((x + h - 0.03, y, R), R, R), ((x + h, y, R), 0.3, 0.3)], n=20)
             face = x + s * (h + 0.01)
             # the rim: a dark well, a bright dish just out of the tyre's face, a hub
-            b.loft(part, 'hub', [((face - s * 0.012, y, WHEEL_R), 0.25, 0.25), ((face - s * 0.004, y, WHEEL_R), 0.25, 0.25)], n=14)
-            b.loft(part, 'rim', [((face - s * 0.01, y, WHEEL_R), 0.27, 0.27), ((face + s * 0.006, y, WHEEL_R), 0.27, 0.27)], n=16,
+            b.loft(part, 'hub', [((face - s * 0.012, y, R), 0.25, 0.25), ((face - s * 0.004, y, R), 0.25, 0.25)], n=14)
+            b.loft(part, 'rim', [((face - s * 0.01, y, R), 0.27, 0.27), ((face + s * 0.006, y, R), 0.27, 0.27)], n=16,
                    arc=(0, 360), shell=0.06)
             for k in range(5 if kind != 'truck' else 6):
                 a = k * 2 * math.pi / (5 if kind != 'truck' else 6)
-                b.seg(part, 'rim', (face, y, WHEEL_R), (face, y + 0.22 * math.cos(a), WHEEL_R + 0.22 * math.sin(a)), 0.06, 0.02, up=(1, 0, 0))
-            b.ball(part, 'rim', (face + s * 0.004, y, WHEEL_R), 0.065, 0.45, 1.0, 1.0, n=8, rings=4)
+                b.seg(part, 'rim', (face, y, R), (face, y + 0.22 * math.cos(a), R + 0.22 * math.sin(a)), 0.06, 0.02, up=(1, 0, 0))
+            b.ball(part, 'rim', (face + s * 0.004, y, R), 0.065, 0.45, 1.0, 1.0, n=8, rings=4)
 
 
 def arches(b, kind, flare=1.0):
     """Round the top of each wheel: a dark well in the flank (the wheel sits in it, not on it) and a lip of paint over the
     tyre, standing a little out of the flank (flare: how far, 0.93 a family car .. 1.04 a wide sports car)."""
-    t = track(kind)
+    t, R = track(kind), wheel_r(kind)
     out = t + TYRE_W / 2 + 0.01 + (flare - 0.935) * 0.3
     for y in axles(kind):
         for s in (1, -1):
-            b.loft('body', 'black', [((s * (t - 0.12), y, WHEEL_R), WHEEL_R + 0.065, WHEEL_R + 0.065), ((s * (t + 0.085), y, WHEEL_R), WHEEL_R + 0.065, WHEEL_R + 0.065)],
+            b.loft('body', 'black', [((s * (t - 0.12), y, R), R + 0.065, R + 0.065), ((s * (t + 0.085), y, R), R + 0.065, R + 0.065)],
                    n=14, arc=(-14, 194), shell=0.07)
-            r = WHEEL_R + 0.1
-            b.loft('body', 'paint', [((s * (t - 0.1), y, WHEEL_R), r, r), ((s * out, y, WHEEL_R), r - 0.012, r - 0.012)], n=14, arc=(-10, 190), shell=0.04)
+            r = R + 0.1
+            b.loft('body', 'paint', [((s * (t - 0.1), y, R), r, r), ((s * out, y, R), r - 0.012, r - 0.012)], n=14, arc=(-10, 190), shell=0.04)
 
 
 def lamps(b, yf, yr, zf, zr, wf=0.9, wr=0.9, xf=0.55, xr=0.6):
@@ -366,7 +374,39 @@ def fire_engine(b, kind):
     bumpers(b, -2.76, 2.74, z=0.52, w=0.93, m='chrome')
 
 
-BODIES = {'sedan': saloon, 'taxi': saloon, 'police': saloon, 'sport': coupe, 'super': gt, 'truck': lorry, 'armor': van, 'amb': ambulance, 'fire': fire_engine}
+def bus(b, kind):
+    """The city bus: one long box on big wheels, a band of windows down both flanks, three glass doors on its right (-X),
+    a destination board over the windscreen, a red skirt, a box on the roof."""
+    L, w, top = BUS['len'] / 2, BUS['half'], BUS['tall']
+    box = [sec(-L, 1.65, w - 0.06, 1.25), sec(-L + 0.12, 1.65, w, 1.3), sec(L - 0.12, 1.65, w, 1.3), sec(L, 1.65, w - 0.06, 1.25)]
+    b.loft('body', 'paint', box, n=20, square=9.0)
+    # the windscreen, wrapped a little round the front corners; the destination board over it; the rear window
+    b.seg('body', 'window', (-1.12, -L - 0.01, 1.95), (1.12, -L - 0.01, 1.95), 1.45, 0.02, up=(0, -1, 0))
+    b.seg('body', 'black', (-1.12, -L - 0.015, 2.78), (1.12, -L - 0.015, 2.78), 0.3, 0.02, up=(0, -1, 0))
+    b.seg('body', 'amber', (-0.9, -L - 0.02, 2.78), (0.9, -L - 0.02, 2.78), 0.18, 0.02, up=(0, -1, 0))
+    b.seg('body', 'window', (-1.0, L + 0.01, 2.2), (1.0, L + 0.01, 2.2), 0.8, 0.02, up=(0, -1, 0))
+    for s in (1, -1):
+        # the windows' band, its pillars, the red skirt under the paint
+        b.seg('body', 'window', (s * (w + 0.008), -L + 0.4, 2.15), (s * (w + 0.008), L - 0.35, 2.15), 0.02, 1.05)
+        for y in [-L + 0.4 + i * 1.45 for i in range(9)]:
+            b.seg('body', 'paint', (s * (w + 0.012), y, 1.62), (s * (w + 0.012), y, 2.68), 0.08, 0.03)
+        b.seg('body', 'mark', (s * (w + 0.01), -L + 0.1, 0.72), (s * (w + 0.01), L - 0.1, 0.72), 0.02, 0.5)
+        b.seg('body', 'light', (s * 0.75, -L - 0.02, 0.85), (s * 1.08, -L - 0.02, 0.85), 0.14, 0.03, up=(0, -1, 0))
+        b.seg('body', 'tail', (s * 0.8, L + 0.02, 0.95), (s * 1.1, L + 0.02, 0.95), 0.3, 0.03, up=(0, -1, 0))
+        b.seg('body', 'black', (s * (w + 0.02), -L + 0.35, 2.4), (s * (w + 0.25), -L + 0.15, 2.4), 0.05, 0.05)  # a mirror's arm
+        b.seg('body', 'black', (s * (w + 0.27), -L + 0.12, 2.15), (s * (w + 0.27), -L + 0.12, 2.6), 0.1, 0.05)  # the mirror
+    # the doors on its right: tall glass between dark frames, a seam down each
+    for y in (-L + 1.1, -0.6, L - 2.6):
+        b.seg('body', 'window', (-(w + 0.015), y - 0.62, 1.55), (-(w + 0.015), y + 0.62, 1.55), 0.02, 2.2)
+        b.seg('body', 'black', (-(w + 0.02), y, 0.45), (-(w + 0.02), y, 2.65), 0.025, 0.03)
+        for e in (-0.64, 0.64):
+            b.seg('body', 'trim', (-(w + 0.02), y + e, 0.45), (-(w + 0.02), y + e, 2.65), 0.04, 0.05)
+    b.seg('body', 'trim', (0, -1.5, top + 0.12), (0, 2.5, top + 0.12), 1.6, 0.24)  # the box on the roof
+    bumpers(b, -L - 0.05, L + 0.05, z=0.5, w=1.15, m='black')
+    arches(b, kind, flare=0.94)
+
+
+BODIES = {'sedan': saloon, 'taxi': saloon, 'police': saloon, 'sport': coupe, 'super': gt, 'truck': lorry, 'armor': van, 'amb': ambulance, 'fire': fire_engine, 'bus': bus}
 
 
 def build(kind, out=None):
@@ -375,7 +415,8 @@ def build(kind, out=None):
     BODIES[kind](b, kind)
     wheels(b, kind)
     yf, yr = axles(kind)
-    origins = {'wheel_FL': (track(kind), yf, WHEEL_R), 'wheel_FR': (-track(kind), yf, WHEEL_R), 'wheel_R': (0, yr, WHEEL_R)}
+    R = wheel_r(kind)
+    origins = {'wheel_FL': (track(kind), yf, R), 'wheel_FR': (-track(kind), yf, R), 'wheel_R': (0, yr, R)}
     kit.make_parts(b, origins, keep=('paint',))
     path = kit.export(os.path.join(out or OUT, f'car-{kind}.glb'), {})
     print('wrote', path, len(b.faces), 'faces')

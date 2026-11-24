@@ -16,7 +16,8 @@ import { npcAt } from '../shared/quests.js';
 import { freeSpot } from '../shared/map.js';
 import { spellsOf, rallyK, readSpec } from '../shared/spec.js';
 import { saveOf, loadSave, readSave } from '../shared/save.js';
-import { packInput, readInput } from '../shared/protocol.js';
+import { packInput, readInput, readArrow, othersOf } from '../shared/protocol.js';
+import { tiltOf } from '../client/aim.js';
 
 const EAST = Math.PI / 2, NORTH = Math.PI; // the yaws that look along +x (down the runway) and along −z
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by;
@@ -157,16 +158,68 @@ test('the eagle\'s eye: an arrow that has flown far hits harder', () => {
   assert.ok(mid.H[0].dmg > SHOT * 1.1 && mid.H[0].dmg < SHOT * (1 + E.k) * 0.95, `from half the way it took ${mid.H[0].dmg}`);
 });
 
-test('an arrow follows the land: it hits a creature up a hill', () => {
+test('an arrow flies straight along her aim\'s slope: level at a hill it sticks in the hill, aimed up the hill it hits the creature there', () => {
   // (a hill of the map: gentle ground that rises along ux, uz; tools/sim-test.js HILL)
-  const HILL = hill();
-  const sim = alone(), h = stand(sim, HILL.x, HILL.z, Math.atan2(HILL.ux, HILL.uz));
+  const HILL = hill(), C = ARCHER.arrow.chest;
+  const upHill = () => {
+    const sim = alone(), h = stand(sim, HILL.x, HILL.z, Math.atan2(HILL.ux, HILL.uz));
+    setClass(sim, 'archer');
+    const up = tame(beast(sim, 'yeti', HILL.x + HILL.ux * 18, HILL.z + HILL.uz * 18, { hp: 100 }));
+    sim.monsters.afflict(up, 'stun', 600);
+    sim.step(NO_INPUT);
+    return { sim, h, up };
+  };
+  const level = upHill();
+  assert.ok(level.up.y - level.h.y > 2, `the creature of this test stands ${(level.up.y - level.h.y).toFixed(1)} m over her: that is no hill`);
+  play(level.sim, 2, input({ attack: true, aim: level.h.yaw }));
+  assert.ok(!level.sim.monsters.hits.length, 'an arrow aimed level followed the land up the hill');
+  // (aimed at the creature's middle: the slope from her chest to it)
+  const aimed = upHill(), { h, up } = aimed, tilt = Math.atan2(up.y + up.h / 2 - (h.y + C), flat(up, h));
+  assert.ok(until(aimed.sim, 2, () => aimed.sim.monsters.hits.length === 1, input({ attack: true, aim: h.yaw, tilt })), 'her arrow aimed up the hill did not reach the creature there');
+});
+
+test('an arrow aimed down sticks in the ground before her; aimed high it flies over a creature; its slope goes on the wire to the others', () => {
+  const down = range('yeti', 20);
+  play(down.sim, 2, input({ attack: true, aim: EAST, tilt: -0.3 }));
+  assert.ok(!down.H.length, 'an arrow aimed at the ground before her hit a creature 20 m away');
+  const high = range('yeti', 20);
+  play(high.sim, 2, input({ attack: true, aim: EAST, tilt: 0.6 }));
+  assert.ok(!high.H.length, 'an arrow aimed high hit a creature it flew over');
+  // (straight up is no further than her bow's slope allows; the arrow carries its rise, and the others are sent it)
+  const sky = range('yeti', 20);
+  once(sky.sim, input({ attack: true, aim: EAST, tilt: 3 }));
+  assert.ok(until(sky.sim, 1, () => sky.sim.archer.arrows.length === 1, input({ aim: EAST, tilt: 3 })), 'no arrow left the bow');
+  const a = sky.sim.archer.arrows[0];
+  assert.ok(near(a.dy, Math.tan(ARCHER.arrow.tilt)), `an arrow aimed straight up rises ${a.dy.toFixed(2)} m a metre`);
+  // (as her yaw, her slope is the click's: the arrow that leaves after the draw keeps it; so does the piercing one's)
+  const click = range('yeti', 20);
+  once(click.sim, input({ attack: true, aim: EAST, tilt: 0.2 }));
+  assert.ok(until(click.sim, 1, () => click.sim.archer.arrows.length === 1) && near(click.sim.archer.arrows[0].dy, Math.tan(0.2)), 'the arrow left by another slope than the click\'s');
+  const lance = range('yeti', 20);
+  lance.h.mp = 999;
+  once(lance.sim, { spell: 'pierce', aim: EAST, tilt: -0.1 });
+  assert.ok(lance.sim.archer.arrows.length === 1 && near(lance.sim.archer.arrows[0].dy, Math.tan(-0.1)), 'the piercing arrow does not fly by her slope');
+  const sent = readArrow(othersOf(sky.sim).archer.arrows[0]);
+  assert.ok(near(sent.dy, a.dy, 1e-3) && near(sent.y, a.y, 1e-3), 'an arrow\'s rise does not go on the wire');
+});
+
+test('the page\'s aim (client/aim.js): the camera behind her looks at a creature up a hill: the slope it gives flies her arrow into it; looking at the ground, into the ground', () => {
+  const HILL = hill(), sim = alone(), h = stand(sim, HILL.x, HILL.z, Math.atan2(HILL.ux, HILL.uz));
   setClass(sim, 'archer');
   const up = tame(beast(sim, 'yeti', HILL.x + HILL.ux * 18, HILL.z + HILL.uz * 18, { hp: 100 }));
   sim.monsters.afflict(up, 'stun', 600);
-  assert.ok(up.y - h.y > 2, `the creature of this test stands ${(up.y - h.y).toFixed(1)} m over her: that is no hill`);
   sim.step(NO_INPUT);
-  assert.ok(until(sim, 2, () => sim.monsters.hits.length === 1, input({ attack: true, aim: h.yaw })), 'her arrow did not reach a creature up the hill');
+  // (a camera 6 m behind her and 2 m over her eyes, looking at the creature's middle, as the follow camera does)
+  const cam = { x: h.x - HILL.ux * 6, y: h.y + 3.5, z: h.z - HILL.uz * 6 }, to = { x: up.x - cam.x, y: up.y + up.h / 2 - cam.y, z: up.z - cam.z }, n = Math.hypot(to.x, to.y, to.z);
+  const tilt = tiltOf(W, h, sim.monsters.near, { ...cam, dx: to.x / n, dy: to.y / n, dz: to.z / n });
+  assert.ok(tilt > 0.05, `looking up the hill at it, her aim rises ${tilt.toFixed(3)} rad`);
+  assert.ok(until(sim, 2, () => sim.monsters.hits.length === 1, input({ attack: true, aim: h.yaw, tilt })), 'her arrow by the page\'s aim did not reach the creature it looked at');
+  // (looking down at the land 5 m before her: her arrow sticks there)
+  const flatSim = range('yeti', 20), f = flatSim.sim.hero, eye = { x: f.x - 6, y: f.y + 3.5, z: f.z }, d = { x: 11, y: -3.5 - (W.surfaceAt(f.x + 5, f.z) - f.y), z: 0 }, dn = Math.hypot(d.x, d.y);
+  const low = tiltOf(W, f, flatSim.sim.monsters.near, { ...eye, dx: d.x / dn, dy: d.y / dn, dz: 0 });
+  assert.ok(low < -0.1, `looking at the ground before her, her aim falls ${low.toFixed(3)} rad`);
+  play(flatSim.sim, 2, input({ attack: true, aim: EAST, tilt: low }));
+  assert.ok(!flatSim.H.length, 'an arrow aimed at the ground before her hit the creature behind it');
 });
 
 // ---- the spells ----
@@ -489,8 +542,8 @@ test('her way is kept between visits and online on the wire: a record before the
   assert.ok(readSpec('sniper') === 'sniper' && readSpec(undefined) === '' && readSpec(7) === null);
   // (the wire: her answer is a word of her keys of that step; a word that is no way refuses the keys)
   const keys = packInput(5, input({ spec: 'sniper', aim: 1 }));
-  assert.ok(keys.length === 7 && readInput(keys)?.inp.spec === 'sniper', 'her answer does not go on the wire with her keys');
-  assert.ok(packInput(6, input({ aim: 1 })).length === 6 && readInput(packInput(6, input({ aim: 1 })))?.inp.spec === null, 'keys with no answer are longer, or read as one');
+  assert.ok(keys.length === 8 && readInput(keys)?.inp.spec === 'sniper', 'her answer does not go on the wire with her keys');
+  assert.ok(packInput(6, input({ aim: 1 })).length === 7 && readInput(packInput(6, input({ aim: 1 })))?.inp.spec === null, 'keys with no answer are longer, or read as one');
   assert.equal(readInput([...packInput(7, input({})), 'wizard']), null, 'keys with a way that is none were taken');
   assert.equal(readInput(packInput(8, input({ spell: 'heart' })))?.inp.spell, 'heart', 'a way\'s spell is refused on the wire');
 });

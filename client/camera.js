@@ -12,6 +12,7 @@ export const CAM = {
   ease: { out: 5, fov: 4, swap: 8 }, // a second: moving back out from a wall, the view's width, from her to the car and back
   wall: 0.35, // m kept between the camera and a wall
   step: 0.5, // m: the way back from her is tried for walls this often
+  stepUnder: 0.1, // m: so often under the land (the underground's walls are 0.3 m thick: tried every 0.5 m, one was stepped over)
   near: 0.9, // m: never closer to what it looks at
   floor: 0.6, // m over the ground at least
   jump: 20, // m: the point it looks at moved further than this at once (a new place): there at once, no glide
@@ -28,11 +29,13 @@ const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
  * beside a wall, its distance changed half a metre at a time.)
  */
 export function freeBehind(W, from, back, max) {
-  const hit = s => W.col.blocked(from.x + back.x * s, from.z + back.z * s, true, from.y + back.y * s);
-  for (let s = CAM.step; s < max + CAM.step; s += CAM.step) {
+  const under = !!(W.underAt && W.underAt(from.x, from.z, from.y)); // (under the land only what was dug stops it: grid.js)
+  const hit = s => W.col.blocked(from.x + back.x * s, from.z + back.z * s, true, from.y + back.y * s, under);
+  const step = under ? CAM.stepUnder : CAM.step;
+  for (let s = step; s < max + step; s += step) {
     const far = Math.min(s, max);
     if (!hit(far)) continue;
-    let free = s - CAM.step, wall = far;
+    let free = s - step, wall = far;
     for (let k = 0; k < 6; k++) {
       const mid = (free + wall) / 2;
       if (hit(mid)) wall = mid;

@@ -60,9 +60,11 @@ export const ARCHER = {
   // the eagle's eye (always hers): an arrow that has flown more than `from` m hits the harder, by `k` of its blow
   // at `full` m and further
   eye: { from: 8, full: 28, k: 0.5 },
-  // an arrow in flight: it hits within r m of its way; land that rises more than `rise` m in one step of its flight
-  // stops it; drawn `chest` m over the floor
-  arrow: { r: 0.45, rise: 1.2, chest: 1.3 },
+  // an arrow in flight: it hits what is within r m of its way, across and up and down; it leaves her bow `chest` m
+  // over her feet and flies straight along her aim, up or down by the slope the page sends (Input.tilt), `tilt` rad
+  // at most; its way is tried for walls and the land every `probe` m as it leaves; land less than `graze` m over it
+  // it goes through (a bump it grazes)
+  arrow: { r: 0.45, chest: 1.3, tilt: 1.2, probe: 0.25, graze: 0.35 },
 };
 
 // The assassin (assassin.js): quick and near, unseen until she strikes. mp, cd, dmg: as the archer's.

@@ -89,6 +89,7 @@ function groundOf(W, m, x, z) {
   };
   for (const b of W.solids.boxes) {
     if (b.small || b.maxX <= m.x0 || b.minX >= m.x1 || b.maxZ <= m.z0 || b.minZ >= m.z1) continue;
+    if (b.base !== undefined && b.top < W.surfaceAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)) continue; // (the underground's: under the land, no wall on it)
     const i1 = Math.min(n - 1, Math.ceil((b.maxX - m.x0) / c) - 1), j1 = Math.min(n - 1, Math.ceil((b.maxZ - m.z0) / c) - 1);
     for (let j = Math.max(0, row(b.minZ)); j <= j1; j++) cells.fill(WALL, j * n + Math.max(0, col(b.minX)), j * n + i1 + 1);
   }

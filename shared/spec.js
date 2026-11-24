@@ -101,6 +101,7 @@ export const SPEC_STEP = {
   heart(sim, h, sp, inp) {
     const S = SPEC_SPELLS.heart;
     h.yaw = inp.aim;
+    h.tilt = inp.tilt || 0;
     h.hold = S.move;
     if (sp.t < S.time) return;
     h.spell = null;

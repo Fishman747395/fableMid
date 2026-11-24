@@ -62,6 +62,7 @@ import { Glow } from './glow.js';
 import { Saver } from './save.js';
 import { ProgressHud } from './progress-hud.js';
 import { FollowCam } from './camera.js';
+import { tiltOf } from './aim.js';
 import { Input } from './input.js';
 import { WorldMap } from './world-map.js';
 import { QuestView } from './quest-view.js';
@@ -77,6 +78,7 @@ import { HERO_FINE } from './hero-looks.js';
 import { loadModel } from './hero-model.js';
 import { askKitPics } from './zone-kit.js';
 import { lateModels, filesOf } from './late-models.js';
+import { CityLifeView } from './city-life-view.js';
 import { Online, isOnline, onlineOnly } from './online.js';
 import { MapWay, arrive, wayAddress, inFlight } from './map-way.js';
 import { splashStep, splashDone } from './splash.js';
@@ -235,6 +237,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const folk = Object.values(npcs.people).map(p => p.at), gaze = { x: 0, y: 0, z: 0 }; // (whom she may look at while she stands: hero-life.js)
   const hopeVillage = new HopeVillage(scene, W, models.hero); // the village of Hope alive: its would-be heroes, its board and signpost
   const carViews = new CarViews(scene, models.cars);
+  const cityLife = new CityLifeView(scene); // a real city's people and trams (city-life-view.js; their models come after the game has begun)
   const dummyViews = sim.dummies.map(d => new DummyView(scene, d));
   const monsterViews = new MonsterViews(scene);
   warmLooks(model => renderer.compileAsync && renderer.compileAsync(model, camera, scene).catch(() => {})); // (the creatures' shaders, built as their models come: not at the first fight)
@@ -262,6 +265,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // her order to the pet: the ray from the camera through the middle of the screen (the Sim finds what it meets)
   const aim = new THREE.Vector3(), ray = () => (camera.getWorldDirection(aim), { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: aim.x, dy: aim.y, dz: aim.z });
   const cam = new FollowCam(camera, W, sim.hero.yaw);
+  const aimDot = /** @type {HTMLElement} */ (document.getElementById('aimDot')); // the archer's dot in the middle of the screen: where her arrows go
   const input = new Input(canvas);
   const inventory = new Inventory(/** @type {HTMLElement} */ (document.getElementById('inv')), input, hud); // her bag's window (I)
   const talk = new TalkScene(W, camera); // a talk played as a scene (client/talk-scene.js): while it plays it holds her keys and the camera
@@ -281,7 +285,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const dayStep = () => (net ? Math.max(0, net.link.at) + NET.behind : sim.tick);
   addEventListener('keydown', e => { const said = !e.repeat && (day.key(e.code, dayStep()) || (weather && weather.key(e.code, day.dev))); if (said) hud.note(said); }); // (the developer's: client/day-clock.js, client/weather.js)
   if (net) net.dress({ scene, glow, models, gfx, sound, hud: document.getElementById('hud'), net: netEl, players: document.getElementById('players') }); // (the others are drawn with what is built)
-  lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net }, sim.hero.cls); // (her detailed model, the other classes', the people's: after the game has begun)
+  lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, cityLife, W }, sim.hero.cls); // (her detailed model, the other classes', the people's: after the game has begun)
 
   // where things are at a step: what is drawn is blended between two of them. Only the cars near her are kept
   const pose = () => {
@@ -312,13 +316,17 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     // with no key pressed; what the server said since the last frame puts it right first)
     if (net) net.receive();
     intro.update(playing && !sim.hero.dead); // (the film begins as she first plays: from this frame her keys are held)
+    const bow = sim.hero.cls === 'archer' && !sim.hero.inCar && !sim.hero.dead;
+    aimDot.hidden = !bow || !playing || talk.on;
     if (playing || net) {
       owed += dt * (net ? net.link.pace : 1);
       if (talk.on) input.pressed.clear(); // (what she presses during a talk is not done after it)
       if (talk.swallow) input.pressed.delete(talk.swallow), (talk.swallow = ''); // (nor the key that answered its question)
+      // (the archer's aim up or down: the slope to what the middle of the screen looks at, once a frame; client/aim.js)
+      const tilt = bow && playing ? tiltOf(W, sim.hero, sim.monsters.near, ray()) : 0;
       for (; owed >= TICK; owed -= TICK) {
         before = now;
-        const inp = playing && !talk.on ? input.take(cam.yaw, ray, spellsOf(sim.hero)) : { ...NO_INPUT, aim: cam.yaw };
+        const inp = playing && !talk.on ? input.take(cam.yaw, ray, spellsOf(sim.hero), tilt) : { ...NO_INPUT, aim: cam.yaw };
         inp.spec = specView.take(); // (her answer to the elder: a key of hers, sent online as the rest)
         if (net) net.step(inp);
         else sim.step(inp);
@@ -342,6 +350,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     heroView.look = gazeOf(sim, camera, folk, gaze);
     if (!juice.holding) heroView.update(sim.hero, hero, moved); // (held: her pose too)
     carViews.update(cars, W, moved);
+    if (net) sim.peds.list = /** @type {any} */ (net.link.pedsAt(dayStep() + part)); // (online the street's people are the room's: link.js)
+    cityLife.update(sim, camera.position, moved, ((sim.trams.at ?? sim.tick) + part) * TICK);
     sim.dummies.forEach((d, i) => dummyViews[i].update(d, moved));
     if (!juice.holding) monsterViews.update(sim, camera.position, lively, t);
     npcs.update(moved, hero, talk.speaker, sim.quests.side); // (and the marks over their heads, the things of her side tasks)
@@ -441,7 +451,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, details: stream };
+  const game = { menu, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, details: stream };
   Object.assign(window, { game });
   return game;
 }

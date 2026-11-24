@@ -20,11 +20,15 @@ export const filesOf = hero => Object.fromEntries(Object.keys(hero).map(cls => [
 /**
  * Asks for every model the game began without, and hands each to its views as it comes.
  * @param {{models:{hero:Record<string, any>, fine:Record<string, any>}, heroView:import('./views.js').HeroView, npcs:import('./npc-view.js').NpcViews,
- *   hopeVillage:import('./hope-village.js').HopeVillage, bladeFx:import('./blade-fx.js').BladeFx, net:import('./online.js').Online | null}} on  what wears them
+ *   hopeVillage:import('./hope-village.js').HopeVillage, bladeFx:import('./blade-fx.js').BladeFx, net:import('./online.js').Online | null,
+ *   cityLife?:import('./city-life-view.js').CityLifeView, W?:any}} on  what wears them (cityLife: a real city's people and trams, on a map W with one)
  * @param {string} cls  the class she is: its detailed model is the first of the details
  */
-export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net }, cls) {
+export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, cityLife, W }, cls) {
   const lost = file => e => console.warn('a model did not load:', file, e && e.message);
+  // a real city's people and trams: only on a map that has one (the island's page asks for nothing of them)
+  if (cityLife)
+    for (const [file, dress] of cityLife.wanted(W)) loadModel(file, PRIO.land).then(g => (dressFigure([g]), stream.built([g.scene]).then(() => dress(g)))).catch(lost(file));
   // the detailed models: hers first
   for (const c of Object.keys(HERO_FINE).sort((a, b) => Number(b === cls) - Number(a === cls)))
     loadModel(HERO_FINE[c], c === cls ? PRIO.hers : PRIO.land).then(g => {

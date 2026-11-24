@@ -1,8 +1,8 @@
 // The archer: her arrows and her spells (the numbers: config/classes.js ARCHER).
-// An arrow is a point that flies straight along her aim, over the floor: up a hill and down it, as she would walk
-// (her aim is the camera's yaw alone, so the land's rise is taken for her; a rise too steep for one step of its
-// flight, a ledge or a cliff's foot, stops it, and so does a wall). It hits the first creature by its way; the
-// piercing one hits everybody by it. Every blow goes through the monsters' `damage`, as the blade's do: the cards,
+// An arrow is a point that flies straight along her aim: its yaw and its slope (Input.tilt: the page's, from her chest
+// to the point the middle of the screen looks at), from her chest. It does not follow the land: aimed level at a hill
+// it sticks in the hill. The map never changes, so how far it goes before a wall or the land stops it is asked once,
+// as it leaves (`reach`). It hits the first creature by its way at its height; the piercing one hits everybody by it. Every blow goes through the monsters' `damage`, as the blade's do: the cards,
 // the pet's learning, a leader's guard and the page's sparks follow by themselves.
 // What lies or falls (the traps, the rains) and what flies (the arrows) is the state the page draws. What she does
 // with her bow is told too (`loose`, `aim`, `rain`, `trapSet`, `leap`): the page has no words for these, it makes
@@ -18,13 +18,14 @@ import { specK, specSpell, stepSpec, SPEC_START, SPEC_STEP } from './spec.js';
 /**
  * @typedef {Object} Arrow
  * @property {number} x
- * @property {number} y  the floor it flies over
+ * @property {number} y  its height less ARCHER.arrow.chest (as her feet are to her bow: what the page draws it over)
  * @property {number} z
- * @property {number} dx  its way, a unit
+ * @property {number} dx  its way over the land, a unit
  * @property {number} dz
- * @property {number} v  m/s
- * @property {number} left  m it still flies
- * @property {number} flown  m it has flown
+ * @property {number} dy  m it rises for each m it goes over the land (falls: below 0)
+ * @property {number} v  m/s over the land
+ * @property {number} left  m over the land it still flies
+ * @property {number} flown  m over the land it has flown
  * @property {number} dmg  its blow, before the eagle's eye
  * @property {boolean} crit
  * @property {'arrow' | 'aimed' | 'pierce' | 'heart'} kind  the plain one of her bow, the aimed one, the piercing one, the sniper's to the heart (spec.js)
@@ -37,10 +38,27 @@ import { specK, specSpell, stepSpec, SPEC_START, SPEC_STEP } from './spec.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 // how far along the stretch from (x0, z0), `len` m along the unit (dx, dz), the point p is nearest, and how near
 function along(p, x0, z0, dx, dz, len) {
   const t = Math.min(len, Math.max(0, (p.x - x0) * dx + (p.z - z0) * dz));
   return { t, d: Math.hypot(p.x - (x0 + dx * t), p.z - (z0 + dz * t)) };
+}
+
+/**
+ * How far over the land an arrow from (x, y, z), its height, goes along (dx, dz), rising dy a metre, before a wall or
+ * the land stops it; `far` at most. What it passes over is no wall to it (a rock, a low roof), nor what hangs over it.
+ * @param {any} W  the map
+ */
+export function reach(W, x, y, z, dx, dz, dy, far) {
+  const step = ARCHER.arrow.probe, G = ARCHER.arrow.graze, under = !!(W.underAt && W.underAt(x, z, y)); // (under the land only what was dug stops it: grid.js)
+  for (let s = step; s <= far; s += step) {
+    const px = x + dx * s, py = y + dy * s, pz = z + dz * s;
+    // (the land over it by more than a graze: floorAt answers the ground for a point under it; a tuft or a bump the arrow
+    // only grazes does not stop it, or every shot along a slope at a creature's middle would stick)
+    if (W.col.blocked(px, pz, true, py, under) || floorAt(W, px, pz, py + G) > py + G) return s - step;
+  }
+  return far;
 }
 
 export class Archer {
@@ -62,16 +80,17 @@ export class Archer {
   }
 
   /**
-   * An arrow leaves her bow the way she looks. A wall in its way is as far as it flies. (The sniper's arrows fly
-   * further and strike harder: config/classes.js SPECS.)
+   * An arrow leaves her bow the way she looks, up or down by her aim's slope. A wall or the land in its way is as far
+   * as it flies. (The sniper's arrows fly further and strike harder: config/classes.js SPECS.)
    * @param {'arrow' | 'aimed' | 'pierce' | 'heart'} kind
    */
   loose(kind) {
     const sim = this.sim, h = sim.hero, S = kind === 'arrow' ? ARCHER.shot : ARCHER[kind] || SPEC_SPELLS[kind];
     const dx = Math.sin(h.yaw), dz = Math.cos(h.yaw), plain = sim.loot.blow(), far = S.far * (1 + specK(h, 'far'));
     const { dmg, crit } = kind === 'arrow' ? { dmg: plain.dmg * S.dmg, crit: plain.crit } : this.blow(S.dmg);
-    const left = Math.min(far, sim.world.col.ray(h.x, h.z, dx, dz, far, true, h.y + 1));
-    this.arrows.push({ x: h.x, y: h.y, z: h.z, dx, dz, v: S.speed, left, flown: 0, dmg: dmg * (1 + specK(h, 'dmg')), crit, kind, el: ARCHER.quiver.kinds[h.quiver], hit: [] });
+    const A = ARCHER.arrow, tilt = clamp(h.tilt || 0, -A.tilt, A.tilt), cos = Math.cos(tilt), dy = Math.tan(tilt);
+    const left = reach(sim.world, h.x, h.y + A.chest, h.z, dx, dz, dy, far * cos); // (its reach is along its way: less of it over the land)
+    this.arrows.push({ x: h.x, y: h.y, z: h.z, dx, dz, dy, v: S.speed * cos, left, flown: 0, dmg: dmg * (1 + specK(h, 'dmg')), crit, kind, el: ARCHER.quiver.kinds[h.quiver], hit: [] });
     sim.tell('loose', { arrow: kind });
   }
 
@@ -110,24 +129,28 @@ export class Archer {
     else sim.monsters.afflict(m, 'soft', Q.venom.secs);
   }
 
-  // one arrow's step: it flies on, and what stood by the stretch it flew takes it. False: it is gone
+  // one arrow's step: it flies on, and what stood by the stretch it flew, at its height there, takes it. False: it is gone
   fly(a, dt) {
-    const sim = this.sim, A = ARCHER.arrow, go = Math.min(a.left, a.v * dt), x0 = a.x, z0 = a.z, wide = a.kind === 'pierce' ? ARCHER.pierce.wide : A.r;
+    const sim = this.sim, A = ARCHER.arrow, go = Math.min(a.left, a.v * dt), x0 = a.x, y0 = a.y + A.chest, z0 = a.z, wide = a.kind === 'pierce' ? ARCHER.pierce.wide : A.r;
     a.x += a.dx * go;
+    a.y += a.dy * go;
     a.z += a.dz * go;
     a.left -= go;
-    // (the floor it flies over now; land that has risen too much in one step is a wall to it: it sticks there)
-    const floor = floorAt(sim.world, a.x, a.z, a.y + A.rise - HERO.step), stuck = floor > a.y + A.rise;
+    // (a body is a standing column from its feet, `tall` m: the arrow, `t` m along, is at its height, within `wide`)
+    const by = (/** @type {number} */ feet, /** @type {number} */ tall, /** @type {number} */ t) => {
+      const y = y0 + a.dy * t;
+      return y >= feet - wide && y <= feet + tall + wide;
+    };
     /** @type {{t:number, m?:import('./monsters.js').Mon, d?:import('./sim.js').Dummy}[]} */
     const met = [];
     for (const m of sim.monsters.near) {
-      if (m.dead || m.gone || a.hit.includes(m.id) || Math.abs(m.y - a.y) > MON.level * 2 * m.k) continue;
+      if (m.dead || m.gone || a.hit.includes(m.id)) continue;
       const p = along(m, x0, z0, a.dx, a.dz, go);
-      if (p.d <= m.r + wide) met.push({ t: p.t, m });
+      if (p.d <= m.r + wide && by(m.y + (m.lift || 0), m.h, p.t)) met.push({ t: p.t, m });
     }
     for (const d of sim.dummies) {
       const p = along(d, x0, z0, a.dx, a.dz, go);
-      if (!d.down && Math.abs(d.y - a.y) < MON.level && p.d <= DUMMY.r + wide) met.push({ t: p.t, d });
+      if (!d.down && p.d <= DUMMY.r + wide && by(d.y, HERO.h, p.t)) met.push({ t: p.t, d });
     }
     met.sort((p, q) => p.t - q.t);
     for (const { t, m, d } of met) {
@@ -137,8 +160,7 @@ export class Archer {
       if (a.kind !== 'pierce') return false; // (it stops in the first it meets)
     }
     a.flown += go;
-    if (!stuck) a.y = floor;
-    return !stuck && a.left > 0;
+    return a.left > 0;
   }
 
   /** One step: the arrows fly, the rains fall, the traps wait for a creature. */
@@ -177,8 +199,9 @@ const START = {
     h.swing = -1;
     sim.archer.rain(aim);
   },
-  pierce(sim, h, aim) {
+  pierce(sim, h, aim, tilt) {
     h.yaw = aim;
+    h.tilt = tilt;
     h.swing = -1;
     sim.archer.loose('pierce');
   },
@@ -202,8 +225,9 @@ const START = {
 /**
  * A spell of the archer's begins, if it is ready and she has the mana.
  * @param {import('./sim.js').Sim} sim @param {string} kind @param {number} aim  the yaw the camera looks along
+ * @param {number} [tilt]  her aim's slope (Input.tilt)
  */
-export function castArcher(sim, kind, aim) {
+export function castArcher(sim, kind, aim, tilt = 0) {
   const h = sim.hero, way = SPEC_START[kind], S = way ? SPEC_SPELLS[kind] : ARCHER[kind];
   if (!(START[kind] || way) || h.cds[kind] > 0) return;
   if (way && specSpell(h) !== kind) return; // (a way's spell is hers only on that way: spec.js)
@@ -211,7 +235,7 @@ export function castArcher(sim, kind, aim) {
   if (way && way.can && !way.can(sim)) return;
   h.mp -= S.mp || 0;
   h.cds[kind] = S.cd;
-  (way ? way.start : START[kind])(sim, h, aim);
+  (way ? way.start : START[kind])(sim, h, aim, tilt);
 }
 
 /** The steps of the archer's spells that last (spells.js steps the one she is in). */
@@ -220,6 +244,7 @@ export const ARCHER_STEP = {
   // the aimed shot: she draws, turning with the camera, slow on her feet; then the arrow leaves
   aimed(sim, h, sp, inp) {
     h.yaw = inp.aim;
+    h.tilt = inp.tilt || 0;
     h.hold = ARCHER.aimed.move;
     if (sp.t < ARCHER.aimed.time) return;
     h.spell = null;

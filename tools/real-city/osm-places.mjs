@@ -21,9 +21,10 @@ const IN = path.join(ROOT, 'tools/real-city/osm/warsaw-places.json'), OUT = path
 const ORIGIN = { lat: 52.239998, lon: 21.002299 }, R = 6378137;
 const WALL = 25; // m: a place further than this from every wall of a house has no sign
 const APART = 3; // m: a sign this near one already on a wall is left out (the one of more worth is kept: KINDS' order)
-// m: a shop's front under its sign (client/real-city-fronts.js) is at most `most` wide, keeps `gap` from its wall's corner
-// and from the next front on the wall; narrower than `least`, the place has its sign only
-const FRONT = { most: 5, least: 1.8, gap: 0.3, kinds: ['shop', 'eat', 'health', 'bank'], tall: 3.6 };
+// m: a shop's front under its sign (client/real-city-fronts.js) is at most `most` wide (a small shop's front in Warsaw is
+// 6–10 m: narrower, a car beside it looks a lorry), keeps `gap` from its wall's corner and from the next front on the wall;
+// narrower than `least`, the place has its sign only (its canvas cell must hold `most`: client/real-city-fronts.js FRONTS.cell)
+const FRONT = { most: 8, least: 1.8, gap: 0.3, kinds: ['shop', 'eat', 'health', 'bank'], tall: 3.6 };
 // (kinds: the places that have a shop's front; tall: m a house is at least, from the ground, to have one)
 
 // the kind of a place (the map's kinds: M.placeKinds), by its tags; the first that fits, in the order its sign is worth

@@ -196,16 +196,17 @@ export class Input {
    * direction in the world.
    * @param {() => {x:number, y:number, z:number, dx:number, dy:number, dz:number}} [ray]  the ray from the camera through the middle of the screen (asked for only when an order is given)
    * @param {readonly string[]} [spells]  her spells in the order of their keys (her class's and her way's: shared/spec.js spellsOf)
+   * @param {number} [tilt]  the slope of her aim (client/aim.js)
    * @returns {import('../shared/sim.js').Input}
    */
-  take(camYaw, ray, spells = CLASSES.blade.spells) {
+  take(camYaw, ray, spells = CLASSES.blade.spells, tilt = 0) {
     const on = code => this.held.has(code), once = code => this.pressed.has(code);
     const slot = SPELL_KEYS.findIndex(once);
     const ahead = +on('KeyW') - +on('KeyS'), left = +on('KeyA') - +on('KeyD');
     const sn = Math.sin(camYaw), cs = Math.cos(camYaw);
     const inp = {
       mx: sn * ahead + cs * left, mz: cs * ahead - sn * left,
-      run: on('ShiftLeft') || on('ShiftRight'), jump: once('Space'), attack: once('Mouse0'), aim: camYaw, use: once('KeyF'),
+      run: on('ShiftLeft') || on('ShiftRight'), jump: once('Space'), attack: once('Mouse0'), aim: camYaw, tilt, use: once('KeyF'),
       throttle: ahead, steer: left, handbrake: on('Space'),
       dash: once('KeyQ'), roll: once('ControlLeft') || once('ControlRight') ? left : 0, spell: (slot >= 0 && spells[slot]) || null, swap: once('KeyC'),
       tame: once('KeyT'), pvp: once('KeyP'), order: once('Order') && ray ? ray() : null, bag: this.ask,

@@ -55,4 +55,4 @@ A short running list of what the owner has asked for and is not built yet. The o
   (`shared/trees.js`). It needed a change to a copied file; since the fork (15 Nov) every file is ours, so only
   the owner's word is left.
 - The show row is 187 m long (the runway's 11 m gap): shorten it so all 18 creatures are near?
-- Pedestrians, trams and a police station in Warsaw.
+- ~~Pedestrians, trams~~ built 24 Nov (README «Живой город»); a police station in Warsaw: not Grapelz (no police).

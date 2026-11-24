@@ -105,7 +105,7 @@ export function stepSpells(sim, inp, dt) {
   }
   if (inp.spell && !h.spell && !h.rush) {
     // (a spell of hers her level has not opened yet: she is told from which level it is hers; progress.js)
-    if (spellOpen(sim, inp.spell)) CAST[h.cls](sim, inp.spell, inp.aim);
+    if (spellOpen(sim, inp.spell)) CAST[h.cls](sim, inp.spell, inp.aim, inp.tilt || 0);
     else if (spellLevel(h, inp.spell) < Infinity) sim.tell('spellLocked', { spell: inp.spell, lvl: spellLevel(h, inp.spell) });
   }
   if (h.spell) (h.spell.t += dt), (STEP[h.spell.kind] || ARCHER_STEP[h.spell.kind] || HEALER_STEP[h.spell.kind])(sim, h, h.spell, inp);

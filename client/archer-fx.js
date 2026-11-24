@@ -293,13 +293,13 @@ export class ArcherFx {
       g.position.set(0, 0, 0); // (its parts are put in the world: its point is where the Sim's arrow is)
       pic.geometry = this.shapes[pierce ? 'lance' : a.el];
       pic.material = (pierce ? this.lance : this.paint)[a.el];
-      layBeam(pic, a.x, y, a.z, a.dx, 0, a.dz, Math.max(L.arrow.least, Math.min(len, a.flown - L.charge.hand)), len * (pierce ? 0.25 : L.arrow.wide), eye);
+      layBeam(pic, a.x, y, a.z, a.dx, a.dy || 0, a.dz, Math.max(L.arrow.least, Math.min(len, a.flown - L.charge.hand)), len * (pierce ? 0.25 : L.arrow.wide), eye);
       head.material = this.heads[a.el];
       head.position.set(a.x, y, a.z);
       head.scale.setScalar(L.arrow.head * big);
-      const seen = this.left.get(a), from = seen || { x: a.x - a.dx, y, z: a.z - a.dz, beam: null }, far = Math.hypot(a.x - from.x, a.z - from.z);
+      const seen = this.left.get(a), from = seen || { x: a.x - a.dx, y: y - (a.dy || 0), z: a.z - a.dz, beam: null }, far = Math.hypot(a.x - from.x, a.z - from.z);
       if (pierce && dt > 0) {
-        const s = (from.beam = from.beam || this.streaks.put(L.streak.pierce, a.x - a.dx * a.flown, a.y, a.z - a.dz * a.flown, a.x, a.y, a.z));
+        const s = (from.beam = from.beam || this.streaks.put(L.streak.pierce, a.x - a.dx * a.flown, a.y - (a.dy || 0) * a.flown, a.z - a.dz * a.flown, a.x, a.y, a.z));
         s.to.set(a.x, y, a.z);
         s.left = L.streak.life;
         s.mesh.material.color.copy(hot[a.el][0]);

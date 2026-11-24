@@ -39,13 +39,14 @@ import { TICK, RIDE } from './config/core.js';
 import { monGrow } from './progress.js';
 import { CARS } from './config/vehicles.js';
 import { specOf } from './car.js';
+import { walkOn } from './peds.js';
 
-export const PROTOCOL = 16; // (16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
+export const PROTOCOL = 18; // (18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
 
 /**
- * Her keys of one step on the wire: [their number, mx, mz, aim, the pressed ones as bits (BITS), the spell or 0], and
- * in the one step she answers the elder at the change of class: [..., the way she chooses] (spec.js).
- * @typedef {[number, number, number, number, number, string | 0] | [number, number, number, number, number, string | 0, string]} Keys
+ * Her keys of one step on the wire: [their number, mx, mz, aim, tilt, the pressed ones as bits (BITS), the spell or 0],
+ * and in the one step she answers the elder at the change of class: [..., the way she chooses] (spec.js).
+ * @typedef {[number, number, number, number, number, number, string | 0] | [number, number, number, number, number, number, string | 0, string]} Keys
  *
  * What the server sends a player 20 times a second.
  * @typedef {Object} Snapshot
@@ -118,7 +119,7 @@ export function packInput(seq, inp) {
   if (inp.throttle) bits |= inp.throttle > 0 ? PEDAL.gas : PEDAL.back;
   if (inp.steer) bits |= inp.steer > 0 ? PEDAL.left : PEDAL.right;
   /** @type {Keys} */
-  const keys = [seq, round(inp.mx), round(inp.mz), round(Math.atan2(Math.sin(inp.aim), Math.cos(inp.aim))), bits, inp.spell || 0];
+  const keys = [seq, round(inp.mx), round(inp.mz), round(Math.atan2(Math.sin(inp.aim), Math.cos(inp.aim))), round(inp.tilt || 0), bits, inp.spell || 0];
   if (inp.spec) keys.push(inp.spec);
   return keys;
 }
@@ -130,14 +131,14 @@ export function packInput(seq, inp) {
  * @param {unknown} a @returns {{seq:number, inp:import('./sim.js').Input} | null}
  */
 export function readInput(a) {
-  if (!Array.isArray(a) || (a.length !== 6 && a.length !== 7)) return null;
-  const [seq, mx, mz, aim, bits, spell, spec] = a;
-  if (a.length === 7 && !WAYS.has(spec)) return null;
-  if (!Number.isSafeInteger(seq) || seq < 1 || ![mx, mz, aim].every(Number.isFinite) || !Number.isInteger(bits) || bits < 0 || bits >= ALL) return null;
+  if (!Array.isArray(a) || (a.length !== 7 && a.length !== 8)) return null;
+  const [seq, mx, mz, aim, tilt, bits, spell, spec] = a;
+  if (a.length === 8 && !WAYS.has(spec)) return null;
+  if (!Number.isSafeInteger(seq) || seq < 1 || ![mx, mz, aim, tilt].every(Number.isFinite) || !Number.isInteger(bits) || bits < 0 || bits >= ALL) return null;
   if (spell !== 0 && !SPELLS.has(spell)) return null;
-  if (Math.abs(mx) > MOST || Math.abs(mz) > MOST || Math.abs(aim) > Math.PI + 1e-3) return null;
+  if (Math.abs(mx) > MOST || Math.abs(mz) > MOST || Math.abs(aim) > Math.PI + 1e-3 || Math.abs(tilt) > Math.PI / 2 + 1e-3) return null;
   /** @type {import('./sim.js').Input} */
-  const inp = { ...NO_INPUT, mx, mz, aim, spell: spell || null, spec: spec || null, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
+  const inp = { ...NO_INPUT, mx, mz, aim, tilt, spell: spell || null, spec: spec || null, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
     throttle: bits & PEDAL.gas ? 1 : bits & PEDAL.back ? -1 : 0, steer: bits & PEDAL.left ? 1 : bits & PEDAL.right ? -1 : 0 };
   BITS.forEach((k, i) => (inp[k] = (bits & (1 << i)) !== 0));
   return { seq, inp };
@@ -171,8 +172,8 @@ export function fresh(keys, was) {
 }
 
 // what of another player's hero her page never shows (her waits, her mana, her experience: her own page's numbers,
-// shown on her own screen): it is not sent to the others (a wait that counts down would go every snapshot)
-const HIDDEN = new Set(['swingCd', 'jumpCd', 'calm', 'chainT', 'mp', 'cds', 'dashCd', 'rollCd', 'xp', 'mendT', 'fast', 'quick', 'dodge', 'rally']);
+// shown on her own screen; her aim's slope: her arrows carry their own): it is not sent to the others (a wait that counts down would go every snapshot)
+const HIDDEN = new Set(['tilt', 'swingCd', 'jumpCd', 'calm', 'chainT', 'mp', 'cds', 'dashCd', 'rollCd', 'xp', 'mendT', 'fast', 'quick', 'dodge', 'rally']);
 // (what is only drawn needs no more than a millimetre, a millisecond, a thousandth of a radian: a double's seventeen
 // digits are bytes for nothing; her own game is sent as it is, exactly: her page foresees it)
 export const milli = v => (typeof v === 'number' ? (Number.isInteger(v) ? v : Math.round(v * 1000) / 1000) : Array.isArray(v) ? v.map(milli) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, milli(x)])) : v);
@@ -184,13 +185,13 @@ export function othersOf(sim) {
   return { hero, archer: { arrows: A.arrows.map(packArrow), traps: milli(A.traps), rains: milli(A.rains) } };
 }
 
-// Another's arrow on the wire, as it is drawn: [x, y, z, dx, dz, v, m left, m flown, its kind and element (their
+// Another's arrow on the wire, as it is drawn: [x, y, z, dx, dz, dy, v, m left, m flown, its kind and element (their
 // places in ARROWS and ELEMENTS), crit]; its blow and whom it went through are her own game's
 const ARROWS = /** @type {const} */ (['arrow', 'aimed', 'pierce', 'heart']), ELEMENTS = /** @type {const} */ (['fire', 'ice', 'venom']);
 /** @param {import('./archer.js').Arrow} a @returns {number[]} */
-const packArrow = a => [...milli([a.x, a.y, a.z, a.dx, a.dz, a.v, a.left, a.flown]), ARROWS.indexOf(a.kind), ELEMENTS.indexOf(a.el), a.crit ? 1 : 0];
+const packArrow = a => [...milli([a.x, a.y, a.z, a.dx, a.dz, a.dy, a.v, a.left, a.flown]), ARROWS.indexOf(a.kind), ELEMENTS.indexOf(a.el), a.crit ? 1 : 0];
 /** @param {number[]} w @returns {import('./archer.js').Arrow} */
-export const readArrow = ([x, y, z, dx, dz, v, left, flown, kind, el, crit]) => ({ x, y, z, dx, dz, v, left, flown, dmg: 0, crit: crit === 1, kind: ARROWS[kind], el: ELEMENTS[el], hit: [] });
+export const readArrow = ([x, y, z, dx, dz, dy, v, left, flown, kind, el, crit]) => ({ x, y, z, dx, dz, dy, v, left, flown, dmg: 0, crit: crit === 1, kind: ARROWS[kind], el: ELEMENTS[el], hit: [] });
 
 // ---- the room's creatures ----
 const KINDS = Object.keys(SPECIES);
@@ -277,4 +278,45 @@ export function rideAt(id, a, steps) {
   }
   const pedals = bits & RIDE_BITS.driven ? { throttle: bits & RIDE_BITS.gas ? 1 : bits & RIDE_BITS.back ? -1 : 0, steer: bits & RIDE_BITS.left ? 1 : bits & RIDE_BITS.right ? -1 : 0, handbrake: (bits & RIDE_BITS.handbrake) !== 0 } : null;
   return { id, type, color, x, y, z, yaw, vx, vy, vz, spin, steer, air: (bits & RIDE_BITS.air) !== 0, pedals };
+}
+
+// ---- the people of a real city's streets (room-peds.js) ----
+// A person goes on the wire only when what she does changes: a walker's way her page goes on itself (peds.js walkOn).
+//   walking her pavement: [id, look, 0, her walk, its point, cm along the stretch, cm/s, the room's step]
+//   going straight (to a door, out of it, back to her pavement): [id, look, 1, x, z, to x, to z, cm/s, the room's step] (cm)
+//   inside a house: [id, look, 2]; running, knocked down (sent every snapshot): [id, look, 3 | 4, x, y, z, yaw] (cm, mrad)
+const PED = { walk: 0, go: 1, in: 2, flee: 3, down: 4 };
+const GO = new Set(['door', 'out', 'back']);
+const cmOf = v => Math.round(v * 100);
+/**
+ * A person for the wire, and what of her must change for her to be sent again (null: she is sent every snapshot).
+ * @param {import('./peds.js').Ped} p @param {number} step the room's @returns {{a:number[], sign:string | null}}
+ */
+export function packPed(p, step) {
+  if (p.state === 'walk') return { a: [p.id, p.look, PED.walk, p.loop, p.k, cmOf(p.s), cmOf(p.v), step], sign: `w${p.loop},${p.k},${p.v}` };
+  if (GO.has(p.state) && p.to) return { a: [p.id, p.look, PED.go, cmOf(p.x), cmOf(p.z), cmOf(p.to.x), cmOf(p.to.z), cmOf(p.v), step], sign: `g${p.state},${p.to.x},${p.to.z}` };
+  if (p.state === 'in') return { a: [p.id, p.look, PED.in], sign: 'i' };
+  return { a: [p.id, p.look, p.state === 'down' ? PED.down : PED.flee, cmOf(p.x), cmOf(p.y), cmOf(p.z), Math.round(p.yaw * 1000)], sign: null };
+}
+/**
+ * A person as the page draws her at the room's step `now` (fractions too), from her wire; null: no person.
+ * @param {any} W @param {unknown} a @param {number} now @returns {{id:number, look:number, state:string, x:number, y:number, z:number, yaw:number, v:number} | null}
+ */
+export function pedAt(W, a, now) {
+  if (!Array.isArray(a) || !a.slice(0, 3).every(Number.isInteger)) return null;
+  const [id, look, code] = a;
+  if (code === PED.walk) {
+    const [, , , loop, k, s, v, step] = a, L = W.pedLoops && W.pedLoops[loop];
+    if (!L || !L.pts[k]) return null;
+    const at = walkOn(W, loop, k, s / 100, (v / 100) * Math.max(0, now - step) * TICK);
+    return { id, look, state: 'walk', x: at.x, y: W.groundAt(at.x, at.z), z: at.z, yaw: at.yaw, v: v / 100 };
+  }
+  if (code === PED.go) {
+    const [, , , x0, z0, tx, tz, v, step] = a.map((n, i) => (i >= 3 && i <= 7 ? n / 100 : n)), dx = tx - x0, dz = tz - z0, d = Math.hypot(dx, dz) || 1e-6;
+    const gone = Math.min(d, v * Math.max(0, now - step) * TICK), x = x0 + (dx / d) * gone, z = z0 + (dz / d) * gone;
+    return { id, look, state: 'out', x, y: W.groundAt(x, z), z, yaw: Math.atan2(dx, dz), v: gone < d ? v : 0 };
+  }
+  if (code === PED.in) return { id, look, state: 'in', x: 0, y: 0, z: 0, yaw: 0, v: 0 };
+  const [, , , x, y, z, yaw] = a;
+  return { id, look, state: code === PED.down ? 'down' : 'flee', x: x / 100, y: y / 100, z: z / 100, yaw: yaw / 1000, v: 0 };
 }

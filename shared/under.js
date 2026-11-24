@@ -3,7 +3,12 @@
 // world's. In it the land over it is not there: one standing in it stands on its floor (and on what stands on that: the
 // walls, the stairs and the ceiling are the map's solids, grid.js, each with its `base`), and the land's slope is not
 // hers. Over a space, up to its roof, she is still in it (she cannot jump out through its ceiling: the ceiling is a
-// solid, grid.js roof; the roof keeps a body that is pushed up never put onto the street over it).
+// solid, grid.js roof; the roof keeps a body that is pushed up never put onto the street over it). A space's own `roof`
+// (m) is for one near the street (a passage under it: its roof must end under the street's floor). Spaces may lie one
+// over another (the levels of a station): a point is in the one whose floor is the highest under it. A `stair` space is
+// a metre of a stair: its floor is reached from any height under it (a stair of a station climbs a level in a few
+// metres, steeper than a step: she goes up it as on an escalator: its own `below`, m, reaches down to the level it
+// climbs from), and from over it she comes down to it.
 //   W.under.add(space)   a space more (while the map is built)
 //   W.underAt(x, z, y)   the space a point is in, or null (both maps: the island has none yet)
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock.
@@ -13,11 +18,11 @@ import { UNDER } from './config/core.js';
 export function underOf(W) {
   if (W.under) return W.under;
   const cells = new Map(), C = UNDER.cell, key = (/** @type {number} */ i, /** @type {number} */ j) => i * 100003 + j;
-  /** @type {{x0:number, x1:number, z0:number, z1:number, y0:number, y1:number}[]} */
+  /** @type {{x0:number, x1:number, z0:number, z1:number, y0:number, y1:number, roof?:number, below?:number, stair?:boolean}[]} */
   const list = [];
   W.under = {
     list,
-    /** @param {{x0:number, x1:number, z0:number, z1:number, y0:number, y1:number}} s */
+    /** @param {{x0:number, x1:number, z0:number, z1:number, y0:number, y1:number, roof?:number, below?:number, stair?:boolean}} s */
     add(s) {
       const n = list.push(s) - 1;
       for (let i = Math.floor(s.x0 / C); i <= Math.floor(s.x1 / C); i++)
@@ -31,11 +36,13 @@ export function underOf(W) {
     /** @param {number} x @param {number} z @param {number} y */
     at(x, z, y) {
       const l = list.length ? cells.get(key(Math.floor(x / C), Math.floor(z / C))) : null;
-      if (l) for (const n of l) {
-        const s = list[n];
-        if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && y >= s.y0 - UNDER.below && y <= s.y1 + UNDER.roof) return s;
-      }
-      return null;
+      let best = null;
+      if (l)
+        for (const n of l) {
+          const s = list[n];
+          if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && y >= s.y0 - (s.below ?? UNDER.below) && y <= s.y1 + (s.roof ?? UNDER.roof) && (!best || s.y0 > best.y0)) best = s;
+        }
+      return best;
     },
   };
   return W.under;
@@ -53,7 +60,7 @@ export function digUnder(W) {
     const was = W[name];
     W[name] = (/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ y) => {
       const s = y === undefined ? null : U.at(x, z, y);
-      return s ? s.y0 : was(x, z, y);
+      return !s ? was(x, z, y) : s.stair ? Math.min(s.y0, y) : s.y0;
     };
   }
 }

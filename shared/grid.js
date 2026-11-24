@@ -72,10 +72,13 @@ export class Collision {
   // pushes a circle (p.x, p.z, radius r) out of every box; returns the push normal of the last box hit, or null.
   // over: a body whose feet can reach this height steps over (or onto) the low boxes under it
   // skipSmall: a trunk, a post, a lamp (small, no top given — for one walking it is as high as the sky) does not stop one
-  // flying above the trees (a car in the air)
-  resolve(p, r, over = -Infinity, skipSmall = false) {
+  // flying above the trees (a car in the air); under: the body is under the land (shared/under.js), where only what was
+  // dug has a foot of its own (the walls of a passage, its ceiling, a stair's side): a house or a tree over it stands on
+  // the land over its head, its box going down to nowhere
+  resolve(p, r, over = -Infinity, skipSmall = false, under = false) {
     let hit = null;
     this.near(p.x - r, p.z - r, p.x + r, p.z + r, c => {
+      if (under && c.base === undefined) return;
       if (c.top !== undefined && c.top <= over) return;
       if (c.base !== undefined && !(c.base < over + HEAD - 0.05)) return; // (its foot over the body's head, or just on it: a jump under a ceiling; no height given: not met)
       if (skipSmall && c.small && c.top === undefined) return;
@@ -98,8 +101,8 @@ export class Collision {
     return hit;
   }
   // is the point inside a box? big: only boxes that stop spells (skips posts and trunks); y: a point this high passes over low boxes
-  blocked(x, z, big = false, y = -Infinity) {
-    return this.near(x, z, x, z, c => !(big && c.small) && !(c.top !== undefined && c.top <= y) && !(c.base !== undefined && !(c.base <= y)) && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ);
+  blocked(x, z, big = false, y = -Infinity, under = false) {
+    return this.near(x, z, x, z, c => !(under && c.base === undefined) && !(big && c.small) && !(c.top !== undefined && c.top <= y) && !(c.base !== undefined && !(c.base <= y)) && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ);
   }
   /** The lowest foot of a hanging box over a point at height y, at least `gap` m over it (a ceiling); Infinity: the sky. */
   roof(x, z, y, gap = 1) {

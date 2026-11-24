@@ -73,6 +73,7 @@ const MEETS = (() => {
 /** A game with her at the wheel of her car at a place, its nose along (dx, dz), on the land at about y. */
 function seat(x, z, dx, dz, y = W.groundAt(x, z)) {
   const sim = alone(), c = sim.car;
+  sim.trams.off = true; // (the streets' own shapes: a tram on its way would push the car, as it does in the game: trams-test.js)
   sim.cars = [c];
   Object.assign(c, { x, z, yaw: Math.atan2(dx, dz), y: LAND.landAt(x, z, y), vx: 0, vz: 0, vy: 0, steer: 0, spin: 0, air: false });
   Object.assign(sim.hero, { inCar: true, x, z });
@@ -132,6 +133,7 @@ test('she crosses the Vistula on foot by a bridge, there and back: her feet on i
   const rd = BRIDGES.filter(q => !CITY.at(q.pts[0][0], q.pts[0][1]) || Math.abs(q.pts[0][0] - CITY.x) < CITY.half - 20).sort((a, b) => lengthOf(b) - lengthOf(a))[0];
   for (const dir of [1, -1]) {
     const pts = way(rd, dir), sim = alone(), h = stand(sim, pts[0][0], pts[0][1]);
+    sim.trams.off = true;
     h.y = floorAt(W, h.x, h.z, rd.hs[dir > 0 ? 0 : rd.pts.length - 1] + 0.3);
     let k = 0, still = 0, over = 0;
     for (let s = 0; s < 60 * 120 && still < 120; s++) {

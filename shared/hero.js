@@ -14,6 +14,7 @@ import { floorAt, footWall, pushOut } from './map.js';
  * @property {number} x
  * @property {number} z
  * @property {number} yaw  where she looks: 0 along +z, growing to the left
+ * @property {number} tilt  the slope of her aim when she last took aim (Input.tilt, rad up): her arrows fly by it (archer.js)
  * @property {number} y  the height of her feet
  * @property {number} vy
  * @property {boolean} air  off her feet: a jump, a fall
@@ -61,7 +62,7 @@ import { floorAt, footWall, pushOut } from './map.js';
 
 /** @param {{x:number, z:number, y:number, yaw:number}} at @returns {Hero} */
 export const newHero = at => ({
-  x: at.x, z: at.z, yaw: at.yaw, y: at.y, vy: 0, air: false, vx: 0, vz: 0, moving: false, run: false, slide: false,
+  x: at.x, z: at.z, yaw: at.yaw, tilt: 0, y: at.y, vy: 0, air: false, vx: 0, vz: 0, moving: false, run: false, slide: false,
   swing: -1, swingCd: 0, jumpCd: 0, again: 1, inCar: false, r: HERO.r, hp: FIGHT.hp, dead: 0, safe: 0, calm: 0, hurt: 0, fast: 1, quick: 1, mend: 0, mendT: 0,
   combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, rollCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0, lvl: 1, xp: 0, spec: '', rally: 0, plunge: false,
 });
@@ -96,6 +97,7 @@ export function stepSwing(h, inp, dt) {
     h.swing = 0;
     h.swingCd = (bow ? bow.cd : SLASH.cd) / h.quick;
     h.yaw = inp.aim;
+    h.tilt = inp.tilt || 0; // (her bow's arrow leaves by the aim of the click, up or down as well)
     return false;
   }
   if (h.swing < 0) return false;

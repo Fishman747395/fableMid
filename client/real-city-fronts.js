@@ -5,9 +5,10 @@
 // one canvas (a cell a place) and are one mesh that reads its cells, as the signs are; made and freed with them.
 // Nothing here is a wall: she walks through a café's table as through a lamp post (the Sim's walls are the houses').
 import * as THREE from 'three';
-import { frontDoor } from '../shared/world/shop-room.js';
+import { frontDoor } from '../shared/world/front-door.js';
 
-// px: canvas pixels a metre; cell: a place's cell on the canvas, px (its front, its awning's stripes, its swatches);
+// px: canvas pixels a metre; cell: a place's cell on the canvas, px (its front, its awning's stripes, its swatches; as wide as
+// the widest front: tools/real-city/osm-places.mjs FRONT.most × px);
 // cols: cells a row; tall: m of a front from the ground (its fascia to the top; the sign hangs over it: SIGNS.up);
 // skirt: m it goes on under the ground's height at its middle (the street slopes along a wall); out: m it stands out of
 // the wall (a place's point is rounded to a decimetre: nearer, the wall's own face may hide it), its sides closing the gap;
@@ -15,7 +16,7 @@ import { frontDoor } from '../shared/world/shop-room.js';
 // over the ground to its middle; atm: m wide, high, out, m over the ground to its foot, the front's width it needs; table: m out from the wall to the
 // tables' middles, the front's width a table needs; glow: how bright the window is by day and by how much more at night
 export const FRONTS = {
-  px: 24, cell: [128, 104], cols: 8, tall: 3, skirt: 0.4, out: 0.1, door: 1,
+  px: 24, cell: [192, 104], cols: 8, tall: 3, skirt: 0.4, out: 0.1, door: 1,
   awning: { out: 1.1, drop: 0.5, edge: 0.22 }, blade: { side: 0.55, up: 3.95 }, atm: { w: 0.7, h: 1.05, out: 0.14, up: 0.85, room: 2.6 },
   table: { out: 1.35, per: 2.2 }, glow: [0.06, 0.75],
 };

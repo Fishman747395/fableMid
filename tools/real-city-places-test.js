@@ -7,6 +7,8 @@ import { WARSAW_MAP as M } from '../shared/world/warsaw-data.js';
 import { WARSAW_PLACES as P } from '../shared/world/warsaw-places.js';
 import { WARSAW_LOOK as LOOK } from '../shared/world/warsaw-look.js';
 import { WARSAW_PLATES as PL } from '../shared/world/warsaw-plates.js';
+import { WARSAW_PAVING as PAVE } from '../shared/world/warsaw-paving.js';
+import { WARSAW_PROPS as PROPS } from '../shared/world/warsaw-props.js';
 import { BRANDS } from './real-city/brands.mjs';
 
 const CELL = 20, grid = new Map(), key = (i, j) => i * 100000 + j;
@@ -42,10 +44,10 @@ const blind = L.filter(p => {
 });
 assert.ok(blind.length < L.length * 0.005, `${blind.length} signs face into a house (on a wall two houses share)`);
 // the shop fronts under the signs (client/real-city-fronts.js): one width a place, only a shop's, a café's, a chemist's, a
-// bank's, from 1.8 to 5 m; and no two of one wall cover each other
+// bank's, from 1.8 to 8 m; and no two of one wall cover each other
 const FRONTED = ['shop', 'eat', 'health', 'bank'], wide = P.wide;
 assert.equal(wide.length, L.length, 'a width for every place');
-assert.ok(wide.every((w, i) => w === 0 || (Number.isInteger(w) && w >= 18 && w <= 50 && FRONTED.includes(M.placeKinds[L[i][3]]))), 'a front of no form, or of a place that has none');
+assert.ok(wide.every((w, i) => w === 0 || (Number.isInteger(w) && w >= 18 && w <= 80 && FRONTED.includes(M.placeKinds[L[i][3]]))), 'a front of no form, or of a place that has none');
 assert.ok(wide.filter(Boolean).length > 3000, `${wide.filter(Boolean).length} fronts: too few`);
 const cell = new Map();
 L.forEach((p, i) => wide[i] && (cell.get(key(Math.floor(p[0] / 100), Math.floor(p[1] / 100))) || cell.set(key(Math.floor(p[0] / 100), Math.floor(p[1] / 100)), []).get(key(Math.floor(p[0] / 100), Math.floor(p[1] / 100)))).push(i));
@@ -77,5 +79,14 @@ assert.ok(PL.plates.every(p => p.length === 7 && Number.isInteger(p[0]) && Numbe
 assert.ok(PL.streets.every(p => p.length === 6 && Number.isInteger(p[2]) && named(p[3], p[4]) && (p[5] === 0 || p[5] === 1)), 'a street plate of no form');
 assert.ok(PL.plates.some(p => p[6] === 1) && PL.plates.some(p => PL.names[p[3]] === 'Marszałkowska'), 'no brown plate (the Royal Route), or none on Marszałkowska');
 console.log(`  ok  Warsaw's plates: ${PL.plates.length} addresses' and ${PL.streets.length} streets' on ${PL.names.length} streets, ${PL.plates.filter(p => p[6]).length} brown, ${PL.plates.filter(p => p[5] >= 0).length} with their area's name`);
+// the streets of setts (warsaw-paving.js): streets of the map a car drives, the Old Town's among them
+assert.ok(PAVE.sett.length > 1000 && PAVE.sett.every(i => Number.isInteger(i) && M.r[i] && !/^(footway|path|steps|cycleway|crossing)$/.test(M.roadKinds[M.r[i][1]])), 'a paved street of no form, or a footway (its paving is the pavement\'s)');
+// what stands on the streets (warsaw-props.js): of a known kind, at a point, turned somewhere; none in a house
+assert.ok(PROPS.props.length > 6000 && PROPS.props.every(([k, x, y, d]) => PROPS.kinds[k] && Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(d) && d >= -180 && d <= 180), 'a thing of no form');
+const housed = PROPS.props.filter(([k, x, y]) => PROPS.kinds[k] !== 'plaque' && inHouse(x / 10, y / 10));
+assert.equal(housed.length, 0, `${housed.length} things stand in a house`);
+const by = {};
+for (const [k] of PROPS.props) by[PROPS.kinds[k]] = (by[PROPS.kinds[k]] || 0) + 1;
+console.log(`  ok  Warsaw's streets: ${PAVE.sett.length} of setts; what stands on them: ${JSON.stringify(by)}`);
 console.log(`  ok  Warsaw's places: ${wide.filter(Boolean).length} of them have a shop front, none covering another`);
 console.log(`  ok  Warsaw's places: ${L.length} signs, ${names.filter(n => n === 'Rzabka').length} Rzabkas among ${P.brands.length} chains, ${blind.length} in a gap between two houses`);

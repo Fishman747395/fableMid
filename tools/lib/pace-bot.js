@@ -382,7 +382,9 @@ export class Bot {
       this.side = -this.side;
       return void (this.inp = { ...NO_INPUT, roll: this.side, aim: yawTo(h, trick) });
     }
-    const inp = { ...NO_INPUT, aim, attack: true };
+    // (her bow aimed up or down at its middle too, as the page aims it from the middle of the screen: client/aim.js)
+    const tilt = Math.atan2(t.y + (t.lift || 0) + t.h / 2 - (h.y + ARCHER.arrow.chest), Math.max(d, 0.5));
+    const inp = { ...NO_INPUT, aim, tilt, attack: true };
     if (h.cls === 'archer') this.archer(inp, t, d, foes, after, close);
     else this.blade(inp, t, d, foes, after, close);
     this.inp = inp;

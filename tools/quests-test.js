@@ -6,6 +6,7 @@
 // Online (server/room.js, client/link.js) the same tasks are the room's word: given as she comes in, her kills counted
 // by the room, kept with her level by the server (server/players.js), foreseen by her page only as far as her own
 // keys go (the walk up to the elder), on the island's room with a test's own creatures.
+import { ARCHER } from '../shared/config/classes.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -250,7 +251,8 @@ test('a game that has not begun the tasks (the older tests; online, a page befor
 // ---- online: the room's word (server/room.js; her page: client/link.js) ----
 const EAST = Math.PI / 2;
 const put = (h, x, z, yaw = EAST) => Object.assign(h, { x, z, yaw, y: floorAt(W, x, z, W.groundAt(x, z) + 1), vx: 0, vz: 0, vy: 0, air: false, safe: 0 });
-const shoot = (h, at) => input({ attack: true, aim: Math.atan2(at.x - h.x, at.z - h.z) });
+// (her bow aimed at the creature's middle, as the page aims it: up or down too, client/aim.js)
+const shoot = (h, at) => input({ attack: true, aim: Math.atan2(at.x - h.x, at.z - h.z), tilt: Math.atan2(at.y + at.h / 2 - (h.y + ARCHER.arrow.chest), Math.hypot(at.x - h.x, at.z - h.z)) });
 const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), 'quests-')); // (a folder of the players' records of the test's own)
 /** A room on the island with no creatures but those a test puts into it; store: where it keeps the players' records. */
 function roomOf(store = null) {

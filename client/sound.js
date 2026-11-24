@@ -41,6 +41,7 @@ const TOLD = {
   card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl',
   cube: 'card', enchanted: 'petLvl', enchantFail: 'tameFail', // (enchanting, enchant.js: the cube's like a card's, the anvil's like a level won or a try lost)
   raid: 'raid', raidOpen: 'guardBreak', died: 'fall',
+  runDown: 'heavy', tramHit: 'heavy', // (her car into a person of the street: peds.js; into a tram: trams.js)
   dive: 'dash', slam: 'featSlam', // her plunge (aerial.js): the dive, the ground struck as she lands
   // a creature's trick (feats.js), heard from where it is: a growl as it is wound up (a howl is its own), then the trick
   feat: e => (e.sort === 'howl' ? FEAT.howl : 'featWarn'),

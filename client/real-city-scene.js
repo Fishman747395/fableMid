@@ -22,7 +22,12 @@ import { crownMaterial, barkMaterial, fallingLeaves } from './real-city-wood.js'
 import { signs, SIGNS } from './real-city-signs.js';
 import { fronts } from './real-city-fronts.js';
 import { buildShopRoom } from './shop-room.js';
+import { buildStationHall } from './station-hall.js';
 import { plates } from './real-city-plates.js';
+import { tramLine, tramGrids } from './real-city-tram.js';
+import { props } from './real-city-props.js';
+import { buildUnder } from './under-view.js';
+import { buildTrains } from './metro-view.js';
 import { cityUniforms } from './city-chunks.js';
 import { rng } from '../shared/noise.js';
 
@@ -36,6 +41,10 @@ const ZEBRA = { bar: 0.5, gap: 0.5 }; // m: a crossing's white bars along the wa
 const FOOT_COLOR = 0xc8c1b0, GROUND = 0xa9a89c, FIELD_GROUND = 0x9fa08f, GRASS = 0x86a35e, FOREST = 0x5f8445, WATER = 0x4f86b0, RAIL = 0x2b2622;
 const PAVEMENT = 0xb3aea4; // each side of a street that has cars: the pavement (the city's `pavement` m wide), its edge reads as the kerb
 const LINE = { color: 0xe8e6dc, w: 0.22, dash: 3, gap: 6, minW: 9 }; // the dashed middle line on streets at least minW m wide
+const SETTS = 0xa29a8e; // a street of setts' tint over its picture
+// m: a tram's gauge and a rail's width; m from a track's middle to its bed's edge (a tram's sleepers are 2.6 m long and the
+// tram 2.4 m wide: a bed narrower than that is a ribbon a car hides; a railway's); m the rails stand over their bed; their colour
+const RAILS = { tram: [1.435, 0.07], bed: { tram: 1.4, train: 1.5 }, up: 0.006, steel: 0x8e9196 };
 const BRIDGE = { slab: 0.9, rail: 1.0, side: 0x9c9a94, parapet: 0x7d7f84 }; // m: the deck's thickness, the parapets' height
 const WALLS = [0xe6dfd2, 0xd9d2c4, 0xcfc6b6, 0xe9e4da, 0xc9bfae, 0xdcd6cc, 0xbfb7a9];
 const ROOF = [0x8d8a86, 0x7b7874, 0x6f6a66, 0x9a948c];
@@ -107,6 +116,8 @@ export function buildRealCities(scene, W) {
   const look = { trees: 1 };
   let frame = 0;
   const shop = W.shopRoom ? buildShopRoom(scene, W) : null; // (the room under Warsaw every Rzabka's door leads into)
+  const hall = W.stationHall ? buildStationHall(scene, W) : null; // (the Central station's hall under Warsaw)
+  const unders = W.realCities.filter(m => m.under).flatMap(m => [buildUnder(scene, m), buildTrains(scene, m)]).filter(Boolean); // (their undergrounds: client/under-view.js; the metro's trains: metro-view.js)
   return {
     // the graphics settings (client/gfx.js): how many of the trees (whether the cities wear their pictures or their
     // painted look is thrown for every map by the page: game.js, real-city-pics.js)
@@ -117,6 +128,8 @@ export function buildRealCities(scene, W) {
     update(cam) {
       frame++;
       if (shop) shop.update(cam);
+      if (hall) hall.update(cam);
+      for (const u of unders) u.update(cam, W);
       for (const c of cities) {
         if (c.m.at(cam.x, cam.z)) (c.drawn ??= city(scene, W, c.m, look)).update(cam, frame);
         else if (c.drawn) c.drawn = c.drawn.free();
@@ -134,6 +147,10 @@ function city(scene, W, m, look) {
   const mats = [0, 1, 2, 3, 4, 5, 6, 7].map(l => groundMaterial(l)); // (by layer: client/real-city-ground.js)
   // (a square is of setts, not of the footways' slabs; a bridge's sides are plain, not a yard's earth)
   const squareMat = groundMaterial(3, 'ground-setts'), sideMat = groundMaterial(0, '');
+  // the trams' overhead line: its wires and poles, steel in their own colours (client/real-city-tram.js); the tracks and roads it asks
+  // the streets OpenStreetMap says are of setts (m.paved): the squares' setts at the streets' layer
+  const settMat = groundMaterial(6, 'ground-setts'), paved = new Set(m.paved);
+  const tramMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }), trams = tramGrids(D);
   const winMat = facadeMaterial();
   const treeMats = [barkMaterial(), crownMaterial()]; // (each tree its own colour)
   const leaves = fallingLeaves();
@@ -179,12 +196,13 @@ function city(scene, W, m, look) {
   const patchOf = p => {
     const t = tiles[at(-p[1] / 10) * n + at(p[0] / 10)], px = Math.floor(p[0] / 10 / SIGNS.patch), pz = Math.floor(-p[1] / 10 / SIGNS.patch);
     let P = t.patches.find(q => q.px === px && q.pz === pz);
-    if (!P) t.patches.push((P = { px, pz, x: (px + 0.5) * SIGNS.patch, z: (pz + 0.5) * SIGNS.patch, list: [], homes: [], streets: [], signs: null }));
+    if (!P) t.patches.push((P = { px, pz, x: (px + 0.5) * SIGNS.patch, z: (pz + 0.5) * SIGNS.patch, list: [], homes: [], streets: [], things: [], signs: null }));
     return P;
   };
   m.places.forEach((p, i) => patchOf(p).list.push(i));
   m.plates.plates.forEach(p => patchOf(p).homes.push(p));
   m.plates.streets.forEach(p => patchOf(p).streets.push(p));
+  m.props.props.forEach(p => patchOf([p[1], p[2]]).things.push(p));
   for (let i = 0; D.trees && i < D.trees.length; i += 2) tiles[at(-D.trees[i + 1] / 10) * n + at(D.trees[i] / 10)].own.push(i);
 
   // A piece (a tile, or the wide one) built and put into the scene
@@ -213,7 +231,7 @@ function city(scene, W, m, look) {
     add([...I.water.map(i => tint(flat(new THREE.ShapeGeometry(shape(D.water[i]))).translate(0, (levels[i] || 0) / 10, 0), WATER)),
       ...I.streams.map(i => tint(onGround(D.streams[i], -2, 2, hAt), WATER))], mats[2]);
 
-    const foot = [], roads = [], pave = [], lines = [], decks = [], patch = { 0: [], 1: [], 3: [], 6: [] };
+    const foot = [], roads = [], setts = [], pave = [], lines = [], decks = [], patch = { 0: [], 1: [], 3: [], 6: [] };
     for (const i of I.areas) {
       const [kind, ...p] = D.areas[i], [layer, hex] = AREA[D.areaKinds[kind]] || AREA.plaza;
       patch[layer].push(tint(drape(flat(new THREE.ShapeGeometry(shape(p))), hAt, GREEN_PIECE, layer === 6 ? UP.road : layer === 3 ? UP.foot : UP.green), hex));
@@ -244,21 +262,28 @@ function city(scene, W, m, look) {
       }
       if (FOOT.has(name)) foot.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.foot), FOOT_COLOR));
       else {
-        roads.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.road), ROAD_COLOR[name] ?? 0x55595e));
+        if (paved.has(ri)) setts.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.road), SETTS));
+        else roads.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.road), ROAD_COLOR[name] ?? 0x55595e));
         // (the pavements are two strips beside the asphalt, not one wide strip under it: under it, on a bend of the ground, it showed through)
         if (name !== 'pedestrian')
           for (const [a, b] of [[wm / 2, wm / 2 + m.pavement], [-wm / 2 - m.pavement, -wm / 2]]) pave.push(tint(onGround(l, a, b, hAt, UP.pave), PAVEMENT));
-        if (wm >= LINE.minW) lines.push(...dashes(l, LINE.w, LINE.dash, LINE.gap).map(d => tint(drape(d, hAt, DRAPE, UP.line), LINE.color)));
+        if (wm >= LINE.minW && !paved.has(ri)) lines.push(...dashes(l, LINE.w, LINE.dash, LINE.gap).map(d => tint(drape(d, hAt, DRAPE, UP.line), LINE.color)));
       }
     }
     add(foot, mats[3]);
     add(patch[3], squareMat);
     add(pave, mats[4]);
-    add(I.rail.map(i => {
-      const [tram, l] = D.rail[i];
-      return tint(onGround(l, tram ? -0.8 : -1.5, tram ? 0.8 : 1.5, hAt, UP.rail), RAIL);
+    add(I.rail.flatMap(i => {
+      const [tram, l] = D.rail[i], half = tram ? RAILS.bed.tram : RAILS.bed.train, bed = tint(onGround(l, -half, half, hAt, UP.rail), RAIL);
+      if (!tram) return [bed];
+      // a tram's two rails, steel on its dark bed, the gauge apart (1.435 m)
+      const [g, w] = RAILS.tram;
+      return [bed, ...[-1, 1].map(s => tint(onGround(l, s * g / 2 - w / 2, s * g / 2 + w / 2, hAt, UP.rail + RAILS.up), RAILS.steel))];
     }), mats[5]);
+    const wires = tramLine(I.rail, D, hAt, trams.onRoad, trams.tracks);
+    if (wires) add([wires], tramMat).receiveShadow = false;
     add([...roads, ...patch[6]], mats[6]);
+    add(setts, settMat);
     add(lines, mats[7]);
     add(decks, sideMat);
 
@@ -490,7 +515,7 @@ function city(scene, W, m, look) {
     },
     free() {
       for (const t of [wide, ...tiles]) if (t.g) drop(t);
-      for (const q of [...mats, winMat, ...treeMats]) q.dispose();
+      for (const q of [...mats, winMat, tramMat, settMat, ...treeMats]) q.dispose();
       scene.remove(leaves.points);
       leaves.dispose();
       return null;
@@ -499,10 +524,10 @@ function city(scene, W, m, look) {
 }
 
 // a square's places as they stand in the street: their signs and, under them, their fronts (client/real-city-fronts.js);
-// the plates of its houses (client/real-city-plates.js)
+// the plates of its houses (client/real-city-plates.js); what stands on its streets (client/real-city-props.js)
 function street(m, P, kinds, hAt) {
   const places = P.list.map(i => m.places[i]), S = places.length ? signs(places, kinds, hAt, m.brands) : null, F = fronts(places, P.list.map(i => m.wide[i] || 0), kinds, hAt, m.brands);
-  const L = plates(P.homes, P.streets, m.plates, hAt), all = [S, F, L].filter(Boolean);
+  const L = plates(P.homes, P.streets, m.plates, hAt), T = props(P.things, m.props.kinds, hAt), all = [S, F, L, T].filter(Boolean);
   const g = new THREE.Group();
   for (const a of all) g.add(a.mesh);
   return { mesh: g, night: k => all.forEach(a => a.night(k)), dispose: () => all.forEach(a => a.dispose()) };

@@ -54,7 +54,11 @@ test('her keys from the wire: what is not keys is refused (no number, a way too 
   const drive = readInput(packInput(9, input({ throttle: -1, steer: 1, handbrake: true }))).inp, coast = readInput(packInput(9, input({ throttle: 1, steer: -1 }))).inp;
   assert.ok(drive.throttle === -1 && drive.steer === 1 && drive.handbrake && coast.throttle === 1 && coast.steer === -1 && !coast.handbrake && k.inp.throttle === 0 && k.inp.steer === 0, 'her pedals do not come through the wire');
   assert.ok(readInput(packInput(8, input({ roll: 1 }))).inp.roll === 1 && readInput(packInput(8, input({ roll: -1 }))).inp.roll === -1 && k.inp.roll === 0, 'her roll\'s side does not come through the wire');
-  const bad = [null, 'x', [], [7, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [7.5, 0, 0, 0, 0, 0], [7, NaN, 0, 0, 0, 0], [7, 0, Infinity, 0, 0, 0], [7, 9, 0, 0, 0, 0], [7, 0, 0, 99, 0, 0], [7, 0, 0, 0, 32768, 0], [7, 0, 0, 0, -1, 0], [7, 0, 0, 0, 0, 'fly'], [7, 0, 0, 0, 0, '__proto__'], [7, '1', 0, 0, 0, 0]];
+  // (her aim's slope: the same number at both ends; up or down, never more than straight up)
+  const up = readInput(packInput(9, input({ tilt: 0.42 }))).inp;
+  assert.ok(Math.abs(up.tilt - 0.42) < 1e-4 && k.inp.tilt === 0, 'her aim\'s slope does not come through the wire');
+  const bad = [null, 'x', [], [7, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], [7.5, 0, 0, 0, 0, 0, 0], [7, NaN, 0, 0, 0, 0, 0], [7, 0, Infinity, 0, 0, 0, 0], [7, 9, 0, 0, 0, 0, 0], [7, 0, 0, 99, 0, 0, 0],
+    [7, 0, 0, 0, 2, 0, 0], [7, 0, 0, 0, NaN, 0, 0], [7, 0, 0, 0, 0, 32768, 0], [7, 0, 0, 0, 0, -1, 0], [7, 0, 0, 0, 0, 0, 'fly'], [7, 0, 0, 0, 0, 0, '__proto__'], [7, '1', 0, 0, 0, 0, 0]];
   for (const a of bad) assert.equal(readInput(a), null, `refused not: ${JSON.stringify(a)}`);
 });
 

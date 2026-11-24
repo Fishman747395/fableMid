@@ -42,7 +42,8 @@ import { arrivalOf } from '../shared/map-ways.js';
 import { arena, bodyOf, deal, stepPvp, pvpOf } from '../shared/rivals.js';
 import { Herd } from '../shared/herd.js';
 import { sealsOf, sealBit } from '../shared/dungeons.js';
-import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, rideAt, keysOf, fresh, othersOf, milli } from '../shared/protocol.js';
+import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, rideAt, keysOf, fresh, othersOf, milli, packPed } from '../shared/protocol.js';
+import { RoomPeds } from '../shared/room-peds.js';
 import { noSide, sideWire } from '../shared/side-quests.js';
 import { Pool, give } from '../shared/chests.js';
 import { CHESTS } from '../shared/config/chests.js';
@@ -88,6 +89,7 @@ import { CHESTS } from '../shared/config/chests.js';
  * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string}} mine  her own game as her page was last sent it (protocol.js fresh)
  * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1}>} theirs  each of the others as her page was last sent her
  * @property {{hits:object[], ev:{id:number, ev:object}[]}} owe  the blows near her and what the others did, of the snapshots she was not sent (behind, not hidden)
+ * @property {Map<number, string | null>} peds  the people of the street in her sight as she was last sent each (protocol.js packPed: what must change for her to be sent again)
  */
 
 const APART = 1e-3; // m: two players nearer than this are one place (walk)
@@ -118,6 +120,7 @@ export class Room {
     /** The blows that landed since the last snapshot, each with its striker's number. @type {object[]} */
     this.hits = [];
     this.herd = new Herd(world); // the creatures: the packs round the cities, as in the game alone
+    this.peds = new RoomPeds(world); // the people of a real city's streets round the players (room-peds.js)
     this.seals = sealsOf(this.herd); // the dungeons' seals shut now (their wardens are the herd's): every player's game is told
     this.struck = 0; // the number of the herd's last blow taken into `hits`
     this.chests = new Pool(world); // the chests: which lie where, who has opened which
@@ -160,7 +163,7 @@ export class Room {
     if (came) Object.assign(h, this.entry(came), { yaw: came.yaw });
     /** @type {Player} */
     const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who: record ? parseInt(record.slice(0, 12), 16) : id, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
-      busy: o.busy || (() => false), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: JSON.stringify(sim.loot.worn) }, theirs: new Map(), owe: { hits: [], ev: [] } };
+      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: JSON.stringify(sim.loot.worn) }, theirs: new Map(), owe: { hits: [], ev: [] } };
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
     this.players.set(id, p);
     send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '' });
@@ -325,7 +328,9 @@ export class Room {
     }
     this.chests.step(this.tick);
     this.herd.step(TICK, this.tick + 1, list);
+    const blows = this.herd.hits.filter(b => b.n > this.struck); // (where her blows landed this step: they frighten the street)
     this.afterHerd(list);
+    this.peds.stepRoom(list, blows, this.tick + 1);
     this.sealed(list);
     for (const p of list) this.gather(p);
     this.tick++;
@@ -428,6 +433,7 @@ export class Room {
   // goes to the others.
   walk(p, inp, list, from, now) {
     stepPvp(p.sim, inp); // (P: her PvP on, or off after a wait; the others' bodies are put as she has it now)
+    p.sim.trams.at = now; // (the trams where the room's step her keys are stepped at has them: trams.js)
     const rides = new Map(), mine = pvpOf(p.sim).on;
     for (const o of list) {
       const r = o === p ? null : o.rides.findLast(q => q.k <= from) || o.rides[0];
@@ -526,6 +532,20 @@ export class Room {
     };
     if (ch.length) snap.ch = ch;
     if (chx.length) snap.chx = chx;
+    // the people of the street in her sight: each when what she does has changed (a walker her page goes on itself), and
+    // the numbers of those gone from it
+    const pd = [], pg = [], here = new Set();
+    for (const o of this.peds.list) {
+      if (!near(o)) continue;
+      here.add(o.id);
+      const w = packPed(o, this.tick);
+      if (w.sign !== null && p.peds.get(o.id) === w.sign) continue;
+      p.peds.set(o.id, w.sign);
+      pd.push(w.a);
+    }
+    for (const id of p.peds.keys()) if (!here.has(id)) (pg.push(id), p.peds.delete(id));
+    if (pd.length) snap.pd = pd;
+    if (pg.length) snap.pg = pg;
     return snap;
   }
 }

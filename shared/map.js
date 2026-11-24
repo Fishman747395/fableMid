@@ -140,13 +140,13 @@ export function footWall(W, ox, oz, x, z, y, air) {
  * no higher than a step over its feet is not a wall (it is stood on: floorAt). True if it touched anything.
  */
 export function pushOut(W, p, r, y) {
-  const hit = !!W.col.resolve(p, r, y + HERO.step);
+  const hit = !!W.col.resolve(p, r, y + HERO.step, false, !!(W.underAt && W.underAt(p.x, p.z, y + HERO.step))); // (under the land: only what was dug, grid.js; a map being built has none yet)
   W.clampEdge(p);
   return hit;
 }
 
 /** Is there room here for a body of radius r with its feet at y? */
-export const isFree = (W, x, z, r, y) => !W.col.resolve({ x, z }, r, y + HERO.step);
+export const isFree = (W, x, z, r, y) => !W.col.resolve({ x, z }, r, y + HERO.step, false, !!(W.underAt && W.underAt(x, z, y + HERO.step)));
 
 /**
  * A free place for a body of radius r at (x, z) or near it (rings of 2r round it, out to `far` m), its feet at about

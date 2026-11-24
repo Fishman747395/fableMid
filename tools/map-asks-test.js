@@ -34,7 +34,10 @@ const OLD_ONLY = {
   lighthouse: 'the port\'s lighthouse: scene-outer.js, built only on the old map', CELL: 'the old city\'s grid: scene-outer.js', BLOCK: 'the old city\'s grid: scene-outer.js',
   rampAt: 'the stunt ramps: gta-scene/stunts.js, built only on the old map',
   under: 'what is dug under the land: only the old world digs (under.js, imported by old-map.js); the island answers W.underAt with null',
+  underDoors: 'the entrances of Warsaw\'s underground: under-ways.js near() returns before it on a map without', subway: 'Warsaw\'s metro trains: metro-ride.js near() returns before it on a map without',
   shopRoom: 'the shop room under Warsaw: shops.js near() returns before it on a map without; the page builds it only `W.shopRoom ?` (real-city-scene.js)', shopDoors: 'the shops\' street doors in Warsaw: asked only after `W.shopRoom` (shops.js near)',
+  stationHall: 'the Central station\'s hall under Warsaw: station.js near() returns before it on a map without; the page builds it only `W.stationHall ?`', stationDoors: 'the Central station\'s street doors: station.js, behind `W.stationHall`',
+  pedLoops: 'the walks of the people of a city\'s streets: peds.js steps them only in a real city (W.realCityAt is null on the island)', peds: 'how many walk a city: peds.js, only in a real city',
   coastZ: 'the old world\'s builder (roadside.js)', lots: 'the old world\'s builder (roadside.js)', mesas: 'the old world\'s builder (roadside.js)',
 };
 // What another branch is giving the island now (merged: move it to ISLE_ONLY): on no map yet, never on the old world.

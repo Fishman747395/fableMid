@@ -88,7 +88,12 @@ const BODIES = new WeakMap();
  */
 export function body(S) {
   let b = BODIES.get(S);
-  if (!b) BODIES.set(S, (b = { r: S.width / 2, at: [S.len / 2 - S.width / 2, 0, S.width / 2 - S.len / 2] }));
+  // (three circles, nose, middle and tail, for a car; as many as close its sides for a longer one: a bus's three would
+  // leave gaps a car's nose goes through)
+  if (!b) {
+    const n = Math.max(3, Math.ceil((S.len - S.width) / S.width) + 1), end = S.len / 2 - S.width / 2;
+    BODIES.set(S, (b = { r: S.width / 2, at: Array.from({ length: n }, (_, i) => end - (2 * end * i) / (n - 1)) }));
+  }
   return b;
 }
 

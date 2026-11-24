@@ -22,6 +22,16 @@ const back = (yaw, pitch = 0) => ({ x: -Math.cos(yaw) * Math.cos(pitch), y: Math
   console.log('  ok  the way back ends at the wall\'s face, to 2 cm');
 }
 {
+  // under the land a wall is thin (the underground's: 0.3 m, a passage's side, with the next passage behind it): the way
+  // back is tried often enough not to step over it
+  const thin = { underAt: () => ({}), col: { blocked: (x, z, big, y, under) => under && x < -1.2 && x > -1.5 } };
+  for (const yaw of [0, 0.4, 0.8]) {
+    const free = freeBehind(thin, from, back(yaw), 7), wall = 1.2 / Math.cos(yaw);
+    assert.ok(free <= wall + 0.01, `under the land, ${yaw} rad off a thin wall 1.2 m away, the way back went ${free.toFixed(2)} m: through it`);
+  }
+  console.log('  ok  under the land the way back stops at a thin wall, not past it');
+}
+{
   // turning beside the wall: the distance follows the wall, it does not hop by the half metre the way is tried at
   let worst = 0, last = freeBehind(W, from, back(-1.2), 7);
   for (let yaw = -1.2; yaw <= 1.2; yaw += 0.002) {

@@ -2,6 +2,9 @@
 // It knows nothing of the page (no DOM, no three.js) and uses no clock and no Math.random: the same inputs give the
 // same game, in the browser and in Node. That is why it can be tested without a browser (tools/sim-test.js), and why
 // a server can later run this very file and the page predict with it.
+import { Peds } from './peds.js';
+import { Trams } from './trams.js';
+import { Station } from './station.js';
 import { TICK, HERO, SLASH, DUMMY, SEAT, MASS, CRASH } from './config/core.js';
 import { CAR_SHAPE } from './config/vehicles.js';
 import { floorAt, footWall, isFree, outOfCircle, pushOut, startOf, carStartOf } from './map.js';
@@ -30,6 +33,8 @@ import { Healer } from './healer.js';
 import { Warlock } from './warlock.js';
 import { Dungeons } from './dungeons.js';
 import { Shops } from './shops.js';
+import { UnderWays } from './under-ways.js';
+import { MetroRide } from './metro-ride.js';
 import { Garage } from './garage.js';
 
 /**
@@ -42,6 +47,7 @@ import { Garage } from './garage.js';
  * @property {boolean} jump
  * @property {boolean} attack
  * @property {number} aim  the yaw the camera looks along
+ * @property {number} tilt  the slope of her aim, rad up from level (down: below 0): from her chest to the point the middle of the screen looks at (the page's: client/aim.js); only her arrows fly by it (archer.js)
  * @property {boolean} use  F: into the car, out of it
  * @property {number} throttle  -1..1
  * @property {number} steer  -1..1, left is +
@@ -61,7 +67,7 @@ import { Garage } from './garage.js';
  */
 
 /** @type {Input} */
-export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, roll: 0, spell: null, swap: false, tame: false, order: null, bag: null, spec: null });
+export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, tilt: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, roll: 0, spell: null, swap: false, tame: false, order: null, bag: null, spec: null });
 const PARKED = Object.freeze({ throttle: 0, steer: 0, handbrake: true }); // nobody at the wheel: the handbrake is on
 
 export class Sim {
@@ -109,6 +115,11 @@ export class Sim {
     this.warlock = new Warlock(this); // the warlock's bolts, her curses on the creatures, the thread of her leech, her rune
     this.dungeons = new Dungeons(this); // their portals and their seals (their creatures are the monsters')
     this.shops = new Shops(this); // the shops' doors in Warsaw and the room they lead into (shops.js)
+    this.station = new Station(this); // the Central station's doors, its hall and its way down to the trains (station.js)
+    this.underWays = new UnderWays(this); // down into a city's underground and up (under-ways.js)
+    this.metro = new MetroRide(this); // a ride in the metro to the next station (metro-ride.js)
+    this.peds = new Peds(this); // the people of a real city's streets round her (peds.js)
+    this.trams = new Trams(this); // the trams of a real city round her, where its timetable has them (trams.js)
     this.seed = (W.seed ^ 0x9e3779b9) >>> 0; // where the game's own random numbers are (random())
     // the dummies: by the start, on her right
     const right = { x: -Math.cos(at.yaw), z: Math.sin(at.yaw) }, ahead = { x: Math.sin(at.yaw), z: Math.cos(at.yaw) };
@@ -147,8 +158,8 @@ export class Sim {
   /** One step of dt seconds (the game always steps by TICK). @param {Input} inp */
   step(inp, dt = TICK) {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
-    if (h.dead) inp = NO_INPUT; // (she lies, fallen: nothing she asks for is done)
-    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use() && !this.shops.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then a shop's door; then her car)
+    if (h.dead || this.metro.step(dt)) inp = NO_INPUT; // (she lies, fallen, or rides the metro: nothing she asks for is done)
+    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use() && !this.shops.use() && !this.station.use() && !this.underWays.use() && !this.metro.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then a shop's door; then the station's; then the underground's; then a train; then her car)
     if (inp.bag) this.loot.act(inp.bag);
     if (inp.spec) chooseWay(this, inp.spec); // (her way, chosen at the elder: spec.js)
     if (inp.swap) this.garage.call(inp.aim); // (C: her car, by her side)
@@ -183,6 +194,8 @@ export class Sim {
     this.raid.step(dt);
     this.quests.step();
     this.stepDummies(dt);
+    this.trams.step(); // (after the cars: a tram pushes them out of its way)
+    this.peds.step(dt); // (after the cars, the trams and the blows of the step: what they did to the people)
     this.tick++;
   }
 

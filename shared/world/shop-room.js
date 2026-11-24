@@ -4,21 +4,14 @@
 //                         solids; W.shopRoom {x, z, y, w, d, h, use, leave, exit: {x, z}, in: {x, z, yaw}}; W.shopDoors [{x, z, y, yaw, name}]
 //   clearDoors(W)         when the map is built: each street door stood out of the walls in front of it (the Sim's
 //                         walls of a house are a little wider than its drawn ones: grid.js)
-//   frontDoor(px, py, w)  where a front's door is: m to the right of its place's point (as one looks at the front), its side
+//   frontDoor(px, py, w)  where a front's door is (world/front-door.js): m to the right of its place's point (as one looks at the front), its side
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock.
 import { SHOP_ROOM as R } from '../config/shop-room.js';
 import { underOf } from '../under.js';
 import { sin, cos, atan2 } from '../worldgen/det.js';
 import { isFree } from '../map.js';
 import { HERO } from '../config/core.js';
-
-const JAMB = 0.125, DOOR = 1; // m: the frame at a front's edge; a front's door's width (client/real-city-fronts.js FRONTS.door)
-
-/** A front's door (w: its width, m): at its left or right end, as a number of its place (px, py: dm) says; s: m right of the place's point. */
-export function frontDoor(px, py, w) {
-  const right = hash(px, py) >= 0.5, s = w / 2 - JAMB - DOOR / 2;
-  return { right, s: right ? s : -s };
-}
+import { frontDoor } from './front-door.js';
 
 /** @param {any} C the world's builder @param {any} m the real city (world/real-city.js) */
 export function shopRoom(C, m) {
@@ -58,11 +51,4 @@ export function clearDoors(W) {
       d.y = W.surfaceAt(d.x, d.z);
     }
   }
-}
-
-// 0…1 of two whole numbers, the same every time
-function hash(/** @type {number} */ a, /** @type {number} */ b) {
-  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }

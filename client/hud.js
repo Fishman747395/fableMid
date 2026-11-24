@@ -1,7 +1,7 @@
 // The words over the picture: the hint for F, the speed, the frame counter, the start screen; her health, her pet,
 // the news of the creatures, the invasion's leader; her pet's lines for the bag's window (client/inventory.js, I).
 // The page is touched only when a text really changes: writing the same text every frame makes the browser lay it out again.
-import { TICK } from '../shared/config/core.js';
+import { TICK, TRAIN } from '../shared/config/core.js';
 import { CLASSES, ARCHER, ASSASSIN, HEALER, WARLOCK, SPECS, spellOf } from '../shared/config/classes.js';
 import { SPECIES, FIGHT, PET, LOOT, TIERS, RAID } from '../shared/config/bestiary.js';
 import { xpFor } from '../shared/pet.js';
@@ -94,6 +94,8 @@ const SAY = {
   wayShut: e => `${e.name}: путь пока закрыт`,
   mapWay: e => `${e.name}: переход…`,
   shopIn: e => `${e.name}: добро пожаловать!`,
+  stationIn: e => `${e.name}: добро пожаловать на вокзал!`, platforms: () => 'Переходы к поездам',
+  metroCome: e => `Станция «${e.to}» (${e.line})`,
   sealShut: () => 'Путь к хозяину подземелья запечатан: сначала одолей стражей',
   sealOpen: e => `Стражи пали: путь к хозяину открыт («${e.name}»)`,
   sealBack: e => `Страж снова на посту: путь к хозяину закрыт («${e.name}»)`,
@@ -189,7 +191,7 @@ export class Hud {
     this.el = {
       dot: $('dot'), hint: $('hint'), speed: $('speed'), kmh: $('speed').querySelector('b'), fps: $('fps'), stars: $('stars'), news: $('news'), start: $('start'), startText: $('startText'),
       hp: $('hp'), hpFill: $('hpFill'), hpText: $('hpText'), mpFill: $('mpFill'), spells: $('spells'), pet: $('pet'), feed: $('feed'), boss: $('boss'), bossFill: $('bossFill'), bossText: $('bossText'), foe: $('foe'),
-      dead: $('dead'), hurt: $('hurt'), pvp: $('pvp'),
+      dead: $('dead'), hurt: $('hurt'), pvp: $('pvp'), ride: $('ride'), rideText: $('rideText'), rideFill: $('rideFill'),
     };
     this.arena = false; // her game is online (it has a PvP switch: shared/rivals.js)
     // (P alone: there is no PvP, and she is told so; online P is one of her keys: rivals.js stepPvp)
@@ -284,8 +286,18 @@ export class Hud {
     const side = sim.quests && sim.quests.side.canUse(), drop = !side && sim.drops.near(), chest = !side && !drop && sim.chests && sim.chests.near();
     const way = !side && !drop && !chest && sim.dungeons && sim.dungeons.wayNear();
     const shop = !side && !drop && !chest && !way && sim.shops && sim.shops.near();
-    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : HINTS[side || (chest ? 'chest' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
+    const station = !side && !drop && !chest && !way && !shop && sim.station && sim.station.near();
+    const under = !side && !drop && !chest && !way && !shop && !station && sim.underWays && sim.underWays.near();
+    const train = !side && !drop && !chest && !way && !shop && !station && !under && sim.metro && sim.metro.near();
+    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : station ? (station.to === 'out' ? 'F — выйти на улицу' : station.to === 'trains' ? 'F — к поездам' : `F — войти: ${sim.world.stationHall.name}`) : under ? (under.down ? 'F — спуститься под землю' : 'F — подняться на улицу') : train ? `F — поезд ${train.line} до «${train.to}»` : HINTS[side || (chest ? 'chest' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
+    // her ride in the metro: the dark of the tunnel over the picture, where to, how far (shared/metro-ride.js)
+    const ride = sim.metro && sim.metro.ride;
+    el.ride.hidden = !ride;
+    if (ride) {
+      this.show(el.rideText, `${ride.line} · ${ride.from} → ${ride.to}`);
+      this.fill(el.rideFill, ride.t / TRAIN.ride);
+    }
     this.show(el.kmh, inCar ? String(Math.round(Math.hypot(sim.car.vx, sim.car.vz) * 3.6)) : '0');
     // her PvP, online (P: shared/rivals.js stepPvp; the room's word); alone there is none
     const pv = pvpOf(sim);

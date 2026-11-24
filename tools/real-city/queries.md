@@ -110,3 +110,14 @@ Tram lines, the streets with their names, cobbles, cycleways, crossings, monumen
 );
 out geom;
 ```
+
+## The tram routes (warsaw-trams.json)
+
+Every tram line through the map's square, each way of it a relation: its tracks in order and its stops (role `stop`) and
+platforms. In overpass-turbo: Export → raw OSM data (JSON) → `tools/real-city/osm/warsaw-trams.json`.
+
+```
+[out:json][timeout:300];
+rel["route"="tram"](52.2175,20.9656,52.2625,21.0390);
+out geom;
+```

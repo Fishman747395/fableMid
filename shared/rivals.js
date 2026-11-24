@@ -175,6 +175,7 @@ export function arena(sim) {
   sim.chests.share(); // (the chests are the room's, one world of them for everybody: chests.js)
   sim.life = Infinity; // (no street life)
   sim.raid.next = Infinity; // (no invasions)
+  sim.peds.off = true; // (the people of the street are the room's: room-peds.js; her page draws those it is sent)
   sim.monsters = /** @type {any} */ (new Rivals(sim)); // (in the creatures' place: the same face to her blows)
   openClasses(sim, NET.classes);
   sim.levels = true;

@@ -71,7 +71,7 @@ export const DUMMY = { r: 0.35, hp: 190, flash: 0.18, respawn: 4, at: [[5, 6], [
 export const SEAT = { enterR: 3.2, exitSpeed: 5, doorGap: 0.35, level: 1.2 };
 
 // a car's weight by its type (a sport car is 1): in a crash each takes of the push and of the blow by 1 / its weight
-export const MASS = { sport: 1, sedan: 1.2, taxi: 1.2, police: 1.35, super: 1.05, truck: 2.3, armor: 3.2 };
+export const MASS = { sport: 1, sedan: 1.2, taxi: 1.2, police: 1.35, super: 1.05, truck: 2.3, armor: 3.2, bus: 6 };
 // over: m of height between two cars from which they do not touch (one flies over the other, or drives on the bridge above it)
 // reach: m between two cars' middles: further apart they cannot touch (the longest car, and a little)
 // near: m round her on foot: the cars nearer than this are the ones she can bump into
@@ -220,6 +220,20 @@ export const FLOORS = {
 // below: m under a space's floor a point is still in it; roof: m over its ceiling (the earth over it: she is never put
 // onto the street over a room, whatever pushes her up)
 export const UNDER = { cell: 64, below: 2, roof: 8 };
+// A real city's underground (shared/world/under-build.js, under-ways.js): level: m between two levels' floors; high: m
+// to a ceiling; slab: m a ceiling is thick; wall: m a wall is; pass: m two floors side by side may differ and be one
+// floor (a stair's end meets its level); roof: m over a ceiling a space holds at most, street: m it keeps under the street;
+// use: m from an entrance's end (the street's or the foot's) F takes her through; clear: m an entrance's street end may move
+export const UNDER_CITY = { level: 5, high: 3.6, slab: 0.4, wall: 0.3, pass: 0.9, roof: 3, street: 0.5, use: 2.2, clear: 8 };
+// The metro's trains standing at the stations (world/under-build.js) and the rides in them (metro-ride.js):
+// half: half a train's width (m), high: its height (m), slice: a piece of its body as a box (m; a train at a slant is
+// its slices' boxes), stand: how far from its side she stands to board (m); board: how near its side F takes her in
+// (m); ride: how long a ride to the next station lasts (s; the city's own trains take a minute or two: a game's ride is
+// a short dark wait, not a trip to sit through); pit: how far its rails lie under the platform (m: its floor is then the
+// platform's); island: at most how far apart two trains of a station are with one platform between them (m); posts:
+// between the island platform's columns (m), post: half a column's side (m); side: a side platform's middle line past
+// where she stands by its train (m); clear: the room a column keeps round it (m: from a pit's edge, a wall, a stair)
+export const TRAIN = { half: 1.4, high: 3.5, slice: 2, stand: 0.6, board: 3, ride: 6, pit: 1, island: 16, posts: 9, post: 0.35, side: 1.2, clear: 2 };
 
 // The game online (rivals.js; server/room.js; client/link.js). Every player has her own game on the server, stepped
 // TICK by TICK by her keys; the page steps it at once by the same keys (prediction) and puts it right by what the

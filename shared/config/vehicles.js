@@ -27,7 +27,7 @@ export const OWN_CAR = { glb: 'assets/models/hypercar.glb', bodies: ['sport', 's
 export const TRAFFIC = {
   sedan: 'assets/models/car-sedan.glb', taxi: 'assets/models/car-taxi.glb', police: 'assets/models/car-police.glb', sport: 'assets/models/car-sport.glb',
   super: 'assets/models/car-super.glb', truck: 'assets/models/car-truck.glb', armor: 'assets/models/car-armor.glb',
-  amb: 'assets/models/car-amb.glb', fire: 'assets/models/car-fire.glb',
+  amb: 'assets/models/car-amb.glb', fire: 'assets/models/car-fire.glb', bus: 'assets/models/car-bus.glb',
 };
 export const CARS = {
   sport: { len: 4.6, maxSpeed: 62, accel: 16, grip: 7 },
@@ -41,6 +41,7 @@ export const CARS = {
   heli: { len: 9, maxSpeed: 42, accel: 14, grip: 5 },
   jet: { len: 14, maxSpeed: 95, accel: 14, grip: 5 },
   drake: { len: 9, maxSpeed: 8, accel: 8, grip: 6 }, // the dragon (AIR.drake): on the ground it walks
+  bus: { len: 12, maxSpeed: 17, accel: 6, grip: 6, width: 2.5 }, // (a real city's bus: buses.js; its own width. Last: a kind's place in CARS goes on the wire, protocol.js)
 };
 // The car of this game (shared/core/car.js, bound to the map in shared/car.js). A car's top speed, engine, length and
 // grip are its type's (CARS); these are the rest of its feel, the same for every car, and what the map needs of it.

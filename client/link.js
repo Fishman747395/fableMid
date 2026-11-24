@@ -24,7 +24,7 @@
 import { TICK, NET, RIDE } from '../shared/config/core.js';
 import { turnTo } from '../shared/hero.js';
 import { arena, bodyOf, stepPvp, pvpOf } from '../shared/rivals.js';
-import { PROTOCOL, packInput, readInput, readMon, readShot, readArrow, rideAt } from '../shared/protocol.js';
+import { PROTOCOL, packInput, readInput, readMon, readShot, readArrow, rideAt, pedAt } from '../shared/protocol.js';
 import { chestOf } from '../shared/chests.js';
 
 const KEEP = 8; // snapshots kept for the others' past (NET.behind is two of them)
@@ -130,6 +130,8 @@ export class Link {
     this.side = null;
     /** The chests in her sight she has not opened, as the room has said them: a chest's number → the chest. @type {Map<number, import('../shared/chests.js').Chest | null>} */
     this.chests = new Map();
+    /** The people of the street in her sight as the room last said each (protocol.js packPed): her number → her wire. @type {Map<number, number[]>} */
+    this.peds = new Map();
     this.why = ''; // why she was not let in ('full', 'protocol'), or why she is out ('closed')
     this.seq = 0; // the number of her last keys
     /** Her keys sent and not yet stepped by the server, each with the others' bodies and cars as her game had them then. @type {{seq:number, inp:import('../shared/sim.js').Input, near:any[], rides:import('../shared/garage.js').Ride[]}[]} */
@@ -200,11 +202,26 @@ export class Link {
     }
     const rides = last ? last.them.filter(o => o.car).map(o => rideAt(o.id, o.car, this.due - last.k)) : [];
     this.out.push(keys);
-    this.pending.push({ ...k, near: this.sim.monsters.near, rides });
+    this.pending.push({ ...k, near: this.sim.monsters.near, rides, due: this.due });
     stepPvp(this.sim, k.inp); // (P: as the room steps it, before her step)
+    this.sim.trams.at = this.due; // (the trams where the room's step her keys will be stepped at has them, as the room does: trams.js)
     this.sim.garage.meet(rides);
     this.sim.step(k.inp);
     this.sim.monsters.out.length = 0; // (her blows are the server's to deal)
+  }
+
+  /**
+   * The people of the street in her sight as the room has them at its step `now` (fractions too: a walker goes on along
+   * her pavement between the room's words of her, protocol.js pedAt). Her own game has none (rivals.js arena): her page
+   * draws these. @param {number} now
+   */
+  pedsAt(now) {
+    const W = this.sim.world, out = [];
+    for (const a of this.peds.values()) {
+      const p = pedAt(W, a, now);
+      if (p) out.push(p);
+    }
+    return out;
   }
 
   /** The frame's keys go; once a second, a ping. */
@@ -252,6 +269,8 @@ export class Link {
     s.all = new Map(before);
     for (const a of s.mons) s.all.set(a[0], readMon(a));
     for (const id of s.gone) s.all.delete(id);
+    for (const a of s.pd || []) this.peds.set(a[0], a); // (the people of the street: what changed, and who is gone)
+    for (const id of s.pg || []) this.peds.delete(id);
     this.snaps.push(s); // (a WebSocket keeps the order: none comes after a later one)
     if (this.snaps.length > KEEP) this.snaps.shift();
 
@@ -288,6 +307,7 @@ export class Link {
         sim.monsters.near = k.near;
         stepPvp(sim, k.inp);
         sim.garage.meet(k.rides);
+        sim.trams.at = k.due;
         sim.step(k.inp);
         sim.monsters.out.length = 0;
       }
