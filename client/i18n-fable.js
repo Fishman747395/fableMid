@@ -877,6 +877,13 @@ export const EXACT = {
   'Ярость тирана': 'Tyrant’s fury',
   'Целительный свет': 'Healing light',
 
+  // ---------- the stream's clip for TikTok (client/clip.js: its bands and its notes)
+  'Игру строят зрители Twitch — напиши свой промт': 'Twitch viewers build this game — write your prompt',
+  'пиши идею в чат стрима: !идея …': 'write your idea in the stream chat: !idea …',
+  'Клип ещё не готов: подожди пару секунд': 'The clip is not ready yet: wait a couple of seconds',
+  'Клип не записался': 'The clip was not recorded',
+  // ---------- the sorts of a kind (shared/config/bestiary.js SUBS)
+  'Скелет-пират': 'Skeleton pirate',
   // ---------- the F8 replay's notes on the screen (client/rec.js, GTA MID's: its log stays Russian, it is the developer's)
   '● Видео записи включено (F9 — выключить)': '● Recording video is on (F9 — turn off)',
   '○ Видео записи выключено: F8 сохранит только лог (F9 — включить)': '○ Recording video is off: F8 saves the log only (F9 — turn on)',
@@ -1279,6 +1286,9 @@ export const TPL = [
   ['{0} шанс оглушить ударом', '{0} chance to stun with a hit'],
   ['{0} шанс крита', '{0} crit chance'],
   ['замечает врагов в {0} раза дальше', 'spots enemies {0} times farther'],
+  // the stream's clip for TikTok (client/clip.js)
+  ['СЕЙЧАС СТРОИМ · идея №{0} от {1}', 'BUILDING NOW · idea #{0} by {1}'],
+  ['Клип для TikTok сохранён: {0} с, {1} (в «Загрузках»)', 'Clip for TikTok saved: {0} s, {1} (in «Downloads»)'],
   // the F8 replay's notes on the screen (client/rec.js)
   ['● Запись сохранена: видео + лог ({0} с) → {1}', '● Recording saved: video + log ({0} s) → {1}'],
   ['● Запись сохранена: видео + лог ({0} с){1}', '● Recording saved: video + log ({0} s){1}'],

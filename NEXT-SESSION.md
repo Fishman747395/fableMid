@@ -1,6 +1,21 @@
 # Next session: where GtaMidFable stands
 
-## 16 Nov 2026, afternoon: READ THIS FIRST (the sections below are of 15 Nov, the old map)
+## 26 Nov 2026, evening: READ THIS FIRST (everything below is older; CLAUDE.md is the truth on the rules)
+- **The owner works on a Mac now**: the project is `~/Documents/GitHub/fableMid` (GitHub Desktop), reached through the
+  `mcp__remote-devices__` tools (device_bash: `$HOME/mnt/fableMid`). macOS guards `Documents`: Claude has Full Disk
+  Access, or the folder does not mount in the device shell. `node_modules` is not in git: `npm ci` after a fresh clone.
+  The device shell kills a call after 180 s and a background process with it: run tests in portions.
+  Launch on the Mac: `start.command`, `start-world.command`, `start-stream.command`, `hf-fetch.command` (double-click).
+  The deploy (`deploy-gtamidfable.bat` → `deploy/deploy.ps1`) is still Windows-only: not ported, the owner's to decide.
+- The F8 recordings: `videos10secforcloud/` inside the project folder (the Windows path in CLAUDE.md is the old one).
+- Tests: `npm run test:quick` (~100 s, 23 files: the Sim, the fight, the classes, saves, online, the words) after each
+  step; `npm run test:fast` (all 67 files, ~9 min) before a step is done. On 26 Nov all 67 passed, lint and typecheck too.
+- The public address in the clip is `fable.mid.now` (`client/clip.js CLIP.site`).
+- The road map: `ROADMAP.md` (stage 0 done on 26 Nov but the commit; next stage 1, the loot moment, pillar 1). From
+  22 to 24 Nov the work went to Warsaw (the old world), not the road map: steer back to the island's pillars.
+- Open, the owner's word: parkour on any wall or only the course (`TODO.md`); what is on-chain; Warsaw frozen or not.
+
+## 16 Nov 2026, afternoon (older)
 - The game has a second map, **the island** (`shared/island.js buildIsland`, over the generator `shared/worldgen/`): stage 2 of
   `tools/worldgen/STAGE2-TASK.md`, slices 1-4 built and proved by tests (land, water, roads, forest, river beds, places, dungeons'
   doors, packs; МИД's boss spire). Slice 5 (the island the default, the old tests moved, the dead old world listed) waits for the

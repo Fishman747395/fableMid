@@ -14,6 +14,8 @@ should look at again goes into `FABLE-LATER.md`.
 Commit what hangs (the weather, `VISION.md`, `tools/blender/items.py`, `tools/style/`); `CLAUDE.md`, `README.md`,
 `TODO.md` told the truth (the game begins at Hope on the island, the police is not Grapelz); `test:fast` split into a
 quick set (≤ 2 min) and the full one.
+**Done 26 Nov** (but the commit, the owner's): `npm run test:quick` (~100 s) beside the full `test:fast`; the game's
+English whole again (`i18n-test`); the Mac's `.command` launchers; `NEXT-SESSION.md` told the truth.
 
 ## S. The stream with the viewers (21 Nov; `tools/stream/TASK-STREAM.md`)
 From Wednesday the development is streamed: viewers write ideas (`!идея`), vote (`!за`), the owner approves each on

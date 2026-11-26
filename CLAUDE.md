@@ -15,7 +15,7 @@ Folder rules load by themselves from `.claude/rules/`.
 
 - Plain JavaScript ES modules, **no build step, no bundler**. Types are JSDoc checked by `tsc` (`checkJs`, `shared/` only). Do not convert to TypeScript.
 - Browser: three.js **r160**, vendored in `vendor/` (match r160 docs, not the latest). Node 22 for the tools.
-- Git: this folder is its own repository, `fableMid` on GitHub (private; the owner works it with GitHub Desktop). GTA MID's repository is another.
+- Git: this folder is its own repository, `fableMid` on GitHub (private; the owner works it with GitHub Desktop, now on a Mac: `start.command`, `start-world.command`, `start-stream.command`, `hf-fetch.command` are the `.bat` files' twins). GTA MID's repository is another.
 - `serve.js` is the page's own static server (port 8092), and the game online's: WebSockets at `/ws` (`server/net.js`, `ws` 8.21.3, the one dependency), the room (`server/room.js`). Online is `?online` in the address (or the start screen's button) on the developer's computer; the public server is online only (its service says `ONLINE=1`: `deploy/setup.sh`; `serve.js onlineOnly` tells the page, `<body data-online>`); the deploy packs `server/` and `node_modules/ws` as they lie here (no npm on the server).
 - **The developer** (as in GTA MID): her Phantom wallet signs a text on the start screen (`client/dev.js`), `dev-gate.js` checks it and says only yes/no: the session's wallet is `ADMIN_WALLET` (the server's `/etc/gtamidfable/admin.env`, sent by `deploy.ps1` from the owner's `deploy\gtamidfable.env`: `gtamidfable.env.example` shows its line; while it is missing, GTA MID's env file, with a note). On her own computer she is the developer with no wallet. A player may be only `OPEN` classes (`config/classes.js`); the developer `DEV_CLASSES` (for now the same: the archer) and F8.
 - On the server the game stands **in the place of GTA MID** (gta.mid.now; `PLAN.md` «The deploy»): its service `gtamid` is stopped, never deleted. The owner runs `deploy-gtamidfable.bat` / `restore-gtamid.bat`; an agent prepares and checks (`node tools/deploy-test.js`), never runs them.
@@ -52,7 +52,7 @@ You are a pair programmer on a live-streamed game. You write and fix code, write
 1. **Understand.** Read the code you touch, `grep` where it is used. Unclear task: ask 1–3 short questions with options, wait. Obvious task: just do it.
 2. **Plan.** Before a big change: 2–4 lines, what changes in which files.
 3. **Small steps.** One change → checks → next. Never mix a refactor and a feature. Big edits: a copy in `backups/` first.
-4. **Done** means `npm run lint` (0 errors), `npm run typecheck`, `npm run test:fast` pass, **and** the owner (or you, if you can open it) looked at it in the game. Physics, camera and look do not show in unit tests. Say which checks you ran. A test broken before you: say so, never hide it.
+4. **Done** means `npm run lint` (0 errors), `npm run typecheck`, `npm run test:fast` (the whole set, ~9 min; after each small step `npm run test:quick`, ~2 min: the Sim, the fight, the classes, saves, online, the words) pass, **and** the owner (or you, if you can open it) looked at it in the game. Physics, camera and look do not show in unit tests. Say which checks you ran. A test broken before you: say so, never hide it.
 5. **Report** in Russian: what, why, what was checked, what was not.
 **Without asking:** read code, run tests and `node serve.js`, edit the game's code and tests (every file is ours).
 **Ask first:** deleting files, a new dependency, anything of online (a server, a snapshot, `PROTOCOL`), `.claude/`, `git push`.
@@ -91,7 +91,7 @@ You are a pair programmer on a live-streamed game. You write and fix code, write
 
 **Add a tuning value:** the topic's object in `shared/config/core.js` (a car's: `config/vehicles.js`), a comment with the unit and the meaning → read it by name (`DRIVERS.gap`, never `3`).
 
-**Fix a bug:** reproduce → a test in `tools/sim-test.js` that fails (`node tools/sim-test.js "a part of its name"` runs only it) → fix → `npm run test:fast`.
+**Fix a bug:** reproduce → a test in `tools/sim-test.js` that fails (`node tools/sim-test.js "a part of its name"` runs only it) → fix → `npm run test:quick`, then `npm run test:fast`.
 
 **Test something on the map:** find the place by what it is (a bridge: a road with `deck`; a hill: `W.slopeAt`), give it a name in `tools/lib/isle.js` (the island's places: `FIELD`, `HOUSE`, `WALL`, `hill()`, `rock()`, `bridge()`), and check in the first test that it is what it is taken for. The old world's tests use `tools/lib/creatures.js`; its street, drivers and police: `tools/traffic-test.js`. In Warsaw: `tools/warsaw-test.js` (`START`, `WALL`, `STREET`, `HOUSE`, `BRIDGE`; the map's own shapes are `W.home.city.map`, decimetres, y north).
 
@@ -170,7 +170,7 @@ You are a pair programmer on a live-streamed game. You write and fix code, write
 - **Test with luck.** No random places or timing in a test: seeded numbers only. In `page-test.js` a picture that lives a fifth of a second is looked for inside the loop that waits for its cause, not after it: frames (16 ms) and steps (16.7 ms) drift, and a part added before yours shifts them. A creature's first trick comes by its number (`feats.js firstWait`), which the map's own packs move: in a test of sums, `m.featCd = 600`.
 - **Run a git command that writes from the agent's sandbox** (`init`, `add`, `commit`, `stash`). It cannot delete git's lock files there and blocks the owner's git. Say what to commit.
 - **Print the server's address, or touch `/opt/gtamid`, in the deploy.** We stream: every answer of ssh and scp goes through `Hide` (`deploy/deploy.ps1`); the old game's saves are players' data: its service is stopped, its folder is never written to or removed.
-- **Fetch a Higgsfield file from an agent's sandbox, or print `tools/hf/manifest.json` or a file's address.** The sandbox's network refuses that server on purpose: the owner's computer brings the files (`hf-fetch.bat`). The address holds the account's id, and we stream.
+- **Fetch a Higgsfield file from an agent's sandbox, or print `tools/hf/manifest.json` or a file's address.** The sandbox's network refuses that server on purpose: the owner's computer brings the files (`hf-fetch.bat`/`.command`). The address holds the account's id, and we stream.
 - **Give a creature's model limbs' names, or move its parts in the view.** A creature's model is one piece: it rocks as a whole (`monster-views.js LOOK.rock`). Real clips need bones: that is a decision for the owner (it costs credits a clip).
 - **Show a hidden thing of the picture for the first time in a fight.** Its shader, its shape and its picture go to the video card in that frame, and the frame hangs (a bar of health did it at her first blow). Draw it once as the game begins: `fx-parts.js heat()`.
 - **Paint a picture of light by `alphaMap`, or only add it.** `alphaMap` reads the picture's green: a red flame is all but unseen; added light is lost on bright sand. Make it a `.png` with `tools/hf/light-pic.py`.
