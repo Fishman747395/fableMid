@@ -86,7 +86,7 @@ export const ISLE = {
     //   in turn, `size` creatures in turn; `apart` m between two; none within `way` m of her way from where she
     //   arrives to the elder (the first run is to the village), but the first: a lone one nearest to it, under `seen` m
     //   off it (in sight on the way: the next task's promise)
-    zone: { lands: { hope: 420, meadows: 480 }, apart: 160, site: 40, tries: 12 },
+    zone: { lands: { hope: 190, meadows: 220 }, apart: 160, site: 40, tries: 12 }, // (190, 220: on 90 % of the zone's land a pack within 15 s' run, chests left out: tools/density-bot.js)
     first: { n: 8, ring: [150, 450], step: 25, size: [1, 2], kinds: ['wolf', 'wolf', 'wolf', 'wispBlue', 'wolf', 'wolf', 'wispRed', 'wolf'], way: 45, seen: 120, apart: 110 },
   },
   // The lands' own things (island-props.js): each land's signature rocks, bones, dead trees and ruins, stood in

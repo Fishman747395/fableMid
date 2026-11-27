@@ -44,6 +44,11 @@ ground; a save test that an old record still loads.
    `tools/headless/out/density/`): of the 310 km² she reaches, 76.9 % is within 15 s of something, but the chests
    (one in every 256 m square) carry it: **without them 25.4 %**. By land without chests: Берег Надежды 65.7 %, Южные
    луга 64.7 %, Рассветная бухта 34.9 %, every land past them 7–10 %. The first zone is near the aim; the rest is empty.
+   **The first zone made denser 27 Nov** (the owner: «крипы не стали плотнее»): its own packs a square of 190 m in
+   Берег Надежды and 220 m in Южные луга (were 420, 480; `ISLE.packs.zone.lands`): 884 and 598 packs (were 359, 197);
+   without the chests 91.2 % and 90.2 % of their land is within 15 s of a pack. The Sim's step is as dear (0.046 →
+   0.054 ms: the creatures live only round her). The pace bot: level 10 in 23.5 min (was 36.2), waiting for a pack to
+   come back 6 % of the time (was 34 %). Not yet: the fields along the ways, the camps round a chest, the elites.
 2. Fields of creatures as in Rappelz along the ways, camps of creatures round a chest, elites, small road events.
 3. A half-abandoned town at the start (the owner, 20 Nov): many people lived here, few are left. **Its era lies
    between 2020 and Cyberpunk** (concrete, glass, signs and screens, some of them broken neon; some cars of 2026

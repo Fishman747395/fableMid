@@ -6,7 +6,7 @@ with spells, jobs, races, a story) on the map of GTA MID. The map and its drawin
 game (`Downloads\GTAMID`) is an archive, only read (below). The game is played on **the island** and begins in Город
 Надежды; МИД is its far goal (`VISION.md`, `ROADMAP.md`). The old world (МИД's HQ, Warsaw) stays behind `MAP=world`. Live-streamed development.
 
-**Read `VISION.md` first** (Grapelz: the seven design pillars; check every new feature against them). The map of the code and how to run it: `README.md`. The plan, what is built and what is not: `PLAN.md`.
+**Read `VISION.md` first** (Grapelz: the seven design pillars; check every new feature against them). The map of the code and how to run it: `README.md`. The plan, what is built and what is not: `PLAN.md`. How it is made well (looks, assets, the boring 10%, bots), and what of it we still lack: `CRAFT.md`.
 Folder rules load by themselves from `.claude/rules/`.
 
 **When rules conflict:** Security > Players' data > A working game > KISS > DRY > SOLID.
