@@ -11,9 +11,9 @@
 export const LANDMARKS = {
   // the Palace of Culture and Science: on the map's own plinth (its wide low base with the Congress Hall stays the map's, and
   // the Sim's walls with it), its top where the map's is (296 m over the ground); its front to the parade square in the east.
-  // NOT shown: the model that came is a hollow frame, not a tower (tools/hf/landmarks.py builds it; look at it with
-  // tools/hf/preview.py) — the map's own stepped tower stands until a better one is made
-  palace: { city: 'warsaw', x: 265.5, y: -917, yaw: 1.92, w: 180, d: 180, h: 273.7, up: 22.5, clear: true, show: false },
+  // Its model is built from numbers by tools/blender/palace.py (an image-to-3D one came as a hollow frame): tiers, ribs,
+  // attics, corner towers, clocks, the spire, which the map's own plain stepped tower has none of
+  palace: { city: 'warsaw', x: 265.5, y: -917, yaw: 1.92, w: 180, d: 180, h: 273.7, up: 22.5, clear: true, show: true },
   // the Royal Castle: its clock tower's front on Castle Square in the west; as high as the map's tower there
   castle: { city: 'warsaw', x: 852, y: 863.5, yaw: -1.635, w: 100, d: 102, h: 50, up: 0, clear: true, show: true },
   // the Mermaid of Warsaw: in the middle of the Old Town's market square, looking south

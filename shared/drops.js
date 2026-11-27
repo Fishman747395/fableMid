@@ -11,9 +11,10 @@ import { floorAt, freeSpot } from './map.js';
 import { itemName } from './loot.js';
 
 /**
- * @typedef {{id:number, what:'card' | 'item' | 'cube', kind?:string, item?:import('./loot.js').Item, tier:number, x:number, y:number, z:number, at:number}} Drop
+ * @typedef {{id:number, what:'card' | 'item' | 'cube', kind?:string, item?:import('./loot.js').Item, tier:number, x:number, y:number, z:number, ox:number, oy:number, oz:number, at:number}} Drop
  *   kind: a card's; item: a thing's; tier: its colour 1..5 (LOOT.colors: a card's is its kind's tier D..S; a cube of
- *   enchanting's, enchant.js); at: the step it fell
+ *   enchanting's, enchant.js); ox, oy, oz: where it burst out of (the body's middle), its arc's start; at: the step it
+ *   fell. It flies DROPS.fly s from there to where it lies, and is not hers until it lies there (`flying`).
  */
 
 /** The colour of a card of a kind, 1..5 (white..gold) by its kind's tier D..S. */
@@ -58,15 +59,20 @@ export class Drops {
     const W = this.sim.world, a = this.random() * Math.PI * 2, far = r + DROPS.near[0] + (DROPS.near[1] - DROPS.near[0]) * this.random();
     const at = freeSpot(W, by.x + Math.sin(a) * far, by.z + Math.cos(a) * far, SPOT, by.y) || by;
     /** @type {Drop} */
-    const drop = { id: this.next++, ...d, x: at.x, y: floorAt(W, at.x, at.z, by.y), z: at.z, at: this.sim.tick };
+    const drop = { id: this.next++, ...d, x: at.x, y: floorAt(W, at.x, at.z, by.y), z: at.z, ox: by.x, oy: by.y + (by.h || 2 * r) * 0.5, oz: by.z, at: this.sim.tick };
     this.list.push(drop);
     return drop;
   }
 
-  // how far a drop is from her feet, along the ground (out of her reach up or down: never)
+  // how far a drop is from her feet, along the ground (out of her reach up or down, or still in its arc: never)
   far(d) {
     const h = this.sim.hero;
-    return Math.abs(d.y - h.y) > DROPS.up ? Infinity : Math.hypot(d.x - h.x, d.z - h.z);
+    return this.flying(d) || Math.abs(d.y - h.y) > DROPS.up ? Infinity : Math.hypot(d.x - h.x, d.z - h.z);
+  }
+
+  /** Is a drop still in its arc out of the body (not hers yet)? @param {Drop} d */
+  flying(d) {
+    return this.sim.tick - d.at < Math.round(DROPS.fly / TICK);
   }
 
   /** One step: the old drops are gone; a card or a cube she walks over is hers. */

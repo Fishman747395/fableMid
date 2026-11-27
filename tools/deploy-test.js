@@ -74,5 +74,21 @@ assert.ok(sh.includes('install -d -o gtamidfable -g gtamidfable -m 700 "$STATE/d
 assert.ok(sh.indexOf('"$STATE/data"') < sh.indexOf('systemctl restart gtamidfable') && /^\/data\/$/m.test(text('.gitignore')), 'the players\' folder is made after the service starts, or git would take it');
 assert.ok(dataDir({ DATA: '/srv/x' }) === '/srv/x' && dataDir({}) === path.join(ROOT, 'data'), 'the page\'s server keeps the players\' progress elsewhere');
 
+// the Mac's deploy (deploy/deploy.sh, run by deploy-gtamidfable.command; restore-gtamid.command): the same list,
+// the same order (GTA MID's saves first), the same care for the stream and the wallet as deploy.ps1
+{
+  const dsh = text('deploy/deploy.sh'), cmds = ['deploy-gtamidfable.command', 'restore-gtamid.command'];
+  assert.ok(!dsh.includes('\r') && cmds.every(c => !text(c).includes('\r')) && (fs.statSync(path.join(ROOT, 'deploy/deploy.sh')).mode & 0o111) !== 0, 'the Mac\'s deploy has Windows line ends or may not be run');
+  assert.ok(text('deploy-gtamidfable.command').includes('bash deploy/deploy.sh\n') && text('restore-gtamid.command').includes('bash deploy/deploy.sh restore'), 'the Mac\'s launchers do not run deploy.sh');
+  const macList = dsh.match(/^FILES=\(([^)]*)\)/m)[1].trim().split(/\s+/);
+  assert.deepEqual([...macList].sort(), [...list].sort(), 'the Mac\'s deploy packs another list than deploy.ps1');
+  assert.ok(dsh.includes(ps1.match(/\$remote = "([^"]*)"/)[1]), 'the Mac\'s deploy sets the server up otherwise than deploy.ps1');
+  assert.ok(dsh.indexOf('gtamid-data-backup') < dsh.indexOf('bash deploy/setup.sh"') && dsh.includes('Выкладка остановлена'), 'the Mac\'s deploy does not copy GTA MID\'s saves before it is stopped');
+  assert.ok(!/\b\d{1,3}(\.\d{1,3}){3}\b/.test(dsh + cmds.map(text).join('')), 'the Mac\'s deploy carries an address');
+  for (const line of dsh.split('\n').filter(l => /^\s*(\S+="\$\()?(ssh|scp) /.test(l))) assert.ok(/\| hide|> \/dev\/null 2>&1/.test(line), `this line of deploy.sh may print the server's address: ${line.trim().slice(0, 60)}`);
+  assert.ok(dsh.includes('OWN_ENV="$HERE/deploy/gtamidfable.env"') && !/(echo|say|printf)[^\n]*\$ADM\b(?![^\n]*> "\$ADM_FILE")/.test(dsh), 'the Mac\'s deploy may print the developer\'s wallet');
+  assert.ok(dsh.includes('"$HOME/.ssh/mid_deploy_host"') && dsh.includes('"$HOME/.ssh/mid_deploy"'), 'the Mac\'s deploy keeps the address or the key in the game\'s folder (git could take them)');
+}
+console.log('  ok  the Mac\'s deploy (deploy.sh): the same list and setup as deploy.ps1, GTA MID\'s saves first, nothing of the server or the wallet printed');
 console.log('  ok  the players\' progress online is kept in a folder of the service\'s own that no deploy packs, writes over or removes');
 console.log('  ok  the deploy: the right files (and the game online with its ws), fit for Windows, the server and a stream; GTA MID is only stopped; no developer on the public server, the game online on; the developer\'s wallet from this game\'s own env file');

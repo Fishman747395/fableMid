@@ -18,7 +18,8 @@ import { facadeMaterial, facadeUniforms, FRONT_KINDS, ALONG_SEED } from './real-
 import { wallRuns } from './real-city-walls.js';
 import { LANDMARKS, under } from '../shared/config/landmarks.js';
 import { groundMaterial, groundUniforms } from './real-city-ground.js';
-import { crownMaterial, barkMaterial, fallingLeaves } from './real-city-wood.js';
+import { fallingLeaves } from './real-city-wood.js';
+import { citySky } from './city-sky.js';
 import { signs, SIGNS } from './real-city-signs.js';
 import { fronts } from './real-city-fronts.js';
 import { buildShopRoom } from './shop-room.js';
@@ -29,7 +30,6 @@ import { props } from './real-city-props.js';
 import { buildUnder } from './under-view.js';
 import { buildTrains } from './metro-view.js';
 import { cityUniforms } from './city-chunks.js';
-import { rng } from '../shared/noise.js';
 
 const ROAD_COLOR = { primary: 0x3b3f45, primary_link: 0x3b3f45, secondary: 0x45494f, secondary_link: 0x45494f, tertiary: 0x4d5157,
   tertiary_link: 0x4d5157, residential: 0x55595e, unclassified: 0x55595e, living_street: 0x5a5e62, service: 0x62666a, pedestrian: 0xb9b2a4 };
@@ -39,6 +39,11 @@ const FOOT = new Set(['footway', 'path', 'cycleway', 'steps']);
 const AREA = { plaza: [3, 0xcbc4b3], platform: [3, 0xa9a69c], parking: [6, 0x4e5257], pitch: [1, 0x5c9a58], playground: [1, 0xb39a6c], railway: [0, 0x8d877b], construction: [0, 0x9d927d] };
 const ZEBRA = { bar: 0.5, gap: 0.5 }; // m: a crossing's white bars along the way one walks it, and the asphalt between them
 const FOOT_COLOR = 0xc8c1b0, GROUND = 0xa9a89c, FIELD_GROUND = 0x9fa08f, GRASS = 0x86a35e, FOREST = 0x5f8445, WATER = 0x4f86b0, RAIL = 0x2b2622;
+// a cycle path: red, as Poland lays them (red paving stones or red asphalt; here the footways' stones in red)
+const CYCLE = 0x9b4a3f;
+// a tram's track off the street's asphalt lies in grass (Warsaw's green tracks); on the asphalt it keeps its dark bed (client/real-city-tram.js
+// onRoad says which). green: the grass's tint; step: m between two points of a track asked
+const TRAM_BED = { green: 0x6f9a4e, step: 6 };
 const PAVEMENT = 0xb3aea4; // each side of a street that has cars: the pavement (the city's `pavement` m wide), its edge reads as the kerb
 const LINE = { color: 0xe8e6dc, w: 0.22, dash: 3, gap: 6, minW: 9 }; // the dashed middle line on streets at least minW m wide
 const SETTS = 0xa29a8e; // a street of setts' tint over its picture
@@ -57,26 +62,11 @@ const UP = { green: 0, foot: 0.01, pave: 0.01, rail: 0.02, road: 0.03, line: 0.0
 const STRIP = 5; // m: a street's ribbon is cut across into strips no wider (two points across a 16 m avenue sagged up to half a metre off the ground)
 const GREEN_PIECE = 20; // m: the parks' pieces (the ground is smooth: they keep to it; at 8 m they were a third of all of Minsk's triangles)
 const SINK = 0.5; // m: a house's walls go this far under the lowest ground at its corners (no gap under it on a slope)
-// The trees. A park is a wood, as one walks in a real one: a tree every `park` m (jittered), tall bare trunks, the crowns closed
-// overhead (wood: the trunk's height, how thick it is, the crown's half width and half height — from, to, m; each crown is `balls`
-// balls of leaves), and under them the young growth (sapling: beside `young` of the trees). Along the streets every `street` m at
-// the pavement's outer edge, lower (lane). At most `tile` in a tile (then every k-th). One in `birch` of a wood's trees is a birch
-// — a thin white trunk; `turned`: the share of the crowns that have turned gold (a wood in autumn: most; a street's trees: some).
-// (They were 6 m, a hero is 2: a park read as a row of bushes.)
-const TREES = { park: 9, street: 13, tile: 1100, birch: 0.3, young: 0.6,
-  wood: { trunk: [9, 14], thick: [0.7, 1.2], wide: [4.2, 6.2], high: [3, 4.6], balls: 3, turned: 0.85 },
-  lane: { trunk: [4.5, 6.5], thick: [0.8, 1.2], wide: [2.4, 3.2], high: [2.2, 3], balls: 2, turned: 0.4 },
-  sapling: { trunk: [1.6, 3.6], thick: [0.25, 0.4], wide: [0.9, 1.7], high: [0.9, 1.6], balls: 1, turned: 0.9 },
-  bark: [0x6e5b47, 0x57483a, 0x7d6a54, 0x4b3f35], birchBark: 0xe4dfd0,
-  crown: [0x4f7a3a, 0x5d8a42, 0x6a9448, 0x86a03a],
-  gold: [0xe2b21f, 0xe8c23a, 0xd9a520, 0xcf8f24, 0xdcc94a, 0xb96a1f, 0xeacb55, 0xc7591c] };
 const TILE = 500; // m: the side of a tile (a multiple of the ground's 10 m cells)
 const SHOW = 150; // m past the fog's far edge: a tile nearer than that is built and shown (it comes in behind the fog, unseen)
 const DROP = 900; // m past the fog's far edge: a built tile further than that is freed
 const NOW = 350; // m: a tile this near is built in the same frame (one stands by it: stepping out of the portal, under its swirl)
 const EVERY = 6; // frames between two tiles built further off (a tile is one long frame, some 40 ms: never two in a row)
-const OWN = 20; // a tile with this many trees of the map's own gets no guessed ones along its streets
-const THIN = [[300, 1], [700, 0.6], [Infinity, 0.3]]; // a tile's trees: up to this far (m) from the camera, this share of them is drawn (times the graphics settings' `trees`)
 // Mid-City's window styles (client/city-chunks.js, its shader): 1 flats, 2 glass tower, 3 narrow windows, 4 shops below + flats,
 // 5 small windows, 6 a factory's strip of glass; 0 none
 const STYLE = { apartments: 4, residential: 1, dormitory: 1, hotel: 1, house: 1, office: 4, commercial: 4, retail: 4, public: 3,
@@ -110,28 +100,23 @@ function frontOf(style, glass, kind, high, c, own, mat = null) {
   return k(high > WEAR.panel ? 'panel' : 'plaster');
 }
 
-export function buildRealCities(scene, W) {
+export function buildRealCities(scene, W, atmo) {
   const cities = (W.realCities || []).map(m => ({ m, drawn: null }));
-  // (what the graphics settings ask of a real city: the share of its trees drawn; the reach of its tiles follows the fog's)
-  const look = { trees: 1 };
+  const sky = atmo ? citySky(atmo, scene) : null; // (a city's own grey sky: client/city-sky.js)
   let frame = 0;
   const shop = W.shopRoom ? buildShopRoom(scene, W) : null; // (the room under Warsaw every Rzabka's door leads into)
   const hall = W.stationHall ? buildStationHall(scene, W) : null; // (the Central station's hall under Warsaw)
   const unders = W.realCities.filter(m => m.under).flatMap(m => [buildUnder(scene, m), buildTrains(scene, m)]).filter(Boolean); // (their undergrounds: client/under-view.js; the metro's trains: metro-view.js)
   return {
-    // the graphics settings (client/gfx.js): how many of the trees (whether the cities wear their pictures or their
-    // painted look is thrown for every map by the page: game.js, real-city-pics.js)
-    setQuality(q) {
-      look.trees = q.trees;
-    },
     // cam: the camera's position. The city the camera is in is drawn round it; one it has left is freed whole
     update(cam) {
       frame++;
+      if (sky) sky.update(W.realCityAt(cam.x, cam.z));
       if (shop) shop.update(cam);
       if (hall) hall.update(cam);
       for (const u of unders) u.update(cam, W);
       for (const c of cities) {
-        if (c.m.at(cam.x, cam.z)) (c.drawn ??= city(scene, W, c.m, look)).update(cam, frame);
+        if (c.m.at(cam.x, cam.z)) (c.drawn ??= city(scene, W, c.m)).update(cam, frame);
         else if (c.drawn) c.drawn = c.drawn.free();
       }
     },
@@ -139,7 +124,7 @@ export function buildRealCities(scene, W) {
 }
 
 // One city: its tiles and its wide piece, built and freed as the camera moves (update), all freed at the end (free)
-function city(scene, W, m, look) {
+function city(scene, W, m) {
   const D = m.map, half = m.half, n = Math.ceil((2 * half) / TILE);
   const hAt = m.hAt; // local metres, x east and y north → the ground's height over m.y
   const deckOf = new Map(m.decks.map(d => [d.r, d]));
@@ -152,7 +137,6 @@ function city(scene, W, m, look) {
   const settMat = groundMaterial(6, 'ground-setts'), paved = new Set(m.paved);
   const tramMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }), trams = tramGrids(D);
   const winMat = facadeMaterial();
-  const treeMats = [barkMaterial(), crownMaterial()]; // (each tree its own colour)
   const leaves = fallingLeaves();
   scene.add(leaves.points);
 
@@ -162,7 +146,7 @@ function city(scene, W, m, look) {
   const tiles = [], wide = { items: bucket(), g: null };
   for (let iz = 0; iz < n; iz++)
     for (let ix = 0; ix < n; ix++)
-      tiles.push({ ix, iz, x0: -half + ix * TILE, x1: Math.min(-half + (ix + 1) * TILE, half), z0: -half + iz * TILE, z1: Math.min(-half + (iz + 1) * TILE, half), items: bucket(), parks: [], g: null, trees: null, patches: [], own: [], signs: null });
+      tiles.push({ ix, iz, x0: -half + ix * TILE, x1: Math.min(-half + (ix + 1) * TILE, half), z0: -half + iz * TILE, z1: Math.min(-half + (iz + 1) * TILE, half), items: bucket(), parks: [], g: null, patches: [], signs: null });
   const at = v => Math.max(0, Math.min(n - 1, Math.floor((v + half) / TILE)));
   const box = l => {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -183,7 +167,7 @@ function city(scene, W, m, look) {
     const b = put('green', i, g[1]);
     for (let iz = at(b[1]); iz <= at(b[3]); iz++) for (let ix = at(b[0]); ix <= at(b[2]); ix++) tiles[iz * n + ix].parks.push(i);
   });
-  const wet = D.water.map((p, i) => ({ p, b: put('water', i, p[0]) }));
+  D.water.forEach((p, i) => put('water', i, p[0]));
   D.streams.forEach((l, i) => put('streams', i, l));
   D.r.forEach((r, i) => put('roads', i, r[2]));
   D.rail.forEach((r, i) => put('rail', i, r[1]));
@@ -203,7 +187,6 @@ function city(scene, W, m, look) {
   m.plates.plates.forEach(p => patchOf(p).homes.push(p));
   m.plates.streets.forEach(p => patchOf(p).streets.push(p));
   m.props.props.forEach(p => patchOf([p[1], p[2]]).things.push(p));
-  for (let i = 0; D.trees && i < D.trees.length; i += 2) tiles[at(-D.trees[i + 1] / 10) * n + at(D.trees[i] / 10)].own.push(i);
 
   // A piece (a tile, or the wide one) built and put into the scene
   const kinds = D.roadKinds, levels = D.waterLevel || [], col = new THREE.Color(), roof = new THREE.Color();
@@ -260,7 +243,8 @@ function city(scene, W, m, look) {
         decks.push(...bridgeSides(deck, y));
         continue;
       }
-      if (FOOT.has(name)) foot.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.foot), FOOT_COLOR));
+      if (name === 'cycleway') foot.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.foot), CYCLE)); // (the footways' slabs, red: under the rails and the streets it crosses)
+      else if (FOOT.has(name)) foot.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.foot), FOOT_COLOR));
       else {
         if (paved.has(ri)) setts.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.road), SETTS));
         else roads.push(tint(onGround(l, -wm / 2, wm / 2, hAt, UP.road), ROAD_COLOR[name] ?? 0x55595e));
@@ -273,13 +257,16 @@ function city(scene, W, m, look) {
     add(foot, mats[3]);
     add(patch[3], squareMat);
     add(pave, mats[4]);
+    const greenBeds = [];
     add(I.rail.flatMap(i => {
-      const [tram, l] = D.rail[i], half = tram ? RAILS.bed.tram : RAILS.bed.train, bed = tint(onGround(l, -half, half, hAt, UP.rail), RAIL);
-      if (!tram) return [bed];
-      // a tram's two rails, steel on its dark bed, the gauge apart (1.435 m)
+      const [tram, l] = D.rail[i], half = tram ? RAILS.bed.tram : RAILS.bed.train;
+      if (!tram) return [tint(onGround(l, -half, half, hAt, UP.rail), RAIL)];
+      // a tram's bed: dark where it runs in the street, grass where it runs on its own; its two rails, steel, the gauge apart (1.435 m)
+      const beds = tramBeds(l, trams.onRoad).map(([on, run]) => (on ? tint(onGround(run, -half, half, hAt, UP.rail), RAIL) : (greenBeds.push(tint(onGround(run, -half, half, hAt, UP.green + UP.foot), TRAM_BED.green)), null))).filter(Boolean);
       const [g, w] = RAILS.tram;
-      return [bed, ...[-1, 1].map(s => tint(onGround(l, s * g / 2 - w / 2, s * g / 2 + w / 2, hAt, UP.rail + RAILS.up), RAILS.steel))];
+      return [...beds, ...[-1, 1].map(s => tint(onGround(l, s * g / 2 - w / 2, s * g / 2 + w / 2, hAt, UP.rail + RAILS.up), RAILS.steel))];
     }), mats[5]);
+    add(greenBeds, mats[1]);
     const wires = tramLine(I.rail, D, hAt, trams.onRoad, trams.tracks);
     if (wires) add([wires], tramMat).receiveShadow = false;
     add([...roads, ...patch[6]], mats[6]);
@@ -344,136 +331,17 @@ function city(scene, W, m, look) {
     const hm = add(houses, winMat, ['aWin', 'aWall']);
     if (hm) hm.castShadow = true;
 
-    if (t !== wide) trees(g, t);
     scene.add(g);
     t.g = g;
   };
   const drop = t => {
     scene.remove(t.g);
-    t.trees = null;
     for (const P of t.patches || []) if (P.signs) P.signs = void P.signs.dispose();
     t.g.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       if (o.isInstancedMesh) o.dispose();
     });
     t.g = null;
-  };
-
-  // Trees: two instanced meshes a tile (trunks, crowns), so hundreds cost two draw calls. In the parks on a jittered grid (the grid is
-  // the park's own, the jitter a point's own: a park over several tiles gets the same trees whichever tile is built first); along the
-  // tile's streets with cars at the pavement's outer edge. None in a house, none on a street's asphalt (checked against the walls'
-  // boxes and a coarse grid of where the streets run — the tile's, its neighbours' and the wide ones), none in the water.
-  const trees = (g, t) => {
-    const spots = [], streets = new Set(), cell = 4;
-    const key = (x, y) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
-    for (const u of [wide, ...tiles.filter(q => Math.abs(q.ix - t.ix) <= 1 && Math.abs(q.iz - t.iz) <= 1)])
-      for (const ri of u.items.roads) {
-        const [w, , l] = D.r[ri], hw = w / 20;
-        for (let i = 0; i + 3 < l.length; i += 2) {
-          const ax = l[i] / 10, ay = l[i + 1] / 10, bx = l[i + 2] / 10, by = l[i + 3] / 10, L = Math.hypot(bx - ax, by - ay);
-          for (let d = 0; d <= L; d += cell / 2)
-            for (let s = -hw; s <= hw; s += cell / 2) {
-              const u2 = d / (L || 1), nx = -(by - ay) / (L || 1), ny = (bx - ax) / (L || 1);
-              streets.add(key(ax + (bx - ax) * u2 + nx * s, ay + (by - ay) * u2 + ny * s));
-            }
-        }
-      }
-    const free = (x, y) => {
-      if (Math.abs(x) > half - 5 || Math.abs(y) > half - 5 || streets.has(key(x, y))) return false;
-      if (wet.some(q => x >= q.b[0] && x <= q.b[2] && -y >= q.b[1] && -y <= q.b[3] && inside(q.p, x, y))) return false;
-      const p = m.toWorld(x, y);
-      return !W.col.blocked(p.x, p.z);
-    };
-    // the parks: the points of each park's grid that lie in this tile (y north: the tile's z0…z1 is -y)
-    const s = TREES.park;
-    for (const gi of t.parks) {
-      const rings = D.green[gi].slice(1), r0 = rings[0];
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let i = 0; i < r0.length; i += 2) {
-        x0 = Math.min(x0, r0[i] / 10);
-        x1 = Math.max(x1, r0[i] / 10);
-        y0 = Math.min(y0, r0[i + 1] / 10);
-        y1 = Math.max(y1, r0[i + 1] / 10);
-      }
-      for (let a = Math.max(0, Math.ceil((t.x0 - x0) / s - 0.5)); x0 + (a + 0.5) * s < Math.min(x1, t.x1); a++)
-        for (let b = Math.max(0, Math.ceil((-t.z1 - y0) / s - 0.5)); y0 + (b + 0.5) * s < Math.min(y1, -t.z0); b++) {
-          const jx = x0 + (a + 0.5) * s + (hash(a, b, gi) - 0.5) * s * 0.8, jy = y0 + (b + 0.5) * s + (hash(b, a, gi + 7) - 0.5) * s * 0.8;
-          if (inside(rings, jx, jy) && free(jx, jy)) spots.push([jx, jy, 1]);
-        }
-    }
-    // the trees the map has one by one: a wood's tree in a park, a street's elsewhere
-    for (const i of t.own) {
-      const x = D.trees[i] / 10, y = D.trees[i + 1] / 10;
-      if (free(x, y)) spots.push([x, y, t.parks.some(gi => inside(D.green[gi].slice(1), x, y)) ? 1 : 0]);
-    }
-    // along the streets (where the map has few trees of its own: it knows the streets' trees or it does not)
-    for (const ri of t.items.roads) {
-      const [w, k, l, br] = D.r[ri], name = kinds[k];
-      if (br || FOOT.has(name) || name === 'service' || name === 'pedestrian' || name === 'crossing' || t.own.length >= OWN) continue;
-      const off = w / 20 + m.pavement - 0.6;
-      let next = TREES.street / 2;
-      for (let i = 0, run = 0; i + 3 < l.length; i += 2) {
-        const ax = l[i] / 10, ay = l[i + 1] / 10, bx = l[i + 2] / 10, by = l[i + 3] / 10, L = Math.hypot(bx - ax, by - ay);
-        if (!L) continue;
-        const nx = -(by - ay) / L, ny = (bx - ax) / L;
-        while (next <= run + L) {
-          const u = (next - run) / L, x = ax + (bx - ax) * u, y = ay + (by - ay) * u;
-          for (const sd of [-1, 1]) if (free(x + nx * off * sd, y + ny * off * sd)) spots.push([x + nx * off * sd, y + ny * off * sd, 0]);
-          next += TREES.street;
-        }
-        run += L;
-      }
-    }
-    // (too many: every k-th, by a fixed rule)
-    const step = Math.max(1, Math.ceil(spots.length / TREES.tile)), use = spots.filter((p, i) => i % step === 0);
-    if (!use.length) return;
-    const R = rng(m.x * 31 + 7 + t.ix * 131 + t.iz * 17);
-    // (the trunk: 1 m tall, 0.26 m thick at the foot — stretched to each tree's height and thickness; the crown: balls of 1 m)
-    const of = ([lo, hi]) => lo + R() * (hi - lo), pick = list => list[(R() * list.length) | 0], autumn = groundUniforms.uAutumn.value;
-    const all = []; // a tree: {stem: [x, y, z, sx, sy, sz, colour], balls: [the same and the angle it is turned by, …]}
-    const tree = (x, y, T, birch) => {
-      const gy = hAt(x, y), tall = of(T.trunk), thick = of(T.thick) * (birch ? 0.6 : 1), wide = of(T.wide) * (birch ? 0.8 : 1), high = of(T.high);
-      const hue = R() < T.turned * autumn ? TREES.gold : TREES.crown, balls = [];
-      for (let k = 0; k < T.balls; k++) {
-        // (the first ball over the trunk's top, the trunk going into it; the others beside it, smaller, a little lower or higher)
-        const a = R() * 6.28, d = k ? wide * (0.45 + 0.3 * R()) : 0, s = k ? 0.6 + 0.25 * R() : 1;
-        balls.push([x + Math.cos(a) * d, gy + tall + high * (0.3 + (k ? (R() - 0.5) * 0.7 : 0)), -y + Math.sin(a) * d, wide * s, high * s, wide * s, pick(hue), R() * 6.28]);
-      }
-      all.push({ stem: [x, gy, -y, thick, tall, thick, birch ? TREES.birchBark : pick(TREES.bark)], balls });
-    };
-    for (const [x, y, park] of use) {
-      tree(x, y, park ? TREES.wood : TREES.lane, park && R() < TREES.birch);
-      if (park && R() < TREES.young) {
-        const a = R() * 6.28, d = 2 + R() * 2.5;
-        if (free(x + Math.cos(a) * d, y + Math.sin(a) * d)) tree(x + Math.cos(a) * d, y + Math.sin(a) * d, TREES.sapling, false);
-      }
-    }
-    // (in no order: far off only the first so many are drawn — THIN — and those must be any of them, not the first park's)
-    for (let i = all.length - 1; i > 0; i--) {
-      const j = (R() * (i + 1)) | 0;
-      [all[i], all[j]] = [all[j], all[i]];
-    }
-    const nBalls = all.reduce((s, q) => s + q.balls.length, 0), upTo = []; // upTo[k]: the balls of the first k + 1 trees
-    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 1, 5, 1, true);
-    trunkGeo.translate(0, 0.5, 0);
-    const trunks = new THREE.InstancedMesh(trunkGeo, treeMats[0], all.length), crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), treeMats[1], nBalls);
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    let b = 0;
-    all.forEach(({ stem: [x, y, z, sx, sy, sz, hex], balls }, i) => {
-      trunks.setMatrixAt(i, M.compose(p.set(x, y, z), q.identity(), sc.set(sx, sy, sz)));
-      trunks.setColorAt(i, c.setHex(hex));
-      for (const [bx, by, bz, wx, wy, wz, hue, a] of balls) {
-        crowns.setMatrixAt(b, M.compose(p.set(bx, by, bz), q.setFromAxisAngle(up, a), sc.set(wx, wy, wz)));
-        crowns.setColorAt(b++, c.setHex(hue));
-      }
-      upTo.push(b);
-    });
-    t.trees = { trunks, crowns, upTo };
-    for (const o of [trunks, crowns]) {
-      o.castShadow = true;
-      o.computeBoundingSphere();
-      g.add(o);
-    }
   };
 
   // is the camera in a wood: over one of the greens of its tile (looked at now and then: a walk is slow)
@@ -494,11 +362,6 @@ function city(scene, W, m, look) {
         if (t.g) {
           if (d > far + DROP) drop(t);
           else t.g.visible = d < far + SHOW;
-          if (t.g && t.trees) {
-            const k = Math.ceil(t.trees.upTo.length * THIN.find(q => d < q[0])[1] * look.trees);
-            t.trees.trunks.count = k;
-            t.trees.crowns.count = k ? t.trees.upTo[k - 1] : 0;
-          }
           // the signs of its places: a square's there while one is near enough to read them
           if (t.g)
             for (const P of t.patches) {
@@ -515,7 +378,7 @@ function city(scene, W, m, look) {
     },
     free() {
       for (const t of [wide, ...tiles]) if (t.g) drop(t);
-      for (const q of [...mats, winMat, tramMat, settMat, ...treeMats]) q.dispose();
+      for (const q of [...mats, winMat, tramMat, settMat]) q.dispose();
       scene.remove(leaves.points);
       leaves.dispose();
       return null;
@@ -534,12 +397,6 @@ function street(m, P, kinds, hAt) {
 }
 
 // a number 0…1 of three whole numbers, the same every time (a tree's jitter in its park)
-function hash(a, b, c) {
-  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
 // A roof that is not flat, over a house's outline (its outer ring, decimetres), from the walls' top y0 up: every corner of the outline
 // is joined to the nearest point of the ridge — rf: [kind, height, the ridge's two ends], worked out by tools/real-city/osm-to-scene.py:
 // a line for a gabled or a hipped roof, one point for a pyramid, a spire, a dome. Kind 1 goes straight up the slope, kind 2 round (a
@@ -685,6 +542,28 @@ function ribbon(pts, a, b, y) {
   return upward(pos, idx);
 }
 const onGround = (l, a, b, hAt, up = 0) => ribbon(dense(l), a, b, (x, z) => hAt(x, -z) + up);
+
+// A tram line (dm: x east, y north) cut where it leaves the street's asphalt or comes onto it: [[on the street, its piece (dm)], …].
+// It is asked every TRAM_BED.step m (onRoad: local metres, z south); a piece keeps the point where the next one starts.
+function tramBeds(l, onRoad) {
+  const out = [];
+  let run = [l[0], l[1]], was = null;
+  for (let i = 2; i < l.length; i += 2) {
+    const ax = l[i - 2], ay = l[i - 1], bx = l[i], by = l[i + 1], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 10 / TRAM_BED.step));
+    for (let j = 1; j <= k; j++) {
+      const x = ax + ((bx - ax) * j) / k, y = ay + ((by - ay) * j) / k, px = run[run.length - 2], py = run[run.length - 1];
+      const on = onRoad((px + x) / 20, -(py + y) / 20);
+      if (was !== null && on !== was) {
+        out.push([was, run]);
+        run = [px, py];
+      }
+      was = on;
+      run.push(x, y);
+    }
+  }
+  if (run.length >= 4) out.push([was ?? true, run]);
+  return out;
+}
 
 // a bridge: its deck's height along the street (shared/world/real-city.js: hs at the street's own points), between them straight
 function deckHeight(deck) {

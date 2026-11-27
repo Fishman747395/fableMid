@@ -30,7 +30,9 @@ await page.evaluate(() => {
   window.put(at.x, at.z, 0, 0.18);
   // a drop of every tier before her: things of tiers 1..5 and two cards, as a kill would leave them
   const L = s.loot;
-  [[-5, 9], [-2.5, 11], [0, 12], [2.5, 11], [5, 9]].forEach(([dx, dz], i) => s.drops.item(L.roll(i + 1, 30), { x: at.x + dx, y: h.y, z: at.z + dz, r: 0 }));
+  // (one of each slot, tiers 1..5 and a gold one more: each slot's own shape)
+  const ofSlot = (slot, tier) => { let it; do it = L.roll(tier, 30); while (it.slot !== slot); return it; };
+  [[-5, 9], [-2.5, 11], [0, 12], [2.5, 11], [5, 9], [0, 8]].forEach(([dx, dz], i) => s.drops.item(ofSlot(i, Math.min(5, i + 1)), { x: at.x + dx, y: h.y, z: at.z + dz, r: 0 }));
   s.drops.card('wolf', { x: at.x - 3, y: h.y, z: at.z + 6, r: 0 });
   s.drops.card('dragon', { x: at.x + 3, y: h.y, z: at.z + 6, r: 0 });
   // her things, cards and bestiary for the bag's pictures
@@ -48,6 +50,9 @@ const shot = async (name, fn, wait = 3) => {
 };
 await shot('meadow', () => window.put(window.meadow.x, window.meadow.z, 0, 0.18), 6);
 await shot('hint', () => { const m = window.meadow; window.put(m.x - 4.3, m.z + 8, 0, 0.3); }, 3);
+await shot('close', () => { const m = window.meadow; window.put(m.x, m.z + 3.5, 0, 0.42); window.game.cam.dist = 4; }, 4);
+// a burst: three things out of a body 3 m up before her, caught in their arcs
+await shot('burst', () => { const g = window.game, s = g.sim, m = window.meadow, L = s.loot; window.put(m.x + 14, m.z, 0, 0.2); const by = { x: m.x + 14, y: s.hero.y, z: m.z + 9, r: 1.2, h: 3 }; for (let i = 0; i < 3; i++) s.drops.item(L.roll(3 + i, 30), by); }, 0.25);
 await shot('afar', () => { const m = window.meadow; window.put(m.x, m.z - 70, 0, 0.08); }, 5);
 await shot('bag', () => { const g = window.game; window.put(window.meadow.x, window.meadow.z, 0, 0.18); g.input.bag = true; g.inventory.show('bag'); g.inventory.hover = { at: 'bag', i: 3 }; }, 3);
 await shot('cards', () => window.game.inventory.show('cards'), 2);

@@ -222,11 +222,15 @@ console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered
 
 // a thing on the ground by her: drawn with a beam of its tier's colour, the rarer the taller; F picks it up
 {
-  const { dropsView } = game, { LOOK } = await import('../client/drops-view.js'), { LOOT } = await import('../shared/config/bestiary.js');
+  const { dropsView } = game, { LOOK } = await import('../client/drops-view.js'), { LOOT } = await import('../shared/config/bestiary.js'), { itemName } = await import('../shared/loot.js');
   const d = sim.drops.lay(sim.loot.roll(4, 30));
   t = await runFrames(3, 16, t); // (its heat, fx-parts.js HEAT, was long over)
-  const v = dropsView.of.get(d.id);
-  assert.ok(v && v.lit.visible && v.soft.visible && v.gem.visible && v.core.scale.y === LOOK.beam.h[4] && Math.hypot(v.lit.position.x - d.x, v.lit.position.z - d.z) < 0.01, 'the thing on the ground is not drawn with its beam where it lies');
+  const v = dropsView.of.get(d.id), shape = v.shapes[d.item.slot];
+  // in its arc: its slot's shape up in the air, no beam yet; no name, no F
+  assert.ok(v && shape.visible && v.shapes.filter(g => g.visible).length === 1 && shape.position.y > LOOK.thing.up && !v.core.visible && v.tag.hidden && !text('hint').startsWith('F — подобрать'), 'a thing in its arc is not drawn flying as its own slot\'s shape, or its beam, its name or F came before it landed');
+  t = await runFrames(60, 16, t); // (DROPS.fly, then the beam's LOOK.beam.grow)
+  assert.ok(v.lit.visible && v.soft.visible && v.core.visible && v.core.scale.y === LOOK.beam.h[4] && Math.hypot(v.lit.position.x - d.x, v.lit.position.z - d.z) < 0.01 && Math.hypot(shape.position.x, shape.position.z) < 0.01, 'the thing on the ground is not drawn with its beam where it lies');
+  assert.ok(!v.tag.hidden && v.tag.textContent === itemName(d.item) && [LOOT.colors[4], 'rgb(255, 90, 90)'].includes(v.tag.style.color), `by her, its name is not over it in its tier's colour: «${v.tag.textContent}» ${v.tag.style.color}`);
   assert.ok(v.core.children[0].material.color.getHex() !== 0 && v.core.children[0].material === dropsView.mats[3].core && LOOT.colors[4], 'the beam is not of its tier\'s colour');
   assert.ok(text('hint').startsWith('F — подобрать: ') && text('hint').endsWith('(красная)'), `by a thing, the screen says «${text('hint')}»`);
   input.pressed.add('KeyF');
@@ -245,12 +249,12 @@ console.log('  ok  a thing on the ground: its beam in its tier\'s colour, «F �
   const { dropsView, inventory, enchantFx } = game, E = sim.loot.enchant;
   assert.ok(sim.drops.on, 'the page\'s game alone has no drops on the ground');
   const d = sim.drops.cube(3, { x: h.x + 0.5, y: h.y, z: h.z, r: 0 });
-  t = await runFrames(2, 16, t);
+  t = await runFrames(45, 16, t); // (its arc: DROPS.fly)
   assert.ok(!sim.drops.list.includes(d) && E.cubes[2] === 1, 'a cube at her feet was not hers');
   const d2 = sim.drops.cube(4, { x: h.x + 6, y: h.y, z: h.z, r: 0 });
   t = await runFrames(1, 16, t);
   const v = dropsView.of.get(d2.id);
-  assert.ok(v && v.cube.visible && !v.gem.visible && !v.card.visible && v.lit.visible, 'a cube on the ground is not drawn as a cube');
+  assert.ok(v && v.cube.visible && v.shapes.every(g => !g.visible) && !v.card.visible && v.lit.visible, 'a cube on the ground is not drawn as a cube');
   sim.drops.list.splice(sim.drops.list.indexOf(d2), 1);
   const blade = { slot: 0, tier: 3, lv: 20, v: 20, af: [] };
   sim.loot.worn[0] = blade;

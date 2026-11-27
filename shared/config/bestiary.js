@@ -277,6 +277,7 @@ export const CARDS = {
 export const DROPS = {
   life: 150, // s a drop lies before it is gone
   near: [0.5, 1.5], // m from the body's edge a drop falls (each drop its own way round it)
+  fly: 0.6, // s a drop flies in its arc out of the body to where it lies: not hers while it flies (the page draws the arc)
   walk: 1.5, // m: a card this near her feet is hers
   reach: 2.5, // m: a thing this near is picked up with F
   up: 2.5, // m of height between her feet and a drop that she still reaches

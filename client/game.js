@@ -210,8 +210,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   if (view) view.buildHq(scene, W); // the sign over the Defenders' HQ in МИД, where she starts
   buildDrillNames(scene, W); // (the names and levels over the drill line's dummies: client/drill-names.js)
   gfx.add({ setQuality: q => setPictures(q.pics) }); // the pictures of the land and of the real cities: none on «Низкие» (real-city-pics.js), on either map
-  const realCities = view ? view.buildRealCities(scene, W) : QUIET; // Minsk and Warsaw, each built when the camera comes into it
-  gfx.add(realCities);
+  const realCities = view ? view.buildRealCities(scene, W, atmo) : QUIET; // Minsk and Warsaw, each built when the camera comes into it
   gfx.apply();
   gfx.mount(document.getElementById('gfx'));
   const warm = prewarm(renderer, scene, camera); // shaders built before their things come into view
@@ -254,7 +253,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const healerFx = new HealerFx(glow.root, sim, W, heroView, (x, y, z, text, kind) => fightFx.number(x, y, z, text, kind)); // the healer's bolts, heals, shields and sanctuary
   gfx.add(healerFx);
   const tameFx = new TameFx(glow.root, W, monsterViews); // the taming: the circle under the creature, the thread to it, her mark
-  const dropsView = new DropsView(glow.root, scene); // what lies on the ground: the thing, its beam in its tier's colour
+  const dropsView = new DropsView(glow.root, scene, document.getElementById('hud')); // what lies on the ground: the thing, its beam in its tier's colour
   const chestsView = new ChestsView(glow.root, scene, sim); // the chests lying about the island: shut, opening, their burst (shared/chests.js)
   const chestFeed = new ChestFeed(document.getElementById('loot'), sim); // what came out of a chest, listed on the right
   const enchantFx = new EnchantFx(glow.root, scene, heroView); // her weapon's glow by its enchanting (shared/enchant.js)
@@ -370,7 +369,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     assassinFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     healerFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     tameFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved);
-    dropsView.update(sim, t);
+    dropsView.update(sim, t, camera);
     chestsView.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved, t);
     chestFeed.update(sim, dt);
     enchantFx.update(sim, camera.position, dt, t);

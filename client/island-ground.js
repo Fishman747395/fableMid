@@ -54,7 +54,7 @@ import { stream, PRIO } from './stream-loader.js';
 export const LOOK = {
   grounds: {
     turf: { c: 0x50884a, high: 0x709456, wood: 0x3f5c33, steep: 0x7a7062, tuft: [0.52, 0.72, 0.32], thin: 0, wild: 1, pic: 'meadow' },
-    meadow: { c: 0x66943c, high: 0x86a04c, wood: 0x47652f, steep: 0x7a7062, tuft: [0.6, 0.78, 0.3], thin: 0, wild: 1 },
+    meadow: { c: 0x686a43, high: 0x78754f, wood: 0x3c4430, steep: 0x6a6258, tuft: [0.56, 0.58, 0.34], thin: 0, wild: 1 }, // (bleaker than Hope's turf: the way darkens towards МИД, pillar 3)
     dune: { c: 0xc4b88a, high: 0xb2ae7e, wood: 0x76804c, steep: 0xa39468, tuft: [0.78, 0.78, 0.46], thin: 0.6, wild: 0.3 },
     canyon: { c: 0xbe6842, high: 0xc98050, wood: 0x7c5231, steep: 0x9c4a2c, tuft: [0.75, 0.6, 0.38], thin: 0.7 },
     moss: { c: 0x2a6068, high: 0x3a7480, wood: 0x1f4a4c, steep: 0x56666a, tuft: [0.3, 0.62, 0.6], thin: 0.2 },

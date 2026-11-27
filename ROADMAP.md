@@ -27,6 +27,8 @@ error reports, a beta address) waits for the owner's yes line by line. The AI's 
 1. Things drop as in Fortnite: they burst out of the creature in an arc, lie as their own model turning, the beam of
    their rarity (`client/drops-view.js` has the beam), a sound by rarity, the name near. First with the two samples
    and stand-in shapes, so the owner feels it early.
+   **Built 26 Nov, alone only** (online a kill's things are still hers at once): the arc (`DROPS.fly`), a stand-in shape
+   a slot, the beam that shoots up as it lands, a landing sound a tier (stand-ins), the names near. Not seen live yet.
 2. A thing's card: its 3D model, its numbers, better or worse than what she wears.
 3. Things on the hero: the weapon in her hand by rarity, wings or a cloak, a glow of her armour's rarity.
 4. All the models: 6 slots × 5 rarities by `tools/blender/items.py` (`tools/style/ITEM-STYLE.md`).
@@ -38,6 +40,10 @@ ground; a save test that an old record still loads.
 ## 2. Hunt, don't commute (pillar 2)
 1. A density map: a bot measures from every reachable point the seconds to the nearest thing worth stopping for;
    the «before».
+   **Measured 27 Nov** (`node tools/density-bot.js`, its test `tools/density-test.js`; pictures in
+   `tools/headless/out/density/`): of the 310 km² she reaches, 76.9 % is within 15 s of something, but the chests
+   (one in every 256 m square) carry it: **without them 25.4 %**. By land without chests: Берег Надежды 65.7 %, Южные
+   луга 64.7 %, Рассветная бухта 34.9 %, every land past them 7–10 %. The first zone is near the aim; the rest is empty.
 2. Fields of creatures as in Rappelz along the ways, camps of creatures round a chest, elites, small road events.
 3. A half-abandoned town at the start (the owner, 20 Nov): many people lived here, few are left. **Its era lies
    between 2020 and Cyberpunk** (concrete, glass, signs and screens, some of them broken neon; some cars of 2026
@@ -48,6 +54,10 @@ Proof: on 90 % of the reachable land something is ≤ 15 s away on foot; the own
 
 ## 3. Darker towards МИД (pillar 3)
 The ground's colour, the plants, the ruins, the sky by land: Южные луга plainly bleaker than Берег Надежды.
+**First pass 27 Nov** (not seen by the owner yet): the meadows' ground is a dried khaki, not Hope's lush green
+(`client/island-ground.js LOOK.grounds.meadow`: the blades take it at their roots), their woods oaks, birches and bare
+dead trees, no limes (`TREES.wear.meadows`). Hope is as it was. Before/after: `zone-shots.mjs meadows`, `camp-path`.
+Next: the sky and the haze by land — new code in the island's start, which is 1 KB under `load-test`'s budget.
 
 ## 4. Rappelz's mechanics (pillar 4)
 Pets and taming online; mounts (pets one rides: the transport question too); field bosses; teleports between places.

@@ -28,6 +28,8 @@ function fell(sim, kind, x, z) {
   return m;
 }
 const thing = (slot, tier, lv = 10) => ({ slot, tier, lv, v: 1 + tier, af: [] });
+/** The drops just fallen end their arc out of the body (DROPS.fly): only then are they hers to take. */
+const land = sim => play(sim, DROPS.fly);
 
 test('a kill leaves its card and its thing on the ground by the body, each with its tier\'s colour; nothing is hers yet', () => {
   const sim = ground(), m = fell(sim, 'orc', X0 + 20, Z0), L = sim.drops.list;
@@ -52,7 +54,7 @@ test('she walks over a card and it is hers; a thing she does not take by walking
   const sim = ground();
   fell(sim, 'wolf', X0 + 20, Z0);
   const card = sim.drops.list.find(d => d.what === 'card'), kind = card.kind;
-  play(sim, 0.5);
+  land(sim);
   assert.equal(sim.drops.list.length, 2, 'a drop went while she stood 20 m away');
   stand(sim, card.x + DROPS.walk - 0.1, card.z);
   sim.step(input({}));
@@ -67,6 +69,7 @@ test('she walks over a card and it is hers; a thing she does not take by walking
 test('F picks up the nearest thing within reach: worn into a bare slot, into the bag if she wears one; F by her car is the car\'s again', () => {
   const sim = ground(), h = sim.hero;
   const a = sim.drops.lay(thing(0, 3)), b = sim.drops.lay(thing(0, 4));
+  land(sim);
   assert.ok(sim.drops.near(), 'nothing to pick up at her feet');
   sim.step(input({ use: true }));
   assert.ok(sim.loot.worn[0] && sim.drops.list.length === 1 && !h.inCar, 'F did not pick up the first thing, or took her into a car');
@@ -75,6 +78,7 @@ test('F picks up the nearest thing within reach: worn into a bare slot, into the
   assert.ok(sim.loot.bag.length === 1 && sim.drops.list.length === 0 && [a.item, b.item].includes(sim.loot.bag[0]), 'the second thing did not go into her bag');
   // out of reach: nothing
   const far = sim.drops.lay(thing(1, 2));
+  land(sim);
   stand(sim, far.x + DROPS.reach + 0.5, far.z);
   assert.equal(sim.drops.near(), null, 'a thing out of reach is offered');
   // the bag full: it stays where it lies
@@ -83,6 +87,26 @@ test('F picks up the nearest thing within reach: worn into a bare slot, into the
   while (sim.loot.bag.length < DROPS.bag) sim.loot.bag.push(thing(2, 1));
   sim.step(input({ use: true }));
   assert.ok(sim.drops.list.includes(far) && sim.events.at(-1).kind === 'bagFull', 'her bag full, the thing was taken, or she was not told');
+});
+
+test('a drop bursts out of the body in an arc: it starts at the body\'s middle, is not hers while it flies (DROPS.fly), then lies where it fell', () => {
+  const sim = ground(), m = beast(sim, 'orc', X0 + 20, Z0);
+  sim.loot.random = () => 0;
+  sim.loot.enchant.deck = () => 0.999;
+  sim.monsters.damage(m, 1e9, 'hero');
+  const card = sim.drops.list.find(d => d.what === 'card'), it = sim.drops.list.find(d => d.what === 'item');
+  assert.ok(card.ox === m.x && card.oz === m.z && card.oy > m.y && card.oy < m.y + m.h, 'the arc does not start at the body\'s middle');
+  // she stands on the card and by the thing as they fly: neither is hers yet
+  stand(sim, card.x, card.z);
+  sim.step(input({}));
+  assert.ok(sim.drops.list.includes(card) && !sim.loot.cards[card.kind], 'a card was hers in the air');
+  stand(sim, it.x, it.z);
+  assert.equal(sim.drops.near(), null, 'a thing in the air is offered to F');
+  play(sim, DROPS.fly);
+  assert.equal(sim.drops.near(), it, 'the thing landed is not offered to F');
+  stand(sim, card.x, card.z);
+  sim.step(input({}));
+  assert.ok(!sim.drops.list.includes(card) && sim.loot.cards[card.kind] === 1, 'the card landed is not hers when she walks over it');
 });
 
 test('a drop is gone after DROPS.life s', () => {
@@ -107,6 +131,7 @@ test('from her bag: she wears a thing (what she wore takes its cell), takes one 
   sim.step(input({ bag: { do: 'drop', i: 0 } }));
   const d = sim.drops.list.at(-1);
   assert.ok(d && d.item === ring && !L.bag.includes(ring) && flat(d, h) < 0.4 + DROPS.near[1] + 0.01, 'thrown down, the thing does not lie at her feet');
+  land(sim);
   sim.step(input({ use: true }));
   assert.ok(L.worn[4] === ring, 'the thing thrown down could not be picked up again');
   sim.step(input({ bag: { do: 'dropWorn', i: 4 } }));
@@ -195,6 +220,7 @@ test('cubes of enchanting fall as cards do: by the creature\'s tier, a leader\'s
   const ti = TIERS.indexOf(m.tier);
   assert.equal(cube.tier, ENCHANT.of[ti].findIndex(v => v > 0) + 1, 'the cube is not of the colour its creature\'s row gives');
   assert.deepEqual(E.cubes, [0, 0, 0, 0, 0], 'the cube was hers before she came to it');
+  land(sim);
   stand(sim, cube.x, cube.z);
   sim.step(input({}));
   assert.equal(E.cubes[cube.tier - 1], 1, 'walking over the cube did not give it to her');

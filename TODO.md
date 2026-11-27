@@ -1,9 +1,37 @@
-# TODO — the owner's open requests
+# TODO — the owner's open requests, by stage
 
-A short running list of what the owner has asked for and is not built yet. The order of the work is `ROADMAP.md`. The finished work and its reasons go in
-`PLAN.md`; this is only the backlog. Newest first.
+What the owner has asked for and is not built yet, laid out by the stages of the road map (the owner's order of
+26 Nov; the stages' pillars and proofs: `ROADMAP.md`, `VISION.md`). The finished work and its reasons go in `PLAN.md`.
+Within a stage, newest first.
 
-## Not started
+## Across every stage: what a strong game designer would add (26 Nov)
+- **A vertical slice first**: the first 30 minutes (levels 1–10 by Город Надежды) brought to final quality in every
+  part at once — play, look, sound, the screen's words — before the world grows wider (Warsaw, villas, dungeons). A
+  new player sees only the start; if it is dull, she never reaches the rest.
+- **Numbers from live players, not feelings**: the server logs, with nothing personal, the seconds from coming in to
+  the first loot, the kills a minute, where players leave the game. (A change of the server: the owner's yes first.)
+- **The guard against bots before the economy**: a currency only once things live on the server and farming by a
+  bot is seen not to pay.
+
+## Stage 1. Every kill is a loot moment (pillar 1, first)
+1. ~~A thing bursts out of the creature in an arc, lies as its own shape turning, the beam of its rarity, a sound by
+   rarity, its name near~~ — built 26 Nov, alone only (`PLAN.md`). Left of it: the owner's landing sounds `drop1..5`;
+   drops on the ground online (the room decides whose a thing is: `PROTOCOL` + 1, the owner's yes).
+2. A thing's card: its 3D model, its numbers, better or worse than what she wears.
+3. Things seen on her: the weapon in her hand, wings or a cloak, the glow of her armour.
+4. The models: 6 slots × 5 rarities by `tools/blender/items.py` (in the place of the stand-in shapes).
+5. Things kept on the server, in her record (the owner's yes, 20 Nov): without it any value in the game is false (pillar 6).
+
+## Stage 2. Hunt, don't commute (pillar 2)
+1. A density map: a bot measures from every point she can reach the seconds to the nearest thing worth stopping for:
+   the «before».
+2. Fields of creatures along the roads, camps of creatures round a chest, elites, small events on the road.
+3. A half-abandoned town by the start: grey boxes first, the owner runs through them, then its dress.
+Proof: on 90 % of the land she can reach something is within 15 s on foot; the owner's run from level 1 to 10.
+
+## Stage 3. Parkour (Fable)
+Put here, not earlier: it is good for freedom of movement but closes no pillar directly; the loot and the hunt's
+density do.
 - **Parkour, and an obstacle course by Город Надежды — FOR FABLE** (23 Nov, the owner: «эту задачу надо отдать FABLE»).
   The owner's video (a 28 s clip of a third-person parkour demo; one frame a second: `tools/parkour/parkour-video-1.jpg`,
   `-2.jpg`): she vaults a knee-to-waist box at a run without stopping; mantles a chest-high ledge (hands on the edge, up,
@@ -29,6 +57,46 @@ A short running list of what the owner has asked for and is not built yet. The o
   5. Look at it in the game (camera at a wall and in a hang is where it breaks), and with F8.
   Open for the owner: may she climb any house's wall (Warsaw's roofs become a parkour city, as in Assassin's Creed), or
   only low ledges and the course? Asked on 23 Nov, not answered yet.
+
+## Stage 4. The closer to МИД, the darker the world (pillar 3)
+The ground's colour, the plants, the ruins and the sky change land by land.
+
+## Stage 5. Rappelz's mechanics (pillar 4)
+Pets and taming online, mounts (pets she rides), field bosses, teleports.
+- **The daily boss challenge** (26 Nov, the owner: «боссов разных по силе и на выбор 1 раз в день игроку, чтобы деньги
+  (с объёмов) мог с боссов получать и сам выбирал рисковать или нет»). Pillars 4 (field bosses), 6 (value from what a
+  bot cannot farm), 7 (a hard boss with friends). The owner's answers:
+  - no money is put in to fight a boss (no stake: a stake of money on an outcome is gambling in law);
+  - a boss is entered by her **level and her gear** (what she wears);
+  - the reward will be a **share** of a pool (of the token's trading volume), never a fixed sum; **no tokenomics now**:
+    lay the foundation only.
+  - The risk is the choice: one attempt a day, a harder boss gives more points, a lost fight burns the day's attempt.
+  What to build:
+  1. Rules and the record, no fight: `shared/config/daily.js` (4 bosses: name, kind, min level, min gear, × health and
+     blow, points); `shared/daily.js`, pure: her gear's strength as one number (by `loot.js itemWorth`, the rule that
+     already tells the better of two things), admission (level, gear, not tried today), the result (a win adds points,
+     a loss burns the attempt); the day comes from outside (the server's clock; the Sim has none). A word `daily` in
+     her record: `server/players.js` (players' data: the owner's yes needed before it is written) and `shared/save.js`;
+     a record kept before it still loads. `tools/daily-test.js`.
+  2. The fight: a board of the challenge in Город Надежды, the choice, an arena where the boss stands (`monsters.add`
+     with `boss`: the leaders' guard, slam and stages already exist), a win or her death settles it; online the room
+     decides.
+  3. Later, with the tokenomics (stage 7): points into a share of the day's pool; guards against many wallets
+     (the level and gear gates, payouts claimed by hand, late).
+  Depends on stage 1.5 (things kept on the server): until then her gear online is known only within a session.
+
+## Stage 6. Cars (pillar 5)
+A collection of cars as cards, upgrades, fighting from a car, flying cars.
+
+## Stage 7. Crypto (pillar 6)
+Waits for the owner's word on what lives on-chain. The agent prepares a transaction, only the owner signs it. The
+daily bosses' share of the pool (stage 5, step 3) lands here.
+
+## Stage 8. Together (pillar 7)
+Parties; big fights of players as the end game.
+
+## Last
+The look polished by Fable (`FABLE-LATER.md`), and, before the game opens to everybody:
 - **Players must not read my code; obfuscate it** (15 Nov, the owner saw a viewer open the debugger on stream).
   Note before doing it: client-side JavaScript in the browser can always be read — obfuscation only makes it slower
   and uglier to read, it never hides the code. The real protection is already in place for the part that matters:
@@ -51,8 +119,7 @@ A short running list of what the owner has asked for and is not built yet. The o
 - Sound down to 10% with a limiter (done, shipped).
 
 ### Known, waiting on the owner's word
-- Warsaw's trees are the small painted ones with huge noisy crowns on thin poles: give it the big-tree system
-  (`shared/trees.js`). It needed a change to a copied file; since the fork (15 Nov) every file is ours, so only
-  the owner's word is left.
+- ~~Warsaw's trees: the big-tree system~~ done 26 Nov (`shared/world/real-city-trees.js`). Open: should a city tree's
+  trunk be a wall (a car crashes into it)? It changes the street's traffic and the parked cars: the owner's call.
 - The show row is 187 m long (the runway's 11 m gap): shorten it so all 18 creatures are near?
 - ~~Pedestrians, trams~~ built 24 Nov (README «Живой город»); a police station in Warsaw: not Grapelz (no police).

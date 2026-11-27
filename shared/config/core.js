@@ -157,6 +157,7 @@ export const TREES = {
     oak: { h: [18, 28], crown: 7 },
     pine: { h: [20, 30], crown: 4.2 },
     birch: { h: [16, 25], crown: 4.5 },
+    lime: { h: [16, 24], crown: 6 }, // (a real city's street linden: config/city-trees.js)
     palm: { h: [13, 19], crown: 4.5 },
     dead: { h: [12, 18], crown: 3.5 },
   },
@@ -166,7 +167,7 @@ export const TREES = {
   // The first zone's forest is a summer one. Back to the golden forest everywhere: `wear: {}`.
   wear: {
     hope: [['lime', 5], ['oak', 3], ['birch', 2]],
-    meadows: [['oak', 4], ['lime', 4], ['birch', 2]],
+    meadows: [['oak', 5], ['birch', 2], ['dead', 1]], // (the meadows' woods are older and barer than Hope's: towards МИД, darker)
     bay: [['pine', 4], ['birch', 3], ['lime', 3]],
   },
   least: 12, // m: no tree is lower than this, whatever its place

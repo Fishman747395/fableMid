@@ -4,6 +4,7 @@
 // Nothing here uses luck. (The forest's own rules: tools/forest-test.js.)
 import assert from 'node:assert/strict';
 import { TICK, HERO, TREES, FOREST } from '../shared/config/core.js';
+import { CITY_TREES } from '../shared/config/city-trees.js';
 import { isFree } from '../shared/map.js';
 import { buildMap } from '../shared/old-map.js';
 import { carCircles } from '../shared/car.js';
@@ -105,7 +106,33 @@ test('one place for every tree: the map\'s own drawers are left none, and each t
       }
   assert.equal(left, 0, 'a tree is still among the map\'s own plants');
   assert.ok(n > 2000 && walls === n, `${walls} of ${n} trees have a trunk's wall`);
-  for (const k of Object.keys(TREES.kinds)) assert.ok(kinds[k] > 20, `only ${kinds[k] || 0} trees of kind ${k} at the places looked at`);
+  // (a city street's linden grows only in the real cities: looked for there, below)
+  for (const k of Object.keys(TREES.kinds)) if (k !== 'lime') assert.ok(kinds[k] > 20, `only ${kinds[k] || 0} trees of kind ${k} at the places looked at`);
+});
+
+test('a real city\'s parks are woods and its streets have their rows: the map\'s trees, every kind of the city\'s lists, none on a way, a track or in a house', () => {
+  const m = W.home.city, D = m.map, at = m.toWorld(0, 0), kinds = {};
+  let n = 0, onWay = 0, inWall = 0;
+  // (the middle of Warsaw, a square of 1.2 km: its parks, its streets)
+  for (let ix = Math.floor((at.x - 600) / VC); ix <= Math.floor((at.x + 600) / VC); ix++)
+    for (let iz = Math.floor((at.z - 600) / VC); iz <= Math.floor((at.z + 600) / VC); iz++)
+      for (const t of W.trees.cell(ix, iz).trees) {
+        if (!W.realCityAt(t.x, t.z)) continue;
+        n++;
+        kinds[t.kind] = (kinds[t.kind] || 0) + 1;
+        if (W.col.blocked(t.x, t.z, true)) inWall++;
+        const x = t.x - m.x, y = m.z - t.z;
+        // (a way of the map, or a track: a tram's bed is 1.4 m each side of its middle)
+        for (const [half, l] of [...D.r.map(([w, , l]) => [w / 20, l]), ...D.rail.map(([, l]) => [1.4, l])])
+          for (let i = 0; i + 3 < l.length; i += 2) {
+            const ax = l[i] / 10, ay = l[i + 1] / 10, dx = l[i + 2] / 10 - ax, dy = l[i + 3] / 10 - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+            if (Math.hypot(x - ax - dx * u, y - ay - dy * u) < half) onWay++;
+          }
+      }
+  assert.ok(n > 2000, `${n} trees in the middle of Warsaw`);
+  for (const [k] of [...CITY_TREES.parks, ...CITY_TREES.streets]) assert.ok(kinds[k] > 30, `only ${kinds[k] || 0} trees of kind ${k} in the middle of Warsaw`);
+  assert.equal(onWay, 0, `${onWay} trees stand on a way or a track`);
+  assert.equal(inWall, 0, `${inWall} trees stand in a house`);
 });
 
 test('every tree is tall: none under 12 m, most of 18 to 30 m, each kind of its own height', () => {

@@ -38,6 +38,12 @@ import { cityUniforms } from './city-chunks.js';
 export const FRONT_KINDS = ['plaster', 'panel', 'brick', 'glass', 'office', 'house', 'hall', 'shop'];
 const FRONTS = 32, SHOP = FRONT_KINDS.indexOf('shop'), FRONT_FAR = 12;
 const ENTRY = { every: 18, edge: 0.3, wall: [0.12, 0.3], rim: 0.7 };
+// ROW: a long wall of a plaster house (the old town's, the tenements' streets) is not one house but a row of them, each some
+//   `len` m wide (the wall cut into equal ones, as near that as it goes), from `least` m of wall on: each its own colour (`tint`
+//   of the way from the house's to one of `colours`, sRGB: Warsaw's limes, ochres, salmons, greys), its own picture of a
+//   front (its windows laid from its own corner), and a darker seam `seam` m wide between two (how dark: `dark`)
+const ROW = { len: 17, least: 28, tint: 0.6, seam: 0.35, dark: 0.72,
+  colours: [0xeadcbc, 0xdcb97c, 0xd9a48c, 0xb7c4a2, 0xa9b4bd, 0xe6d98f, 0xeeece4, 0xc98f6c, 0xc4b6a4, 0xd2c6dc] };
 // m a house's seed moves its windows along its walls (so that two houses in a row do not keep one grid); the scene counts
 // a wall's start the same way (aWall)
 export const ALONG_SEED = 3.7;
@@ -53,7 +59,8 @@ export const facadeUniforms = { uNight: cityUniforms.uNight, uSky: { value: new 
   uLay: { value: Array.from({ length: FRONTS }, () => new THREE.Vector4(4, 3, 0, 3)) }, uBox: { value: Array.from({ length: FRONTS }, () => new THREE.Vector4(0.2, 0.8, 0.1, 0.7)) },
   uFoot: { value: Array.from({ length: FRONTS }, () => new THREE.Vector2(0, 0)) }, uMean: { value: Array.from({ length: FRONTS }, () => new THREE.Color(0.5, 0.5, 0.5)) },
   uWallC: { value: Array.from({ length: FRONTS }, () => new THREE.Color(0.5, 0.5, 0.5)) },
-  uKinds: { value: FRONT_KINDS.map(() => new THREE.Vector2(0, 0)) }, uEntry: { value: FRONT_KINDS.map(() => new THREE.Vector2(0, 0)) } };
+  uKinds: { value: FRONT_KINDS.map(() => new THREE.Vector2(0, 0)) }, uEntry: { value: FRONT_KINDS.map(() => new THREE.Vector2(0, 0)) },
+  uRowC: { value: ROW.colours.map(c => new THREE.Color(c)) } };
 
 // Ask for the sheet (once: the first wall material made does; it comes and goes with the graphics settings: real-city-pics.js)
 let asked = false;
@@ -106,6 +113,7 @@ uniform vec3 uMean[${FRONTS}];
 uniform vec3 uWallC[${FRONTS}];
 uniform vec2 uKinds[${FRONT_KINDS.length}];
 uniform vec2 uEntry[${FRONT_KINDS.length}];
+uniform vec3 uRowC[${ROW.colours.length}];
 varying vec3 vLP;
 varying vec4 vWin;
 varying vec2 vWall;
@@ -144,9 +152,22 @@ vec3 fGlow = vec3(0.0);
   } else {
     vec2 tan2 = normalize(vec2(-N.z, N.x));
     float along = dot(vWP.xz, tan2) + sd * ${ALONG_SEED.toFixed(1)};
+    // a long plaster wall: a row of tenements (ROW) — rowI the one this pixel is on, rowU m into it, rowL each one's width
+    float rowN = 1.0, rowI = 0.0, rowU = 0.0, rowL = 0.0;
+    if (grp > -0.5 && grp < 0.5 && abs(vWall.y) >= ${ROW.least.toFixed(1)}) {
+      rowN = floor(abs(vWall.y) / ${ROW.len.toFixed(1)} + 0.5);
+      rowL = abs(vWall.y) / rowN;
+      float u0 = along - vWall.x;
+      rowI = clamp(floor(u0 / rowL), 0.0, rowN - 1.0);
+      rowU = u0 - rowI * rowL;
+      int rc = int(min(floor(fHash(vec2(rowI + 0.5, sd + 5.0)) * ${ROW.colours.length.toFixed(1)}), ${(ROW.colours.length - 1).toFixed(1)}));
+      diffuseColor.rgb = mix(diffuseColor.rgb, uRowC[rc], ${ROW.tint.toFixed(2)});
+      wall = diffuseColor.rgb;
+    }
     // the wall: weather over the whole of it, darker at the foot
     float weather = 0.88 + 0.24 * fNoise(vec2(along * 0.11, hy * 0.07) + sd) + 0.06 * fNoise(vec2(along, hy) * 1.7);
     wall *= weather * mix(0.7, 1.0, smoothstep(0.15, 0.75, hy)) * (1.0 - 0.1 * smoothstep(0.0, 0.6, fNoise(vec2(along * 0.9, sd)) - 0.45) * fNoise(vec2(along * 3.0, hy * 0.2))); // (and streaks down it)
+    if (rowN > 1.5) wall *= mix(${ROW.dark.toFixed(2)}, 1.0, smoothstep(0.0, ${ROW.seam.toFixed(2)}, min(rowU, rowL - rowU))); // (the seam between two)
     if (st > 0.5) {
       // the bays: how wide one is, the window in it (half its width and where it stands in the storey), by the style
       float bay = 3.1, wHalf = 0.62, y0 = 0.9, y1 = 2.55;
@@ -175,7 +196,7 @@ vec3 fGlow = vec3(0.0);
       if (row || (!(ground && shops) && kd.y > 0.5)) {
 #if __VERSION__ >= 300
         // which of its kind's the house wears: by its seed (nw: that one, whatever this pixel shows)
-        int nw = int(kd.x + mod(sd, max(kd.y, 1.0))), n = nw;
+        int nw = int(kd.x + mod(sd + rowI * 7.0, max(kd.y, 1.0))), n = nw;
         // the wall's own run: u from its corner, wl long; ne: the entrances it takes
         float u = along - vWall.x, wl = abs(vWall.y), edge = ${ENTRY.edge.toFixed(2)};
         float ne = vWall.y > 0.0 && ke.y > 0.5 && raised < 0.5 && wl >= fl + 2.0 * edge ? max(1.0, floor(wl / ${ENTRY.every.toFixed(1)} + 0.5)) : 0.0;
@@ -213,7 +234,9 @@ vec3 fGlow = vec3(0.0);
         float bays = lay.x, floors = lay.y, bayW = lay.w > 0.0 ? lay.w : fl;
         // (a front starts over the plinth; over a row of shops, at the first storey; a picture of one cell stands on the ground)
         float foot = one > 0.5 || raised > 0.5 ? 0.0 : (shops ? fl : uFoot[n].x);
-        vec2 t = one > 0.5 ? vec2(cx, hy / fl) : vec2(along / (bays * bayW), (hy - foot) / (floors * fl));
+        // (a tenement of a row lays its picture from its own corner, its whole bays in its middle)
+        float ap = rowN > 1.5 ? rowU - 0.5 * (rowL - floor(rowL / bayW) * bayW) : along;
+        vec2 t = one > 0.5 ? vec2(cx, hy / fl) : vec2(ap / (bays * bayW), (hy - foot) / (floors * fl));
         vec2 mm = one > 0.5 ? clamp(t, 0.0, 1.0) : vec2(1.0 - abs(mod(t.x, 2.0) - 1.0), fract(t.y));
         if (plain > 0.5 && one < 0.5) mm.x = (floor(mm.x * bays) + 0.045) / bays; // (the pier between two bays, at this height)
         float inner = uSheetGrid.z - 2.0 * uSheetGrid.w;
@@ -340,6 +363,6 @@ export function facadeMaterial() {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, fGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fGlow * uNight * 0.9;');
   };
-  m.customProgramCacheKey = () => 'realfacade12';
+  m.customProgramCacheKey = () => 'realfacade13';
   return m;
 }

@@ -172,6 +172,8 @@ export class Atmosphere {
     this.now = C ? { ...this.keys[0], fog: col(0), band: col(0), zenith: col(0), sun: col(0), skyC: col(0) } : null;
     this.way = null; // where the sun, the moon and the light stand this frame (look.js skyWay)
     this.hour = -1; // the hour `now` is of
+    this.tint = null; // a place's own sky over the hour's row: {k, put(row)}, k new when it changes (client/city-sky.js)
+    this.tintK = -1;
     this.weather = null; // the weather on the stage (client/weather.js): it tints the hour's row; `stamp`: the weather that row was tinted by
     this.stamp = -1;
     this.glass = null; // the mirror's mix: its pass, its pictures, the weights it was last mixed with
@@ -196,8 +198,8 @@ export class Atmosphere {
 
   /** The table's row of an hour, eased between the two rows round it (into `this.now`). @param {number} hour */
   at(hour) {
-    const K = this.keys, o = this.now, X = this.weather;
-    if (hour === this.hour && (!X || X.stamp === this.stamp)) return o;
+    const K = this.keys, o = this.now, X = this.weather, T = this.tint;
+    if (hour === this.hour && (!T || T.k === this.tintK) && (!X || X.stamp === this.stamp)) return o;
     let i = 0;
     while (i < K.length - 2 && K[i + 1].h <= hour) i++;
     const a = K[i], b = K[i + 1], k = Math.max(0, Math.min(1, (hour - a.h) / Math.max(1e-6, b.h - a.h)));
@@ -208,6 +210,7 @@ export class Atmosphere {
     for (const n of ['sunI', 'sky', 'exp', 'glass', 'bandK']) o[n] = a[n] + (b[n] - a[n]) * k;
     this.hour = hour;
     this.way = skyWay(this.look.cycle.way, hour);
+    if (T) (T.put(o), (this.tintK = T.k));
     if (X) (X.tint(o, this.way), (this.stamp = X.stamp)); // (under a storm's deck the hour's light and colours are the storm's)
     return o;
   }

@@ -15,6 +15,7 @@ import { buildWorld } from './world.js';
 import { buildDecor } from './gta/decor.js';
 import { growForest } from './forest.js';
 import { growTrees } from './trees.js';
+import { plantCityTrees } from './world/real-city-trees.js';
 import { settle } from './home.js';
 import { settleHq } from './hq.js';
 import { groundFloors } from './floors.js';
@@ -26,6 +27,7 @@ export function buildMap(seed) {
   buildDecor(W, {});
   growForest(W); // (after the map: its trees keep clear of everything built before them)
   growTrees(W); // (every tree of the map, the forest's too, is one kind of thing from here on)
+  plantCityTrees(W); // (the real cities' parks and streets: the map's trees too, drawn as every tree)
   settle(W); // (where the game is played in Warsaw, found in the map as it stands)
   settleHq(W); // (the Defenders' headquarters in МИД, where the game begins)
   digUnder(W); // (what is dug under the land is stood on, not the land over it)

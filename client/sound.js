@@ -11,6 +11,8 @@
 // is another blow's), one is a whisper and one a shout. So each is measured once, when it has come (`fit`): it is
 // played from where its sound really begins, and as loud at its loudest as every other.
 import { stream, PRIO } from './stream-loader.js';
+import { DROPS } from '../shared/config/bestiary.js';
+import { TICK } from '../shared/config/core.js';
 
 export const SOUND = {
   vol: 0.1, // how loud everything is, 0..1 (quiet: the clips are loud, and a fight plays many at once)
@@ -47,6 +49,9 @@ const TOLD = {
   feat: e => (e.sort === 'howl' ? FEAT.howl : 'featWarn'),
   featGo: e => (e.sort === 'howl' ? '' : FEAT[e.sort]),
 };
+// a thing, a card, a cube that lands out of its arc (shared/drops.js), by its tier 1..5: the rarer, the brighter and the
+// louder (stand-ins of the sounds there are, until the owner brings a landing sound a tier: drop1..5)
+const LAND = ['', 'card', 'card', 'item', 'petLvl', 'tamed'], LAND_LOUD = [0, 0.35, 0.5, 0.7, 0.9, 1];
 const FEAT = { leap: 'featLeap', charge: 'featCharge', slam: 'featSlam', blink: 'featBlink', howl: 'featHowl' };
 const QUIVER = { fire: 'quiverFire', ice: 'quiverIce', venom: 'quiverVenom' }; // her quiver's new element: a flame, a crackle of ice, a hiss
 // How loud a sound is among the others (1 where it has no line): what comes with every click of hers is quieter than
@@ -105,6 +110,7 @@ export class Sound {
     this.loops = new Map(); // a place's air → its own volume knob, and when its next round and its next call begin
     this.told = sim.told; // the number of the last event heard
     this.seen = sim.monsters.struck; // the number of the last blow heard
+    this.landed = sim.drops.next - 1; // the number of the last drop heard landing
     this.was = this.state(sim);
   }
 
@@ -214,6 +220,16 @@ export class Sound {
     }
   }
 
+  // the drops that have just ended their arc (after the number `landed`; all fly as long, so they land in their order)
+  land(sim) {
+    const h = sim.hero, D = sim.drops, fly = Math.round(DROPS.fly / TICK);
+    for (const d of D.list) {
+      if (d.id <= this.landed || sim.tick - d.at < fly) continue;
+      this.landed = d.id;
+      this.play(LAND[d.tier], LAND_LOUD[d.tier] * (1 - Math.hypot(d.x - h.x, d.z - h.z) / SOUND.far));
+    }
+  }
+
   // the blows that landed after the number `seen`: the further from her, the quieter
   blows(hits, seen, h) {
     for (const b of hits) {
@@ -244,6 +260,7 @@ export class Sound {
     this.told = sim.told;
     this.blows(sim.monsters.hits, this.seen, h);
     this.seen = sim.monsters.struck;
+    this.land(sim);
     // what she has just begun, and what has just befallen her
     const was = this.was, now = (this.was = this.state(sim));
     // (the blade, whose third cut of a chain is the heavy one, and the assassin's daggers; the archer's shot and the

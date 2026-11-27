@@ -10,6 +10,20 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The loot moment, step 1 (26 Nov): a thing bursts out of the body and lies as its own shape (road map 1.1)
+
+Built (alone; online a kill's things are still hers at once, as before): a drop keeps where it burst out of (`ox oy oz`,
+the body's middle) and flies `DROPS.fly` s to where it lies, not hers until it lands (`drops.js flying`: a rule, so it
+is the Sim's; the arc's height and tumble are the page's, `drops-view.js LOOK.arc`). A thing lies as a shape of its
+slot (`SHAPES`: stand-ins of plain three.js shapes, lit as the world is, in its tier's colour), the beam shoots up as
+it lands, a landing sound by tier (`sound.js LAND`: stand-ins of the sounds there are), its name over it in its tier's
+colour when she is within 7 m (four at most, a name lifted over a nearer one's). Every shape and tier is drawn in the
+heat: no shader is built in a fight. Tests: `loot-test.js` (the arc), `page-test.js` (the shape in the air, the beam
+and the name once landed). Pictures: `loot-shots.mjs` (`close`, `burst`).
+Not done: the arc and the sounds were never seen or heard live (a headless Chrome draws a frame a second); the real
+models (1.4); the owner's landing sounds `drop1..5`; online drops on the ground (the room must decide whose a thing is:
+PROTOCOL + 1, the owner's yes).
+
 ## The chests (20 Nov, night): the owner's wish, «добавь рандомные сундуки, как в этой игре», built by an agent
 
 Built (`shared/chests.js`, `config/chests.js`, `client/chests-view.js`, `client/chest-feed.js`, `tools/chests-test.js`):
