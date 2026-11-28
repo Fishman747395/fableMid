@@ -17,6 +17,7 @@ import { DAILY } from './config/daily.js';
 import { HERO } from './config/core.js';
 import { SPECIES } from './config/bestiary.js';
 import { bossOf, gearOf, barOf, settle, noDaily } from './daily.js';
+import { sees } from './progress.js';
 import { floorAt } from './map.js';
 
 const A = DAILY.arena, ST = DAILY.stone;
@@ -51,11 +52,15 @@ export class DailyFight {
     return true;
   }
 
-  /** Why she may not fight the boss `key` now ('' she may: daily.js barOf; 'far': not by the stone; 'busy': in a fight). */
+  /**
+   * Why she may not fight the boss `key` now ('' she may: daily.js barOf; 'far': not by the stone; 'busy': in a fight;
+   * in the game's test (DAILY.test) only 'tier': its kind's tier her level has not opened is not there for her).
+   */
   barOf(key) {
     if (this.fight) return 'busy';
     if (!this.atStone()) return 'far';
-    const h = this.sim.hero;
+    const h = this.sim.hero, B = bossOf(key);
+    if (DAILY.test) return !B ? 'none' : sees(this.sim, SPECIES[B.kind].tier) ? '' : 'tier';
     return barOf(this.rec, key, h.lvl || 1, gearOf(this.sim.loot.worn), this.day);
   }
 
@@ -65,7 +70,7 @@ export class DailyFight {
     const sim = this.sim, B = bossOf(key), why = this.barOf(key), W = sim.world;
     if (why) return void sim.tell('dailyNo', { why, name: B ? B.name : '' });
     const ar = W.dailyArenas[this.slot % W.dailyArenas.length], h = sim.hero, S = SPECIES[B.kind];
-    this.rec = settle(this.rec, key, false, this.day); // (spent now: whatever happens next)
+    if (!DAILY.test) this.rec = settle(this.rec, key, false, this.day); // (spent now: whatever happens next; in the game's test nothing is)
     Object.assign(h, { x: ar.x, y: ar.y, z: ar.z + A.in, vx: 0, vy: 0, vz: 0, air: false, yaw: Math.PI }); // (facing north, the boss in the middle)
     const m = this.spawn(B.kind, ar.x, ar.z, { boss: true, k: (B.tall * HERO.h) / S.h, hp: B.hp, dmg: B.dmg, lv: B.lv + DAILY.over, y: ar.y, home: { x: ar.x, z: ar.z, leash: A.side } });
     m.yaw = 0;
@@ -83,9 +88,9 @@ export class DailyFight {
       return;
     }
     if (!m || m.dead) {
-      this.rec = { ...this.rec, won: true, points: this.rec.points + B.points };
+      if (!DAILY.test) this.rec = { ...this.rec, won: true, points: this.rec.points + B.points };
       F.won = 0;
-      return void sim.tell('dailyWon', { name: B.name, points: B.points, all: this.rec.points });
+      return void sim.tell('dailyWon', { name: B.name, points: DAILY.test ? 0 : B.points, all: this.rec.points });
     }
     const fell = sim.hero.dead, out = (F.left -= dt) <= 0;
     if (!fell && !out) return;

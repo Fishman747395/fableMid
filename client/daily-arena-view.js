@@ -1,13 +1,15 @@
-// The daily boss's places, drawn (shared/daily-arena.js says where each box is): the challenge stone by Hope's board,
+// The daily boss's places, drawn (shared/daily-arena.js says where each box is): the challenge stone by the portals,
 // a dark standing stone with a band of gold, and the arenas over the sea, stone floors walled round. Plain boxes, lit as
 // the world is: fetched after the game has begun, only on a map that has them (late-models.js), in the scene once
 // their shader is built.
 import * as THREE from 'three';
 import { DAILY } from '../shared/config/daily.js';
+import { nameSprite } from './dungeon-scene.js';
 
 // stone: the standing stone's colour, gold: its band's (band: m high, at `at` of its height); floor, wall: an arena's;
-// deep: m an arena's floor's sides go down (it stands on the sea's floor: only its top few metres are drawn)
-export const LOOK = { stone: 0x6d7386, gold: 0xe0b44a, band: 0.22, at: 0.72, floor: 0xcfc2a4, wall: 0x9c8f78, deep: 3 };
+// deep: m an arena's floor's sides go down (it stands on the sea's floor: only its top few metres are drawn); over: m its
+// name stands over the stone
+export const LOOK = { stone: 0x6d7386, gold: 0xe0b44a, band: 0.22, at: 0.72, floor: 0xcfc2a4, wall: 0x9c8f78, deep: 3, over: 1.4 };
 
 // a box's six faces into the lists (its sides from y0 up to y1)
 function box(pos, nor, b, y0, y1) {
@@ -42,6 +44,9 @@ export function dailyMeshes(W) {
     box(p1, n1, b, mid + LOOK.band / 2, s.y + S.h);
     box(p2, n2, { minX: b.minX - 0.02, maxX: b.maxX + 0.02, minZ: b.minZ - 0.02, maxZ: b.maxZ + 0.02 }, mid - LOOK.band / 2, mid + LOOK.band / 2);
     out.push(mesh(p1, n1, LOOK.stone, 'dailyStone'), mesh(p2, n2, LOOK.gold, 'dailyBand'));
+    const label = nameSprite('Камень вызова'); // (its name over it, as a portal's: it is the way into the arenas)
+    label.position.set(s.x, s.y + S.h + LOOK.over, s.z);
+    out.push(label);
   }
   // (an arena a mesh of its own: one mesh over all of them, kilometres wide, would be hidden by far-cull.js as far away)
   for (const a of W.dailyArenas || []) {

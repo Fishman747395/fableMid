@@ -6,10 +6,12 @@
 // The words are here; the Sim says nothing but the board's event (what it shows is read from her game's state).
 import { DAILY } from '../shared/config/daily.js';
 import { gearOf } from '../shared/daily.js';
+import { SPECIES } from '../shared/config/bestiary.js';
+import { BANDS } from '../shared/config/progress.js';
 
 const fmt = v => v.toFixed(1);
 // a boss barred to her, by why (shared/daily.js barOf): each line whole, so that it is said in English as a whole
-const BARRED = { tried: B => `✕ ${B.name}: сегодня уже был вызов`, level: B => `✕ ${B.name}: нужен ур. ${B.lv}`, gear: B => `✕ ${B.name}: нужно снаряжение ${fmt(B.gear)}` };
+const BARRED = { tier: B => `✕ ${B.name}: его тир откроется с ур. ${BANDS[SPECIES[B.kind].tier][0]}`, tried: B => `✕ ${B.name}: сегодня уже был вызов`, level: B => `✕ ${B.name}: нужен ур. ${B.lv}`, gear: B => `✕ ${B.name}: нужно снаряжение ${fmt(B.gear)}` };
 
 export class DailyView {
   /** @param {import('../shared/sim.js').Sim} sim @param {import('./talk-scene.js').TalkScene} talk */
@@ -48,7 +50,9 @@ export class DailyView {
       open.push(B.key);
       return `${open.length} — ${B.name} (ур. ${B.lv}+, снаряжение ${fmt(B.gear)}, ${B.points} очк.)`;
     });
-    const name = 'Камень вызова', lines = [
+    const name = 'Камень вызова', test = DAILY.test ? [{ who: 'stone', name, text: 'Игра в разработке: любой босс, с любого уровня, сколько угодно раз. Очки не считаются.' }] : [];
+    const lines = [
+      ...test,
       { who: 'stone', name, text: `Раз в день здесь бросают вызов одному боссу. Победа — очки, поражение — попытка сгорит до завтра. Твоё снаряжение: ${fmt(gear)}, очков: ${D.rec.points}.` },
       { who: 'stone', name, text: list.join(' · ') },
     ];

@@ -67,7 +67,7 @@ function skillText(s) {
 }
 // what happened (Sim.events) in words; a thing of a tier worth telling is shown in its colour
 // why the stone refuses a boss (shared/daily.js barOf, daily-fight.js)
-const DAILY_NO = { tried: 'Сегодня ты уже бросала вызов. Приходи завтра', level: 'Этот босс тебе пока не по уровню', gear: 'Снаряжение слабовато для этого босса', far: 'Подойди к камню вызова', busy: '', none: '' };
+const DAILY_NO = { tier: 'Монстры его тира тебе ещё не открыты (уровень выше)', tried: 'Сегодня ты уже бросала вызов. Приходи завтра', level: 'Этот босс тебе пока не по уровню', gear: 'Снаряжение слабовато для этого босса', far: 'Подойди к камню вызова', busy: '', none: '' };
 const SAY = {
   died: () => 'Ты пала в бою',
   // her level (shared/progress.js; its bar: client/progress-hud.js)

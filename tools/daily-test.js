@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { W, test, run, alone, stand, input, play, flat } from './lib/isle.js';
 import { DAILY } from '../shared/config/daily.js';
+import { MAP_WAYS } from '../shared/config/map-ways.js';
 import { SPECIES, SLOTS } from '../shared/config/bestiary.js';
 import { opens } from '../shared/progress.js';
 import { itemWorth } from '../shared/loot.js';
@@ -22,6 +23,7 @@ import { setLevel } from '../shared/progress.js';
 import { HERO } from '../shared/config/core.js';
 
 const B = DAILY.bosses, EASY = B[0], HARD = B.at(-1);
+DAILY.test = false; // (the rules as players will have them; the game's test mode: its own test below)
 
 test('the bosses: each a kind of the game whose tier her level at its least has opened (no dragon nor tyrant below 60); the harder, the higher their level, gear and points', () => {
   assert.ok(B.length >= 3 && new Set(B.map(b => b.key)).size === B.length);
@@ -96,8 +98,11 @@ function atStone(lvl = EASY.lv, gear = EASY.gear) {
 const told = (sim, from, kind) => sim.events.filter(e => e.n > from && e.kind === kind);
 const bossIn = sim => sim.monsters.loose.find(m => sim.daily.fight && m.id === sim.daily.fight.id);
 
-test('the stone stands by Hope\'s board, a wall; the arenas are walled floors over the sea, one a player of a room, out of each other\'s sight', () => {
-  assert.ok(STONE && W.hope && flat(STONE, W.hope.board) < 8, 'no stone by the board');
+test('the stone, the way into the arenas, stands in the row of the portals by Hope, past them (F by it is never a portal\'s), a wall; the arenas are walled floors over the sea, one a player of a room, out of each other\'s sight', () => {
+  const rings = W.portals.filter(p => p.map === 'world'), near = Math.min(...rings.map(p => flat(p, STONE)));
+  assert.ok(STONE && rings.length === 2 && near >= DAILY.stone.beyond - 0.01 && near <= DAILY.stone.beyond + 3 * DAILY.stone.step + 0.01, `no stone by the portals (${near.toFixed(1)} m off the nearest)`);
+  assert.ok(near > MAP_WAYS.use + DAILY.stone.reach + DAILY.stone.r + HERO.r, 'by the stone, F is a portal\'s');
+  assert.ok(W.col.blocked(STONE.x, STONE.z), 'the stone is no wall');
   const A = W.dailyArenas;
   assert.ok(A.length >= 16, `${A.length} arenas`);
   for (let i = 0; i < A.length; i++) {
@@ -173,6 +178,25 @@ test('the record goes with her game (the browser\'s, save.js): kept, back as it 
   const c = alone();
   assert.ok(loadSave(c, old) && c.daily.rec.day === -1, 'a record kept before the challenge is refused, or has tried one');
   assert.equal(loadSave(alone(), { ...rec, daily: { ...rec.daily, points: -3 } }), false, 'a spoiled record of it was taken');
+});
+
+test('the game\'s test mode (DAILY.test): any boss from any level and gear, again and again, nothing spent nor counted; a tier her level has not opened is still not there', () => {
+  DAILY.test = true;
+  try {
+    const sim = atStone(1, 0);
+    sim.step(input({ daily: EASY.key }));
+    assert.ok(sim.daily.fight, 'at level 1 with nothing on she may not fight the first boss');
+    sim.monsters.damage(bossIn(sim), 1e9, 'hero');
+    play(sim, DAILY.home + 0.5);
+    assert.deepEqual(sim.daily.rec, noDaily(), 'the test spent her day or counted points');
+    sim.step(input({ daily: EASY.key }));
+    assert.ok(sim.daily.fight, 'a second fight the same day was refused in the test');
+    const low = atStone(1, 0), lw = low.told;
+    low.step(input({ daily: HARD.key }));
+    assert.ok(!low.daily.fight && told(low, lw, 'dailyNo').some(e => e.why === 'tier'), 'a boss of a tier she has not opened came for her');
+  } finally {
+    DAILY.test = false;
+  }
 });
 
 // ---- online (server/room.js: the room's game decides, her boss is its herd's; server/players.js keeps her record)

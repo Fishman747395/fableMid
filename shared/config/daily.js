@@ -4,6 +4,10 @@
 // arena) burns the day's attempt. Nothing is put in to fight (no stake: a stake on an outcome is gambling in law); the
 // points are to be a share of a pool later (no tokenomics now). Units: metres, seconds.
 export const DAILY = {
+  // the game in development (the owner: any boss from any level, as often as she likes): no bar of level, gear or day,
+  // nothing spent and no points; a tier her level has not opened is still not there for her (the game's rule, CLAUDE.md).
+  // OFF before players come (TODO.md «Last»)
+  test: true,
   reset: 0, // the UTC hour the day turns over (01:00 in Warsaw in winter): the server's clock says it, never the Sim's
   // The bosses, the easiest first. key: its word in a record; kind: SPECIES (its model, its trick, its tier: open to
   // her at `lv`, tools/daily-test.js); name: its own; lv: her level at least, and the boss stands at `lv` + `over`
@@ -19,9 +23,10 @@ export const DAILY = {
     { key: 'cerberus', kind: 'cerberus', name: 'Страж трёх врат', lv: 45, gear: 4, hp: 21, dmg: 1.85, tall: 2.8, points: 20 },
   ],
   over: 2, // levels the boss stands over its `lv`
-  // the challenge stone by Hope's notice board (shared/daily-arena.js): `off` m from the board [east, south], `reach`
-  // m F reaches it from, `r` its wall's half side, `h` its height
-  stone: { off: [5, -3], reach: 2.6, r: 0.6, h: 2.4 },
+  // the challenge stone, the way into the arenas, by the portals to Minsk and Warsaw (shared/daily-arena.js): in their
+  // row, `beyond` m past the outer one (on the side away from her way from the start; further by `step` m if that is
+  // taken), `reach` m F reaches it from, `r` its wall's half side, `h` its height
+  stone: { beyond: 9, step: 2, reach: 2.6, r: 0.6, h: 2.4 },
   // the arenas, one a player of a room (online the room gives her hers; alone the first): a stone floor of `side` m
   // square, `lift` m over the highest ground or water under it, walled round `wall` m high and `thick` m thick; the
   // first's middle at x0, z (over the sea north of the island), the next `step` m east (further than a player sees

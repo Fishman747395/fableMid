@@ -4,11 +4,11 @@
 export const DAILY_SHOTS = [
   // by the stone, the board's talk on the screen (her level and gear made enough for the first two bosses)
   ['daily-stone', () => {
-    const g = window.game, s = g.sim, S = s.world.dailyStone, far = 2.2;
+    const g = window.game, s = g.sim, S = s.world.dailyStone, far = 16;
     s.hero.lvl = 16;
     s.loot.worn = s.loot.worn.map((_, slot) => ({ slot, tier: 3, lv: 16, v: 4, af: [] }));
     s.loot.sum();
-    window.__at(S.x + Math.sin(S.yaw) * far, S.z + Math.cos(S.yaw) * far, S.yaw + Math.PI, 0.05);
+    window.__at(S.x + Math.sin(S.yaw - 0.35) * far, S.z + Math.cos(S.yaw - 0.35) * far, S.yaw - 0.35 + Math.PI + 0.25, 0.18, 3);
     s.daily.use(); // (as her F by it: the board's talk)
   }],
   // in her arena: the boss of the day, the bar over the screen

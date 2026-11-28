@@ -103,6 +103,8 @@ Parties; big fights of players as the end game.
 
 ## Last
 The look polished by Fable (`FABLE-LATER.md`), and, before the game opens to everybody:
+- **The daily boss's test mode off**: `DAILY.test: false` in `shared/config/daily.js` (on since 28 Nov, the owner: any boss
+  from any level, as often as she likes, nothing counted). On, a player's attempts and points mean nothing.
 - **Players must not read my code; obfuscate it** (15 Nov, the owner saw a viewer open the debugger on stream).
   Note before doing it: client-side JavaScript in the browser can always be read — obfuscation only makes it slower
   and uglier to read, it never hides the code. The real protection is already in place for the part that matters:

@@ -75,8 +75,8 @@ Next: the sky and the haze by land — new code in the island's start, which is 
 ## 4. Rappelz's mechanics (pillar 4)
 Pets and taming online; mounts (pets one rides: the transport question too); field bosses; teleports between places.
 **The daily boss built 28 Nov** (`PLAN.md` «The daily boss»; alone and online, PROTOCOL 19): the challenge stone by
-Hope's board, four bosses by level and gear, an arena of her own over the sea, one attempt a day, points kept on the
-server. Not yet: the points into a share of a pool (stage 6, with the tokenomics).
+the portals to Minsk and Warsaw, four bosses by level and gear, an arena of her own over the sea, one attempt a day,
+points kept on the server. Not yet: the points into a share of a pool (stage 6, with the tokenomics).
 
 ## 5. Cars (pillar 5)
 A collection of cars as cards, upgrades, fighting from a car in the field, the near-future look; flying cars (2026:

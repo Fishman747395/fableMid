@@ -12,14 +12,14 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 
 ## The daily boss (28 Nov): the owner's wish of 26 Nov, road map stage 4 / TODO stage 5, alone and online (PROTOCOL 19)
 
-Once a day she chooses a boss at the challenge stone by Hope's notice board (F: the stone speaks as a talk scene,
+Once a day she chooses a boss at the challenge stone, in the row of the portals to Minsk and Warsaw by Hope (F: the stone speaks as a talk scene,
 `client/daily-view.js`, its last line the four bosses with what each asks and gives, or why it is barred; keys 1-4)
 and fights it alone in an arena of her own. Built:
 - **Rules** (`shared/daily.js`, numbers `config/daily.js`): her gear's strength `gearOf` (the sum of `itemWorth` of what
   she wears), `barOf` (tried today, level, gear), `settle`; the day `dayOf` turns at 00:00 UTC by a clock outside the
   Sim. Her record `daily {day, boss, won, points}`: in the browser's record (`save.js`) and the server's
   (`server/players.js`, written once she has tried one); a record of before has tried none.
-- **Places** (`shared/daily-arena.js`): the stone (a wall) by the board; 16 arenas (`NET.players`), stone floors walled
+- **Places** (`shared/daily-arena.js`): the stone (a wall) in the portals' row, 9 m past the outer one (the owner's wish: the way in by the portals); 16 arenas (`NET.players`), stone floors walled
   round 30 m over the sea north of the island, 400 m apart (out of each other's sight). The deep sea's rule that puts a
   body back to the shore (`W.clampEdge`) lets a body on an arena be; the boxes are `storey`, so a ray at her height
   (her arrows, the bot's «do I see it») passes over the floor she stands on. Drawn by `client/daily-arena-view.js`
@@ -37,6 +37,9 @@ and fights it alone in an arena of her own. Built:
   takes 25-50 s. Points a try at the threshold: 1, 3, 2.7, 6.7 (the naga is worth less than the nightmare there: the
   owner's call whether it should be). Tests: `tools/daily-test.js` (13, in `test:quick`). Pictures:
   `zone-shots.mjs <dir> high daily` → `tools/headless/out/night/daily/`.
+- **Test mode** (`DAILY.test`, on: the owner, 28 Nov, «с любого уровня зайти постреляться»): no bar of level, gear or
+  day, nothing spent or counted; a tier her level has not opened is still not there for her (the game's rule). Off before
+  players (`TODO.md` «Last»).
 - Not done: the points into a share of a pool (no tokenomics now); the stone and the arenas are plain boxes (a model
   and a dressed arena are the look's task); a boss's own new tricks (each has its kind's and the leader's).
 

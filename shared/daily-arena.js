@@ -1,15 +1,17 @@
 // The daily boss challenge's places on the island (numbers: config/daily.js DAILY.stone, .arena): the challenge stone
-// by Hope's notice board, where she chooses her boss (F), and the arenas, one a player, stone floors walled round high
+// in the row of the portals by Город Надежды (the way into the arenas, as they are ways out), where she chooses her boss (F), and the arenas, one a player, stone floors walled round high
 // over the sea north of the island, where nobody walks in: she is put there as her fight begins (daily-fight.js).
-//   dailyPlaces(W)   once, as the island is built, after the board (hope-village.js settleHope):
-//                    W.dailyStone   {x, y, z, yaw} (null: no board, no stone); its wall in W.solids
+//   dailyPlaces(W)   once, as the island is built, after the portals to the old world (map-ways.js islandWays):
+//                    W.dailyStone   {x, y, z, yaw} (null: no portals, or no room by them); its wall in W.solids
 //                    W.dailyArenas  [{i, x, y, z, side, parts}]: x, z its middle, y its floor's top; parts the boxes
 //                                   of its floor and walls (in W.solids: its floor stood on, its walls a wall)
 //                    W.clampEdge    wrapped: a body on an arena's floor is not put back towards the shore
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock.
 import { DAILY } from './config/daily.js';
+import { MAP_WAYS } from './config/map-ways.js';
+import { isFree, startOf } from './map.js';
 
-const S = DAILY.stone, A = DAILY.arena;
+const S = DAILY.stone, A = DAILY.arena, HERO_ROOM = 1.5; // (m round the stone kept free: she stands by it)
 
 /** An arena's boxes: its floor, then its four walls round it, each standing from the ground. @returns {{id:string, minX:number, maxX:number, minZ:number, maxZ:number, top:number, storey:boolean}[]} */
 export function arenaParts(x, z, y) {
@@ -27,11 +29,18 @@ export function arenaParts(x, z, y) {
 /** Lays the challenge stone and the arenas on the island W. */
 export function dailyPlaces(W) {
   W.dailyStone = null;
-  const b = W.hope && W.hope.board;
-  if (b) {
-    const x = b.x + S.off[0], z = b.z + S.off[1], y = W.surfaceAt(x, z);
-    W.dailyStone = { x, y, z, yaw: Math.atan2(b.x - x, b.z - z) + Math.PI }; // (its face away from the board)
-    W.solids.add({ id: 'dailyStone', minX: x - S.r, maxX: x + S.r, minZ: z - S.r, maxZ: z + S.r, top: y + S.h });
+  // (the island's two portals, a row across her look from the start: the stone goes on past the one further from her way)
+  const [a, b] = (W.portals || []).filter(p => p.map === 'world' && MAP_WAYS.cities.some(c => c.key === p.key)), st = startOf(W);
+  if (a && b) {
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
+    const offWay = p => Math.abs((p.x - st.x) * Math.cos(st.yaw) - (p.z - st.z) * Math.sin(st.yaw)); // (m off the line she looks along)
+    const [end, dir] = offWay(b) >= offWay(a) ? [b, 1] : [a, -1];
+    for (let d = S.beyond; d <= S.beyond + 3 * S.step && !W.dailyStone; d += S.step) {
+      const x = end.x + ux * dir * d, z = end.z + uz * dir * d, y = W.groundAt(x, z);
+      if (!isFree(W, x, z, S.r + HERO_ROOM, y) || !W.roadClear(x, z, S.r + HERO_ROOM)) continue;
+      W.dailyStone = { x, y, z, yaw: Math.atan2(st.x - x, st.z - z) }; // (its face to where she starts, as the portals')
+      W.solids.add({ id: 'dailyStone', minX: x - S.r, maxX: x + S.r, minZ: z - S.r, maxZ: z + S.r, top: y + S.h });
+    }
   }
   W.dailyArenas = [];
   for (let i = 0; i < A.n; i++) {
