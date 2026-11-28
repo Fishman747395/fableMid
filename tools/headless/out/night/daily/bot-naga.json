@@ -1,0 +1,23 @@
+[
+ {
+  "boss": "naga",
+  "gear": 2.5,
+  "share": 0.3333333333333333,
+  "secs": 33,
+  "points": 8
+ },
+ {
+  "boss": "naga",
+  "gear": 3.75,
+  "share": 1,
+  "secs": 30,
+  "points": 8
+ },
+ {
+  "boss": "naga",
+  "gear": 5,
+  "share": 1,
+  "secs": 24,
+  "points": 8
+ }
+]

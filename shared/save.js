@@ -16,6 +16,7 @@ import { readLore, noLore } from './journal.js';
 import { readSpec } from './spec.js';
 import { readCubes } from './enchant.js';
 import { ENCHANT } from './config/enchant.js';
+import { readDaily } from './daily.js';
 
 /**
  * The record's form. A change an older reader cannot take is a new number (and a way from the old one here). (Her
@@ -25,13 +26,14 @@ import { ENCHANT } from './config/enchant.js';
 words `bag` and `book`: a record without them carries nothing and has met nobody. Her journal came later as the word `lore`:
  * a record without it has opened no note and not seen the opening film. Her way, chosen at the change of class, came
  * later as the word `spec`: a record without it has chosen none. Enchanting came later as a thing's word `en`
- * (none: not enchanted) and her `cubes`: a record without them has none.)
+ * (none: not enchanted) and her `cubes`: a record without them has none. The daily boss challenge came later as the
+ * word `daily`: a record without it has tried none.)
  */
 export const SAVE_V = 1;
 
 /**
  * @typedef {import('./loot.js').Item} Item
- * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, bag:Item[], book:Record<string, [number, number, number]>, lore:{open:string[], intro:boolean}, spec:string, cubes:number[]}} Save
+ * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, bag:Item[], book:Record<string, [number, number, number]>, lore:{open:string[], intro:boolean}, spec:string, cubes:number[], daily:import('./daily.js').Daily}} Save
  */
 
 /** The record of her game as it is now. @param {import('./sim.js').Sim} sim @returns {Save} */
@@ -53,6 +55,7 @@ export function saveOf(sim) {
     lore: sim.quests.journal.save(),
     spec: sim.hero.spec,
     cubes: L.enchant.save(),
+    daily: { ...sim.daily.rec },
   };
 }
 
@@ -134,9 +137,10 @@ export function readSave(data) {
   if (!things || !num(pity, 0, 1)) return null;
   const bag = readBag(data.bag), book = readBook(data.book);
   const cubes = readCubes(data.cubes); // (a record kept before enchanting: no cubes)
-  if (!bag || !book || !cubes) return null;
+  const daily = readDaily(data.daily); // (a record kept before the daily boss: none tried)
+  if (!bag || !book || !cubes || !daily) return null;
   if (pet !== null && !(pet && typeof pet === 'object' && has(SPECIES, pet.kind) && int(pet.lvl, 1, PET.maxLvl) && num(pet.xp, 0, 1e9))) return null;
-  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got }, side, bag, book, lore, spec, cubes };
+  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got }, side, bag, book, lore, spec, cubes, daily };
 }
 
 /**
@@ -165,6 +169,7 @@ export function loadSave(sim, data) {
   sim.quests.got = s.quest.got;
   sim.quests.side.load(s.side);
   sim.quests.journal.load(s.lore);
+  sim.daily.rec = s.daily;
   P.it = null;
   if (s.pet) {
     // (at her left hand, clear of her: behind her it would stand between her and the camera)

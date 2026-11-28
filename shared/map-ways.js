@@ -22,6 +22,7 @@ export function islandWays(W) {
   const at = (r, f) => ({ x: S.x + rx * r + fx * f, z: S.z + rz * r + fz * f });
   const keep = [at(0, 0), W.carStart, ...DUMMY.at.map(([r, f]) => at(r, f))];
   if (W.hope) for (const t of [W.hope.board, W.hope.post]) if (t) keep.push(t);
+  if (W.dailyStone) keep.push(W.dailyStone);
   const things = W.kits ? W.kits.list : [];
   const fits = (x, z) => {
     const g = W.groundAt(x, z);

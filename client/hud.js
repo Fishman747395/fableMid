@@ -15,8 +15,9 @@ import { titleOf } from '../shared/dungeons.js';
 import { LEAD } from '../shared/config/dungeon.js';
 import { beastOf } from '../shared/subs.js';
 import { pvpOf } from '../shared/rivals.js';
+import { bossOf } from '../shared/daily.js';
 
-const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти', talk: 'F — поговорить', pick: 'F — поднять', chest: 'F — открыть сундук' };
+const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти', talk: 'F — поговорить', pick: 'F — поднять', chest: 'F — открыть сундук', daily: 'F — камень вызова: босс дня' };
 /** F by a thing on the ground (shared/drops.js near): its name and its tier. @param {import('../shared/drops.js').Drop} d */
 const pickHint = d => `F — подобрать: ${itemName(/** @type {import('../shared/loot.js').Item} */ (d.item))} (${LOOT.tiers[d.tier]})`;
 // what the police's news says (shared/police.js Police.news), and for how long, s
@@ -65,6 +66,8 @@ function skillText(s) {
   return [s.gifts && 'тебе: ' + gifts(s.gifts), s.own && 'ему: ' + Object.keys(s.own).map(k => OWN[k](s.own[k])).join(', ')].filter(Boolean).join('; ');
 }
 // what happened (Sim.events) in words; a thing of a tier worth telling is shown in its colour
+// why the stone refuses a boss (shared/daily.js barOf, daily-fight.js)
+const DAILY_NO = { tried: 'Сегодня ты уже бросала вызов. Приходи завтра', level: 'Этот босс тебе пока не по уровню', gear: 'Снаряжение слабовато для этого босса', far: 'Подойди к камню вызова', busy: '', none: '' };
 const SAY = {
   died: () => 'Ты пала в бою',
   // her level (shared/progress.js; its bar: client/progress-hud.js)
@@ -166,6 +169,11 @@ const SAY = {
   raid: e => `Нашествие на ${e.city}! Главарь: ${e.name}`,
   raidWon: e => `Главарь повержен! ${e.city} спасён`,
   raidGone: e => `Нашествие ушло. Главарь (${e.name}) уцелел`,
+  // the daily boss (shared/daily-fight.js; its board: client/daily-view.js)
+  dailyNo: e => DAILY_NO[e.why] || '',
+  dailyStart: e => `Босс дня: ${e.name}. У тебя ${e.left} с`,
+  dailyWon: e => `Босс дня повержен: ${e.name}! +${e.points} очк. (всего ${e.all})`,
+  dailyLost: e => (e.time ? `Время вышло: ${e.name} ушёл. Попытка дня сгорела` : `${e.name} победил. Попытка дня сгорела`),
   card: e => `Карта приручения: ${e.name} [${e.tier}] (всего ${e.has})`,
   item: e => `${e.worn ? 'Надето' : 'Выпало, но хуже надетого'}: ${e.name} (${LOOT.tiers[e.tier]})`,
   // what lies on the ground (shared/drops.js) and her bag (loot.js pick, act)
@@ -290,7 +298,7 @@ export class Hud {
     const station = !side && !drop && !chest && !way && !shop && sim.station && sim.station.near();
     const under = !side && !drop && !chest && !way && !shop && !station && sim.underWays && sim.underWays.near();
     const train = !side && !drop && !chest && !way && !shop && !station && !under && sim.metro && sim.metro.near();
-    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : station ? (station.to === 'out' ? 'F — выйти на улицу' : station.to === 'trains' ? 'F — к поездам' : `F — войти: ${sim.world.stationHall.name}`) : under ? (under.down ? 'F — спуститься под землю' : 'F — подняться на улицу') : train ? `F — поезд ${train.line} до «${train.to}»` : HINTS[side || (chest ? 'chest' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
+    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : station ? (station.to === 'out' ? 'F — выйти на улицу' : station.to === 'trains' ? 'F — к поездам' : `F — войти: ${sim.world.stationHall.name}`) : under ? (under.down ? 'F — спуститься под землю' : 'F — подняться на улицу') : train ? `F — поезд ${train.line} до «${train.to}»` : HINTS[side || (chest ? 'chest' : sim.daily && !sim.daily.fight && sim.daily.atStone() ? 'daily' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
     // her ride in the metro: the dark of the tunnel over the picture, where to, how far (shared/metro-ride.js)
     const ride = sim.metro && sim.metro.ride;
@@ -342,10 +350,14 @@ export class Hud {
     // her pet
     const p = sim.pet.it;
     this.show(el.pet, !p ? '' : `${SPECIES[p.kind].name} · ур. ${p.lvl} · ${p.down ? `повержен, встанет через ${Math.ceil(p.down)} с` : `${Math.ceil(p.hp)}/${p.max}`}${p.lvl < PET.maxLvl ? ` · опыт ${p.xp}/${xpFor(p.lvl)}` : ''}${p.post ? ' · держит место' : p.sent ? ' · атакует по приказу' : ''}${L.wards.some(o => o.who === 'pet') ? ' · щит' : ''}${L.renews.some(o => o.who === 'pet') ? ' · обновление' : ''}`);
-    // the invasion's leader
+    // the daily boss in her arena (shared/daily-fight.js), else the invasion's leader
+    const F = sim.daily && sim.daily.fight, D = F && F.won < 0 ? sim.daily.bossBy(F.id) : null;
     const R = sim.raid.on;
-    el.boss.hidden = !R;
-    if (R) {
+    el.boss.hidden = !R && !(D && !D.dead);
+    if (D && !D.dead) {
+      this.fill(el.bossFill, D.hp / D.max);
+      this.show(el.bossText, `Босс дня: ${bossOf(F.key).name} · ${Math.ceil(D.hp)} / ${D.max} · ${D.open > 0 ? `ОГЛУШЁН ${Math.ceil(D.open)} с` : `защита ${Math.ceil(D.guard)}/${RAID.guard.max}`} · осталось ${Math.ceil(F.left)} с`);
+    } else if (R) {
       this.fill(el.bossFill, R.boss.hp / R.boss.max);
       this.show(el.bossText, `Главарь: ${SPECIES[R.boss.kind].name} [${R.boss.tier}] · ${Math.ceil(R.boss.hp)} / ${R.boss.max} · ${R.boss.open > 0 ? `ОГЛУШЁН ${Math.ceil(R.boss.open)} с` : `защита ${Math.ceil(R.boss.guard)}/${RAID.guard.max}`} · уйдёт через ${Math.ceil(R.left)} с`);
     }

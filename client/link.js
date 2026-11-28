@@ -119,6 +119,8 @@ export class Link {
    */
   constructor(sim, send, now = () => performance.now()) {
     this.sim = arena(sim);
+    sim.daily.off = true; // (her daily boss is the room's to begin and end: `me.daily`)
+    sim.daily.bossBy = id => /** @type {any} */ (sim.monsters.near.find(b => b.id === -id)) || null; // (her boss is a creature of the room's herd: a body of her game)
     this.send = send;
     this.now = now;
     this.id = 0; // her number in the room; 0: not in yet
@@ -281,6 +283,7 @@ export class Link {
     const car = sim.car && { x: sim.car.x, y: sim.car.y, z: sim.car.z };
     // (copies: her game steps them on, the server's word must stay as it came)
     const B = structuredClone(this.base);
+    if (s.me.daily) (sim.daily.rec = s.me.daily.rec), (sim.daily.fight = s.me.daily.fight); // (her daily boss: the room's word)
     if (s.me.worn) (sim.loot.worn = s.me.worn), sim.loot.sum(); // (what she wears: the room's word; before her hero's, which is as the room has her with it)
     Object.assign(h, B.hero);
     sim.garage.load(B.ride);

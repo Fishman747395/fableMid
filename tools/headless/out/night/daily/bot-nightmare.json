@@ -1,0 +1,23 @@
+[
+ {
+  "boss": "nightmare",
+  "gear": 1,
+  "share": 1,
+  "secs": 33,
+  "points": 3
+ },
+ {
+  "boss": "nightmare",
+  "gear": 1.5,
+  "share": 1,
+  "secs": 31,
+  "points": 3
+ },
+ {
+  "boss": "nightmare",
+  "gear": 2,
+  "share": 1,
+  "secs": 26,
+  "points": 3
+ }
+]

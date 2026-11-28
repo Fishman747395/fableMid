@@ -69,7 +69,7 @@ The ground's colour, the plants, the ruins and the sky change land by land.
 
 ## Stage 5. Rappelz's mechanics (pillar 4)
 Pets and taming online, mounts (pets she rides), field bosses, teleports.
-- **The daily boss challenge** (26 Nov, the owner: «боссов разных по силе и на выбор 1 раз в день игроку, чтобы деньги
+- ~~**The daily boss challenge**~~ — steps 1 and 2 built 28 Nov (`PLAN.md` «The daily boss»); step 3 (the pool) waits for the tokenomics. (26 Nov, the owner: «боссов разных по силе и на выбор 1 раз в день игроку, чтобы деньги
   (с объёмов) мог с боссов получать и сам выбирал рисковать или нет»). Pillars 4 (field bosses), 6 (value from what a
   bot cannot farm), 7 (a hard boss with friends). The owner's answers:
   - no money is put in to fight a boss (no stake: a stake of money on an outcome is gambling in law);

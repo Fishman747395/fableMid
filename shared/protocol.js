@@ -40,12 +40,14 @@ import { monGrow } from './progress.js';
 import { CARS } from './config/vehicles.js';
 import { specOf } from './car.js';
 import { walkOn } from './peds.js';
+import { bossOf } from './daily.js';
 
-export const PROTOCOL = 18; // (18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
+export const PROTOCOL = 19; // (19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, tilt, the pressed ones as bits (BITS), the spell or 0],
- * and in the one step she answers the elder at the change of class: [..., the way she chooses] (spec.js).
+ * and in the one step she answers the elder at the change of class: [..., the way she chooses] (spec.js), or chooses
+ * the boss of the day at the stone: [..., its key] (daily-fight.js).
  * @typedef {[number, number, number, number, number, number, string | 0] | [number, number, number, number, number, number, string | 0, string]} Keys
  *
  * What the server sends a player 20 times a second.
@@ -69,11 +71,13 @@ export const PROTOCOL = 18; // (18: the people of a real city's streets, the roo
  * @property {number} sh  the dungeons' seals that are shut now, a bit each (shared/dungeons.js sealBit): the room's
  *   creatures hold them, so her game is told (her page's foresees her held back by them)
  *
- * @typedef {{tick:number, hero:Partial<import('./hero.js').Hero>, archer?:Shots, ride?:import('./garage.js').Parked, quest?:QuestWire, side?:SideWire, pv?:PvpWire, worn?:(import('./loot.js').Item | null)[]}} Mine
+ * @typedef {{tick:number, hero:Partial<import('./hero.js').Hero>, archer?:Shots, ride?:import('./garage.js').Parked, quest?:QuestWire, side?:SideWire, pv?:PvpWire, worn?:(import('./loot.js').Item | null)[], daily?:{rec:import('./daily.js').Daily, fight:{key:string, id:number, left:number, won:number} | null}}} Mine
  *   hero: her keys that have changed (exact: the page foresees her from them); archer: what she shot, and ride: the
  *   cars of her game (her own, whole: the page foresees it), each when it has changed; quest: her tasks (quests.js),
  *   in the first snapshot and whenever they have changed (a page keeps the last word of each: a WebSocket loses none);
- *   worn: what she wears, by slot (loot.js), when it has changed (a chest's thing put on: the room's word)
+ *   worn: what she wears, by slot (loot.js), when it has changed (a chest's thing put on: the room's word);
+ *   daily: her daily boss (daily-fight.js): her record and her fight (its boss's number in the room's herd, its seconds
+ *   left, whole; won 0 once it is felled), when it has changed: the room's word, her page begins and ends nothing
  * @typedef {[number, number]} QuestWire  [the task she is on (QUESTS: its place), the creatures of it she has felled]
  * @typedef {[number, number]} PvpWire  her PvP (rivals.js stepPvp): [1 on, 0 off; the step of her game it goes off at, 0: not
  *   going], when it has changed (none in the first snapshot: off, as she comes in)
@@ -120,7 +124,7 @@ export function packInput(seq, inp) {
   if (inp.steer) bits |= inp.steer > 0 ? PEDAL.left : PEDAL.right;
   /** @type {Keys} */
   const keys = [seq, round(inp.mx), round(inp.mz), round(Math.atan2(Math.sin(inp.aim), Math.cos(inp.aim))), round(inp.tilt || 0), bits, inp.spell || 0];
-  if (inp.spec) keys.push(inp.spec);
+  if (inp.spec || inp.daily) keys.push(inp.spec || inp.daily); // (one of the two: a way and a boss are answers of two talks)
   return keys;
 }
 
@@ -132,13 +136,14 @@ export function packInput(seq, inp) {
  */
 export function readInput(a) {
   if (!Array.isArray(a) || (a.length !== 7 && a.length !== 8)) return null;
-  const [seq, mx, mz, aim, tilt, bits, spell, spec] = a;
-  if (a.length === 8 && !WAYS.has(spec)) return null;
+  const [seq, mx, mz, aim, tilt, bits, spell, word] = a;
+  if (a.length === 8 && !WAYS.has(word) && !bossOf(word)) return null;
+  const spec = WAYS.has(word) ? word : null, daily = a.length === 8 && bossOf(word) ? word : null;
   if (!Number.isSafeInteger(seq) || seq < 1 || ![mx, mz, aim, tilt].every(Number.isFinite) || !Number.isInteger(bits) || bits < 0 || bits >= ALL) return null;
   if (spell !== 0 && !SPELLS.has(spell)) return null;
   if (Math.abs(mx) > MOST || Math.abs(mz) > MOST || Math.abs(aim) > Math.PI + 1e-3 || Math.abs(tilt) > Math.PI / 2 + 1e-3) return null;
   /** @type {import('./sim.js').Input} */
-  const inp = { ...NO_INPUT, mx, mz, aim, tilt, spell: spell || null, spec: spec || null, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
+  const inp = { ...NO_INPUT, mx, mz, aim, tilt, spell: spell || null, spec, daily, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
     throttle: bits & PEDAL.gas ? 1 : bits & PEDAL.back ? -1 : 0, steer: bits & PEDAL.left ? 1 : bits & PEDAL.right ? -1 : 0 };
   BITS.forEach((k, i) => (inp[k] = (bits & (1 << i)) !== 0));
   return { seq, inp };

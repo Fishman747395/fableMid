@@ -1,0 +1,23 @@
+[
+ {
+  "boss": "yeti",
+  "gear": 0.3,
+  "share": 1,
+  "secs": 28,
+  "points": 1
+ },
+ {
+  "boss": "yeti",
+  "gear": 0.45,
+  "share": 1,
+  "secs": 25,
+  "points": 1
+ },
+ {
+  "boss": "yeti",
+  "gear": 0.6,
+  "share": 1,
+  "secs": 25,
+  "points": 1
+ }
+]

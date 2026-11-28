@@ -10,6 +10,36 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The daily boss (28 Nov): the owner's wish of 26 Nov, road map stage 4 / TODO stage 5, alone and online (PROTOCOL 19)
+
+Once a day she chooses a boss at the challenge stone by Hope's notice board (F: the stone speaks as a talk scene,
+`client/daily-view.js`, its last line the four bosses with what each asks and gives, or why it is barred; keys 1-4)
+and fights it alone in an arena of her own. Built:
+- **Rules** (`shared/daily.js`, numbers `config/daily.js`): her gear's strength `gearOf` (the sum of `itemWorth` of what
+  she wears), `barOf` (tried today, level, gear), `settle`; the day `dayOf` turns at 00:00 UTC by a clock outside the
+  Sim. Her record `daily {day, boss, won, points}`: in the browser's record (`save.js`) and the server's
+  (`server/players.js`, written once she has tried one); a record of before has tried none.
+- **Places** (`shared/daily-arena.js`): the stone (a wall) by the board; 16 arenas (`NET.players`), stone floors walled
+  round 30 m over the sea north of the island, 400 m apart (out of each other's sight). The deep sea's rule that puts a
+  body back to the shore (`W.clampEdge`) lets a body on an arena be; the boxes are `storey`, so a ray at her height
+  (her arrows, the bot's «do I see it») passes over the floor she stands on. Drawn by `client/daily-arena-view.js`
+  (plain boxes, an arena a mesh: one mesh kilometres wide was hidden by `far-cull.js`), fetched after the start.
+- **The fight** (`shared/daily-fight.js`, `sim.daily`): her choice is her step's `daily`; the attempt is spent as it
+  begins (a page closed in it has lost it); she is put 8 m south of the boss, a leader (`boss`: its guard, its circle,
+  its rage) of its kind's trick, 3 minutes; felled: its points and its sure thing, back by the stone after 6 s; she falls
+  or the time is out: a loss. The HUD's boss bar shows it with the seconds left.
+- **Online**: her keys carry the boss's key (`protocol.js`, `PROTOCOL` 19); the room's game begins and ends the fight,
+  her boss is a creature of the room's herd after her (`spawn`, `bossBy`), the day is the server's clock, her arena the
+  first nobody of the room has; her page begins nothing (`daily.off`) and is sent `me.daily`; she leaves in the fight:
+  her boss goes, the attempt stays spent.
+- **Measured** (`node tools/daily-bot.js`: the archer bot, six lucks each): at its least gear the Ice Yeti 6/6, the
+  Sleepless Nightmare 6/6, the Naga Queen 2/6, the Warden of Three Gates 2/6; at 1.5 times that gear all 6/6; a win
+  takes 25-50 s. Points a try at the threshold: 1, 3, 2.7, 6.7 (the naga is worth less than the nightmare there: the
+  owner's call whether it should be). Tests: `tools/daily-test.js` (13, in `test:quick`). Pictures:
+  `zone-shots.mjs <dir> high daily` → `tools/headless/out/night/daily/`.
+- Not done: the points into a share of a pool (no tokenomics now); the stone and the arenas are plain boxes (a model
+  and a dressed arena are the look's task); a boss's own new tricks (each has its kind's and the leader's).
+
 ## What she wears, kept on the server (27 Nov, night): road map 1.5, the owner's yes of 20 Nov
 
 Online a thing is hers by the room's game (a kill's, a chest's): it was lost when she left. Now it is a word of her

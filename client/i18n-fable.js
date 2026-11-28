@@ -10,6 +10,19 @@ import EN from './i18n-en.js';
 
 /** Whole pieces of text, by their Russian. */
 export const EXACT = {
+  // ---------- the daily boss (config/daily.js, client/daily-view.js, client/hud.js)
+  'Камень вызова': 'The challenge stone',
+  'Esc — уйти': 'Esc — leave',
+  'Esc — не сегодня': 'Esc — not today',
+  'F — камень вызова: босс дня': 'F — the challenge stone: the boss of the day',
+  'Сегодня ты уже бросала вызов. Приходи завтра': 'You have already challenged a boss today. Come back tomorrow',
+  'Этот босс тебе пока не по уровню': 'This boss is above your level for now',
+  'Снаряжение слабовато для этого босса': 'Your gear is too weak for this boss',
+  'Подойди к камню вызова': 'Come up to the challenge stone',
+  'Ледяной Йети': 'The Ice Yeti',
+  'Кошмар без сна': 'The Sleepless Nightmare',
+  'Королева наг': 'The Naga Queen',
+  'Страж трёх врат': 'The Warden of Three Gates',
   // ---------- МИД and the dungeons (shared/hq.js, config/dungeon.js, shared/world/dungeon.js, client/hud.js SAY)
   'Штаб Defenders': 'Defenders HQ',
   'Портал в Варшаву': 'Portal to Warsaw',
@@ -1103,6 +1116,17 @@ export const TPL = [
   ['Главарь: {0} [{1}]', 'Leader: {0} [{1}]'],
   ['{0} [{1}]', '{0} [{1}]'],
   ['ОГЛУШЁН {0} с', 'STUNNED {0} s'],
+  ['Босс дня: {0}', 'Boss of the day: {0}'],
+  ['Босс дня: {0}. У тебя {1} с', 'Boss of the day: {0}. You have {1} s'],
+  ['Босс дня повержен: {0}! +{1} очк. (всего {2})', 'Boss of the day defeated: {0}! +{1} pts ({2} in all)'],
+  ['Время вышло: {0} ушёл. Попытка дня сгорела', 'Time is up: {0} has gone. The day\'s attempt is burnt'],
+  ['{0} победил. Попытка дня сгорела', '{0} has won. The day\'s attempt is burnt'],
+  ['{0} — {1} (ур. {2}+, снаряжение {3}, {4} очк.)', '{0} — {1} (lv. {2}+, gear {3}, {4} pts)'],
+  ['✕ {0}: сегодня уже был вызов', '✕ {0}: already challenged today'],
+  ['✕ {0}: нужен ур. {1}', '✕ {0}: needs lv. {1}'],
+  ['✕ {0}: нужно снаряжение {1}', '✕ {0}: needs gear {1}'],
+  ['{0} — выбрать', '{0} — choose'],
+  ['Раз в день здесь бросают вызов одному боссу. Победа — очки, поражение — попытка сгорит до завтра. Твоё снаряжение: {0}, очков: {1}.', 'Once a day one boss is challenged here. A win gives points; a defeat burns the attempt until tomorrow. Your gear: {0}, points: {1}.'],
   ['защита {0}/{1}', 'guard {0}/{1}'],
   ['уйдёт через {0} с', 'leaves in {0} s'],
   ['агония {0} с', 'agony {0} s'],

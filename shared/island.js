@@ -31,6 +31,7 @@ import { doors } from './island-doors.js';
 import { islandWays } from './map-ways.js';
 import { drillLine } from './island-drill.js';
 import { courseBy } from './island-course.js';
+import { dailyPlaces } from './daily-arena.js';
 import { packs, zonePacks, elites } from './island-packs.js';
 import { settleHope } from './hope-village.js';
 import { settleData } from './settle-places.js';
@@ -183,6 +184,7 @@ export function buildIsland(seed = ISLE.seed) {
   kits(W, G); // (the zone's dress: the places' props, farms, camps, dens, ruins, piers, what stands by the roads: their walls, ground and trees)
   props(W, G); // (the lands' own things: hoodoos, crystals, skulls, dead trees, columns: clear of all the rest, so last)
   settleHope(W); // (the village of Hope's notice board and signpost: clear of its dress, so after it)
+  dailyPlaces(W); // (the challenge stone by the board, the arenas over the sea: daily-arena.js)
   islandWays(W); // (the portals to Minsk and Warsaw of the old world, by where she starts: clear of the board, so after it)
   zonePacks(W, G); // (the first zone's own packs, round the village and between the generator's: no camp at their homes, so after the dress; the fields along its ways)
   elites(W); // (a share of the packs laid so far led by a seasoned one: the hunt's peaks)

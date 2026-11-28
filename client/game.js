@@ -67,6 +67,7 @@ import { Input } from './input.js';
 import { WorldMap } from './world-map.js';
 import { QuestView } from './quest-view.js';
 import { SpecView } from './spec-view.js';
+import { dayOf } from '../shared/daily.js';
 import { TalkScene } from './talk-scene.js';
 import { Intro } from './intro.js';
 import { JournalView } from './journal.js';
@@ -270,6 +271,9 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const talk = new TalkScene(W, camera); // a talk played as a scene (client/talk-scene.js): while it plays it holds her keys and the camera
   const questView = new QuestView(sim, hud, talk); // her task's line, the news of it, the talk's lines (client/quest-view.js)
   const specView = new SpecView(sim, talk); // the elder's ways at the change of class, and her answer (client/spec-view.js)
+  // the daily boss's board by the challenge stone, and her choice (client/daily-view.js: fetched after the game has begun)
+  let dailyView = /** @type {import('./daily-view.js').DailyView | null} */ (null);
+  if (W.dailyStone) import('./daily-view.js').then(m => (dailyView = new m.DailyView(sim, talk))).catch(e => console.error('daily-view.js', e));
   const intro = new Intro(sim, talk, !!net); // a new heroine's opening film, once (client/intro.js)
   const journal = new JournalView(sim, hud, talk); // her journal on J: her tasks, the world's notes (client/journal.js)
   const progressHud = new ProgressHud(sim, net, input); // her rank, level and experience; the developer's keys for her level
@@ -327,6 +331,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
         before = now;
         const inp = playing && !talk.on ? input.take(cam.yaw, ray, spellsOf(sim.hero), tilt) : { ...NO_INPUT, aim: cam.yaw };
         inp.spec = specView.take(); // (her answer to the elder: a key of hers, sent online as the rest)
+        inp.daily = dailyView ? dailyView.take() : null; // (the boss of the day she chose at the stone: the same)
         if (net) net.step(inp);
         else sim.step(inp);
         now = pose();
@@ -413,6 +418,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     progressHud.update(dt);
     questView.update();
     specView.update();
+    if (dailyView) dailyView.update();
+    if (!net) sim.daily.day = dayOf(Date.now()); // (today, alone by the browser's clock; online the room's word: the Sim has no clock)
     journal.update();
     kills.update(sim, dt);
     worldMap.update(sim, input.map && playing, dt, !playing);

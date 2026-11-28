@@ -61,6 +61,12 @@ export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, 
   // parkour's picture (code she begins without): her poses in a move, and the obstacle course's boxes on a map that
   // has one, in the scene once their shader is built
   import('./hero-climb.js').then(m => climbsBy(m.HeroClimb)).catch(lost('hero-climb.js'));
+  // the daily boss's stone and arenas (a map that has them), in the scene once their shader is built
+  if (W && W.dailyStone)
+    import('./daily-arena-view.js').then(m => {
+      const meshes = m.dailyMeshes(W);
+      return stream.built(meshes).then(() => meshes.forEach(o => heroView.scene.add(o)));
+    }).catch(lost('daily-arena-view.js'));
   if (W && W.course)
     import('./course-view.js').then(m => {
       const mesh = m.courseMesh(W);

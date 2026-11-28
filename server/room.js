@@ -49,6 +49,8 @@ import { noSide, sideWire } from '../shared/side-quests.js';
 import { Pool, give } from '../shared/chests.js';
 import { CHESTS } from '../shared/config/chests.js';
 import { copyItem } from '../shared/save.js';
+import { dayOf, noDaily } from '../shared/daily.js';
+import { DAILY } from '../shared/config/daily.js';
 
 /**
  * A player in the room.
@@ -88,7 +90,7 @@ import { copyItem } from '../shared/save.js';
  * @property {number} probed  the room's step the last of them was had
  * @property {boolean} drain  her line is let empty (nothing more is sent her until she has had all): the next shows how quick it is
  * @property {number[]} carried  the room's steps at which she said she had had one more snapshot, of the last NET.span
- * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string}} mine  her own game as her page was last sent it (protocol.js fresh)
+ * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string, daily:string}} mine  her own game as her page was last sent it (protocol.js fresh)
  * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1}>} theirs  each of the others as her page was last sent her
  * @property {{hits:object[], ev:{id:number, ev:object}[]}} owe  the blows near her and what the others did, of the snapshots she was not sent (behind, not hidden)
  * @property {Map<number, string | null>} peds  the people of the street in her sight as she was last sent each (protocol.js packPed: what must change for her to be sent again)
@@ -101,9 +103,9 @@ const still = inp => ({ ...NO_INPUT, aim: inp.aim });
 const busy = inp => inp.mx !== 0 || inp.mz !== 0 || inp.jump || inp.attack || inp.dash || !!inp.roll || !!inp.spell || inp.swap || inp.use || !!inp.throttle || !!inp.steer;
 const RIDES = Math.ceil(1 / TICK / NET.snap);
 const last = (list, n) => (list.length > n && list.splice(0, list.length - n), list); // (the newest n of what waits for a page) // snapshots' cars kept: a second of them (the newest one a page has is older by the wire's time there and back)
-// what of her game is kept on the server's disk (server/players.js): her level, her experience, her task, her side tasks, her way, what she wears
-const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got }, side: sim.quests.side.save(), spec: sim.hero.spec, worn: sim.loot.worn.map(it => it && copyItem(it)) });
-const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.spec === b.spec && a.quest.i === b.quest.i && a.quest.got === b.quest.got && JSON.stringify(a.side) === JSON.stringify(b.side) && JSON.stringify(a.worn) === JSON.stringify(b.worn);
+// what of her game is kept on the server's disk (server/players.js): her level, her experience, her task, her side tasks, her way, what she wears, her daily boss's record
+const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got }, side: sim.quests.side.save(), spec: sim.hero.spec, worn: sim.loot.worn.map(it => it && copyItem(it)), daily: { ...sim.daily.rec } });
+const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.spec === b.spec && a.quest.i === b.quest.i && a.quest.got === b.quest.got && JSON.stringify(a.side) === JSON.stringify(b.side) && JSON.stringify(a.worn) === JSON.stringify(b.worn) && JSON.stringify(a.daily) === JSON.stringify(b.daily);
 
 export class Room {
   /**
@@ -125,6 +127,8 @@ export class Room {
     this.peds = new RoomPeds(world); // the people of a real city's streets round the players (room-peds.js)
     this.seals = sealsOf(this.herd); // the dungeons' seals shut now (their wardens are the herd's): every player's game is told
     this.struck = 0; // the number of the herd's last blow taken into `hits`
+    /** The server's clock, ms (the day of the daily boss is by it: shared/daily.js dayOf; a test gives its own). */
+    this.now = () => Date.now();
     this.chests = new Pool(world); // the chests: which lie where, who has opened which
   }
 
@@ -153,6 +157,11 @@ export class Room {
     const bare = JSON.stringify(sim.loot.worn); // (nothing on: what her page has as it begins; what she wears is sent if it is more)
     if (kept.worn) (sim.loot.worn = kept.worn.map(it => it && copyItem(it))), sim.loot.sum(); // (what she wears: what it gives her counts from her first step)
     h.hp = sim.loot.hpMax; // (whole, at her level and with what she wears)
+    // the daily boss: her record; her arena, the first nobody of the room has; her boss is the room's (its herd's), after her
+    const D = sim.daily, taken = new Set([...this.players.values()].map(o => o.sim.daily.slot));
+    D.rec = kept.daily || noDaily();
+    D.slot = [...Array(DAILY.arena.n).keys()].find(i => !taken.has(i)) ?? 0;
+    D.day = dayOf(this.now());
     h.mp = sim.loot.mpMax;
     sim.garage.color = RIDE.colors[(id - 1) % RIDE.colors.length];
     // her tasks, where she was in them: a new heroine is put out of the town, facing it, as alone (quests.js begin);
@@ -167,7 +176,9 @@ export class Room {
     if (came) Object.assign(h, this.entry(came), { yaw: came.yaw });
     /** @type {Player} */
     const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who: record ? parseInt(record.slice(0, 12), 16) : id, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
-      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare }, theirs: new Map(), owe: { hits: [], ev: [] } };
+      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare, daily: '' }, theirs: new Map(), owe: { hits: [], ev: [] } };
+    D.spawn = (kind, x, z, o) => Object.assign(this.herd.add(kind, x, z, o), { foe: id });
+    D.bossBy = n => this.herd.loose.find(m => m.id === n) || null;
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
     this.players.set(id, p);
     send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '' });
@@ -197,6 +208,8 @@ export class Room {
   leave(id) {
     const p = this.players.get(id);
     if (!p) return;
+    const F = p.sim.daily.fight, boss = F && p.sim.daily.bossBy(F.id);
+    if (boss) boss.gone = true; // (her boss of the day leaves with her: the attempt was spent as the fight began)
     this.keep(p);
     this.players.delete(id);
     for (const o of this.players.values()) o.sim.tell('left', { name: p.name });
@@ -301,8 +314,9 @@ export class Room {
   step() {
     // (who has pressed nothing for NET.idle s gives her place up: a tab left open must not hold one of the few)
     for (const p of this.players.values()) if (this.tick - p.active > NET.idle / TICK) p.send({ t: 'no', why: 'idle' }), this.leave(p.id), p.close();
-    const list = [...this.players.values()];
+    const list = [...this.players.values()], today = dayOf(this.now());
     for (const p of list) {
+      p.sim.daily.day = today; // (the day of the daily boss: the server's clock, never the Sim's)
       this.gather(p); // (what was told in her game between two steps: someone came or went)
       p.sim.dungeons.shut = this.seals; // (the room's word: her game holds her back by them as the game alone does)
       p.owed++;
@@ -501,6 +515,8 @@ export class Room {
     if (ps !== M.pv) (M.pv = ps), (me.pv = pv);
     const ws = JSON.stringify(p.sim.loot.worn);
     if (ws !== M.worn) (M.worn = ws), (me.worn = p.sim.loot.worn); // (what she wears: as she comes in, from her record; then a chest's thing put on)
+    const DF = p.sim.daily.fight, daily = { rec: p.sim.daily.rec, fight: DF && { key: DF.key, id: DF.id, left: Math.ceil(DF.left), won: DF.won >= 0 ? 0 : -1 } }, ds = JSON.stringify(daily);
+    if (ds !== M.daily) (M.daily = ds), (me.daily = daily); // (her daily boss: her record, her fight; the seconds left whole)
     // the chests in her sight she has not opened: the numbers of those new to her page, and of those gone from it
     const ch = [], chx = [], lying = new Set();
     for (const c of this.chests.near(h.x, h.z, NET.sight, p.who)) (lying.add(c.id), p.chests.has(c.id) || (p.chests.add(c.id), ch.push(c.id)));

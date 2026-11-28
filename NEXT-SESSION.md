@@ -1,5 +1,9 @@
 # Next session: where GtaMidFable stands
 
+## 28 Nov 2026, morning: the daily boss (`PLAN.md` «The daily boss»), alone and online, PROTOCOL 19
+- Built and proved by tests and the bot (all of `test:fast`, lint, typecheck); not played by the owner yet, not
+  committed. Online changed (PROTOCOL 19): the owner plays it in two windows before a deploy.
+
 ## 27 Nov 2026, night: READ THIS FIRST (the 26 Nov section below still holds for the Mac and the tests)
 - **Stage 2.2 built, nothing committed** (`PLAN.md` «The hunt's rhythm»): fields along the first zone's roads, elites
   (20 % of the packs, the seasoned grade, a sure thing), camps (105: always an elite, the square's chest by the fire).

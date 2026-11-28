@@ -19,6 +19,7 @@ import { Monsters } from './monsters.js';
 import { Pet } from './pet.js';
 import { Raid } from './raid.js';
 import { Quests } from './quests.js';
+import { DailyFight } from './daily-fight.js';
 import { Loot } from './loot.js';
 import { Drops } from './drops.js';
 import { Chests } from './chests.js';
@@ -61,13 +62,14 @@ import { Garage } from './garage.js';
  * @property {{x:number, y:number, z:number, dx:number, dy:number, dz:number} | null} order  Ctrl + click: her order to the pet, as the ray from the camera through the middle of the screen (from where, and its way, a unit)
  * @property {{do:'wear' | 'off' | 'drop' | 'dropWorn' | 'enchant' | 'enchantWorn', i:number} | null} [bag]  what she asks of her bag in this step (the bag's window, I, and the smith's: loot.js act)
  * @property {string | null} [spec]  her answer to the elder at the change of class: the way she chooses (spec.js chooseWay)
+ * @property {string | null} [daily]  her choice at the challenge stone: the boss she fights today (daily-fight.js start)
  *
  * @typedef {{x:number, y:number, z:number, hp:number, hit:number, down:number, dir:number}} Dummy
  *   hit: s it still shows a blow; down: s it still lies (0: it stands); dir: the yaw it fell along
  */
 
 /** @type {Input} */
-export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, tilt: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, roll: 0, spell: null, swap: false, tame: false, order: null, bag: null, spec: null });
+export const NO_INPUT = Object.freeze({ mx: 0, mz: 0, run: false, jump: false, attack: false, aim: 0, tilt: 0, use: false, throttle: 0, steer: 0, handbrake: false, dash: false, roll: 0, spell: null, swap: false, tame: false, order: null, bag: null, spec: null, daily: null });
 const PARKED = Object.freeze({ throttle: 0, steer: 0, handbrake: true }); // nobody at the wheel: the handbrake is on
 
 export class Sim {
@@ -103,6 +105,7 @@ export class Sim {
     this.pet = new Pet(this); // the taming, and her pet
     this.raid = new Raid(this); // the invasions of the cities
     this.quests = new Quests(this); // her tasks (quests.js): only where her level counts
+    this.daily = new DailyFight(this); // the daily boss challenge: her record, her fight in her arena (daily-fight.js)
     /** The classes she may be (classes.js openClasses); null: every one. @type {(keyof typeof import('./config/classes.js').CLASSES)[] | null} */
     this.classes = null;
     /** Her level counts (progress.js): kills give experience, a fall costs some, her level opens spells and tiers of creatures. The page's game and every game online; off: every spell and tier, nothing earned (the older tests). */
@@ -159,9 +162,10 @@ export class Sim {
   step(inp, dt = TICK) {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead || this.metro.step(dt)) inp = NO_INPUT; // (she lies, fallen, or rides the metro: nothing she asks for is done)
-    if (inp.use && !this.quests.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use() && !this.shops.use() && !this.station.use() && !this.underWays.use() && !this.metro.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then a shop's door; then the station's; then the underground's; then a train; then her car)
+    if (inp.use && !this.quests.use() && !this.daily.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use() && !this.shops.use() && !this.station.use() && !this.underWays.use() && !this.metro.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then a shop's door; then the station's; then the underground's; then a train; then her car)
     if (inp.bag) this.loot.act(inp.bag);
     if (inp.spec) chooseWay(this, inp.spec); // (her way, chosen at the elder: spec.js)
+    if (inp.daily) this.daily.start(inp.daily); // (the boss of the day, chosen at the stone)
     if (inp.swap) this.garage.call(inp.aim); // (C: her car, by her side)
     stepSpells(this, inp, dt);
     streetLife(this, dt);
@@ -193,6 +197,7 @@ export class Sim {
     this.pet.step(inp, dt);
     this.raid.step(dt);
     this.quests.step();
+    this.daily.step(dt);
     this.stepDummies(dt);
     this.trams.step(); // (after the cars: a tram pushes them out of its way)
     this.peds.step(dt); // (after the cars, the trams and the blows of the step: what they did to the people)

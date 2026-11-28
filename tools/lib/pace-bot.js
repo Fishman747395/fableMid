@@ -405,7 +405,7 @@ export class Bot {
   archer(inp, t, d, foes, after, close) {
     const sim = this.sim, h = sim.hero, A = ARCHER;
     const around = foes.filter(m => flat(m, t) < A.rain.r + m.r).length;
-    const free = sim.world.col.ray(h.x, h.z, Math.sin(inp.aim), Math.cos(inp.aim), d) >= d - t.r - 0.5;
+    const free = sim.world.col.ray(h.x, h.z, Math.sin(inp.aim), Math.cos(inp.aim), d, true, h.y + 1) >= d - t.r - 0.5; // (at her height: a floor she stands on is no wall, a villa's, an arena's)
     if (close.length && this.ready('leap', A.leap.mp)) inp.spell = 'leap';
     else if (!close.length && after.some(m => flat(m, h) < 9 && SPECIES[m.kind].speed > 6) && this.ready('trap', A.trap.mp) && sim.archer.traps.length < A.trap.most) inp.spell = 'trap';
     else if (around >= 2 && d < A.rain.far && this.ready('rain', A.rain.mp)) inp.spell = 'rain';

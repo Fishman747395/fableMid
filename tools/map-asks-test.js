@@ -45,6 +45,8 @@ const COMING = {
 };
 // What only the island has.
 const ISLE_ONLY = {
+  dailyStone: 'the challenge stone of the daily boss by Hope\'s board (daily-arena.js): the old world has no Hope; daily-fight.js asks `!!s &&`',
+  dailyArenas: 'the daily boss\'s arenas over the island\'s sea (daily-arena.js): reached only from the stone, which the old world has not',
   drill: 'the drill line of dummies (island-drill.js): the island\'s; the page names them (client/drill-names.js) where a map has one',
   begin: 'where the game begins on the island, by the drill line (island-drill.js); the old world begins at its HQ (map.js startOf)',
   beginCar: 'her car where the island\'s game begins (island-drill.js); the old world\'s waits by its HQ (map.js carStartOf)',
