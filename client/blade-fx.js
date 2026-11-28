@@ -3,7 +3,8 @@
 // lunge, of the dash and of the phantom rush, the slashes across those the rush strikes, the burst where a blow of
 // hers lands. It decides nothing: it reads what the Sim has (her swing, her spell, her rush, the blows noted in
 // sim.monsters.hits) and where her model's hand holds the katana in this frame (views.js `held`), and shows it. The
-// plain sparks, the numbers and the shake of every blow are fight-fx.js's.
+// plain sparks, the numbers and the shake of every blow are fight-fx.js's. Лерони fights with the blade's chain: her
+// cuts are drawn here too, in the colour of her blade of light (saber.js); the blade itself is kinetic-fx.js's.
 // Everything here is made once, when the module is made, and shown or hidden: nothing is built in a frame. It goes
 // into the group of what glows (glow.js `root`): with the glow on, it shines.
 import * as THREE from 'three';
@@ -13,6 +14,7 @@ import { bright } from './glow.js';
 import { Sparks, softDot } from './archer-fx.js';
 import { STREAK, HEAT, Streaks, free, heat, loadPic, over } from './fx-parts.js';
 import { stream } from './stream-loader.js';
+import { saberColor } from './saber.js';
 
 // (the picture's own numbers, not the game's)
 const LOOK = {
@@ -41,7 +43,7 @@ const LOOK = {
   // a slash across a struck creature (the lunge, the phantom rush): a line of light m long, s
   cut: { n: 6, size: 3.2, life: 0.22 },
   // the burst where a blow of hers lands: m across by the blow's kind, s
-  hit: { n: 8, life: 0.2, size: { slash: 2, heavy: 3.6, lunge: 1.5, storm: 1.6, phantom: 1.8 } },
+  hit: { n: 8, life: 0.2, size: { slash: 2, heavy: 3.6, lunge: 1.5, storm: 1.6, phantom: 1.8, surge: 2.4 } },
   jump: 1, // m: moved further than this in one frame of the phantom rush, she has gone to the next creature
   low: 0.5, // on the lowest graphics: this share of the sparks
 };
@@ -175,6 +177,7 @@ export class BladeFx {
     this.was = { x: 0, y: 0, z: 0, yaw: 0 }; // where she was drawn a frame ago
     this.gone = 0; // m she has been carried since the last after-image
     this.hot = { gold: hot(L.gold), ember: hot(L.ember), pale: hot(L.pale) };
+    this.saber = new THREE.Color(); // Лерони's blade's light, this frame (saber.js)
     this.a = new THREE.Vector3();
     this.b = new THREE.Vector3();
     this.dot = softDot();
@@ -267,7 +270,9 @@ export class BladeFx {
    */
   update(sim, camera, at, dt) {
     const L = LOOK, h = sim.hero, hot = this.hot, was = this.was, eye = camera.position;
-    const mine = h.cls === 'blade' && !h.inCar && !h.dead, kind = mine && h.spell ? h.spell.kind : '';
+    const light = h.cls === 'kinetic', mine = (h.cls === 'blade' || light) && !h.inCar && !h.dead, kind = mine && h.spell ? h.spell.kind : '';
+    const flight = kind === 'lunge' || kind === 'surge'; // (her flight at a creature: the blade's lunge, Лерони's surge)
+    const gold = light ? this.saber.copy(bright(saberColor())) : hot.gold[0], ember = light ? gold : hot.ember[0];
     this.clock += dt;
     if (this.warm > 0) {
       // (the frames of the heat: nothing of hers is shown, and what was being shown is dropped)
@@ -279,12 +284,12 @@ export class BladeFx {
     // where her blows have landed: a burst, and for a blow of a rush a slash across the struck
     for (const b of sim.monsters.hits) {
       if (b.n <= this.seen || b.by !== 'hero' || !L.hit.size[b.kind]) continue;
-      const o = this.hits.find(q => q.left <= 0) || this.hits[0], rush = b.kind === 'lunge' || b.kind === 'phantom';
+      const o = this.hits.find(q => q.left <= 0) || this.hits[0], rush = b.kind === 'lunge' || b.kind === 'phantom' || b.kind === 'surge';
       o.left = L.hit.life;
       o.size = L.hit.size[b.kind] * (b.crit ? 1.3 : 1);
       o.s.position.set(b.x, b.y, b.z);
       o.s.material.rotation = Math.random() * Math.PI;
-      o.s.material.color.set(rush ? L.pale[1] : b.kind === 'heavy' ? L.ember[1] : L.gold[1]);
+      o.s.material.color.set(light ? saberColor() : rush ? L.pale[1] : b.kind === 'heavy' ? L.ember[1] : L.gold[1]);
       if (!rush) continue;
       const c = this.cuts.find(q => q.left <= 0) || this.cuts[0];
       c.left = L.cut.life;
@@ -295,12 +300,12 @@ export class BladeFx {
 
     // her katana's ribbon: through a cut, round her in the storm, behind her in the lunge
     const p = mine && !kind && h.swing >= 0 ? h.swing / h.cast : -1, T = L.trail;
-    const live = (p >= T.from && p <= T.to) || kind === 'storm' || kind === 'lunge';
+    const live = (p >= T.from && p <= T.to) || kind === 'storm' || flight;
     if (live && dt > 0 && this.heroView.held(this.a, this.b)) this.ribbon.add(this.a, this.b);
     if (!mine) this.ribbon.clear();
-    this.ribbon.update(dt, kind === 'storm' ? T.storm : kind === 'lunge' ? T.lunge : T.life);
+    this.ribbon.update(dt, kind === 'storm' ? T.storm : flight ? T.lunge : T.life);
     this.ribbon.mesh.material.opacity = 1;
-    this.ribbon.mesh.material.color.copy(kind === 'lunge' ? hot.pale[0] : h.combo === 2 && !kind ? hot.ember[0] : hot.gold[0]);
+    this.ribbon.mesh.material.color.copy(flight && !light ? hot.pale[0] : h.combo === 2 && !kind ? ember : gold);
 
     // the wave of a cut is let go as the swing passes its share, before her, as wide as the blow reaches
     const now = mine && !kind ? h.swing : -1, edge = h.cast * L.wave.at;
@@ -310,7 +315,7 @@ export class BladeFx {
       w.r = SLASH.range * SLASH.reach[h.combo];
       w.mesh.position.set(at.x, at.y + L.wave.y, at.z);
       w.mesh.rotation.set(0, at.yaw, L.wave.tilt);
-      w.mesh.material.color.copy(heavy ? hot.ember[0] : hot.gold[0]);
+      w.mesh.material.color.copy(heavy ? ember : gold);
       if (heavy && this.heroView.held(this.a, this.b)) {
         const o = this.hits.find(q => q.left <= 0) || this.hits[0];
         Object.assign(o, { left: L.hit.life, size: L.wave.flare });
@@ -343,7 +348,7 @@ export class BladeFx {
     }
 
     // carried (the lunge, a dash): a streak from where it began to where she is, after-images along the way
-    const rush = mine && !!h.rush && (kind === 'lunge' || !kind) && dt > 0, clip = kind ? 'attack' : 'run';
+    const rush = mine && !!h.rush && (flight || !kind) && dt > 0, clip = kind ? 'attack' : 'run';
     if (this.streaks.follow(rush, L.streak.wide[kind ? 'lunge' : 'dash'], was, at)) (this.gone = 0), this.ghost(was.x, was.y, was.z, at.yaw, clip);
     else if (rush && (this.gone += Math.hypot(at.x - was.x, at.z - was.z)) >= L.ghost.step) (this.gone -= L.ghost.step), this.ghost(at.x, at.y, at.z, at.yaw, clip);
     // the phantom rush: she is by the next creature at once: an after-image where she struck from, a streak to where she is
@@ -353,6 +358,7 @@ export class BladeFx {
     }
     Object.assign(was, at);
 
+    for (const s of this.streaks.list) s.mesh.material.color.copy(light ? gold : hot.pale[0]); // (Лерони's surge: of her colour)
     this.streaks.update(dt, eye);
     for (const g of this.ghosts) {
       g.body.visible = g.left > 0;

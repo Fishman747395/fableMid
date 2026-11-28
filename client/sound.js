@@ -38,6 +38,7 @@ const TOLD = {
   // the healer's (healer.js)
   bolt: 'bolt', heal: e => (e.great ? 'grace' : e.hp > 0 ? 'heal' : ''), grace: 'graceCast', renew: 'renew', ward: 'ward', wardEnd: e => (e.broke ? 'wardBreak' : ''),
   purge: 'purge', raised: 'raise', haven: 'haven', kept: 'grace', whole: 'click', noFallen: 'click',
+  surge: 'dash', push: 'purge', // Лерони's (kinetic.js): her flight at a creature, the wave of her push (stand-ins until she has her own)
   noMana: 'click', noFoe: 'click', noSwap: 'click', class: 'click',
   chest: 'item', // (a chest opened, chests.js: a thing's sound until it has one of its own)
   card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl',
@@ -61,7 +62,7 @@ const LOUD = { bolt: 0.55, boltHit: 0.7, renew: 0.6, graceCast: 0.6, swing: 0.45
 const LONG = { bolt: 0.5, boltHit: 0.45, leap: 0.45, jump: 0.3, swing: 0.35, swingHeavy: 0.5, dash: 0.45, quiverFire: 0.7, quiverVenom: 0.7 };
 // a blow that landed (sim.monsters.hits), by its kind → its sound; no line: no sound (a burn's bite)
 const BLOW = {
-  slash: 'cut', heavy: 'heavy', lunge: 'cut', storm: 'cut', phantom: 'cut', pet: 'cut', plunge: 'heavy',
+  slash: 'cut', heavy: 'heavy', lunge: 'cut', storm: 'cut', phantom: 'cut', pet: 'cut', plunge: 'heavy', surge: 'heavy', push: 'heavy',
   arrow: 'arrowHit', aimed: 'arrowHit', heart: 'arrowHit', pierce: 'arrowHit', rain: 'arrowHit', trap: 'trapSnap',
   stab: 'dagger', // (her finisher and the end of her mark of death are told: their sounds are the events')
   bolt: 'boltHit',

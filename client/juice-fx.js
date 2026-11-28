@@ -32,10 +32,10 @@ export const JUICE = {
   trail: { from: 0.2, to: 0.95, life: 0.16, plunge: 0.22, color: { assassin: 0xc08cff, healer: 0xffe6a0, warlock: 0xa6ff7a, archer: 0xbfe4ff, blade: 0xbfe4ff } },
   arrow: { n: 12, len: 3.6, wide: 0.45, color: 0xfff1c8 }, // the streak behind an arrow of hers: m long, m wide
 };
-const HEAVY = new Set(['heavy', 'plunge', 'car', 'lunge', 'phantom', 'aimed', 'pierce', 'finisher', 'doom', 'reap']); // the blows that are heavy ones (hold the picture)
+const HEAVY = new Set(['heavy', 'plunge', 'car', 'lunge', 'phantom', 'aimed', 'pierce', 'finisher', 'doom', 'reap', 'surge', 'push']); // the blows that are heavy ones (hold the picture)
 const GOLD = new Set(['slash', 'heavy', 'stab', 'arrow', 'bolt', 'shade', 'plunge', 'car', 'rain', 'trap']); // her plain blows and the heavy ones of steel: gold; the rest are spells'
 const LIGHT = new Set(['slash', 'stab', 'arrow', 'bolt', 'shade', 'rain', 'trap', 'burn', 'curse', 'leech', 'storm']); // small stars
-const OWN_RIBBON = new Set(['blade', 'assassin']); // (blade-fx.js draws the katana's own ribbon through her cuts, assassin-fx.js her daggers' crescents)
+const OWN_RIBBON = new Set(['blade', 'assassin', 'kinetic']); // (blade-fx.js draws the katana's own ribbon through her cuts, Лерони's too; assassin-fx.js her daggers' crescents)
 const KEY = 'gtamidfable.jolt'; // the player's choice: '0', the picture never holds nor shakes
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);

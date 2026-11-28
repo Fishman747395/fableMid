@@ -6,9 +6,9 @@ import * as THREE from 'three';
 
 /**
  * @param root  a hero's model
- * @returns {{bone:any, a:any, b:any} | null}  the hand's bone, and the two ends of what it holds in that bone's own
+ * @returns {{bone:any, a:any, b:any, mesh:any} | null}  the hand's bone, and the two ends of what it holds in that bone's own
  * frame: `b` the point furthest from the hand (the katana's tip, a bow's tip), `a` the point furthest from `b` (the
- * katana's pommel, the bow's other tip)
+ * katana's pommel, the bow's other tip); `mesh`: the thing itself
  */
 export function gripOf(root) {
   let grip = null;
@@ -28,7 +28,7 @@ export function gripOf(root) {
       return best;
     };
     const b = furthest(new THREE.Vector3());
-    grip = { bone: o.skeleton.bones[first], a: furthest(b), b };
+    grip = { bone: o.skeleton.bones[first], a: furthest(b), b, mesh: o };
   });
   return grip;
 }

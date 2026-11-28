@@ -1,5 +1,10 @@
 # Next session: where GtaMidFable stands
 
+## 28 Nov 2026, evening: the daily bosses act (Fable; `PLAN.md` «The daily bosses act»), PROTOCOL 20, uncommitted
+- Checked by the lead on the Mac: lint, typecheck; boss-moves, daily, feats, fight, monsters, online, island-online,
+  load, first-sight, page; the bot's naga 1/6, cerberus 2/6. Another session is adding a class «kinetic» in the same
+  folder (`shared/kinetic.js`, `client/kinetic-fx.js`): not ours.
+
 ## 28 Nov 2026, morning: the daily boss (`PLAN.md` «The daily boss»), alone and online, PROTOCOL 19
 - Built and proved by tests and the bot (all of `test:fast`, lint, typecheck); not played by the owner yet, not
   committed. Online changed (PROTOCOL 19): the owner plays it in two windows before a deploy.

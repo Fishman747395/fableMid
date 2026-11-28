@@ -10,6 +10,14 @@ import { slamR } from '../shared/monsters.js';
 import { monsterLook, lookOf } from './monster-looks.js';
 import { beastOf } from '../shared/subs.js';
 import { LEAD } from '../shared/config/dungeon.js';
+import { MOVES } from '../shared/config/daily.js';
+import { moveR } from '../shared/boss-moves.js';
+import { freeBones } from './drop.js';
+
+// a leader's acting (boss-act.js) comes after the page's start (tools/load-test.js weighs the start): a leader made
+// before it has come leans as a common creature does until then
+let BossAct = null;
+import('./boss-act.js').then(m => (BossAct = m.BossAct), () => {});
 
 const DRAW = 170; // m from the camera: the creatures nearer than this are drawn
 const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45 }; // a creature's health over its head: m wide, high, over it; shown from this near
@@ -72,13 +80,18 @@ class BeastView {
   /** @param kind  its kind @param sub  its sort (SUBS) @param size  times its kind's size @param {'foe' | 'boss' | 'pet'} who @param elite  it is seasoned: its marks */
   constructor(scene, kind, sub, size, who, elite = false) {
     this.scene = scene;
+    this.size = size; // its size as it is drawn (it swells when struck)
+    this.lead = who === 'boss';
+    this.act = null; // a leader's acting: its whole body through a blow (boss-act.js)
     this.kind = kind;
     this.sub = sub;
     const look = sub || kind; // (a sort has a look of its own, under its own key: monster-looks.js, monster-models.js)
     this.root = new THREE.Group(); // where it stands, where it looks
     this.lean = new THREE.Group(); // its body: it leans, falls, hovers
     this.lean.rotation.order = 'YXZ';
-    const { model, whole } = monsterLook(look);
+    const { model, whole, rig } = monsterLook(look);
+    this.model = model;
+    this.rig = rig ? new rig.Player(model, rig) : null; // (a model with bones: its clips, played by the Sim's state: monster-rig.js)
     this.look = lookOf(look); // (its model may come later: then lookOf() says another look, and the view is made again)
     this.whole = whole;
     this.going = 0; // 0: it stands, 1: it walks (a model in one piece rocks by it)
@@ -115,6 +128,7 @@ class BeastView {
   /** Out of the picture (its shapes and paints are its kind's, shared: nothing of its own is on the video card). */
   drop() {
     this.scene.remove(this.root);
+    if (this.rig) this.rig.drop(), freeBones(this.model);
     if (this.mark) this.scene.remove(this.mark);
     if (this.crest) this.scene.remove(this.crest);
     if (this.circle) this.scene.remove(this.circle);
@@ -123,7 +137,10 @@ class BeastView {
 
   // where its trick will fall, while it is wound up (and a leap's landing while it flies)
   warnOf(m, A, t, W) {
-    const sort = beastOf(this.kind, this.sub).feat, F = FEATS[sort], on = m.feat >= 0 || (sort === 'leap' && !!m.dash);
+    // (a boss's own move, boss-moves.js: marked as the trick it is like; then the wave of a crash, where it is now)
+    const move = m.act ? MOVES[m.act] : null, sort = move ? move.as : beastOf(this.kind, this.sub).feat, F = move || FEATS[sort];
+    const waveR = move && move.wave && m.after >= 0 ? moveR(m, move, m.chain) + m.after * move.waveV : 0, wave = waveR > 0 && waveR < move.wave + m.r;
+    const on = m.feat >= 0 || (sort === 'leap' && !!m.dash) || wave;
     if (!on && !this.warn) return;
     if (!this.warn) {
       const lane = new THREE.Group();
@@ -134,12 +151,13 @@ class BeastView {
       this.warn = { ring: groundRing(this.scene, sort === 'howl' ? WARN.howl : WARN.color, sort !== 'howl'), lane };
       this.warn.ring.traverse(o => (o.frustumCulled = false));
     }
-    const { ring, lane } = this.warn, full = Math.min(1, m.dash ? 1 : Math.max(0, m.feat) / F.wind);
+    const { ring, lane } = this.warn, full = wave ? 0 : Math.min(1, m.dash ? 1 : Math.max(0, m.feat) / (move ? move.winds[m.chain] : F.wind));
     ring.visible = on && (sort === 'leap' || sort === 'slam' || sort === 'howl');
-    lane.visible = on && sort === 'charge';
+    lane.visible = on && sort === 'charge' && !wave;
     this.lean.visible = !(on && sort === 'blink' && Math.sin(t * WARN.blink) > 0); // (it flickers before it is gone)
     if (!on) return;
-    if (sort === 'leap') lay(ring, W, m.featAt.x, A.y, m.featAt.z), ring.scale.setScalar(F.r);
+    if (wave) lay(ring, W, m.x, A.y, m.z), ring.scale.setScalar(waveR);
+    else if (sort === 'leap') lay(ring, W, m.featAt.x, A.y, m.featAt.z), ring.scale.setScalar(move ? moveR(m, move, m.chain) : F.r);
     if (sort === 'slam') lay(ring, W, A.x, A.y, A.z), ring.scale.setScalar(F.r + m.r);
     if (sort === 'howl') lay(ring, W, A.x, A.y, A.z), ring.scale.setScalar(Math.max(0.1, WARN.howlR * full));
     if (ring.children[1]) ring.children[1].scale.setScalar(full);
@@ -147,16 +165,18 @@ class BeastView {
       const dx = m.featAt.x - A.x, dz = m.featAt.z - A.z, d = Math.hypot(dx, dz) || 1, len = d + F.over, s = W.slopeAt(A.x, A.z);
       lane.position.set(A.x, A.y + UP, A.z);
       lane.rotation.set(-Math.atan((s.sx * dx + s.sz * dz) / d), Math.atan2(dx, dz), 0);
-      lane.children[0].scale.set(m.r * 2, 1, len);
-      lane.children[1].scale.set(m.r * 2, 1, len * full);
+      const wide = (m.r + (move ? move.side : 0)) * 2;
+      lane.children[0].scale.set(wide, 1, len);
+      lane.children[1].scale.set(wide, 1, len * full);
     }
   }
 
   /**
    * @param m  the creature (a monster or the pet): x, y, z, yaw, h, hp, max, swing, cd, hit, moving
    * @param lies  it has fallen @param eye  the camera's place @param t  s, for what moves by itself @param W  the map
+   * @param ends  a leader's blows that land in this frame are noted here (boss-act.js)
    */
-  update(m, lies, eye, dt, t, W) {
+  update(m, lies, eye, dt, t, W, ends) {
     const S = beastOf(this.kind, this.sub), k = ease(LOOK.follow, dt);
     if (!this.at || Math.hypot(m.x - this.at.x, m.z - this.at.z) > 6) this.at = { x: m.x, y: m.y, z: m.z, yaw: m.yaw }; // (new, or put elsewhere: where it is)
     const A = this.at, was = { x: A.x, z: A.z };
@@ -179,13 +199,26 @@ class BeastView {
     this.struck = m.swing >= 0 ? 0 : this.struck + dt;
     const wind = m.swing >= 0 ? -LOOK.wind * Math.min(1, m.swing / S.wind) : this.struck < 0.18 ? LOOK.strike : 0;
     // (a leader whose guard is worn through hangs forward, stunned)
-    this.lean.rotation.x += ((m.open > 0 && !lies ? LOOK.slump : wind - (m.hit > 0 && !lies ? LOOK.stagger : 0)) - this.lean.rotation.x) * ease(18, dt);
+    if (this.lead && !this.act && BossAct) this.act = new BossAct();
+    const pose = this.act ? this.act.step(m, S, lies, dt, t, ends) : null; // (a leader acts with its whole body)
+    // (a creature on bones acts with its limbs: monster-rig.js. Far from the camera its bones rest and it rocks whole)
+    if (this.rig && dt > 0) this.rig.step(m, S, dt, this.walked, this.going, Math.hypot(eye.x - A.x, eye.z - A.z), this.lead);
+    const limbs = this.rig ? this.rig.awake : false, open = m.open > 0 && !lies;
+    // (on bones its whole body only hangs forward, stunned, and rocks back when struck with no flinch of its own)
+    if (limbs) (this.lean.rotation.x += ((open ? (pose ? pose.tilt : LOOK.slump) : m.hit > 0 && !lies && !this.rig.busy && !this.lead ? -LOOK.stagger : 0) - this.lean.rotation.x) * ease(18, dt)), (this.lean.rotation.y = this.lean.position.z = 0);
+    else if (pose) this.lean.rotation.set(pose.tilt, pose.twist, this.lean.rotation.z), (this.lean.position.z = pose.fwd);
+    else this.lean.rotation.x += ((open ? LOOK.slump : wind - (m.hit > 0 && !lies ? LOOK.stagger : 0)) - this.lean.rotation.x) * ease(18, dt);
     // (a model in one piece: its body rocks from foot to foot as it goes, in place of legs)
-    const pace = (this.walked / (m.k || 1)) * LOOK.step * 0.35, body = this.whole ? this.going : 0;
-    this.lean.rotation.z = this.fallen * (Math.PI / 2) + Math.sin(pace) * LOOK.rock * body;
-    this.lean.position.y = ((S.float || 0) * (1 - this.fallen) + (S.float ? Math.sin(t * LOOK.hover + A.x) * LOOK.bob : Math.abs(Math.sin(pace)) * LOOK.hop * body)) * this.lean.scale.y + this.fallen * m.r * 0.4;
-    const swell = 1 + (m.hit > 0 ? LOOK.hit : 0);
-    this.lean.scale.setScalar(this.lean.scale.x + ((m.k || 1) * swell - this.lean.scale.x) * ease(30, dt));
+    const pace = (this.walked / (m.k || 1)) * LOOK.step * 0.35, body = this.whole && !limbs ? this.going : 0;
+    const lie = limbs && this.rig.dies ? 0 : this.fallen; // (its death is a clip of its own: it is not laid on its side)
+    this.lean.rotation.z = lie * (Math.PI / 2) + Math.sin(pace) * LOOK.rock * body;
+    this.lean.position.y = ((S.float || 0) * (1 - lie) + (S.float ? Math.sin(t * LOOK.hover + A.x) * LOOK.bob : Math.abs(Math.sin(pace)) * LOOK.hop * body)) * this.size + lie * m.r * 0.4;
+    const swell = 1 + (m.hit > 0 && !limbs ? LOOK.hit : 0);
+    this.size += ((m.k || 1) * swell - this.size) * ease(30, dt);
+    // (a leader on bones keeps a share of the squash as its blow lands: the weight of it; the rest is its arms')
+    const q = !pose ? 0 : !limbs ? 1 : this.act.done ? this.rig.squash : 0;
+    if (q) this.lean.scale.set(this.size * (1 + (pose.sx - 1) * q), this.size * (1 + (pose.sy - 1) * q), this.size * (1 + (pose.sz - 1) * q));
+    else this.lean.scale.setScalar(this.size);
     // its limbs: the legs by the way walked, the arms with the blow, a spirit's sparks, the wings
     const stride = Math.sin(pace) * LOOK.swing * (lies ? 0 : 1);
     this.legs.forEach((leg, i) => (leg.rotation.x = stride * (i === 0 || i === 3 ? 1 : -1)));
@@ -242,6 +275,8 @@ export class MonsterViews {
     this.fx = groundRing(scene, RING.roar); // the flash of the pet's ability
     this.fxAt = null; // the ability shown now, and for how long it has been
     this.fxAge = 0;
+    /** The leaders' blows that landed in this frame (boss-act.js): where, how wide, how hard; boss-fx.js makes the dust of them. */
+    this.ends = [];
     // A bar of health is hidden until its creature is hurt: the first blow of the game would be the first sight of
     // a bar, and its shader would be built in that frame (counted in a headless Chrome: two shaders at her first
     // blow that lands). So one bar is drawn from the start, far under the world, where nothing of it is seen.
@@ -261,13 +296,13 @@ export class MonsterViews {
       if (v && (!was || v.look !== lookOf(m.sub || m.kind))) (v.drop(), (v = null));
       if (!v) {
         this.views.set(key, (v = new BeastView(this.scene, m.kind, m.sub, m.k || 1, who, m.grade === LEAD)));
-        if (was) Object.assign(v, { at: was.at, walked: was.walked, fallen: was.fallen }); // (it goes on from where it stood)
+        if (was) Object.assign(v, { at: was.at, walked: was.walked, fallen: was.fallen, ...(was.act ? { act: was.act } : {}) }); // (it goes on from where it stood)
       }
-      v.update(m, lies, eye, dt, t, sim.world);
+      v.update(m, lies, eye, dt, t, sim.world, this.ends);
       drawn.add(key);
     };
     // (online another player is a body among them, drawn as herself: client/online.js)
-    for (const m of sim.monsters.near) if (!m.gone && !m.player && near(m)) show(m.id, m, m.boss ? 'boss' : 'foe', m.dead > 0 || m.down > 0); // (thrown, it lies a moment where it landed)
+    for (const m of sim.monsters.near) if (!m.gone && !m.player && near(m)) show(m.id, m, m.boss || m.lead ? 'boss' : 'foe', m.dead > 0 || m.down > 0); // (thrown, it lies a moment where it landed)
     const p = sim.pet.it;
     if (p && !p.riding && near(p)) show('pet', p, 'pet', p.down > 0);
     for (const [key, v] of this.views) if (!drawn.has(key)) (v.drop(), this.views.delete(key));

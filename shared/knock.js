@@ -35,7 +35,8 @@ export function knock(m, from, kind, crit) {
   // (struck from right where it stands: away along the way the striker looks)
   const ux = d > 1e-6 ? dx / d : Math.sin(from.yaw || 0), uz = d > 1e-6 ? dz / d : Math.cos(from.yaw || 0);
   // (a blow that launches throws it far; a critical one of a light blow pops it up where it is, carried `pop` times its push)
-  const full = K.launch.includes(kind), far = Math.min(K.most, (full ? K.far : launch ? push * K.pop : push) / w);
+  const full = K.launch.includes(kind), fling = K.fling[kind] || 0;
+  const far = Math.min(Math.max(K.most, fling), (full ? fling || K.far : launch ? push * K.pop : push) / w);
   const top = launch ? Math.min(K.top, (K.top * (full ? 1 : K.crit)) / w) : 0, was = m.knock, up = was && was.air ? Math.max(0, was.y - m.y) : 0;
   if (top >= K.low) {
     // the arc: up to `top` over the floor (one already flying, no higher), down to the floor `far` m away

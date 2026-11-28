@@ -40,21 +40,23 @@ export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, 
   // the other classes' models and the people's, each file once
   const worn = new Map(); // a file → the people who wear it and wait for it
   for (const [key, file] of npcs.waiting()) (worn.get(file) || worn.set(file, []).get(file)).push(key);
-  const classOf = file => Object.keys(HERO_MODELS).find(c => HERO_MODELS[c] === file);
+  // (a file may be the model of two classes: Лерони wears the blade's)
+  const classesOf = file => Object.keys(HERO_MODELS).filter(c => HERO_MODELS[c] === file);
   for (const file of new Set([...Object.values(HERO_MODELS), ...worn.keys()])) {
-    const c = classOf(file);
-    if (c && models.hero[c]) continue; // (it came with the game)
+    const all = classesOf(file), cs = all.filter(c => !models.hero[c]);
+    if (all.length && !cs.length) continue; // (it came with the game)
     loadModel(file, PRIO.land).then(g => {
       dressFigure([g]);
       // (her view first: it makes the model see-through if its class may be, and has its shader built)
-      return (c ? heroView.add(c, g) : stream.built([g.scene])).then(() => {
+      return (cs.length ? Promise.all(cs.map(c => heroView.add(c, g))) : stream.built([g.scene])).then(() => {
         // (the people's copies before her view moves the model itself)
         for (const key of worn.get(file) || []) npcs.dress(key, g);
-        if (!c) return;
-        models.hero[c] = g;
-        hopeVillage.add(c, g);
-        if (c === 'blade') bladeFx.haunt(heroView.rigs.blade);
-        if (net) net.model(c, g, false);
+        for (const c of cs) {
+          models.hero[c] = g;
+          hopeVillage.add(c, g);
+          if (c === 'blade') bladeFx.haunt(heroView.rigs.blade);
+          if (net) net.model(c, g, false);
+        }
       });
     }).catch(lost(file));
   }

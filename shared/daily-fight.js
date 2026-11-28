@@ -2,7 +2,8 @@
 // F at the challenge stone tells the page 'dailyBoard' (it shows the bosses and why one is barred: client/daily-view.js);
 // her choice comes as her next step's `daily`, a boss's key. If she may (daily.js barOf), the day's attempt is spent at
 // once (a page closed in the fight has lost it), she is put into her arena facing the boss, and the boss is made: a
-// leader (monsters.js `boss`: its guard, its blow on a circle, its rage) with its kind's own trick. Felled: a win, its
+// leader (monsters.js `boss`: its guard, its blow on a circle, its rage) with its kind's own trick and its own moves
+// (boss-moves.js: a crash, a rush, a combo; its line's `moves`). Felled: a win, its
 // points, and after DAILY.home s (its things to pick up) she is back by the stone. She falls, or the time is out: a loss.
 //   sim.daily.rec    her record (daily.js Daily): kept with her game (save.js; online server/players.js)
 //   sim.daily.day    today (daily.js dayOf): given by the page alone, by the room online (the Sim has no clock)
@@ -72,8 +73,9 @@ export class DailyFight {
     const ar = W.dailyArenas[this.slot % W.dailyArenas.length], h = sim.hero, S = SPECIES[B.kind];
     if (!DAILY.test) this.rec = settle(this.rec, key, false, this.day); // (spent now: whatever happens next; in the game's test nothing is)
     Object.assign(h, { x: ar.x, y: ar.y, z: ar.z + A.in, vx: 0, vy: 0, vz: 0, air: false, yaw: Math.PI }); // (facing north, the boss in the middle)
-    const m = this.spawn(B.kind, ar.x, ar.z, { boss: true, k: (B.tall * HERO.h) / S.h, hp: B.hp, dmg: B.dmg, lv: B.lv + DAILY.over, y: ar.y, home: { x: ar.x, z: ar.z, leash: A.side } });
+    const m = this.spawn(B.kind, ar.x, ar.z, { boss: true, moves: B.moves, k: (B.tall * HERO.h) / S.h, hp: B.hp, dmg: B.dmg, lv: B.lv + DAILY.over, y: ar.y, home: { x: ar.x, z: ar.z, leash: A.side } });
     m.yaw = 0;
+    m.featCd = DAILY.moveAt; // (its first move comes soon: a boss of the day is its moves)
     this.fight = { key, id: m.id, left: DAILY.lasts, won: -1 };
     sim.tell('dailyStart', { name: B.name, left: DAILY.lasts });
   }

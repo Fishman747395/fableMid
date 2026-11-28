@@ -192,6 +192,10 @@
   #classes button i { display: none; margin-top: 6px; font-style: normal; font-weight: 700; color: #7ff3e6; }
   #classes button.soon { opacity: .45; cursor: default; } /* (a class open to the developer only: «coming soon») */
   #classes button.soon i { display: block; }
+  #classes .sabers { display: flex; gap: 6px; margin-top: 8px; opacity: 1; } /* (Лерони's blade's colours: client/saber.js) */
+  #classes .sabers span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #00000080; cursor: pointer; }
+  #classes .sabers span.on { border-color: #fff; box-shadow: 0 0 8px currentColor; }
+  #classes button.soon .sabers { display: none; }
   #dev { position: fixed; right: 16px; bottom: 14px; font-size: 13px; opacity: .8; }
   #mode { display: block; padding: 12px 14px; border: 1px solid #1f3a3e; border-radius: 12px; background: #0c1c1f; color: #bffaf2; font-size: 15px; text-align: center; text-decoration: none; } /* (the way to the other game: alone or online) */
   #mode:hover { border-color: #7ff3e6; }
@@ -270,6 +274,7 @@
     <span data-cls="assassin">Ассасин: ЛКМ — кинжалы (каждый удар ставит метку, до 5; в спину бьёт сильнее) · ПКМ — шаг в тень за спину врагу · E — расправа (тратит метки) · R — дымовая шашка · 1 — невидимость (первый удар из неё — крит) · 2 — яд на кинжалы · 3 — метка смерти<br></span>
     <span data-cls="healer">Хил: ЛКМ — молния света (летит во врага в прицеле) · ПКМ — лечение · E — великое исцеление (1,4 с подготовки) · R — обновление (лечит 10 с) · 1 — щит · 2 — очищение (сбивает врагам удар и ярость) · 3 — поднять павшего питомца · 4 — святилище (в круге никто не падёт). Лечит того, кому хуже: тебя или питомца<br></span>
     <span data-cls="warlock">Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)<br></span>
+    <span data-cls="kinetic">Лерони: ЛКМ — световой меч (три подряд — серия, третий тяжёлый) · ПКМ — бросок к врагу в прицеле с ударом · E — телекинетический толчок (отбрасывает всех перед тобой). Цвет меча — на карточке героя<br></span>
     В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук<br>
     C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон<br>
     P — PvP (только онлайн): включается сразу, выключается через 10 с; игроки ранят друг друга (удары, стрелы, машины), только когда PvP включён у обоих<br>

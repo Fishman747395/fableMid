@@ -11,6 +11,7 @@ import { gripOf } from './hero-grip.js';
 import { heroLookNow } from './hero-looks.js';
 import { HeroLife, IDLE } from './hero-life.js';
 import { stream } from './stream-loader.js';
+import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 
 // Her model, by her class: made with Higgsfield and fitted by tools/hf/heroes.py (bones, the five clips this view
 // plays: idle, walk, run, jump, attack; what she holds is bound to her hand). The summoner's model waits beside
@@ -19,7 +20,13 @@ import { stream } from './stream-loader.js';
 export const HERO_MODELS = {
   blade: 'assets/models/hero/blade.glb', archer: 'assets/models/hero/archer.glb', assassin: 'assets/models/hero/assassin.glb', healer: 'assets/models/hero/healer.glb',
   warlock: 'assets/models/hero/warlock.glb',
+  kinetic: 'assets/models/hero/blade.glb', // (BORROWED)
 };
+// A class whose own model is not made yet wears another's (Лерони the blade's body; her katana is hidden: LIGHT).
+export const BORROWED = { kinetic: 'blade' };
+// A class whose weapon is light, drawn by its own module (kinetic-fx.js): the thing her model holds is not drawn, but
+// where it is still says where her blade of light is (`held`).
+const LIGHT = new Set(['kinetic']);
 // A class that can be unseen (the assassin's stealth: hero.unseen) is drawn seen-through then, this much of her left.
 // Its model is drawn as a see-through thing from the start, whole: so its shader is the one built ahead, and the
 // first time she hides builds nothing (a material that becomes see-through in the game needs another shader).
@@ -113,7 +120,9 @@ export class HeroView {
 
   // a class's model made hers to wear: in the scene, hidden, its clips ready
   dress(cls, g, fine) {
-    const root = g.scene, mixer = new THREE.AnimationMixer(root);
+    // (a model another class wears too, Лерони the blade's: she gets a copy of her own, bones and all, so that what is
+    // hidden of hers is not hidden of the other's; so does the second of two classes dressed in one file)
+    const root = g.scene.parent || LIGHT.has(cls) ? clone(g.scene) : g.scene, mixer = new THREE.AnimationMixer(root);
     shadows(root);
     // (a skinned mesh is culled by the box of its rest pose: mid-swing it would vanish at the screen's edge)
     root.traverse(o => o.isSkinnedMesh && (o.frustumCulled = false));
@@ -126,7 +135,9 @@ export class HeroView {
       clips[once].clampWhenFinished = true;
     }
     const mats = unseen(cls, root);
-    (fine ? this.fine : this.rigs)[cls] = { root, mixer, clips, now: '', mats, see: 1, grip: gripOf(root), life: new HeroLife(root) };
+    const grip = gripOf(root);
+    if (grip && LIGHT.has(cls)) grip.mesh.visible = false;
+    (fine ? this.fine : this.rigs)[cls] = { root, mixer, clips, now: '', mats, see: 1, grip, life: new HeroLife(root) };
     this.all = [...Object.values(this.rigs), ...Object.values(this.fine)];
   }
 

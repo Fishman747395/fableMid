@@ -72,6 +72,8 @@ export function blendMon(a, b, f) {
   m.lift = mix(a.lift, b.lift, f);
   if (a.swing >= 0 && b.swing >= a.swing) m.swing = mix(a.swing, b.swing, f);
   if (a.feat >= 0 && b.feat >= a.feat) m.feat = mix(a.feat, b.feat, f);
+  if (a.slam >= 0 && b.slam >= a.slam) m.slam = mix(a.slam, b.slam, f);
+  if (a.after >= 0 && b.after >= a.after) m.after = mix(a.after, b.after, f);
   return m;
 }
 

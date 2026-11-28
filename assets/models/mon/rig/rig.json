@@ -1,0 +1,1 @@
+{"wolf":{"attack":{"hit":0.3,"len":0.8},"walk":{"stride":0.84,"len":0.9},"run":{"stride":2.4,"len":0.4667}},"orc":{"walk":{"stride":1.426,"len":1.433},"run":{"stride":1.501,"len":0.867},"attack":{"hit":1.067,"len":2.267}}}

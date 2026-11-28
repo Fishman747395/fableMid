@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SPECIES } from '../shared/config/bestiary.js';
+import { SPECIES, RAID } from '../shared/config/bestiary.js';
+import { MOVES } from '../shared/config/daily.js';
+import { readGlb, poseAt } from './lib/glb-pose.js';
 import { HERO } from '../shared/config/core.js';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'models', 'mon');
@@ -21,6 +23,67 @@ const HERO_LOOK = { tris: 10000, kb: 1500, paints: 2, clips: ['idle', 'walk', 'r
 // by look: triangles and KB a model at most; pictures it carries
 const BUDGET = { low: { tris: 7000, kb: 600, pictures: 0 }, fine: { tris: 14000, kb: 1600, pictures: 1 } };
 const HIGH = 0.02; // the share a model's height may differ from its kind's
+// The kinds whose model has bones and clips (client/monster-rig.js plays them by the Sim's state; the yeti's:
+// tools/blender/yeti-rig.py). clips: those it must have; hands, hips: its bones' names; bones: joints at most; kb: KB
+// more than a model in one piece may weigh (its weights and clips); frame: s, a frame of a clip (a mark may be that
+// far from the Sim's number); swift: s before its mark a blow's hand is at its fastest, at most; fore: m before its
+// hips the striking hand is as a plain blow lands; high, low: × its height, where both fists are before and as a slam
+// or a crash lands
+const BONES = {
+  yeti: { clips: ['idle', 'walk', 'attack', 'slam', 'crash', 'roar', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'] },
+  most: 40, kb: { low: 700, fine: 1000 }, frame: 1 / 30, swift: 0.3, fore: 0.5, high: 0.75, low: 0.5, slide: 0.12,
+};
+
+// A model on bones: one skin, its clips move nothing but its bones, and each clip's marks (the scene's extras) stand
+// where the Sim's numbers say: the page lays a clip's 0..mark over the Sim's wind-up, so a mark that is not where the
+// arm lands would land the blow in the air. The pose is worked out here from the file (tools/lib/glb-pose.js).
+function bones(name, kind, file, g) {
+  const B = BONES[kind], S = SPECIES[kind], G = readGlb(file), F = BONES.frame;
+  assert.ok((g.skins || []).length === 1 && g.skins[0].joints.length <= BONES.most, `${name}: ${(g.skins || []).length} skeletons, ${g.skins && g.skins[0].joints.length} bones (${BONES.most} at most)`);
+  const mesh = g.nodes.find(n => n.mesh !== undefined);
+  assert.ok(!mesh.scale && !mesh.rotation && !mesh.translation, `${name}: its body's size or place is not made its own`);
+  const clips = (g.animations || []).map(a => a.name), marks = JSON.parse(g.scenes[0].extras.marks);
+  for (const c of B.clips) assert.ok(clips.includes(c) && marks[c] && marks[c].len > 0.2, `${name}: no clip ${c} (or no marks of it) among ${clips}`);
+  for (const a of g.animations) {
+    assert.ok(a.channels.every(c => g.skins[0].joints.includes(c.target.node)), `${name}: the clip ${a.name} moves something that is not a bone`);
+    const end = Math.max(...a.samplers.map(sm => g.accessors[sm.input].max[0])), M = marks[a.name];
+    assert.ok(Math.abs(end - M.len) <= F + 1e-3, `${name}: the clip ${a.name} is ${end.toFixed(3)} s long, its marks say ${M.len}`);
+    for (const k of ['hit', 'off', 'land']) assert.ok(M[k] === undefined || (M[k] > 0 && M[k] < M.len), `${name}: ${a.name}'s mark ${k} is not inside it`);
+  }
+  const hand = (clip, t) => B.hands.map(h => poseAt(G, clip, t)[h]), hips = (clip, t) => poseAt(G, clip, t)[B.hips];
+  // the moment a hand is at its fastest, and which hand
+  const swift = clip => {
+    let best = { v: 0, t: 0, i: 0 };
+    for (let t = F; t <= marks[clip].len; t += F) hand(clip, t).forEach((p, i) => { const v = p.distanceTo(hand(clip, t - F)[i]) / F; if (v > best.v) best = { v, t, i }; });
+    return best;
+  };
+  // its plain blows: the mark at the kind's wind-up; the arm is let go just before it, and at it the hand is before the body
+  for (const c of ['attack', 'attack2'].filter(n => clips.includes(n))) {
+    const M = marks[c], sw = swift(c), at = hand(c, M.hit)[sw.i].z - hips(c, M.hit).z;
+    assert.ok(Math.abs(M.hit - S.wind) <= F / 2 + 1e-6, `${name}: ${c}'s blow is marked at ${M.hit} s, its kind's blow lands at ${S.wind}`);
+    assert.ok(sw.t <= M.hit + F + 1e-6 && sw.t >= M.hit - BONES.swift, `${name}: ${c}'s hand is at its fastest at ${sw.t.toFixed(2)} s (${sw.v.toFixed(1)} m/s), its blow is marked at ${M.hit}`);
+    assert.ok(at > BONES.fore, `${name}: as ${c}'s blow lands its hand is ${at.toFixed(2)} m before its hips (${BONES.fore} at least)`);
+  }
+  // the blow on a circle, and a boss's crash: both fists high before the mark, low at it
+  const fists = (clip, t) => Math.max(...hand(clip, t).map(p => p.y)) / S.h;
+  const drop = (clip, from, to) => {
+    let top = 0;
+    for (let t = from; t < to; t += F) top = Math.max(top, Math.min(...hand(clip, t).map(p => p.y)) / S.h);
+    return top;
+  };
+  assert.ok(Math.abs(marks.slam.hit - RAID.slam.wind) <= F / 2 + 1e-6, `${name}: the slam is marked at ${marks.slam.hit} s, a leader's blow on a circle lands at ${RAID.slam.wind}`);
+  assert.ok(drop('slam', 0, marks.slam.hit) > BONES.high && fists('slam', marks.slam.hit) < BONES.low, `${name}: the slam: its fists were ${drop('slam', 0, marks.slam.hit).toFixed(2)} of its height up, and are ${fists('slam', marks.slam.hit).toFixed(2)} as it lands`);
+  const C = marks.crash, K = MOVES.crash;
+  assert.ok(Math.abs(C.off - K.winds[0]) <= F / 2 + 1e-6 && Math.abs(C.land - C.off - K.time[0]) <= F + 1e-6, `${name}: the crash leaves the floor at ${C.off} and comes down at ${C.land}; the move's wind-up is ${K.winds[0]} s, its flight ${K.time[0]}`);
+  assert.ok(drop('crash', C.off, C.land) > BONES.high && fists('crash', C.land + 2 * F) < BONES.low, `${name}: the crash: its fists were ${drop('crash', C.off, C.land).toFixed(2)} of its height up in the air, and are ${fists('crash', C.land + 2 * F).toFixed(2)} as it lands`);
+  // the walk: a round of it carries it `stride` m; a clip that is to stand in its place (all but its death) does not travel
+  assert.ok(marks.walk.stride > 0.5 * S.h && marks.walk.stride < 2.5 * S.h, `${name}: its walk's stride is ${marks.walk.stride} m`);
+  for (const c of B.clips.filter(n => n !== 'death')) {
+    const a = hips(c, 0), b = hips(c, marks[c].len), far = Math.hypot(a.x - b.x, a.z - b.z);
+    assert.ok(far < BONES.slide * S.h, `${name}: the clip ${c} ends ${far.toFixed(2)} m from where it began: the Sim moves a creature, never a clip`);
+  }
+  return `${kind} on ${g.skins[0].joints.length} bones, ${clips.length} clips (its blow at ${marks.attack.hit} s, its slam at ${marks.slam.hit}, its crash ${C.off}..${C.land})`;
+}
 
 /** The JSON part of a .glb file. */
 function glb(file) {
@@ -36,15 +99,20 @@ if (!fs.existsSync(path.join(DIR, 'index.json'))) {
 } else {
   const index = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8'));
   let n = 0, tris = 0;
+  const rigged = [];
   for (const look of Object.keys(BUDGET)) {
-    const B = BUDGET[look];
     for (const kind of index[look] || []) {
-      const name = `${look}/${kind}`, { json: g, kb } = glb(path.join(DIR, look, kind + '.glb'));
+      const name = `${look}/${kind}`, file = path.join(DIR, look, kind + '.glb'), { json: g, kb } = glb(file);
+      const B = BONES[kind] ? { ...BUDGET[look], kb: BUDGET[look].kb + BONES.kb[look] } : BUDGET[look];
       assert.ok(SPECIES[kind], `${name}: there is no such kind`);
       const prims = g.meshes.flatMap(m => m.primitives);
       assert.ok(g.meshes.length === 1 && prims.length === 1 && g.materials.length === 1, `${name}: ${g.meshes.length} meshes, ${prims.length} parts, ${g.materials.length} paints: one of each is one call to the video card`);
-      assert.ok(!g.skins && !g.animations && !(g.extensionsRequired || []).length, `${name}: bones, clips or a packing the page has no reader for`);
-      assert.ok(g.nodes.every(nd => !nd.scale && !nd.rotation && !nd.translation), `${name}: its size or place is not made its own`);
+      assert.ok(!(g.extensionsRequired || []).length, `${name}: a packing the page has no reader for`);
+      if (BONES[kind]) rigged.push(look + ': ' + bones(name, kind, file, g));
+      else {
+        assert.ok(!g.skins && !g.animations, `${name}: bones or clips, and its kind is not among those that have them (BONES)`);
+        assert.ok(g.nodes.every(nd => !nd.scale && !nd.rotation && !nd.translation), `${name}: its size or place is not made its own`);
+      }
       const t = g.accessors[prims[0].indices].count / 3, pos = g.accessors[prims[0].attributes.POSITION];
       assert.ok(t <= B.tris, `${name}: ${t} triangles, ${B.tris} at most`);
       assert.ok(kb <= B.kb, `${name}: ${kb.toFixed(0)} KB, ${B.kb} at most`);
@@ -59,6 +127,7 @@ if (!fs.existsSync(path.join(DIR, 'index.json'))) {
     }
   }
   console.log(`  ok  ${n} models of the creatures: one piece and one paint each, ${Math.round(tris / Math.max(1, n))} triangles on average, each as high as its kind`);
+  if (rigged.length) console.log(`  ok  on bones: ${rigged.join('; ')}: every mark where the Sim's blow lands, the arm there with it, no clip travels`);
 }
 
 // The heroes: each a body on bones with the five clips the page plays, standing on 0, about as high as the Sim's hero.

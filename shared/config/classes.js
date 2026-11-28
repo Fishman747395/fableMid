@@ -1,4 +1,4 @@
-// The classes she can be, and the numbers of the archer, of the assassin, of the healer and of the warlock. Units: metres, seconds, m/s, radians.
+// The classes she can be, and the numbers of the archer, of the assassin, of the healer, of the warlock and of Лерони. Units: metres, seconds, m/s, radians.
 // A class is its own way to fight: its blow on the left button and its spells on the keys. The blade's numbers are
 // older than the classes and stay where they were (./core.js: SLASH, SPELLS).
 import { SPELLS } from './core.js';
@@ -14,6 +14,7 @@ export const CLASSES = {
   assassin: { name: 'Ассасин', spells: ['shadow', 'finisher', 'smoke', 'stealth', 'poison', 'doom'], ult: 'doom' },
   healer: { name: 'Хил', spells: ['mend', 'grace', 'renew', 'ward', 'purge', 'raise', 'haven'], ult: 'haven' },
   warlock: { name: 'Чернокнижник', spells: ['agony', 'leech', 'plague', 'rune', 'sleep', 'tap', 'reap'], ult: 'reap' },
+  kinetic: { name: 'Лерони', spells: ['surge', 'push'], ult: 'push' },
 };
 export const CLASS_KEYS = /** @type {(keyof typeof CLASSES)[]} */ (Object.keys(CLASSES));
 /**
@@ -30,11 +31,11 @@ export const SPELL_AT = [1, 3, 6, 10, 14, 18, 22];
 export const OPEN = ['archer'];
 
 /**
- * The classes the developer may be (client/dev.js; online the room's: NET.classes): the players' ones for now (the
- * owner plays the archer while the others are being finished); CLASS_KEYS opens every one to her again.
+ * The classes the developer may be (client/dev.js; online the room's: NET.classes): the players' ones, and Лерони
+ * while she is being made (alone only: NET.classes does not have her yet); CLASS_KEYS opens every one to her again.
  * @type {(keyof typeof CLASSES)[]}
  */
-export const DEV_CLASSES = OPEN;
+export const DEV_CLASSES = [...OPEN, 'kinetic'];
 
 // The archer (archer.js). mp: what a spell costs; cd: s until it can be cast again; dmg: × her blade's blow.
 export const ARCHER = {
@@ -174,6 +175,18 @@ export const WARLOCK = {
   reap: { mp: 50, cd: 30, far: 30, k: 1.2, heal: 0.25 },
 };
 
+// Лерони (kinetic.js): a blade of light and the mind's push. Her blow on the left button is the blade's chain (SLASH in
+// ./core.js): only its picture is her own (client/kinetic-fx.js). mp, cd, dmg: as the archer's.
+export const KINETIC = {
+  // the surge (the right button): she flies at the creature nearest to her aim (within `far` m of its edge and ±`arc`
+  // rad of the aim, on her level, no wall between) at `speed` m/s, stops `stop` m short of its edge and strikes it
+  // once; nothing hurts her while she flies and `safe` s after
+  surge: { mp: 20, cd: 4, far: 14, arc: 0.6, speed: 40, stop: 0.6, safe: 0.15, dmg: 1.6 },
+  // the push (E): every creature within `far` m of its edge and ±`arc` rad of her aim, on her level, no wall between,
+  // takes a blow and is flung away from her (KNOCK.fling in ./bestiary.js: how far)
+  push: { mp: 30, cd: 7, far: 9, arc: 0.8, dmg: 0.7 },
+};
+
 // The change of class (as in Rappelz, where the jobs change at levels 10, 50 and 148; the first change only for now):
 // at level `SPEC_AT` she chooses one of her class's two ways at the elder (`by`: a talk with two answers, shared/spec.js),
 // and it stays hers. Each way: some passives and one spell of its own, on the free key after her class's (4), hers
@@ -201,4 +214,4 @@ export const SPEC_SPELLS = {
 };
 
 /** A spell's numbers, whichever class it is of. @returns {{mp?:number, cd:number}} */
-export const spellOf = kind => SPELLS[kind] || ARCHER[kind] || ASSASSIN[kind] || HEALER[kind] || WARLOCK[kind] || SPEC_SPELLS[kind];
+export const spellOf = kind => SPELLS[kind] || ARCHER[kind] || ASSASSIN[kind] || HEALER[kind] || WARLOCK[kind] || KINETIC[kind] || SPEC_SPELLS[kind];

@@ -1,0 +1,12 @@
+Ледяной Йети       lv 10  gear  0.30  won  6/6  in 28 s  1 pts → 1.00 a try
+Ледяной Йети       lv 10  gear  0.45  won  6/6  in 25 s  1 pts → 1.00 a try
+Ледяной Йети       lv 10  gear  0.60  won  6/6  in 25 s  1 pts → 1.00 a try
+Кошмар без сна     lv 15  gear  1.00  won  6/6  in 33 s  3 pts → 3.00 a try
+Кошмар без сна     lv 15  gear  1.50  won  6/6  in 31 s  3 pts → 3.00 a try
+Кошмар без сна     lv 15  gear  2.00  won  6/6  in 26 s  3 pts → 3.00 a try
+Королева наг       lv 30  gear  2.50  won  2/6  in 33 s  8 pts → 2.67 a try
+Королева наг       lv 30  gear  3.75  won  6/6  in 30 s  8 pts → 8.00 a try
+Королева наг       lv 30  gear  5.00  won  6/6  in 24 s  8 pts → 8.00 a try
+Страж трёх врат    lv 45  gear  4.00  won  2/6  in 49 s  20 pts → 6.67 a try
+Страж трёх врат    lv 45  gear  6.00  won  6/6  in 45 s  20 pts → 20.00 a try
+Страж трёх врат    lv 45  gear  8.00  won  6/6  in 38 s  20 pts → 20.00 a try

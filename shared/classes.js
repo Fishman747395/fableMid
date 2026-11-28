@@ -1,4 +1,4 @@
-// Her class: which she is (the blade, the archer, the assassin, the healer, the warlock), and the change of it: the choice on the start screen and on the
+// Her class: which she is (the blade, the archer, the assassin, the healer, the warlock, Лерони), and the change of it: the choice on the start screen and on the
 // pause (the page asks with pickClass). A class's own fight is its own module
 // (the blade's: hero.js stepSwing and spells.js; the archer's: archer.js; the assassin's: assassin.js; the healer's:
 // healer.js; the warlock's: warlock.js); its numbers are config/classes.js.

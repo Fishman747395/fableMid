@@ -10,6 +10,7 @@ import { HERO } from './config/core.js';
 import { floorAt, freeSpot } from './map.js';
 import { turnTo } from './hero.js';
 import { opens } from './progress.js';
+import { beginMove, stepMove } from './boss-moves.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -22,10 +23,14 @@ export function stopFeat(m) {
   m.feat = -1;
   m.dash = null;
   m.lift = 0;
+  m.act = ''; // (a boss's move, boss-moves.js: over with it)
+  m.after = -1;
+  m.chain = 0;
+  m.waved = null;
 }
 
 // a blow of a trick: struck, and she thrown away from (fx, fz) at `v` m/s (her pet stands its ground)
-function hit(M, m, who, b, k, fx, fz, v = 0) {
+export function hit(M, m, who, b, k, fx, fz, v = 0) {
   const before = b.hp;
   M.strike(who, m.dmg * k);
   if (who === 'pet' || !v || b.hp >= before) return;
@@ -36,7 +41,7 @@ function hit(M, m, who, b, k, fx, fz, v = 0) {
 
 // who is within r m of (x, z) on the level of y, and not in the air over it (online: and whose level has opened the
 // tier of the creature `m`: one under it is not there for it)
-function within(M, x, y, z, r, m) {
+export function within(M, x, y, z, r, m) {
   return M.bodies().filter(({ b, lvl }) => !b.inCar && Math.hypot(b.x - x, b.z - z) < r + (b.r || 0) && b.y - y < FEATS.jump && y - b.y < MON.level && (lvl === undefined || opens(lvl, m.tier)));
 }
 
@@ -114,6 +119,7 @@ function stepDash(M, m, F, sort, dt) {
  * waits. @param M  the monsters (monsters.js) @param m  a creature with a foe @param foe  the foe's body
  */
 export function stepFeat(M, m, foe, dt) {
+  if (m.act) return stepMove(M, m, foe, dt), true; // (a boss's own move under way: boss-moves.js)
   const sort = beastOf(m.kind, m.sub).feat, F = FEATS[sort];
   if (m.dash) return stepDash(M, m, F, sort, dt), true;
   if (m.feat >= 0) {
@@ -127,6 +133,7 @@ export function stepFeat(M, m, foe, dt) {
     return true;
   }
   if ((m.featCd = Math.max(0, m.featCd - dt)) > 0 || m.swing >= 0 || m.slam >= 0) return false;
+  if (m.moves && beginMove(M, m, foe)) return true; // (a boss with moves of its own: they and its trick take turns)
   const W = M.sim.world, d = flat(m, foe);
   if (d < F.near || d > F.far || Math.abs(foe.y - m.y) > MON.level) return false;
   // (a leap and a charge need a clear way: what stands between is a wall to them)

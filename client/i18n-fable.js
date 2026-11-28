@@ -402,6 +402,8 @@ export const EXACT = {
     'Healer: LMB — light bolt (flies at the enemy in your sights) · RMB — heal · E — greater heal (1.4 s to cast) · R — renew (heals for 10 s) · 1 — shield · 2 — purge (breaks the enemies’ strikes and rage) · 3 — raise your fallen pet · 4 — sanctuary (no one in the circle falls). Heals whoever is worse off: you or your pet',
   'Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)':
     'Warlock: LMB — shadow bolt (hits a cursed enemy harder) · RMB — curse of agony (the enemy in your sights loses health for 10 s) · E — drain life (a tether to the enemy heals you) · R — plague (spreads to a neighbour when its carrier falls) · 1 — rune of stupor at your feet (stuns those who come close) · 2 — sleep (until the first hit; curses do not wake) · 3 — blood tithe (health into mana) · 4 — harvest (all curses go off at once)',
+  'Лерони: ЛКМ — световой меч (три подряд — серия, третий тяжёлый) · ПКМ — бросок к врагу в прицеле с ударом · E — телекинетический толчок (отбрасывает всех перед тобой). Цвет меча — на карточке героя':
+    'Leroni: LMB — sword of light (three in a row make a combo, the third is heavy) · RMB — leap at the enemy in your sights with a strike · E — telekinetic push (throws back everyone in front of you). The sword’s colour is on the hero’s card',
   'В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук':
     'In a car: W/S — gas and brake · A/D — steer · Space — handbrake · F — get out · Esc — pause · M — map (drag it with the mouse, wheel — zoom) · N — sound',
   'C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон':
@@ -422,6 +424,15 @@ export const EXACT = {
   'Скрытность и кинжалы: невидимость, метки и расправа, шаг в тень за спину, дым, яд, метка смерти': 'Stealth and daggers: invisibility, marks and execution, shadow step behind the back, smoke, poison, death mark',
   'Лечит себя и питомца: молния света, быстрое и великое исцеление, обновление, щит, очищение, поднятие, святилище': 'Heals herself and her pet: light bolt, quick and greater heal, renew, shield, purge, raise, sanctuary',
   'Урон со временем: стрела тьмы, проклятия агонии и чумы, вытягивание жизни, руна оцепенения, сон, дань крови, жатва': 'Damage over time: shadow bolt, curses of agony and plague, drain life, rune of stupor, sleep, blood tithe, harvest',
+  Лерони: 'Leroni',
+  'Световой меч и сила мысли: серия из трёх ударов, бросок к врагу, телекинетический толчок': 'A sword of light and the power of the mind: a three-hit combo, a leap at the enemy, a telekinetic push',
+  Толчок: 'Push',
+  Зелёный: 'Green',
+  Синий: 'Blue',
+  Фиолетовый: 'Purple',
+  Жёлтый: 'Yellow',
+  Оранжевый: 'Orange',
+  Белый: 'White',
   'В бою героя не сменить: сначала разберись с теми, кто на тебя напал': 'You can’t change heroes in combat: first deal with those who attacked you',
   Скоро: 'Soon',
   'Этот герой скоро появится': 'This hero is coming soon',

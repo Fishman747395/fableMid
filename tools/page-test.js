@@ -56,7 +56,7 @@ console.log(`  ok  the game is built: ${scene.children.length} things on the sta
 
 // every class has a model of its own, read by the page's own loader: bones, and the five clips her view plays (a
 // class with no model would be drawn in the blade's, a model with no clip would hang in the pose it was made in)
-const { HERO_MODELS } = await import('../client/views.js');
+const { HERO_MODELS, BORROWED } = await import('../client/views.js');
 const { CLASSES } = await import('../shared/config/classes.js');
 for (const cls in CLASSES) {
   const R = game.heroView.rigs[cls];
@@ -66,7 +66,10 @@ for (const cls in CLASSES) {
   R.root.traverse(o => o.isSkinnedMesh && (bones = Math.max(bones, o.skeleton.bones.length)));
   assert.ok(bones >= 20, `the model of the class ${cls} has ${bones} bones`);
 }
-assert.equal(new Set(Object.values(HERO_MODELS)).size, Object.keys(HERO_MODELS).length, 'two classes wear one model');
+// (a class that borrows another's model until its own is made wears that one's, and is a model of its own in the scene)
+const own = Object.keys(HERO_MODELS).filter(c => !BORROWED[c]);
+assert.equal(new Set(own.map(c => HERO_MODELS[c])).size, own.length, 'two classes wear one model');
+for (const [c, from] of Object.entries(BORROWED)) assert.ok(HERO_MODELS[c] === HERO_MODELS[from] && game.heroView.rigs[c].root !== game.heroView.rigs[from].root, `${c} does not wear a copy of the ${from}'s model`);
 console.log(`  ok  every class wears a model of its own with bones and the five clips: ${Object.keys(CLASSES).join(', ')}`);
 
 // paused (the mouse is not hers): frames are drawn, the Sim stands
@@ -624,6 +627,53 @@ console.log('  ok  the archer: the choice changes her class and her model; her a
   console.log('  ok  the healer: her model and her sceptre, the bolt\'s lightning, the heal\'s pillar and number, the renewal, the shield, the cleansing, the sanctuary, the great heal, the raising');
 }
 
+// Лерони: she wears a copy of the blade's model with its katana hidden; her blade of light glows where her hand holds
+// it, in the colour chosen on her card, and lights the ground under it; the right button carries her at the creature in
+// her aim and strikes it; E sends the wave of the push (wide: it lies in the scene, not among what glows)
+{
+  const { kineticFx } = game, glows = o => o.parent === game.glow.root, heard = s => game.sound.played.includes(s);
+  const key = async code => (input.pressed.add(code), (h.mp = 100), (t = await runFrames(3, 16, t)));
+  const { setSaber, SABERS } = await import('../client/saber.js');
+  game.classPick.pick('kinetic');
+  t = await runFrames(3, 16, t);
+  const R = heroView.rigs.kinetic, B = heroView.rigs.blade;
+  assert.ok(h.cls === 'kinetic' && heroView.rig === R && R.root.visible && !B.root.visible && R.root !== B.root, 'the choice did not make her Лерони, or she wears the blade\'s own model, not a copy');
+  assert.ok(R.grip && !R.grip.mesh.visible && B.grip.mesh.visible, 'Лерони holds a katana, or the blade lost hers');
+  assert.ok(kineticFx.halo.visible && kineticFx.core.visible && glows(kineticFx.halo) && glows(kineticFx.core) && kineticFx.pool.visible && kineticFx.pool.parent === scene, 'her blade of light is not drawn, or does not glow, or throws no light on the ground');
+  const tip = new THREE.Vector3();
+  assert.ok(heroView.held(new THREE.Vector3(), tip) && kineticFx.halo.position.distanceTo(tip) < 0.5, 'her blade of light is not where her hand holds it');
+  setSaber('blue');
+  t = await runFrames(2, 16, t);
+  const c = kineticFx.halo.material.color;
+  assert.ok(c.b > c.g && c.b > c.r && kineticFx.pool.material.color.b > kineticFx.pool.material.color.g, 'her blade is not of the colour chosen');
+  setSaber('green');
+  assert.ok(Object.keys(SABERS)[0] === 'green' && [...game.classPick.cards.get('kinetic').children].find(e => e.className === 'sabers')?.children.length === Object.keys(SABERS).length, 'her card does not show the colours of her blade');
+  // the surge: carried at a creature in her aim, the blow when she gets there
+  const prey = sim.monsters.add('yeti', h.x + Math.sin(cam.yaw) * 9, h.z + Math.cos(cam.yaw) * 9, { home: { x: h.x, z: h.z }, hp: 100 });
+  prey.dmg = 0;
+  sim.monsters.afflict(prey, 'stun', 600);
+  t = await runFrames(2, 16, t);
+  assert.ok(text('spells').startsWith('ПКМ Бросок  ·  E Толчок  ·  Q Рывок'), `her spells' line is not her own: ${text('spells')}`);
+  await key('Mouse2');
+  for (let i = 0; i < 60 && !sim.monsters.hits.some(b => b.kind === 'surge'); i++) t = await runFrames(1, 16, t);
+  assert.ok(sim.monsters.hits.some(b => b.kind === 'surge') && Math.hypot(prey.x - h.x, prey.z - h.z) < 4 && heard('dash'), 'the right button did not carry her to the creature and strike it, or it is not heard');
+  // the push: the wave flies out before her, the creature is thrown
+  for (let i = 0; i < 20 && game.juice.holding; i++) t = await runFrames(1, 16, t);
+  await key('KeyE');
+  for (let i = 0; i < 20 && game.juice.holding; i++) t = await runFrames(1, 16, t); // (a heavy blow: the picture holds a moment, then the wave flies)
+  t = await runFrames(1, 16, t);
+  assert.ok(sim.monsters.hits.at(-1).kind === 'push' && kineticFx.wave.mesh.visible && kineticFx.wave.mesh.parent === scene && heard('purge'), 'E did not push, or its wave is not seen or heard');
+  t = await runFrames(60, 16, t);
+  assert.ok(!kineticFx.wave.mesh.visible, 'the wave of the push stays');
+  prey.gone = true; // (the fight is over: nobody is after her)
+  t = await runFrames(2, 16, t);
+  game.classPick.pick('blade');
+  t = await runFrames(3, 16, t);
+  assert.ok(h.cls === 'blade' && heroView.rig === B && B.root.visible && !R.root.visible && !kineticFx.halo.visible && !kineticFx.pool.visible, 'the choice did not bring the blade back, or the blade of light stays');
+  h.mp = 100;
+  console.log('  ok  Лерони: a copy of the blade\'s model with no katana, her blade of light in her colour where her hand holds it and its light on the ground, the surge, the push\'s wave');
+}
+
 // the choice of her class: the cards are on the screen while the game stands (its start, the pause), hers lit; a
 // click on one asks the Sim and her model is the new class's at once, though no step is made; in a fight she is
 // refused and told why
@@ -668,6 +718,86 @@ leaper.gone = true;
 h.hp = sim.loot.hpMax;
 t = await runFrames(2, 16, t);
 console.log('  ok  a creature\'s trick: drawn where it will fall while wound up, heard, a leap drawn in the air');
+
+// a leader's own moves (a boss of the day: shared/boss-moves.js): each is marked on the floor while it is wound up, the
+// boss acts it with its whole body (squashed as it gathers itself, stretched in the air: client/boss-act.js), and dust
+// is thrown up where it lands or runs (client/boss-fx.js). (An orc: a model in one piece. The yeti has bones: below.)
+{
+  const b = sim.monsters.add('orc', h.x + 9, h.z, { boss: true, moves: ['crash', 'rush', 'combo'], k: 1.6, home: { x: h.x, z: h.z, leash: 300 } });
+  for (const [i, key] of b.moves.entries()) {
+    Object.assign(b, { foe: 'hero', featCd: 0, slamCd: 999, cd: 999, turn: 1 + i });
+    Object.assign(h, { hp: sim.loot.hpMax, safe: 0 });
+    t = await runFrames(8, 16, t);
+    const v = monsterViews.views.get(b.id);
+    assert.ok(b.act === key && v.act && v.warn && (key === 'rush' ? v.warn.lane.visible : v.warn.ring.visible), `the boss's ${key} wound up is not marked on the floor (it does ${b.act})`);
+    let low = 1, tall = 1, dust = 0;
+    for (let n = 0; n < 500 && b.act; n++) {
+      t = await runFrames(1, 16, t);
+      h.hp = sim.loot.hpMax;
+      low = Math.min(low, v.lean.scale.y / v.size);
+      tall = Math.max(tall, v.lean.scale.y / v.size);
+      dust = Math.max(dust, game.bossFx.puffs.filter(p => p.left > 0).length);
+    }
+    assert.ok(!b.act && low < 0.9 && (key === 'rush' || tall > 1.1) && dust > 3, `the boss's ${key}: it squashed to ${low.toFixed(2)}, stretched to ${tall.toFixed(2)}, ${dust} puffs of dust`);
+  }
+  b.gone = true;
+  h.hp = sim.loot.hpMax;
+  t = await runFrames(2, 16, t);
+  console.log('  ok  a leader\'s own moves: a crash, a rush, a combo marked on the floor, acted with its whole body, dust where they land');
+}
+// a creature on bones (the yeti: client/monster-rig.js, its clips tools/blender/yeti-rig.py): a boss yeti strikes with
+// its arm and comes down on its fists, its whole body neither leaning nor squashed into the blow; the dust is still
+// thrown up; and a kind with no clips beside it is drawn as it ever was (it leans back into its blow, whole)
+{
+  const b = sim.monsters.add('yeti', h.x + 3.4, h.z, { boss: true, moves: ['crash'], k: 1.6, home: { x: h.x, z: h.z, leash: 300 } });
+  const orc = sim.monsters.add('orc', h.x - 1.9, h.z, { home: { x: h.x - 1.9, z: h.z } });
+  Object.assign(b, { foe: 'hero', featCd: 999, slamCd: 999, cd: 0 });
+  Object.assign(orc, { foe: 'hero', featCd: 999, cd: 0 });
+  Object.assign(h, { hp: sim.loot.hpMax, safe: 0 });
+  for (let n = 0; n < 120 && (b.swing < 0 || orc.swing < 0); n++) (t = await runFrames(1, 16, t)), (h.hp = sim.loot.hpMax);
+  const v = monsterViews.views.get(b.id), o = monsterViews.views.get(orc.id);
+  assert.ok(b.swing >= 0 && orc.swing >= 0 && v && o, 'the yeti or the orc did not wind a blow up');
+  assert.ok(v.rig && v.whole && v.model.getObjectByProperty('isSkinnedMesh', true) && !o.rig, 'the yeti is not drawn on bones, or the orc is');
+  const hands = ['LeftHand', 'RightHand'].map(n => v.model.getObjectByName(n)), P = new THREE.Vector3(), where = () => hands.map(q => v.root.worldToLocal(q.getWorldPosition(P)).clone());
+  let was = where(), swept = 0, lean = 0, squash = 0, back = 0, at = -1;
+  for (let n = 0; n < 200 && (b.swing >= 0 || v.rig.busy); n++) {
+    const winding = b.swing >= 0;
+    t = await runFrames(1, 16, t);
+    h.hp = sim.loot.hpMax;
+    const now = where();
+    swept = Math.max(swept, ...now.map((q, i) => q.distanceTo(was[i]) / 0.016));
+    was = now;
+    if (winding) (lean = Math.max(lean, Math.abs(v.lean.rotation.x), Math.abs(v.lean.rotation.y))), (squash = Math.max(squash, Math.abs(v.lean.scale.y / v.size - 1)));
+    if (winding && b.swing < 0) at = v.rig.at;
+    if (orc.swing >= 0) back = Math.min(back, o.lean.rotation.x);
+  }
+  const M = v.rig.marks.attack;
+  assert.ok(at >= M.hit && at < M.hit + 0.05, `as the yeti's blow landed its clip was at ${at.toFixed(3)} s, the blow's mark is ${M.hit}`);
+  assert.ok(swept > 6 * b.k && lean < 0.02 && squash < 0.02, `the yeti's blow: its hand went ${swept.toFixed(1)} m/s at most, its whole body leaned ${lean.toFixed(2)} rad and was squashed ${squash.toFixed(2)} in the wind-up`);
+  assert.ok(back < -0.2 && o.whole && !o.lean.children[0].getObjectByProperty('isSkinnedMesh', true), `the orc beside it leaned ${back.toFixed(2)} rad into its blow: a kind with no clips is not drawn as before`);
+  orc.gone = true;
+  // its crash: the clip leaves the floor and lands by its marks, the picture rises, dust where it comes down
+  Object.assign(h, { x: b.x - 9, hp: sim.loot.hpMax });
+  Object.assign(b, { featCd: 0, cd: 999, turn: 1 });
+  let rose = 0, dust = 0, flew = 0, seen = '';
+  for (let n = 0; n < 60 && !b.act; n++) t = await runFrames(1, 16, t);
+  for (let n = 0; n < 500 && (b.act || v.rig.busy); n++) {
+    t = await runFrames(1, 16, t);
+    h.hp = sim.loot.hpMax;
+    if (b.dash) (flew = Math.max(flew, v.rig.at)), (seen = v.rig.now), (rose = Math.max(rose, v.root.position.y - b.y));
+    dust = Math.max(dust, game.bossFx.puffs.filter(q => q.left > 0).length);
+  }
+  const C = v.rig.marks.crash;
+  assert.ok(seen === 'crash' && flew > C.off && flew <= C.land + 1e-6 && rose > 2 && dust > 3, `the yeti's crash: in the air its clip was ${seen} at ${flew.toFixed(2)} s (off ${C.off}, land ${C.land}), it rose ${rose.toFixed(1)} m, ${dust} puffs of dust`);
+  // dead, it falls by its own clip, not laid on its side
+  sim.monsters.damage(b, 1e9, 'hero', false, 'slash');
+  for (let n = 0; n < 40; n++) t = await runFrames(1, 16, t);
+  assert.ok(b.dead > 0 ? v.rig.dies && Math.abs(v.lean.rotation.z) < 0.02 : true, 'the dead yeti is laid on its side over its own fall');
+  b.gone = true;
+  h.hp = sim.loot.hpMax;
+  t = await runFrames(2, 16, t);
+  console.log(`  ok  a creature on bones: the yeti's arm goes ${swept.toFixed(0)} m/s into its blow and is there as it lands, its crash by its clip's marks; the orc beside it leans whole, as before`);
+}
 
 // an invasion in the city: the leader is drawn huge with its health on the screen; fallen, she is told so and rises
 Object.assign(h, { x: sim.world.spawn.x, z: sim.world.spawn.z, y: 0.25 });

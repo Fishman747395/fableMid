@@ -101,6 +101,28 @@ daily bosses' share of the pool (stage 5, step 3) lands here.
 ## Stage 8. Together (pillar 7)
 Parties; big fights of players as the end game.
 
+## Classes the owner wants (no stage yet)
+- **Лерони: built, step 1 (28 Nov, evening; not yet played by the owner).** The developer's class `kinetic`
+  (`shared/kinetic.js`, `KINETIC` in `config/classes.js`, `client/kinetic-fx.js`, `client/saber.js`, `tools/kinetic-test.js`):
+  the blade's chain on LMB, the surge (RMB), the push (E); the blade of light, its light on the ground, the push's wave;
+  the blade's colour chosen on her card (green unless chosen). She wears a copy of the blade's model, its katana
+  hidden (`views.js BORROWED`). Left: her own model (a youth of 16, 1.8 m, middling build, a hilt: Higgsfield, for
+  Fable), her own sounds, online (`NET.classes`; her colour on the wire: `PROTOCOL` + 1), the name «Падаван» the owner
+  asked for (a word of «Star Wars»: «Лерони» stands), more spells. The first wish, as written:
+- **The telekinetic with an energy blade** (28 Nov, the owner: a hero with a sword of light and telekinesis). An
+  original hero: her own look, hilt and name, never a film's character or a copy of a film's sword (the owner asked
+  for a «laser sword»; the glowing blade is a genre's idea, a known character's design is not ours to take).
+  - The blade: the hilt is a model (Higgsfield, «Make or change a hero's model», as `w-<thing>.glb`); the blade of
+    light is drawn by code (a narrow bright shape in `glow.root`, `client/glow.js`, a ribbon at her swing from
+    `heroView.held()`), so it shines by night and on sand.
+  - Telekinesis, the spells to choose from (ПКМ, E, R, 1–4): lift a creature and hold it in the air; throw what she
+    holds (`shared/knock.js`, `KNOCK.launch`); pull a creature to her; a push wave round her; later, perhaps, lift a
+    parked car and hurl it (heavy: the owner's call, it touches the crashes and online).
+  - Open for the owner: a new class (the developer's only, `DEV_CLASSES`, until it is put in `OPEN`) or the blade's
+    look and spells; the blade's colour; her character (dark or bright). Check against `VISION.md` first.
+  - Note: what a spell lays on a creature (`afflict`) lays nothing on a player online yet («Make a class fight players
+    online»): a lift that holds a player needs its own rule.
+
 ## Last
 The look polished by Fable (`FABLE-LATER.md`), and, before the game opens to everybody:
 - **The daily boss's test mode off**: `DAILY.test: false` in `shared/config/daily.js` (on since 28 Nov, the owner: any boss

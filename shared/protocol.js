@@ -41,8 +41,9 @@ import { CARS } from './config/vehicles.js';
 import { specOf } from './car.js';
 import { walkOn } from './peds.js';
 import { bossOf } from './daily.js';
+import { MOVES } from './config/daily.js';
 
-export const PROTOCOL = 19; // (19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
+export const PROTOCOL = 20; // (20: a leader on the wire, the boss of the day: its own size and health, its guard, its blow on a circle, its own move (boss-moves.js). 19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, tilt, the pressed ones as bits (BITS), the spell or 0],
@@ -93,6 +94,8 @@ export const PROTOCOL = 19; // (19: the boss of the day she chose goes with her 
  * A creature on the wire: [its body's number (under 0: herd.js), its kind's place in SPECIES, its level, x, y, z, yaw, health,
  * bits (MON_BITS, then what is laid on it: AILS, then its grade: config/dungeon.js GRADES, then THROWN)], and while it winds a blow or a trick up, or leaps,
  * or flies thrown: [..., swing, feat, the trick's aim x, z, its lift]. Short on purpose: twenty a second to every player.
+ * A leader (LEADER: the boss of the day) always: [..., its size, its whole health, its guard, s it is open, swing, feat,
+ * the aim x, z, its lift, slam, s after its move's last part, its move (its place in MOVES + 1, none 0) + 8 × the move's part].
  * @typedef {number[]} MonWire
  * What a creature shot: [x, y, z, vx, vy, vz, s left, its kind's place in SPECIES]
  * @typedef {number[]} ShotWire
@@ -206,34 +209,39 @@ const GRADE_AT = 16 << AILS.length; // (a creature's grade, times this, after th
 const THROWN = { fly: GRADE_AT << 3, down: GRADE_AT << 4 }; // (thrown by her blow: in the air, lying where it landed; knock.js)
 const DUMMY = GRADE_AT << 5; // (a dummy of the drill line, island-drill.js: its size and whole health follow, its own, not its kind's)
 const SUB_AT = GRADE_AT << 6; // (its sort, config/bestiary.js SUBS: its place in SUB_KEYS + 1, none 0; four bits)
+const LEADER = SUB_AT << 4; // (a leader, the boss of the day: its own words follow)
+const MOVE_KEYS = Object.keys(MOVES);
 const cm = v => Math.round(v * 100) / 100;
 
 /** A creature for the wire. @param {import('./monsters.js').Mon} m @returns {MonWire} */
 export function packMon(m) {
   let bits = (m.foe ? MON_BITS.foe : 0) | (m.hit > 0 ? MON_BITS.hit : 0) | (m.dash ? MON_BITS.dash : 0) | (m.dead > 0 ? MON_BITS.dead : 0);
   AILS.forEach((k, i) => m.ail[k] > 0 && (bits |= 16 << i));
-  bits += (m.grade || 0) * GRADE_AT + (m.knock && m.knock.air ? THROWN.fly : 0) + (m.down > 0 ? THROWN.down : 0) + (m.dummy ? DUMMY : 0) + (m.sub ? (SUB_KEYS.indexOf(m.kind + '/' + m.sub) + 1) * SUB_AT : 0);
+  bits += (m.grade || 0) * GRADE_AT + (m.knock && m.knock.air ? THROWN.fly : 0) + (m.down > 0 ? THROWN.down : 0) + (m.dummy ? DUMMY : 0) + (m.sub ? (SUB_KEYS.indexOf(m.kind + '/' + m.sub) + 1) * SUB_AT : 0) + (m.boss ? LEADER : 0);
   const a = [-m.id, KINDS.indexOf(m.kind), m.lv, cm(m.x), cm(m.y), cm(m.z), cm(m.yaw), Math.round(m.hp * 10) / 10, bits];
   if (m.dummy) return a.push(m.k, m.max), a; // (a dummy never strikes, never is thrown: no blow's words follow)
+  if (m.boss) return a.push(Math.round(m.k * 1e4) / 1e4, m.max, cm(m.guard), cm(m.open), cm(m.swing), cm(m.feat), cm(m.featAt ? m.featAt.x : 0), cm(m.featAt ? m.featAt.z : 0), cm(m.lift), cm(m.slam), cm(m.after), MOVE_KEYS.indexOf(m.act) + 1 + 8 * m.chain), a;
   if (m.swing >= 0 || m.feat >= 0 || m.dash || m.lift > 0) a.push(cm(m.swing), cm(m.feat), cm(m.featAt ? m.featAt.x : 0), cm(m.featAt ? m.featAt.z : 0), cm(m.lift));
   return a;
 }
 
 /**
  * A creature from the wire, as a body in her game and for the page's pictures of a creature (monster-views.js, hud.js):
- * what is not sent is its kind's (its size and whole health, by its level and grade), or what a creature of the room never is (a leader).
+ * what is not sent is its kind's (its size and whole health, by its level and grade). A leader (the boss of the day) is
+ * `lead` here, not `boss`: in her game it is a body like the others (her blows ask a body's words: rivals.js), its
+ * guard is the room's; the page draws it and words it as a leader by `lead`.
  * @param {MonWire} a
  */
 export function readMon(a) {
   const [id, kind, lv, x, y, z, yaw, hp, bits] = a, name = KINDS[kind], subAt = Math.floor(bits / SUB_AT) & 15, sub = subAt ? SUB_KEYS[subAt - 1].split('/')[1] : undefined;
-  const S = beastOf(name, sub), dummy = !!(bits & DUMMY);
-  const [swing = -1, feat = -1, ax = 0, az = 0, lift = 0] = dummy ? [] : a.slice(9);
-  const grade = Math.floor(bits / GRADE_AT) & 7, Q = dummy ? { ...GRADES[0], k: a[9] } : GRADES[grade] || GRADES[0];
+  const S = beastOf(name, sub), dummy = !!(bits & DUMMY), lead = !!(bits & LEADER);
+  const [swing = -1, feat = -1, ax = 0, az = 0, lift = 0, slam = -1, after = -1, move = 0] = dummy ? [] : a.slice(lead ? 13 : 9);
+  const grade = Math.floor(bits / GRADE_AT) & 7, Q = dummy || lead ? { ...GRADES[0], k: a[9] } : GRADES[grade] || GRADES[0];
   const ail = /** @type {import('./monsters.js').Mon['ail']} */ (Object.fromEntries(AILS.map((k, i) => [k, bits & (16 << i) ? 1 : 0])));
   return {
-    id, shared: /** @type {true} */ (true), kind: name, tier: S.tier, lv, x, y, z, yaw, k: Q.k, r: S.r * Q.k, h: S.h * Q.k, hp, max: dummy ? a[10] : Math.round(S.hp * monGrow(S.tier, lv).hp * Q.hp), grade, ...(sub ? { sub } : {}), ...(dummy ? { dummy: true } : {}), dead: bits & MON_BITS.dead ? 1 : 0, gone: false, boss: /** @type {false} */ (false),
+    id, shared: /** @type {true} */ (true), kind: name, tier: S.tier, lv, x, y, z, yaw, k: Q.k, r: S.r * Q.k, h: S.h * Q.k, hp, max: dummy || lead ? a[10] : Math.round(S.hp * monGrow(S.tier, lv).hp * Q.hp), grade, ...(sub ? { sub } : {}), ...(dummy ? { dummy: true } : {}), dead: bits & MON_BITS.dead ? 1 : 0, gone: false, boss: /** @type {false} */ (false),
     foe: bits & MON_BITS.foe ? 1 : null, hit: bits & MON_BITS.hit ? 1 : 0, swing, feat, featAt: feat >= 0 || bits & MON_BITS.dash ? { x: ax, z: az } : null, dash: bits & MON_BITS.dash ? {} : null, lift,
-    slam: -1, open: 0, ail, tried: false, marks: 0, knock: bits & THROWN.fly ? { air: true } : null, down: bits & THROWN.down ? 1 : 0,
+    slam, open: lead ? a[12] : 0, ...(lead ? { lead: /** @type {true} */ (true), guard: a[11] } : {}), after, act: move & 7 ? MOVE_KEYS[(move & 7) - 1] : '', chain: move >> 3, ail, tried: false, marks: 0, knock: bits & THROWN.fly ? { air: true } : null, down: bits & THROWN.down ? 1 : 0,
   };
 }
 

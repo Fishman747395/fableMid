@@ -12,6 +12,11 @@
 import { stream, PRIO } from './stream-loader.js';
 import * as THREE from 'three';
 import { monsterModel } from './monster-models.js';
+import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
+
+// what plays a model that has bones and clips (monster-rig.js) comes after the page's start (tools/load-test.js weighs
+// the start), and only such a model waits for it
+const rigging = import('./monster-rig.js').catch(() => null);
 
 export const LOOKS = /** @type {const} */ (['low', 'fine']);
 const DIR = 'assets/models/mon';
@@ -20,6 +25,11 @@ const WARM = 4000; // ms: how long a model that has come waits for its shader at
 
 const have = { low: new Set(), fine: new Set() }; // the kinds there is a model of, by look (index.json)
 const models = new Map(); // 'low/orc' → its model when it has come; null while it is on its way
+// 'fine/yeti' → its clips, how they are played and what plays them, for a model that has bones (monster-rig.js rigOf);
+// a kind with none: nothing
+const rigs = new Map();
+// a copy of a model: one with bones gets a skeleton of its own (a plain clone would move the first one's bones)
+const copy = (root, rigged) => (rigged ? clone(root) : root.clone(true));
 let look = /** @type {string} */ (FIRST);
 let warm = /** @type {((model: any) => any) | null} */ (null);
 
@@ -42,14 +52,14 @@ const GLOW = { kinds: ['wispBlue', 'wispRed'], by: 0.6 };
 const AS = { pirate: { kind: 'skeleton', tint: 0x9fc9a8 } };
 
 // another kind's model given colours of its own: its meshes and paints copied (the file is loaded once for both kinds)
-function tinted(root, tint) {
-  const copy = root.clone(true);
-  copy.traverse(o => {
+function tinted(root, tint, rigged) {
+  const made = copy(root, rigged);
+  made.traverse(o => {
     if (!o.isMesh) return;
     o.material = o.material.clone();
     o.material.color.multiply(new THREE.Color(tint));
   });
-  return copy;
+  return made;
 }
 
 // a low-poly model has no picture to shine with: each face gives out the colour in its corners
@@ -83,8 +93,10 @@ function fetchModel(l, kind, prio = PRIO.far) {
   if (models.has(key)) return void (models.get(key) === null && prio < PRIO.far && stream.glb(file, prio).catch(() => {}));
   models.set(key, null);
   stream.glb(file, prio).then(
-    g => {
-      const model = ready(as ? tinted(g.scene, as.tint) : g.scene, l === 'low', GLOW.kinds.includes(kind));
+    async g => {
+      const R = g.animations && g.animations.length ? await rigging : null, rig = R ? R.rigOf(g) : null;
+      const model = ready(as ? tinted(g.scene, as.tint, !!rig) : g.scene, l === 'low', GLOW.kinds.includes(kind));
+      if (rig) rigs.set(key, rig);
       // (the driver's word is waited for WARM ms at most: a creature is never left in its plain shapes for it)
       Promise.race([Promise.resolve(warm && warm(model)), new Promise(done => setTimeout(done, WARM))]).then(() => models.set(key, model));
     },
@@ -125,12 +137,14 @@ export const lookOf = kind => (look !== 'box' && models.get(look + '/' + kind) ?
 
 /**
  * A creature of a kind in the look chosen, feet at 0, looking along +z, as high as its kind is.
- * @returns {{model: any, whole: boolean}} whole: a model in one piece (it has no limbs the view could swing)
+ * @returns {{model: any, whole: boolean, rig?: {clips: any, marks: any, Player: any}}} whole: a model in one piece (it
+ *   has no limbs the view could swing); rig: it has bones: its clips, and `new rig.Player(model, rig)` plays them
  */
 export function monsterLook(kind) {
   if (look !== 'box' && have[look].has(kind)) {
     const model = models.get(look + '/' + kind);
-    if (model) return { model: model.clone(true), whole: true };
+    const rig = rigs.get(look + '/' + kind);
+    if (model) return { model: copy(model, !!rig), whole: true, ...(rig ? { rig } : {}) };
     fetchModel(look, kind, PRIO.near);
   }
   return { model: monsterModel(kind), whole: false };

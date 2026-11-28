@@ -10,6 +10,26 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The daily bosses act (28 Nov, evening, by Fable): the owner, «анимация очень дешёвая… эффектно, красиво, быстрее»
+
+No bones (a creature's model is one piece), so the whole body acts (`client/boss-act.js`, every leader's: raid
+leaders too): it squashes wide as it gathers itself, snaps into the blow stretched in 0.05 s (3 frames), holds 0.14 s,
+and recovers slowly, swinging past its place. Weight (`client/boss-fx.js`): dust, cracks, a dark shock ring (in the
+scene, not the glow: a ring of light whitened the arena), a streak and dust behind a rush, a camera shake by the blow
+and the distance. Both modules by `import()` (the start 4.7 MB). Moves of their own, the daily bosses' only
+(`shared/boss-moves.js`, `MOVES` in `config/daily.js`), each wound up on the floor where she sees it (`warnOf`):
+- crash (the yeti, the naga): its mark follows her 0.35 s of a 0.8 s wind-up, then stands; 0.55 s 5 m in the air; the
+  landing strikes ×1.5 within 2 m and throws her; a wave rolls 9 m out at 13 m/s, ×0.5: jumped or rolled through;
+- rush (the nightmare, the cerberus): a lane 0.7 s, then 26 m/s through where she stood and 9 m past, ×1.3; turns, runs back;
+- combo (the naga, the cerberus): three pounding hops, ×0.7, ×0.7, ×1.4.
+Cooldowns shorten with the leader's rage. A broken guard now stops a leader's trick or move (a leader stunned in a leap
+hung in the air). Online: `PROTOCOL` 20 — a leader goes with its size, whole health, guard, open time, its ring's
+wind-up and its move (before, the page drew the daily boss at its kind's plain size); a common creature's wire is as it
+was. Proof: before/after strips `tools/headless/out/night/boss-fx/` (`yeti-blow-before-over-after.jpg`, each move's
+sheet); the bot at the least gear: yeti 6/6, nightmare 6/6, naga 1/6 (on a cliff: dmg 1.70 gives 6/6), cerberus 2/6
+(naga 18/1.75, cerberus 19/1.6 retuned); 0 shaders linked in a 16 s cerberus fight; `tools/boss-moves-test.js` (7).
+Not done: not seen on a real GPU nor online in a browser; no new sounds; a big boss by the camera clips into it.
+
 ## The daily boss (28 Nov): the owner's wish of 26 Nov, road map stage 4 / TODO stage 5, alone and online (PROTOCOL 19)
 
 Once a day she chooses a boss at the challenge stone, in the row of the portals to Minsk and Warsaw by Hope (F: the stone speaks as a talk scene,

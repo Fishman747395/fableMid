@@ -49,7 +49,7 @@ import { stepPark, touchDown } from './parkour.js';
  * @property {number} dodge  s nothing hurts her (a dash, a spell that carries her)
  * @property {{kind:string, t:number, n:number, hit:number[]} | null} spell  the spell she is in: s into it, blows dealt, the creatures the lunge has cut
  * @property {Record<string, number>} cds  s until each spell of her class can be cast again
- * @property {'blade' | 'archer' | 'assassin' | 'healer' | 'warlock'} cls  her class (classes.js)
+ * @property {'blade' | 'archer' | 'assassin' | 'healer' | 'warlock' | 'kinetic'} cls  her class (classes.js; Лерони fights with the blade's chain)
  * @property {number} hold  the share of her speed a spell leaves her while it holds her (1: she is free)
  * @property {number} quiver  the archer's arrows: the place of their element in ARCHER.quiver.kinds
  * @property {number} unseen  s the assassin is still unseen (assassin.js): no creature that is not after her notices her; 0: she is seen

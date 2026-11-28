@@ -28,6 +28,7 @@ const KEY_NAMES = ['ПКМ', 'E', 'R', '1', '2', '3', '4']; // the keys of a cla
 const SPELL_NAMES = { lunge: 'Выпад', storm: 'Вихрь', phantom: 'Натиск', aimed: 'Прицельный', rain: 'Град', pierce: 'Пронзающая', trap: 'Капкан', leap: 'Отскок', quiver: 'Колчан', shadow: 'Шаг в тень', finisher: 'Расправа', smoke: 'Дым', stealth: 'Невидимость', poison: 'Яд', doom: 'Метка смерти',
   mend: 'Лечение', grace: 'Исцеление', renew: 'Обновление', ward: 'Щит', purge: 'Очищение', raise: 'Поднятие', haven: 'Святилище',
   agony: 'Агония', leech: 'Вытягивание', plague: 'Чума', rune: 'Руна', sleep: 'Сон', tap: 'Дань крови', reap: 'Жатва',
+  surge: 'Бросок', push: 'Толчок', // (Лерони's: shared/kinetic.js)
   pack: 'Зов стаи', heart: 'Выстрел в сердце', // (the ways' spells: shared/spec.js)
 };
 const QUIVER = { fire: 'огонь', ice: 'лёд', venom: 'яд' }; // the elements of the archer's arrows

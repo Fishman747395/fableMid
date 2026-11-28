@@ -58,8 +58,14 @@ import { beastOf, mixOf } from './subs.js';
  * @property {number} feat  s into the wind-up of its own trick (feats.js), -1: none
  * @property {number} featCd  s of a fight until its trick can be tried again
  * @property {{x:number, z:number} | null} featAt  where its trick is aimed: where its foe stood when it began
- * @property {{vx:number, vz:number, t:number, left:number} | null} dash  its leap or its charge under way: m/s, s into it, s left
+ * @property {{vx:number, vz:number, t:number, left:number, hit?:any[]} | null} dash  its leap or its charge under way: m/s, s into it, s left
  * @property {number} lift  m over the ground it is, in a leap, or thrown up by her blow
+ * @property {string} act  a boss's own move under way (boss-moves.js; config/daily.js MOVES), '': none
+ * @property {number} chain  which part of that move
+ * @property {number} after  s since the move's last part ended (its wave rolls, the boss gathers itself), -1: not yet
+ * @property {any[] | null} waved  whom the wave of its crash has struck (each once)
+ * @property {number} turn  how many tricks and moves it has begun (a boss's take turns)
+ * @property {string[]} [moves]  a daily boss's own moves, the keys of MOVES
  * @property {import('./knock.js').Knock | null} knock  her blow throws it (knock.js): it slides or flies; null: it stands
  * @property {number} down  s it still lies where it landed, thrown (knock.js)
  * @property {number} fury  s it still goes quicker, called by a howl
@@ -336,7 +342,7 @@ export class Monsters {
   /**
    * A new creature at a place (or the free place nearest to it).
    * @param {string} kind
-   * @param {{sub?:string, home?:{x:number, z:number}, raid?:boolean, boss?:boolean, k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number, dummy?:boolean}} [o]  k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
+   * @param {{sub?:string, home?:{x:number, z:number}, raid?:boolean, boss?:boolean, moves?:string[], k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number, dummy?:boolean}} [o]  k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
    * @returns {Mon}
    */
   make(kind, x, z, o = {}) {
@@ -349,11 +355,12 @@ export class Monsters {
       id, kind, tier: S.tier, lv, x: at.x, z: at.z, y: floorAt(W, at.x, at.z, o.y === undefined ? W.surfaceAt(at.x, at.z) : o.y), yaw: show ? o.stand : this.random() * Math.PI * 2,
       k, r, h: S.h * k, hp: max, max, dmg: S.dmg * (o.dmg || 1) * G.dmg * Q.dmg, range: S.shot ? S.range : S.range * k, speed: S.speed, grade,
       home: o.home ? { x: o.home.x, z: o.home.z, ...(o.y === undefined ? {} : { y: o.y }), ...o.den } : null, foe: null, back: false, stand: show ? o.stand : null, taunt: 0, swing: -1, cd: 0,
-      slam: -1, slamCd: RAID.slam.cd / 2, feat: -1, featCd: firstWait(S.feat, id), featAt: null, dash: null, lift: 0, knock: null, down: 0, fury: 0, hit: 0, dead: 0, gone: false, to: null, stroll: show ? 0 : this.between(MON.wander.every), stuck: 0, gain: Infinity, detour: 0,
+      slam: -1, slamCd: RAID.slam.cd / 2, feat: -1, featCd: firstWait(S.feat, id), featAt: null, dash: null, lift: 0, act: '', chain: 0, after: -1, waved: null, turn: 0, knock: null, down: 0, fury: 0, hit: 0, dead: 0, gone: false, to: null, stroll: show ? 0 : this.between(MON.wander.every), stuck: 0, gain: Infinity, detour: 0,
       side: show || this.random() < 0.5 ? 1 : -1, boss: !!o.boss, guard: o.boss ? RAID.guard.max : 0, open: 0, stage: 0, raid: !!o.raid, tried: false, ranOver: 0, moving: false,
       ail: { stun: 0, fear: 0, blind: 0, soft: 0, weak: 0, burn: 0, seed: 0, slow: 0, sleep: 0 }, burn: 0, burnBy: 'pet', bite: 0, marks: 0, markT: 0,
       ...(o.worth === undefined ? {} : { worth: o.worth }), // (one of a crowd: the share of a kill's experience it gives, progress.js killXp)
       ...(o.sub ? { sub: o.sub } : {}),
+      ...(o.moves ? { moves: o.moves } : {}), // (a daily boss's own moves: boss-moves.js)
       ...(o.dummy ? { dummy: true } : {}), // (of the drill line, island-drill.js: it stands, strikes nobody, gives nothing, is seen by every level)
     };
   }
@@ -724,7 +731,7 @@ export class Monsters {
    * A blow to a creature, by her or by her pet. It goes for whoever struck it, and its pack with it. Her blow throws
    * it (knock.js; her pet's does not). The blow is noted for the page to show (`hits`). Returns what it took.
    * @param {Mon} m @param {'hero' | 'pet'} by @param {boolean} [crit]  a critical blow of her blade
-   * @param {'slash' | 'heavy' | 'lunge' | 'storm' | 'phantom' | 'car' | 'burn' | 'arrow' | 'aimed' | 'rain' | 'pierce' | 'trap' | 'stab' | 'finisher' | 'doom' | 'bolt' | 'shade' | 'curse' | 'leech' | 'rune' | 'reap' | 'plunge'} [kind]  what kind of blow of hers ('burn': a bite of a burn; then the archer's five; then the assassin's three; the healer's; the last five: the warlock's, 'curse' a bite of a curse)
+   * @param {'slash' | 'heavy' | 'lunge' | 'storm' | 'phantom' | 'car' | 'burn' | 'arrow' | 'aimed' | 'rain' | 'pierce' | 'trap' | 'stab' | 'finisher' | 'doom' | 'bolt' | 'shade' | 'curse' | 'leech' | 'rune' | 'reap' | 'plunge' | 'surge' | 'push'} [kind]  what kind of blow of hers ('burn': a bite of a burn; then the archer's five; then the assassin's three; the healer's; then five of the warlock's, 'curse' a bite of a curse; the plunge; the last two: Лерони's)
    */
   damage(m, dmg, by, crit = false, kind = 'slash') {
     if (m.dead) return 0;
@@ -738,7 +745,7 @@ export class Monsters {
       else {
         dmg *= G.shut;
         // (a burn's bite wears no guard; nor does a curse's: its wear is 0)
-        if ((m.guard -= kind === 'burn' ? 0 : G.wear[by === 'pet' ? 'pet' : kind]) <= 0) (m.guard = G.max), (m.open = G.open), (m.swing = m.slam = -1), this.sim.tell('raidOpen');
+        if ((m.guard -= kind === 'burn' ? 0 : G.wear[by === 'pet' ? 'pet' : kind]) <= 0) (m.guard = G.max), (m.open = G.open), (m.swing = m.slam = -1), stopFeat(m), this.sim.tell('raidOpen'); // (its trick or its move is lost with its guard: it does not hang in a leap, stunned)
       }
     }
     const took = Math.min(m.hp, dmg);

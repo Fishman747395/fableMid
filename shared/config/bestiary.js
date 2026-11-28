@@ -148,11 +148,13 @@ export const FEATS = {
 // nor further than `most`); a critical blow of a kind that pushes pops it up where it is: the share `crit` as high,
 // `pop` times its push away (a dagger's critical stab must not throw it out of her reach). A launch lower than `low` m
 // is a push as far; g: m/s² it falls by; down: s it lies where it landed. One in the air is kept there by a blow that
-// pushes (a juggle): carried `carry` of a slide and given `hold` m/s up.
+// pushes (a juggle): carried `carry` of a slide and given `hold` m/s up. fling: a kind that launches further than
+// `far`: m for a weight of 1 (and its own most: Лерони's push flings what stands before her away).
 export const KNOCK = {
   body: 1, least: 0.6, tier: { D: 1, C: 1.2, B: 1.6, A: 3, S: 6 }, grade: [1, 1.5, 2, 8, 20], boss: 20,
-  push: { slash: 0.35, stab: 0.15, arrow: 0.25, bolt: 0.25, shade: 0.25 },
-  launch: ['heavy', 'lunge', 'phantom', 'aimed', 'pierce', 'finisher', 'doom', 'reap', 'plunge', 'car'],
+  push: { slash: 0.35, stab: 0.15, arrow: 0.25, bolt: 0.25, shade: 0.25, surge: 0.6 },
+  launch: ['heavy', 'lunge', 'phantom', 'aimed', 'pierce', 'finisher', 'doom', 'reap', 'plunge', 'car', 'push'],
+  fling: { push: 8 },
   crit: 0.6, pop: 3, far: 3.5, most: 6, top: 2.4, low: 0.4, g: 25, slide: 8, still: 0.05, carry: 0.3, hold: 3, down: 0.6,
 };
 
@@ -213,7 +215,7 @@ export const RAID = {
   // then the guard is whole again.
   guard: {
     max: 6, shut: 0.5, open: 4, openK: 2,
-    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, heart: 3, rain: 0.5, pierce: 3, trap: 2, stab: 0.5, finisher: 3, doom: 3, bolt: 0.7, shade: 0.7, curse: 0, leech: 0.5, rune: 2, reap: 3, plunge: 3 },
+    wear: { slash: 1, heavy: 3, lunge: 3, storm: 0.7, phantom: 1.5, car: 2, pet: 0.5, arrow: 0.7, aimed: 3, heart: 3, rain: 0.5, pierce: 3, trap: 2, stab: 0.5, finisher: 3, doom: 3, bolt: 0.7, shade: 0.7, curse: 0, leech: 0.5, rune: 2, reap: 3, plunge: 3, surge: 2, push: 2 },
   },
   // its rage: under each of these shares of its health it strikes and winds up its circle `rage` times as often
   stages: [0.66, 0.33], rage: 0.8,

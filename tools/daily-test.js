@@ -9,7 +9,7 @@ import { opens } from '../shared/progress.js';
 import { itemWorth } from '../shared/loot.js';
 import { bossOf, gearOf, dayOf, noDaily, readDaily, barOf, settle } from '../shared/daily.js';
 import { saveOf, loadSave } from '../shared/save.js';
-import { packInput, readInput } from '../shared/protocol.js';
+import { packInput, readInput, readMon } from '../shared/protocol.js';
 import { KEEP } from '../shared/config/progress.js';
 import { TICK } from '../shared/config/core.js';
 import { Room } from '../server/room.js';
@@ -265,6 +265,26 @@ test('online: two players at once, each in an arena of her own; she leaves in th
   assert.ok(boss.gone, 'her boss stayed after she left');
   const back = room.join(() => {}, () => {}, 'k-a');
   assert.ok(back.sim.daily.rec.day === dayOf(T0) && !back.sim.daily.rec.won, 'leaving in the fight gave her the attempt back');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('online: the room\'s boss does its own moves, and her page is sent it as a leader: its size, its health, its guard, the move it winds up and where', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-')), { room, p, got } = roomAt(dir);
+  steps(room, p, 2, i => input({ daily: i === 0 ? EASY.key : null }));
+  const boss = room.herd.loose.find(m => m.id === p.sim.daily.fight.id);
+  assert.deepEqual(boss.moves, EASY.moves, 'the room\'s boss has no moves of its own');
+  p.sim.hero.safe = 0;
+  let seen = null;
+  for (let i = 0; i < 20 / TICK && !seen; i++) {
+    p.sim.hero.hp = p.sim.loot.hpMax; // (she stands the fight)
+    steps(room, p, 1);
+    if (!boss.act || boss.feat < 0.1) continue;
+    const wire = got.filter(m => m.t === 's').flatMap(m => m.mons).filter(a => a[0] === -boss.id).at(-1);
+    seen = wire && readMon(JSON.parse(JSON.stringify(wire)));
+    if (seen && !seen.act) seen = null; // (the snapshot with its move comes within a few steps)
+  }
+  assert.ok(seen, 'in 20 s of the fight her page was sent no move of the boss');
+  assert.ok(seen.lead && seen.act === boss.act && seen.feat >= 0 && seen.featAt && Math.abs(seen.k - boss.k) < 1e-3 && seen.max === boss.max && seen.guard > 0, 'the leader on the wire is not the room\'s');
   fs.rmSync(dir, { recursive: true });
 });
 

@@ -49,6 +49,7 @@ import { Kills } from './kills.js';
 import { BladeFx } from './blade-fx.js';
 import { ArcherFx } from './archer-fx.js';
 import { AssassinFx } from './assassin-fx.js';
+import { KineticFx } from './kinetic-fx.js';
 import { HealerFx } from './healer-fx.js';
 import { TameFx } from './tame-fx.js';
 import { DropsView } from './drops-view.js';
@@ -251,6 +252,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   gfx.add(archerFx);
   const assassinFx = new AssassinFx(glow.root, sim, W); // the assassin's daggers, marks, smoke and signs
   gfx.add(assassinFx);
+  const kineticFx = new KineticFx(glow.root, scene, sim, W, heroView); // Лерони's blade of light, its light on the ground, the wave of her push
+  gfx.add(kineticFx);
   const healerFx = new HealerFx(glow.root, sim, W, heroView, (x, y, z, text, kind) => fightFx.number(x, y, z, text, kind)); // the healer's bolts, heals, shields and sanctuary
   gfx.add(healerFx);
   const tameFx = new TameFx(glow.root, W, monsterViews); // the taming: the circle under the creature, the thread to it, her mark
@@ -259,6 +262,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const chestFeed = new ChestFeed(document.getElementById('loot'), sim); // what came out of a chest, listed on the right
   const enchantFx = new EnchantFx(glow.root, scene, heroView); // her weapon's glow by its enchanting (shared/enchant.js)
   const juice = new JuiceFx(glow.root, sim, heroView, fightFx); // a blow felt: its star, the shock rings, the ribbons, the picture held a moment
+  let bossFx = null; // a leader's blows felt: dust, cracks, the shake (its acting: boss-act.js); it comes after the page's start, long before a fight
+  import('./boss-fx.js').then(m => (game.bossFx = bossFx = new m.BossFx(scene, fightFx)), () => {});
   juice.mount(document.getElementById('jolt')); // (the player's choice: the picture held and shaken, or not)
   const kills = new Kills(document.getElementById('kills'), sim); // the creatures she has felled since the page was opened
   const classPick = new ClassPick(document.getElementById('classes'), document.getElementById('classNote'), sim); // the choice of her class, while the game stands
@@ -358,6 +363,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     cityLife.update(sim, camera.position, moved, ((sim.trams.at ?? sim.tick) + part) * TICK);
     sim.dummies.forEach((d, i) => dummyViews[i].update(d, moved));
     if (!juice.holding) monsterViews.update(sim, camera.position, lively, t);
+    if (bossFx) bossFx.take(sim, monsterViews, camera, lively);
     npcs.update(moved, hero, talk.speaker, sim.quests.side); // (and the marks over their heads, the things of her side tasks)
     hopeVillage.update(moved, (net ? dayStep() : sim.tick + part) * TICK, hero); // (the people's step is the game's: the room's online)
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
@@ -372,6 +378,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     bladeFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     archerFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved, camera);
     assassinFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
+    kineticFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     healerFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     tameFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved);
     dropsView.update(sim, t, camera);
@@ -379,6 +386,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     chestFeed.update(sim, dt);
     enchantFx.update(sim, camera.position, dt, t);
     juice.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, dt, moved);
+    if (bossFx) bossFx.update(moved);
     if (net) net.update(moved, camera, hero); // (her keys go; the others are drawn, heard, named)
     sound.update(sim);
     if (playing && Math.abs(cam.dist - distWas) > JERK.dist) window.REC?.note('камера', `скачок расстояния ${distWas.toFixed(2)} → ${cam.dist.toFixed(2)} м`);
@@ -457,7 +465,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bladeFx, archerFx, assassinFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, details: stream };
+  const game = { menu, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, details: stream };
   Object.assign(window, { game });
   return game;
 }

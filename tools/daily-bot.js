@@ -42,7 +42,8 @@ export function fight(B, gear, seed) {
   bot.ways.ask = (x, z) => Math.abs(x - ar.x) < half && Math.abs(z - ar.z) < half; // (her ways are found on the land: in the arena, its floor is all there is)
   const t0 = bot.secs;
   for (let s = 0; s < DAILY.lasts + 2 && sim.daily.fight && sim.daily.fight.won < 0; s += 1) bot.play(bot.secs + 1);
-  return { won: sim.daily.rec.won, secs: Math.round(bot.secs - t0), fell: bot.deaths > 0 };
+  const F = sim.daily.fight; // (won: the fight stands won; in the game's test, DAILY.test, her record is not written)
+  return { won: !!(F && F.won >= 0), secs: Math.round(bot.secs - t0), fell: bot.deaths > 0 };
 }
 
 const rows = [];
