@@ -9,6 +9,7 @@ import { turnTo } from '../shared/hero.js';
 import { slamR } from '../shared/monsters.js';
 import { monsterLook, lookOf } from './monster-looks.js';
 import { beastOf } from '../shared/subs.js';
+import { LEAD } from '../shared/config/dungeon.js';
 
 const DRAW = 170; // m from the camera: the creatures nearer than this are drawn
 const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45 }; // a creature's health over its head: m wide, high, over it; shown from this near
@@ -30,6 +31,10 @@ const SHOT = { wispBlue: 0x7fc4ff, salamander: 0xff8a2a, centaur: 0xd8c08a, djin
 // (a pet's skill is shown as a ring where it was cast, by the skill's type: pet-skills.js cast)
 const RING = { slam: 0xff3a2a, roar: 0xffd76a, area: 0xffffff, hit: 0xffffff, heal: 0x6ef0a0, rise: 0x6ef0a0, post: 0x6ef0a0, pet: 0x6ef0a0 };
 const FX_FOR = 0.45; // s the ring of a pet's ability is seen
+// an elite (a seasoned one: config/dungeon.js LEAD), told at a glance: a golden ring round its feet, `ring` m past its
+// body, and a golden diamond over its head, `gem` m wide, `over` m over its health's place, turning `spin` rad/s
+// (a sprite of the bars' own kind and a ring of the rings': no new shader comes with it)
+const ELITE = { color: 0xffc83d, ring: 0.45, gem: 0.34, over: 0.45, spin: 2 };
 // what is laid on the ground stands this many m over it: the airfield's tarmac is drawn 0.12 m over the land
 const UP = 0.2;
 // a trick wound up: where it will fall, red, filling as it comes (a howl: yellow, spreading); blink: rad/s it flickers
@@ -40,6 +45,7 @@ const strip = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const bars = { back: new THREE.SpriteMaterial({ color: 0x14181e }), foe: new THREE.SpriteMaterial({ color: 0xe5484d }), boss: new THREE.SpriteMaterial({ color: 0xff9f1a }), pet: new THREE.SpriteMaterial({ color: 0x46c36f }) };
 const flatRing = new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), ballShape = new THREE.SphereGeometry(0.5, 8, 6);
+const gemOf = new THREE.SpriteMaterial({ color: ELITE.color, rotation: Math.PI / 4 }); // (a square on its corner)
 const glow = new Map();
 const glowOf = (color, see) => glow.get(color + ':' + see) || glow.set(color + ':' + see, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: see, depthWrite: false })).get(color + ':' + see);
 
@@ -63,8 +69,8 @@ function groundRing(scene, color, filled = false) {
 }
 
 class BeastView {
-  /** @param kind  its kind @param sub  its sort (SUBS) @param size  times its kind's size @param {'foe' | 'boss' | 'pet'} who */
-  constructor(scene, kind, sub, size, who) {
+  /** @param kind  its kind @param sub  its sort (SUBS) @param size  times its kind's size @param {'foe' | 'boss' | 'pet'} who @param elite  it is seasoned: its marks */
+  constructor(scene, kind, sub, size, who, elite = false) {
     this.scene = scene;
     this.kind = kind;
     this.sub = sub;
@@ -91,6 +97,13 @@ class BeastView {
       this.mark = groundRing(scene, RING.pet);
       this.mark.visible = true;
     }
+    this.elite = elite;
+    if (elite) {
+      this.crest = groundRing(scene, ELITE.color);
+      this.gem = new THREE.Sprite(gemOf);
+      this.gem.scale.setScalar(ELITE.gem);
+      this.root.add(this.gem);
+    }
     scene.add(this.root);
     this.at = null; // where it is drawn
     this.walked = 0; // m it has walked (its legs go by it)
@@ -103,6 +116,7 @@ class BeastView {
   drop() {
     this.scene.remove(this.root);
     if (this.mark) this.scene.remove(this.mark);
+    if (this.crest) this.scene.remove(this.crest);
     if (this.circle) this.scene.remove(this.circle);
     if (this.warn) this.scene.remove(this.warn.ring, this.warn.lane);
   }
@@ -193,6 +207,14 @@ class BeastView {
       this.bar.position.set(0, y, 0);
       this.bar.scale.set(w * part, BAR.h, 1);
     }
+    // an elite's marks: its golden ring, laid as the ground lies, and its diamond over its head (gone as it falls)
+    if (this.crest) {
+      lay(this.crest, W, A.x, A.y, A.z);
+      this.crest.scale.setScalar(m.r + ELITE.ring);
+      this.crest.visible = this.gem.visible = !lies && !flies;
+      this.gem.position.set(0, m.h + (S.float || 0) * (m.k || 1) + BAR.over + ELITE.over, 0);
+      this.gem.scale.x = ELITE.gem * Math.abs(Math.cos(t * ELITE.spin)) + 0.04; // (it turns: its width swings)
+    }
     if (this.mark) {
       this.mark.position.set(A.x, A.y + 0.06, A.z);
       this.mark.scale.setScalar(m.r + 0.25);
@@ -235,10 +257,10 @@ export class MonsterViews {
     const show = (key, m, who, lies) => {
       let v = this.views.get(key);
       // (another kind under the same number, or another look of its kind: the look was changed, or its model has come)
-      const was = v && v.kind === m.kind && v.sub === m.sub ? v : null;
+      const was = v && v.kind === m.kind && v.sub === m.sub && v.elite === (m.grade === LEAD) ? v : null;
       if (v && (!was || v.look !== lookOf(m.sub || m.kind))) (v.drop(), (v = null));
       if (!v) {
-        this.views.set(key, (v = new BeastView(this.scene, m.kind, m.sub, m.k || 1, who)));
+        this.views.set(key, (v = new BeastView(this.scene, m.kind, m.sub, m.k || 1, who, m.grade === LEAD)));
         if (was) Object.assign(v, { at: was.at, walked: was.walked, fallen: was.fallen }); // (it goes on from where it stood)
       }
       v.update(m, lies, eye, dt, t, sim.world);

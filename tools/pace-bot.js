@@ -42,5 +42,7 @@ console.log(`  tasks: the elder ${min(R.quests.hope)} min, 15 wolves ${min(R.que
 console.log('  level:  ' + [2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 21].map(l => `${l}: ${min(R.levels[l])}`).join('  '));
 console.log(`  reached level ${R.lvl} (${Math.round((sim.hero.xp / Math.max(1, need(R.lvl))) * 100)} % of the next), deaths ${R.deaths}, ran ${(R.run / 1000).toFixed(1)} km`);
 console.log(`  kills: ${Object.entries(R.kills).map(([k, n]) => `${k} ${n}`).join(', ')} (${Object.values(R.kills).reduce((a, n) => a + n, 0)} in all)`);
+const gaps = R.peaks.map((s, i) => s - (i ? R.peaks[i - 1] : 0)).concat(R.secs - (R.peaks.at(-1) || 0)); // (from the start to the first, between two, from the last to the end)
+console.log(`  elites (the peaks): ${R.peaks.length}, one every ${min(R.secs / Math.max(1, R.peaks.length))} min, the longest wait ${min(Math.max(...gaps))} min`);
 console.log(`  time: ${Object.entries(R.t).map(([k, s]) => `${k} ${((100 * s) / R.secs).toFixed(0)} %`).join(', ')}`);
 if (json) fs.writeFileSync(json, JSON.stringify({ cls, ...R }));

@@ -88,6 +88,20 @@ export const ISLE = {
     //   off it (in sight on the way: the next task's promise)
     zone: { lands: { hope: 190, meadows: 220 }, apart: 160, site: 40, tries: 12 }, // (190, 220: on 90 % of the zone's land a pack within 15 s' run, chests left out: tools/density-bot.js)
     first: { n: 8, ring: [150, 450], step: 25, size: [1, 2], kinds: ['wolf', 'wolf', 'wolf', 'wispBlue', 'wolf', 'wolf', 'wispRed', 'wolf'], way: 45, seen: 120, apart: 110 },
+    // fields: the fields along the ways (as in Rappelz: the road itself is the hunt): along every road that is driven
+    //   (no railway, no tunnel's mouth) through the zone's lands, a home every `every` m of road, on its two sides in
+    //   turn, between `off` m [least, most] off its carriageway's edge (tried `tries` times); `size` creatures in turn;
+    //   `apart` m from every other pack (over two aggros: a fight wakes no other), none in the young ones' ring nor in a
+    //   place's or a villa's leash; the land's kind there, its level by the same rule
+    fields: { every: 55, off: [12, 40], size: [1, 2, 1, 2, 3], apart: 45, tries: 6 },
+    // elite: the peaks of the hunt: the share `share` of the island's packs (but those of the layers `skip`: '' the
+    //   generator's) is led by a seasoned one (config/dungeon.js LEAD: ×4 health and experience, ×2.5 blow, a third
+    //   bigger; loot.js: surely a thing, its colour as from the tier over its own), from a stream of its own
+    elite: { share: 0.2, skip: ['first'] },
+    // camp: the camps: a pack whose home is the middle of a kit of `kits` (the dress laid at the generator's packs:
+    //   island-kit-plans.js AT_PACK), within `at` m, is always led by an elite, and its square's chest always lies in it
+    //   (chests.js: within `r` m [least, most] of the kit's middle), back there when it has moved on
+    camp: { kits: ['orc-camp', 'wolf-den', 'ruin', 'wisp-stones', 'wreck'], at: 2, r: [3, 9] },
   },
   // The lands' own things (island-props.js): each land's signature rocks, bones, dead trees and ruins, stood in
   // groups. Their models: assets/models/prop/<kind>.glb (tools/hf/props.py fits them: a model is as big as the middle

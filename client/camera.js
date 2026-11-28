@@ -13,7 +13,8 @@ export const CAM = {
   wall: 0.35, // m kept between the camera and a wall
   step: 0.5, // m: the way back from her is tried for walls this often
   stepUnder: 0.1, // m: so often under the land (the underground's walls are 0.3 m thick: tried every 0.5 m, one was stepped over)
-  near: 0.9, // m: never closer to what it looks at
+  near: 0.9, // m: never closer to what it looks at, unless a wall is nearer still: then `face` m before the wall's face
+  face: 0.05,
   floor: 0.6, // m over the ground at least
   jump: 20, // m: the point it looks at moved further than this at once (a new place): there at once, no glide
 };
@@ -44,6 +45,16 @@ export function freeBehind(W, from, back, max) {
     return free;
   }
   return max;
+}
+
+/**
+ * How far back from `from` the camera stands, wanting `want` m: CAM.wall short of the first wall, and no nearer than
+ * CAM.near; but never past the wall's face (her back to a wall, or hanging on one with the camera turned to it: the
+ * nearest it may come would be inside the wall, so it stands just before the face).
+ */
+export function standBack(W, from, back, want) {
+  const way = freeBehind(W, from, back, want + CAM.wall);
+  return Math.max(0, Math.min(CAM.near, way - CAM.face), way - CAM.wall);
 }
 
 export class FollowCam {
@@ -96,7 +107,7 @@ export class FollowCam {
     const cp = Math.cos(this.pitch);
     const back = { x: -Math.sin(this.yaw) * cp, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * cp };
     const want = m.dist + v * (m.perSpeed || 0);
-    const free = Math.max(CAM.near, freeBehind(this.W, this.at, back, want + CAM.wall) - CAM.wall);
+    const free = standBack(this.W, this.at, back, want);
     this.dist = free < this.dist ? free : this.dist + (free - this.dist) * ease(CAM.ease.out, dt);
 
     const cam = this.camera;

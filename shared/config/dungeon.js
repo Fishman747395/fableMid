@@ -86,6 +86,8 @@ export const GRADES = [
   { hp: 14, dmg: 2.6, k: 1.7, xp: 14 }, // 3: a warden
   { hp: 45, dmg: 3, k: 2.4, xp: 45 }, // 4: the final boss
 ];
+/** The grade of a pack's leader, a dungeon's or the open world's elite (a pack's `lead`): seasoned. */
+export const LEAD = 2;
 
 /** The creatures of the dungeons (shared/dungeons.js, monsters.js). */
 export const DEN = {

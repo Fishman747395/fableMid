@@ -20,16 +20,22 @@ Within a stage, newest first.
 2. A thing's card: its 3D model, its numbers, better or worse than what she wears.
 3. Things seen on her: the weapon in her hand, wings or a cloak, the glow of her armour.
 4. The models: 6 slots × 5 rarities by `tools/blender/items.py` (in the place of the stand-in shapes).
-5. Things kept on the server, in her record (the owner's yes, 20 Nov): without it any value in the game is false (pillar 6).
+5. ~~Things kept on the server, in her record~~ — what she wears, built 27 Nov (`PLAN.md`). Left for when they come
+   online: her bag, her cards and cubes (online today a kill's thing is worn or left, cards are not used, cubes are alone-only).
 
 ## Stage 2. Hunt, don't commute (pillar 2)
 1. A density map: a bot measures from every point she can reach the seconds to the nearest thing worth stopping for:
    the «before».
-2. Fields of creatures along the roads, camps of creatures round a chest, elites, small events on the road.
+2. ~~Fields of creatures along the roads, camps of creatures round a chest, elites~~ — built 27 Nov (`PLAN.md`). Left:
+   small events on the road.
 3. A half-abandoned town by the start: grey boxes first, the owner runs through them, then its dress.
 Proof: on 90 % of the land she can reach something is within 15 s on foot; the owner's run from level 1 to 10.
 
 ## Stage 3. Parkour (Fable)
+**Built 27 Nov, night, by Fable, then switched off by the owner** (the poses: `PARKOUR.on` in `config/core.js`;
+`PLAN.md` «Parkour»). To bring it back: real clips of the moves, then `on: true`. The open question decided for the
+night: any wall or box within the reach (`PARKOUR` in `config/core.js`); a house is out of reach by its height. Left:
+real clips, sounds, a hint on screen, the `PROTOCOL` question (`hero.park` already rides in snapshots).
 Put here, not earlier: it is good for freedom of movement but closes no pillar directly; the loot and the hunt's
 density do.
 - **Parkour, and an obstacle course by Город Надежды — FOR FABLE** (23 Nov, the owner: «эту задачу надо отдать FABLE»).
@@ -83,7 +89,7 @@ Pets and taming online, mounts (pets she rides), field bosses, teleports.
      decides.
   3. Later, with the tokenomics (stage 7): points into a share of the day's pool; guards against many wallets
      (the level and gear gates, payouts claimed by hand, late).
-  Depends on stage 1.5 (things kept on the server): until then her gear online is known only within a session.
+  Its stage 1.5 is built (what she wears is kept on the server, 27 Nov): her gear online is known between sessions.
 
 ## Stage 6. Cars (pillar 5)
 A collection of cars as cards, upgrades, fighting from a car, flying cars.

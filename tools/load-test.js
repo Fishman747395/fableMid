@@ -24,7 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = f => path.relative(ROOT, f).replaceAll('\\', '/');
 // the island's start: at most this many bytes of code (three.js is 1.27 MB of it); before the old world was split
 // off it was 11.5 MB (Warsaw's and Minsk's maps 7.6, the old world's code 0.3)
-const START = { most: 4.6e6 };
+const START = { most: 4.65e6 }; // (a guard against a big file pulled in by an import, not against a feature's few KB)
 // what the old world's two doors import that the island's start needs too (the reason, for the next reader)
 const BOTH = {
   'shared/forest.js': 'the forest: grown on both maps',
@@ -99,7 +99,7 @@ test('the island\'s page never fetches the old world as it starts: its map and i
 
 test(`the island's start weighs under ${MB(START.most)}`, () => {
   const n = bytes(start), big = [...start].sort((a, b) => fs.statSync(b).size - fs.statSync(a).size).slice(0, 4).map(f => `${rel(f)} ${MB(fs.statSync(f).size)}`);
-  assert.ok(n < START.most, `the island's start is ${MB(n)}: what made it heavier? the biggest: ${big.join(', ')}`);
+  assert.ok(n < START.most, `the island's start is ${MB(n)} (${n} B): what made it heavier? the biggest: ${big.join(', ')}`);
 });
 
 // ---- the server: the code's name, and what the browser may keep

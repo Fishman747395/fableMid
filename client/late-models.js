@@ -8,7 +8,7 @@
 // to the views that wear it when it has come. A model whose shader is not one built at the start (another class's
 // paint: the assassin's is see-through) has it built beside the frames before any view wears it (stream-loader.js
 // built): none is built in the frame that first draws it.
-import { HERO_MODELS } from './views.js';
+import { HERO_MODELS, climbsBy } from './views.js';
 import { HERO_FINE } from './hero-looks.js';
 import { loadModel } from './hero-model.js';
 import { dressFigure } from './paint.js';
@@ -58,4 +58,12 @@ export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, 
       });
     }).catch(lost(file));
   }
+  // parkour's picture (code she begins without): her poses in a move, and the obstacle course's boxes on a map that
+  // has one, in the scene once their shader is built
+  import('./hero-climb.js').then(m => climbsBy(m.HeroClimb)).catch(lost('hero-climb.js'));
+  if (W && W.course)
+    import('./course-view.js').then(m => {
+      const mesh = m.courseMesh(W);
+      return stream.built([mesh]).then(() => heroView.scene.add(mesh));
+    }).catch(lost('course-view.js'));
 }

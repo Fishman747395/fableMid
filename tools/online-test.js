@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { TICK, NET, PVP, SLASH, HERO, RIDE } from '../shared/config/core.js';
 import { CORE_CAR } from '../shared/config/vehicles.js';
 import { carCircles } from '../shared/car.js';
-import { FIGHT, MON, SPECIES, TIER } from '../shared/config/bestiary.js';
+import { FIGHT, MON, SPECIES, TIER, SLOTS } from '../shared/config/bestiary.js';
 import { ARCHER, SPELL_AT, SPEC_AT } from '../shared/config/classes.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { startOf } from '../shared/map.js';
@@ -692,6 +692,39 @@ test('her way at the change of class online: her key in the room\'s game chooses
   fs.writeFileSync(path.join(dir, 'k-bad.json'), JSON.stringify({ v: 1, lvl: 12, xp: 0, spec: 'wizard' }));
   const r = room.join(() => {}, () => {}, 'k-bad');
   assert.ok(r.sim.hero.lvl === 12 && r.sim.hero.spec === '', 'a record with a way that is none lost her level, or gave her the way');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('what she wears is kept on the server: back, she wears it and it counts at once (her page is sent it as she comes in); a record without it, or with a thing the game never made, wears nothing and keeps her level', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'room-')), room = new Room(W, new Players(dir));
+  room.herd.packs = [];
+  const p = room.join(() => {}, () => {}, 'k-worn'), bare = p.sim.loot.hpMax;
+  setLevel(p.sim, 7);
+  for (let slot = 0; slot < SLOTS.length; slot++) p.sim.loot.take({ slot, tier: 2 + (slot % 3), lv: 7, v: SLOTS[slot].v[2 + (slot % 3)] * 0.5, af: [] });
+  const worn = JSON.parse(JSON.stringify(p.sim.loot.worn)), hp = p.sim.loot.hpMax;
+  assert.ok(worn.every(Boolean) && hp > bare, 'the test gave her nothing to wear');
+  steps(room, [p], Math.round(KEEP.every / TICK));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'k-worn.json'), 'utf8')).worn, worn, 'what she wears was not written within KEEP.every s');
+  room.leave(p.id);
+  const got = [], q = room.join(m => got.push(m), () => {}, 'k-worn');
+  assert.deepEqual(JSON.parse(JSON.stringify(q.sim.loot.worn)), worn, 'back, she does not wear what she wore');
+  assert.ok(q.sim.loot.hpMax === hp && q.sim.hero.hp === hp, 'what she wears does not count as she comes in (her health)');
+  steps(room, [q], 3);
+  const first = got.find(m => m.t === 's' && m.me && m.me.worn);
+  assert.ok(first && JSON.stringify(first.me.worn) === JSON.stringify(worn), 'her page was not sent what she wears as she came in');
+  // (a new player: nothing on, nothing sent of it, no word of it written)
+  const seen = [], n = room.join(m => seen.push(m), () => {}, 'k-none');
+  gainXp(n.sim, 3); // (something to write)
+  steps(room, [n], Math.round(KEEP.every / TICK) + 1, () => input({ mx: 1 }));
+  assert.ok(!seen.some(m => m.t === 's' && m.me && m.me.worn), 'what a new player wears (nothing) was sent');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'k-none.json'), 'utf8')).worn, undefined, 'a word of what she wears was written with nothing on');
+  // (a record of before, and one whose thing the game never made: her level kept, nothing on)
+  fs.writeFileSync(path.join(dir, 'k-old.json'), JSON.stringify({ v: 1, lvl: 9, xp: 3 }));
+  fs.writeFileSync(path.join(dir, 'k-forged.json'), JSON.stringify({ v: 1, lvl: 9, xp: 3, worn: worn.map((it, i) => (i ? it : { ...it, v: 1e6 })) }));
+  for (const key of ['k-old', 'k-forged']) {
+    const r = room.join(() => {}, () => {}, key);
+    assert.ok(r.sim.hero.lvl === 9 && r.sim.loot.worn.every(it => it === null), `${key}: her level was lost, or she wears something`);
+  }
   fs.rmSync(dir, { recursive: true });
 });
 

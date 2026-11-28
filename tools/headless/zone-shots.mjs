@@ -206,6 +206,7 @@ const shots = [
 for (const s of (await import('./zone-shots-more.mjs')).MORE_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the second filling's: zone-shots-more.mjs)
 for (const s of (await import('./zone-shots-settle.mjs')).SETTLE_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the settlements' and the quest places': zone-shots-settle.mjs)
 for (const s of (await import('./zone-shots-road.mjs')).ROAD_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the road's fullness: zone-shots-road.mjs)
+for (const s of (await import('./zone-shots-hunt.mjs')).HUNT_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the hunt's fields, elites and camps: zone-shots-hunt.mjs)
 for (const s of (await import('./zone-shots-villa.mjs')).VILLA_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the villas: zone-shots-villa.mjs)
 const spotsIn = process.env.SPOTS_IN ? JSON.parse(fs.readFileSync(process.env.SPOTS_IN, 'utf8')) : null, spots = {};
 fs.mkdirSync(OUT, { recursive: true });

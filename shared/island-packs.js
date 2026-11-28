@@ -13,7 +13,9 @@
 // the first zone has two layers of its own over them (zonePacks, after the zone's dress: no camp is laid at their
 // homes, they roam between the camps): more packs between the generator's (ISLE.packs.zone), and the young ones round
 // the village the game begins in, of levels 1–2, one or two creatures each, the first task's wolves (ISLE.packs.first).
-//   W.packs   [{x, z, out: 0, city: its land's key, tier, kind, lv, layer?: 'zone' | 'first', size?}] (the generator's first, in its order)
+// The fields along the first zone's ways (ISLE.packs.fields) are its third layer; a share of all of them is led by an
+// elite (elites: ISLE.packs.elite), and every camp's (a pack at a kit of its own: its square's chest lies there, chests.js).
+//   W.packs   [{x, z, out: 0, city: its land's key, tier, kind, lv, layer?: 'zone' | 'first' | 'field', size?, lead?, camp?}] (the generator's first, in its order)
 // Plain functions of the generated world: no DOM, no three.js, no Math.random, no clock.
 import { ISLE } from './config/island.js';
 import { LANDS, PACKS, BIOME, fromMid } from './config/worldgen.js';
@@ -23,6 +25,7 @@ import { levelIn } from './progress.js';
 import { rng } from './noise.js';
 import { hypot } from './worldgen/det.js';
 import { wallOf } from './island-props.js';
+import { along } from './island-places.js';
 
 const P = ISLE.packs;
 
@@ -160,6 +163,41 @@ export function zonePacks(W, G) {
           break;
         }
       }
+  }
+
+  // ---- the fields along the ways: a home every so far along each road that is driven through the zone's lands, on
+  // its two sides in turn, a little off its carriageway; one, two or three creatures; from a stream of its own
+  const FL = P.fields, fl = rng((W.seed ^ 0xf1e1d) >>> 0), zone = new Set(keys.map(k => LANDS.findIndex(L => L.key === k)));
+  const offVillas = (x, z) => (W.villas || []).every(v => hypot(x - v.x, z - v.z) > v.r + MON.leash + MON.spread + Z.site); // (a villa's grounds have their own crowd)
+  let n = 0;
+  for (const rd of W.roads) {
+    if (rd.rail || rd.mouth) continue;
+    for (let s = FL.every / 2, side = 1, total = rd.len[rd.len.length - 1]; s < total; s += FL.every, side = -side) {
+      const q = along(rd, s);
+      for (let t = 0; t < FL.tries; t++) {
+        const off = rd.w / 2 + FL.off[0] + fl() * (FL.off[1] - FL.off[0]), x = q.x - q.tz * off * side, z = q.z + q.tx * off * side, c = cellOf(G, x, z);
+        if (!zone.has(G.land[c]) || G.slope[c] > PACKS.steep || !room(x, z) || !offSites(x, z) || !offVillas(x, z) || !apart(x, z, FL.apart) || (home && hypot(x - home.x, z - home.z) < F.ring[1] + Z.apart / 2)) continue;
+        const kinds = kindsAt(LANDS[G.land[c]], c), [kind, , sub] = kinds[Math.floor(fl() * kinds.length)];
+        add(x, z, kind, 'field', FL.size[n++ % FL.size.length], sub);
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * The elites, the hunt's peaks: a share of the island's packs (ISLE.packs.elite) is led by a seasoned one (a pack's
+ * `lead`: monsters.js fill). Over the packs laid so far, in their order, from a stream of its own: after the first
+ * zone's layers, before the villas' and the glens' (they have strong ones of their own).
+ */
+export function elites(W) {
+  const E = P.elite, luck = rng((W.seed ^ 0xe117e) >>> 0);
+  for (const p of W.packs) if (!E.skip.includes(p.layer || '') && luck() < E.share) p.lead = true;
+  // (a camp's pack, always: the kit laid at its home)
+  for (const s of W.kits.sets) {
+    if (!P.camp.kits.includes(s.kind)) continue;
+    const p = W.packs.find(q => !q.layer && hypot(q.x - s.x, q.z - s.z) <= P.camp.at);
+    if (p) (p.lead = true), (p.camp = true);
   }
 }
 

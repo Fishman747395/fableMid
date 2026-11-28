@@ -9,7 +9,7 @@ import { NO_INPUT } from '../../shared/sim.js';
 import { TICK, HERO } from '../../shared/config/core.js';
 import { SLOPE } from '../../shared/config/vehicles.js';
 import { SPECIES, MON, TIER, FEATS } from '../../shared/config/bestiary.js';
-import { GRADES } from '../../shared/config/dungeon.js';
+import { GRADES, LEAD } from '../../shared/config/dungeon.js';
 import { ARCHER } from '../../shared/config/classes.js';
 import { SPELLS } from '../../shared/config/core.js';
 import { isFree } from '../../shared/map.js';
@@ -183,6 +183,7 @@ export class Bot {
     this.t = { go: 0, fight: 0, rest: 0, wait: 0, flee: 0, talk: 0, dead: 0 };
     this.deaths = 0;
     this.kills = {};
+    this.peaks = []; // the s an elite (config/dungeon.js LEAD) fell at: the hunt's peaks
     this.levels = { 1: 0 }; // level → the s it was reached at
     this.quests = {}; // a task's id → the s it was done at
     this.run = 0; // m she covered
@@ -233,7 +234,7 @@ export class Bot {
   decide() {
     const sim = this.sim, h = sim.hero;
     this.read();
-    for (const m of sim.monsters.near) if (m.dead && !this.felled.has(m.id)) this.felled.add(m.id), (this.kills[m.kind] = (this.kills[m.kind] || 0) + 1);
+    for (const m of sim.monsters.near) if (m.dead && !this.felled.has(m.id)) this.felled.add(m.id), (this.kills[m.kind] = (this.kills[m.kind] || 0) + 1), m.grade === LEAD && this.peaks.push(Math.round(this.secs));
     if (h.dead) return void ((this.mode = 'dead'), (this.inp = NO_INPUT), (this.way = null));
     if (this.talkLeft > 0) return void ((this.talkLeft -= BOT.every * TICK), (this.mode = 'talk'), (this.inp = NO_INPUT));
     const foes = this.foes(), max = sim.loot.hpMax;
@@ -433,6 +434,6 @@ export class Bot {
 
   /** What the run came to: the s each level was reached at, the tasks, the deaths, the time by what she did. */
   report() {
-    return { secs: this.secs, lvl: this.sim.hero.lvl, levels: this.levels, quests: this.quests, deaths: this.deaths, kills: this.kills, t: this.t, run: Math.round(this.run), track: this.track };
+    return { secs: this.secs, lvl: this.sim.hero.lvl, levels: this.levels, quests: this.quests, deaths: this.deaths, kills: this.kills, peaks: this.peaks, t: this.t, run: Math.round(this.run), track: this.track };
   }
 }

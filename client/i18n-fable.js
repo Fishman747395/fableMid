@@ -527,6 +527,7 @@ export const EXACT = {
   'держит место': 'holding its ground',
   'атакует по приказу': 'attacking on your order',
   'метка приручения': 'taming mark', // (the taming: hud.js, the creature by her and the hint)
+  'элита': 'elite', // (a pack's seasoned leader: hud.js, the foe's line)
   'заменит питомца': 'replaces your pet',
   'В онлайне приручения пока нет': 'No taming online yet',
   'метка смерти': 'death mark',

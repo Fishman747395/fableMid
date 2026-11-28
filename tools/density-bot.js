@@ -21,6 +21,7 @@ import { png } from './lib/png.js';
 export const GOAL = { secs: 15, share: 0.9 }; // s on foot; the share of the land she reaches (the road map's proof)
 const GRID = { cell: 10, slope: 1, most: 120 }; // m a cell; the steepest rise per metre she runs up; s past which nothing is counted
 const R = { pack: 25, chest: 6, stop: 20, place: 15 }; // m round a thing within which she is at it (a set's, a site's: its own r)
+const ROADS = { near: 60, step: 10 }; // m: a pack this near the road counts (beyond its aggro: seen from the road, a step aside); m between two samples
 const BANDS = [[15, [70, 170, 80]], [30, [225, 205, 60]], [60, [235, 135, 50]], [Infinity, [200, 55, 50]]]; // s → colour
 
 const arg = name => {
@@ -72,6 +73,31 @@ export function measure(W, skip = []) {
   return { D, things, all: { cells: all.cells, share: all.near / Math.max(1, all.cells) }, lands, longest, worst: far };
 }
 
+/**
+ * Along the roads (pillar 2, «the road itself is the hunt»): the share of the length of the roads that are driven, by
+ * land, that has a pack's home within `near` m (sampled every `step` m). @returns {{key:string, km:number, share:number}[]}
+ */
+export function alongRoads(W, near = ROADS.near, step = ROADS.step) {
+  const cell = 64, grid = new Map(), key = (i, k) => i * 4096 + k;
+  for (const p of W.packs) if (p.layer !== 'drill') (grid.get(key(Math.floor(p.x / cell), Math.floor(p.z / cell))) || grid.set(key(Math.floor(p.x / cell), Math.floor(p.z / cell)), []).get(key(Math.floor(p.x / cell), Math.floor(p.z / cell)))).push(p);
+  const by = new Map();
+  for (const rd of W.roads) {
+    if (rd.rail || rd.mouth) continue;
+    for (let i = 1; i < rd.pts.length; i++) {
+      const [ax, az] = rd.pts[i - 1], [bx, bz] = rd.pts[i], L = Math.hypot(bx - ax, bz - az);
+      for (let s = 0; s < L; s += step) {
+        const x = ax + ((bx - ax) * s) / L, z = az + ((bz - az) * s) / L, land = landOf(W, x, z), b = by.get(land) || by.set(land, { n: 0, near: 0 }).get(land);
+        let hit = false;
+        for (let gi = Math.floor((x - near) / cell); gi <= Math.floor((x + near) / cell) && !hit; gi++)
+          for (let gk = Math.floor((z - near) / cell); gk <= Math.floor((z + near) / cell) && !hit; gk++) hit = (grid.get(key(gi, gk)) || []).some(p => Math.hypot(p.x - x, p.z - z) <= near);
+        b.n++;
+        if (hit) b.near++;
+      }
+    }
+  }
+  return LANDS.filter(l => by.has(l.key)).map(l => ({ key: l.key, km: (by.get(l.key).n * step) / 1000, share: by.get(l.key).near / by.get(l.key).n }));
+}
+
 /** The picture: a cell a pixel. */
 export function picture(M) {
   const { D, things } = M, n = D.n, rgb = new Uint8Array(n * n * 3);
@@ -93,6 +119,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // (a chest lies in every square of the map, a small hidden thing: the land without them is what the hunt itself gives)
   const bare = measure(W, ['chest']);
   console.log(`without the chests (${bare.things.length} things): ${pct(bare.all.share)}; by land: ${bare.lands.map(l => `${l.key} ${pct(l.share)}`).join(', ')}`);
+  console.log(`along the roads, a pack within ${ROADS.near} m: ${alongRoads(W).map(l => `${l.key} ${pct(l.share)} of ${l.km.toFixed(0)} km`).join(', ')}`);
   console.log(`the longest run to anything: ${Number.isFinite(M.longest) ? M.longest.toFixed(0) + ' s' : `over ${GRID.most} s`}`);
   console.log('the worst places (x, z: the land):');
   for (const w of M.worst) console.log(`  ${w.x}, ${w.z}  ${Number.isFinite(w.secs) ? w.secs.toFixed(0) + ' s' : `> ${GRID.most} s`}  ${w.land}`);

@@ -251,7 +251,7 @@ export function glenPacks(W, G) {
     }
   };
   for (const p of W.packs) {
-    if (p.layer !== 'zone' && p.layer !== 'first') continue;
+    if (p.layer !== 'zone' && p.layer !== 'first' && p.layer !== 'field') continue;
     for (const q of [...W.glens, ...W.nooks.filter(o => o.line)]) {
       if (hypot(p.x - q.x, p.z - q.z) > 400) continue;
       const t = troughAt(q.line, p.x, p.z);

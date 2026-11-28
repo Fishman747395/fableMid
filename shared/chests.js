@@ -14,6 +14,7 @@
 import { rng, hash2 } from './noise.js';
 import { TICK } from './config/core.js';
 import { CHESTS } from './config/chests.js';
+import { ISLE } from './config/island.js';
 import { LANDS } from './config/worldgen.js';
 import { TIERS, SPECIES } from './config/bestiary.js';
 import { isFree, floorAt, startOf } from './map.js';
@@ -23,8 +24,8 @@ import { levelsOf } from './island-packs.js';
 import { kindsOf } from './monsters.js';
 
 /**
- * A place for a chest. by: what hides it ('rock': a thing of the land, 'ruin': a thing of a kit, 'tree', 'water', or
- * 'open': nothing); lv, tier: the level and the creatures' tier of its land there.
+ * A place for a chest. by: what hides it ('rock': a thing of the land, 'ruin': a thing of a kit, 'tree', 'water',
+ * 'camp': a camp's fire, guarded by its pack (a camp's square has no other place), or 'open': nothing); lv, tier: the level and the creatures' tier of its land there.
  * @typedef {{x:number, y:number, z:number, yaw:number, by:string, lv:number, tier:'D' | 'C' | 'B' | 'A' | 'S'}} Spot
  * A chest alive. id: its number (its square's, times GENS, and which of the square's chests it is); rare: 0..3.
  * @typedef {Spot & {id:number, key:number, g:number, rare:number}} Chest
@@ -32,7 +33,7 @@ import { kindsOf } from './monsters.js';
  * @typedef {{what:'xp', v:number} | {what:'item', name:string, tier:number} | {what:'cube', tier:number} | {what:'card', name:string, tier:number}} Got
  */
 
-const C = CHESTS, S = C.spot, B = C.by;
+const C = CHESTS, S = C.spot, B = C.by, CAMP = ISLE.packs.camp;
 const SIDE = 128, HALF = 64; // (a square's number: its column and row, each from -HALF, in a row of SIDE)
 const GENS = 1024; // (a chest's number keeps which of its square's chests it is under this)
 const SALT = 0xc4e5;
@@ -94,6 +95,14 @@ function find(W, G, key, levelOf) {
       for (let iz = Math.floor(z0 / cell); iz <= Math.floor((z0 + C.cell - 1) / cell); iz++) for (const p of of(ix, iz)) if (p.x >= x0 && p.x < x0 + C.cell && p.z >= z0 && p.z < z0 + C.cell) l.push(p);
     return l;
   };
+  // in a camp (island-packs.js elites: a pack at its kit's middle): the square's chest lies by its fire, and only there
+  for (const p of W.packs) {
+    if (!p.camp || p.x < x0 || p.x >= x0 + C.cell || p.z < z0 || p.z >= z0 + C.cell) continue;
+    for (let tries = 0; tries < S.tries; tries++) {
+      const a = R() * Math.PI * 2, d = CAMP.r[0] + R() * (CAMP.r[1] - CAMP.r[0]);
+      if (put(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, a + Math.PI, 'camp')) return out; // (it looks at the fire)
+    }
+  }
   const things = around(192, W.props.cell), ruins = around(192, W.kits.cell).filter(p => W.placeBy(p.x, p.z) >= S.stop), trees = around(64, (ix, iz) => W.trees.cell(ix, iz).trees).filter(t => t.h >= B.tree);
   some(things, B.each, 'rock');
   some(ruins, B.each, 'ruin');
@@ -118,7 +127,7 @@ export function chestAt(W, key, g) {
   const spots = spotsOf(W, key), n = spots.length;
   if (!n) return null;
   const seed = W.seed ^ SALT, stride = n > 1 ? 1 + Math.floor(hash2(key, 1, seed) * (n - 1)) : 0;
-  const spot = spots[(Math.floor(hash2(key, 0, seed) * n) + g * stride) % n];
+  const spot = spots[0].by === 'camp' ? spots[0] : spots[(Math.floor(hash2(key, 0, seed) * n) + g * stride) % n]; // (a camp's square: always in the camp)
   return { ...spot, id: key * GENS + (g % GENS), key, g, rare: pick(C.rare[TIERS.indexOf(spot.tier)], hash2(key, 2 + g, seed)) };
 }
 /** A chest by its number (the page's, of a snapshot). */

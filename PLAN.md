@@ -10,6 +10,63 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## What she wears, kept on the server (27 Nov, night): road map 1.5, the owner's yes of 20 Nov
+
+Online a thing is hers by the room's game (a kill's, a chest's): it was lost when she left. Now it is a word of her
+record (`server/players.js`: `worn`, written only when she wears something; read by `shared/save.js readWorn`, the
+browser record's own rule, so one rule says what a thing may be). The room puts it on her as she comes in, before
+her health is filled (it counts at once), and her page is sent it in her first snapshot (`me.worn`, a word the wire
+already had: no `PROTOCOL` + 1). A record of before has none; a forged thing (one the game never made) makes the whole
+word none and is told in the server's log, her level kept. Not kept online yet: her bag, cards, cubes (online there
+is no bag, cards are not used, cubes are the game alone's). Test: `online-test.js` «what she wears is kept».
+
+## Parkour (27 Nov, night): vault, mantle, hang, shimmy, leap, the landing roll; a course by Hope (road map stage 3, by Fable)
+
+Built by two Fable agents in turn (their note: `tools/headless/out/night/parkour/PROGRESS.md`). The rules are the Sim's
+(`shared/parkour.js`, called from `hero.js`; numbers `PARKOUR` in `config/core.js`): a ledge is a box's `top` ahead at
+her hands' height. Reach: a vault at a run ≤ 1.25 m, a mantle ≤ 2.2 m, a hang at 1.55–1.95 m over her feet, a leap from
+a hang up 0.3–1.7 m or aside 2.6 m; with no jump she only steps up onto what she will stand on (a villa's terrace rail
+holds her: `villas-test`). The course: `shared/island-course.js`, `config/course.js`, 140 m from the start, drawn by
+`client/course-view.js` (grey checker), her poses by code over the held `jump` clip (`client/hero-climb.js`, both by
+`import()`: the start 4.63 of 4.65 MB). `client/camera.js standBack`: the camera stops 5 cm before a wall's face (it
+went inside a wall nearer than 0.9 m, hanging or standing with her back to one). Proof: `node tools/parkour-bot.js`
+runs the whole course by keys in 10.2 s (3 vaults, 3 mantles, 4 hangs, 3 leaps, 2 rolls), `tools/parkour-test.js`
+(14, in `test:quick`); pictures `parkour-shots.mjs` → `tools/headless/out/night/parkour/parkour.jpg`.
+**Switched off** (the owner, 27 Nov, 22:23: the poses are not good enough): `PARKOUR.on: false` — no move, no landing
+roll, no course (`W.course` null); the code stays, `tools/parkour-test.js` and `parkour-bot.js` turn it on
+(`tools/lib/parkour-on.js`) and a test proves the switch. Back on with real clips of her moves (Meshy, when there are
+credits) or Fable's poses redone. Open then: `hero.park` rides in snapshots without `PROTOCOL` + 1.
+Not done: real clips (the bow stays in her hand while she hangs), sounds, a hint, a close-up camera facing the wall.
+
+## The hunt's rhythm (27 Nov, night): fields along the ways, elites, camps round a chest (road map 2.2, pillar 2)
+
+The aim: not only something near (2.1 made the zone dense) but a peak now and then, as in Rappelz. Built, alone and
+online (the room's herd lays the same packs from the same map):
+- **The fields** (`island-packs.js zonePacks`, `ISLE.packs.fields`): along every road that is driven through the first
+  zone's lands, a home every 55 m of road, its two sides in turn, 12–40 m off the carriageway; 1–3 creatures; 45 m from
+  every other pack (over two aggros: a fight wakes no other: so `island-places-test` lets the fields be nearer than two
+  leashes, as the villas' and the glens' crowds), off the places, the villas' grounds and the young wolves' ring. 395
+  packs: a pack within 60 m of 64 % of Hope's roads (was 18 %), 74 % of the meadows' (17 %); the rest is the villages
+  and the start's ring. Their own stream: nothing older moves.
+- **The elites** (`elites`, `ISLE.packs.elite`): 20 % of the packs laid by then (not the young ones; not the villas'
+  and glens', laid after) get `lead`, and `monsters.js fill` makes their first creature after the shooters seasoned:
+  the grade dungeons already had (`config/dungeon.js LEAD`: ×4 health and experience, ×2.5 blow, ×1.3 size). Chosen
+  over a new grade because the grade is already on the wire (3 bits): no `PROTOCOL` + 1. Its kill surely leaves a thing,
+  its colour rolled as from the tier over its own (`loot.js`, `LOOT.elite`: so every seasoned one, a dungeon's leader
+  too, and wardens and bosses; the luck is drawn as before, the kills after it get the same numbers). The page writes
+  «· элита» in the foe's line (`hud.js`) and marks it at a glance (`monster-views.js ELITE`): a golden ring at its
+  feet, a golden diamond turning over its head (a sprite of the bars' kind, a ring of the rings': no new shader).
+- **The camps** (`ISLE.packs.camp`): a generator's pack at a kit of its own (orc camp, wolves' den, ruin, wisp stones,
+  wreck: 105) is always led, and its square's chest always lies by its fire, 3–9 m off (`chests.js find`: the camp's
+  place is its square's only one; `chestAt` always takes it): the chest moves on as any and is back in the camp.
+- Measured: `pace-bot --to 15` — an elite felled every 2.8 min of game (none before), the longest wait 8.5 min (the
+  first task's wolves have none), level 10 at 21.6 min (23.5), 15 at 39.0, no death; `density-bot` — the zone's land
+  without the chests 91.5 % / 90.4 % within 15 s (91.2 / 90.2), its new line «along the roads». The Sim's cost: the
+  creatures live only round her, as before (not measured again).
+- Tests: `tools/hunt-test.js` (in `test:quick` and `test:fast`); the pictures `zone-shots.mjs <dir> high hunt`
+  (`zone-shots-hunt.mjs`): `tools/headless/out/night/hunt/`. `tools/load-test.js`'s start budget 4.6 → 4.65 MB.
+- Not done: small road events; the bot does not open chests, so the camps' chests are not in its peaks.
+
 ## The loot moment, step 1 (26 Nov): a thing bursts out of the body and lies as its own shape (road map 1.1)
 
 Built (alone; online a kill's things are still hers at once, as before): a drop keeps where it burst out of (`ox oy oz`,

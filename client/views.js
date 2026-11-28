@@ -35,6 +35,7 @@ const SPIN = 16; // rad/s: how fast she spins in the storm
 // her second jump, in the air, is a somersault: one turn forward in `time` s, round a point `at` of her height up
 // her body (not round her feet: she would swing like a door)
 const FLIP = { time: 0.5, turns: 1, at: 0.5 };
+const CLIMB = { at: 0.45 }; // the share of her jump's clip she is held at in a move of parkour (her limbs are hero-climb.js')
 // her roll aside (the Sim's: ROLL) is drawn as one turn over her side, round the same point, in the roll's own time
 const STEP = 18; // a second: her feet take a kerb this fast (not in one frame)
 const KINK = { rise: 0.1, steep: 1.5 }; // a rise of her feet in one frame of more than `rise` m, steeper than `steep` (rise / run), is a step, not a slope
@@ -75,13 +76,18 @@ function unseen(cls, root) {
   return mats;
 }
 
+/** Her poses in parkour (hero-climb.js HeroClimb), once its code has come (late-models.js): until then she holds her clip's pose. */
+let Climb = null;
+/** @param C  hero-climb.js HeroClimb */
+export const climbsBy = C => void (Climb = C);
+
 export class HeroView {
   /**
    * @param scene @param {Record<string, any>} gltfs  her model for each class (loadModels)
    * @param {Record<string, any>} [fineGltfs]  the detailed model of the classes that have one (loadModels `fine`)
    */
   constructor(scene, gltfs, fineGltfs = {}) {
-    /** Her model for each class: its root, its clips, the clip it plays; its materials if it can be seen-through, and how much of her is seen; what it holds (hero-grip.js); her life while she stands (hero-life.js). Only her class's is drawn. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string, mats:any[], see:number, grip:any, life:HeroLife}>} */
+    /** Her model for each class: its root, its clips, the clip it plays; its materials if it can be seen-through, and how much of her is seen; what it holds (hero-grip.js); her life while she stands (hero-life.js). Only her class's is drawn. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string, mats:any[], see:number, grip:any, life:HeroLife, climb?:any}>} */
     this.rigs = {};
     /** The detailed model of the classes that have one, as `rigs`: worn in its place on every preset above «Низкие» (hero-looks.js). @type {typeof this.rigs} */
     this.fine = {};
@@ -216,7 +222,7 @@ export class HeroView {
     // with its turn, or as she lands or falls.
     if (h.air && !h.dead && h.again < this.again) this.flip = 0;
     this.again = h.again;
-    if (this.flip >= 0 && (!h.air || h.dead || (this.flip += dt) >= FLIP.time)) this.flip = -1;
+    if (this.flip >= 0 && (!h.air || h.dead || h.park || (this.flip += dt) >= FLIP.time)) this.flip = -1;
     if (this.flip >= 0) {
       // (eased at both ends; her middle stays where the Sim has it while her feet go round it)
       const p = this.flip / FLIP.time, a = (p * p * (3 - 2 * p)) * FLIP.turns * Math.PI * 2, c = HERO.h * FLIP.at, back = -c * Math.sin(a);
@@ -229,7 +235,12 @@ export class HeroView {
     if (rolls && !this.rolled) (this.roll = 0), (this.side = h.rush.roll);
     this.rolled = rolls;
     if (this.roll >= 0 && (h.dead || (this.roll += dt) >= ROLL.time)) this.roll = -1;
-    if (this.roll >= 0) {
+    if (this.roll >= 0 && this.side === 2) {
+      // (a landing roll, parkour.js touchDown: head over heels the way she goes, her middle where the Sim has it)
+      const p = this.roll / ROLL.time, a = p * p * (3 - 2 * p) * Math.PI * 2, c = HERO.h * FLIP.at, back = -c * Math.sin(a);
+      this.root.rotation.x = a;
+      this.root.position.set(at.x + Math.sin(at.yaw) * back, this.y + c - c * Math.cos(a), at.z + Math.cos(at.yaw) * back);
+    } else if (this.roll >= 0) {
       // (her head goes the way she rolls; her middle stays where the Sim has it)
       const p = this.roll / ROLL.time, a = -this.side * p * p * (3 - 2 * p) * Math.PI * 2, c = HERO.h * FLIP.at, off = c * Math.sin(a);
       this.root.rotation.z = a;
@@ -237,7 +248,13 @@ export class HeroView {
     }
     const life = this.rig.life, stands = !h.spell && !h.plunge && !(h.swing >= 0) && !h.air && !h.moving && !h.dead;
     if (!stands) life.stir();
-    if (h.spell) {
+    const climb = Climb && (this.rig.climb = this.rig.climb || new Climb(this.rig.root)); // (her poses in parkour, once their code has come)
+    if (h.park && !h.dead) {
+      // in a move of parkour (shared/parkour.js): her leap's pose held, her arms and legs laid over it below
+      const a = this.play('jump');
+      a.paused = true;
+      a.time = CLIMB.at * a.getClip().duration;
+    } else if (h.spell) {
       // a spell holds the pose of the blade's blow; in the storm she spins with it; aiming, she draws her bow as far
       // as she is into it, and gathering the great heal she lifts her sceptre so
       const a = this.play('attack'), kind = h.spell.kind;
@@ -255,7 +272,11 @@ export class HeroView {
       const a = this.play('attack');
       a.paused = true;
       a.time = (h.swing / h.cast) * a.getClip().duration;
-    } else if (h.air) this.play('jump').timeScale = this.rig.clips.jump ? this.rig.clips.jump.getClip().duration / ((2 * JUMP.v) / JUMP.g) : 1;
+    } else if (h.air) {
+      const a = this.play('jump');
+      a.paused = false; // (let go of a ledge, she is in this very clip: it runs on)
+      a.timeScale = this.rig.clips.jump ? this.rig.clips.jump.getClip().duration / ((2 * JUMP.v) / JUMP.g) : 1;
+    }
     else if (h.moving) {
       // (a model with no run of its own walks the faster)
       const run = h.run && !!this.rig.clips.run;
@@ -263,7 +284,9 @@ export class HeroView {
     } else if (stands) this.play(life.idle(dt, this.rig.clips), this.rig.now.startsWith('idle') ? IDLE.fade : FADE).timeScale = 1; // (calm, and now and then something she does, blended slowly: hero-life.js)
     else this.play('idle').timeScale = 1;
     life.undo();
+    if (climb) climb.undo();
     this.rig.mixer.update(dt);
+    if (climb && h.park && !h.dead) climb.pose(h, this.root, { x: at.x, y: this.y, z: at.z, yaw: at.yaw });
     if (!h.dead) life.pose(dt, stands && this.flip < 0 && this.roll < 0, { x: at.x, y: this.y, z: at.z, yaw: at.yaw }, HERO.h, this.look); // (her head and her breath, over the clip's pose)
   }
 }

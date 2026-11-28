@@ -21,7 +21,7 @@ import { hurtHero, healHero } from './life.js';
 import { stepFeat, stopFeat, firstWait } from './feats.js';
 import { opens, sees, monGrow, bandLevel, killed } from './progress.js';
 import { BANDS } from './config/progress.js';
-import { GRADES, DEN } from './config/dungeon.js';
+import { GRADES, DEN, LEAD as GRADE_LEAD } from './config/dungeon.js';
 import { densOf, openDen, denHome, inDungeon } from './dungeons.js';
 import { knock, knocked } from './knock.js';
 import { sameStorey } from './storeys.js';
@@ -100,7 +100,7 @@ import { beastOf, mixOf } from './subs.js';
  *   a pack of one that looks along `stand`); wait: s until it is back (0: it is there); lv: its creatures' level;
  *   a dungeon's (dungeons.js openDen): den, its dungeon's number; spot, its place's in the map's spots; grade, its
  *   creatures'; respawn: s it waits after it fell (else its tier's); ward: a warden's number (which seal it holds);
- *   band: its creatures notice as one (rally); lead: its first is seasoned; a villa's (villas.js villaPacks): far, wake,
+ *   band: its creatures notice as one (rally); lead: its first is seasoned (its first after its shooters: an elite); a villa's (villas.js villaPacks): far, wake,
  *   y, keep, spread, hp, dmg, worth; shot: the kind that shoots among them (MON.shooters), if its land has one
  * @typedef {{x:number, y:number, z:number, vx:number, vy:number, vz:number, left:number, dmg:number, kind:string}} Shot
  */
@@ -317,7 +317,7 @@ export class Monsters {
         // (a pack that stands: round its spot, DEN.spread m from it, each its own place; its leader, if it has one, is seasoned)
         const i = s.way ? Math.min(k, s.way.length - 1) : 0, a = (k / p.size) * Math.PI * 2, off = s.way || p.size < 2 ? 0 : DEN.spread;
         const x = (s.way ? s.way[i][0] : p.x) + Math.cos(a) * off, z = (s.way ? s.way[i][1] : p.z) + Math.sin(a) * off;
-        p.members.push(this.make(p.kind, x, z, { home: { x, z }, lv: p.lv, grade: p.lead && k === 0 ? 2 : p.grade, den: denHome(s, i) }));
+        p.members.push(this.make(p.kind, x, z, { home: { x, z }, lv: p.lv, grade: p.lead && k === 0 ? GRADE_LEAD : p.grade, den: denHome(s, i) }));
       }
       return;
     }
@@ -329,7 +329,7 @@ export class Monsters {
     for (let i = 0; i < p.size; i++) {
       const a = this.random() * Math.PI * 2, d = this.random() * (p.spread || MON.spread);
       // (a pack of a house with storeys says the floor it stands on, how strong, how its creatures keep their place: villas.js)
-      p.members.push(this.make(i < shots ? p.shot : p.kind, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, { sub: subOf(i), home: p, lv: p.lv, grade: p.grade, y: p.y, den: p.keep, hp: p.hp, dmg: p.dmg, worth: p.worth }));
+      p.members.push(this.make(i < shots ? p.shot : p.kind, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, { sub: subOf(i), home: p, lv: p.lv, grade: p.lead && i === shots ? GRADE_LEAD : p.grade, y: p.y, den: p.keep, hp: p.hp, dmg: p.dmg, worth: p.worth }));
     }
   }
 

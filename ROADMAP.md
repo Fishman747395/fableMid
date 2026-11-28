@@ -34,6 +34,9 @@ error reports, a beta address) waits for the owner's yes line by line. The AI's 
 4. All the models: 6 slots × 5 rarities by `tools/blender/items.py` (`tools/style/ITEM-STYLE.md`).
 5. Things kept on the server (**the owner's yes, 20 Nov**): what she wears and carries is a word of her record in
    `DATA` (`server/players.js`), read by the rule of the records before it; nothing of value only in the browser.
+   **Built 27 Nov, night** (what she wears: online she carries nothing else, there is no bag there yet): kept with her
+   level, back on her as she comes in and counting at once, sent to her page in her first snapshot; a record of before,
+   or a forged thing, wears nothing and keeps her level (`online-test.js`). The daily boss (stage 5) is unblocked.
 Proof: the owner kills 20 creatures on stream and says whether it gives dopamine; `gl-probe` with 30 things on the
 ground; a save test that an old record still loads.
 
@@ -50,6 +53,11 @@ ground; a save test that an old record still loads.
    0.054 ms: the creatures live only round her). The pace bot: level 10 in 23.5 min (was 36.2), waiting for a pack to
    come back 6 % of the time (was 34 %). Not yet: the fields along the ways, the camps round a chest, the elites.
 2. Fields of creatures as in Rappelz along the ways, camps of creatures round a chest, elites, small road events.
+   **Built 27 Nov, night** (not seen by the owner yet; `PLAN.md`): the fields along the first zone's ways (395 packs
+   of 1–3, `ISLE.packs.fields`): a pack within 60 m of 64 % of Hope's roads (was 18 %) and 74 % of the meadows' (was
+   17 %); elites (`ISLE.packs.elite`: 20 % of the packs led by a seasoned one, a thing surely, its colour a tier up);
+   camps (`ISLE.packs.camp`: the 105 packs at a kit of their own always led, their square's chest always by their fire).
+   The pace bot to level 15: a peak (an elite felled) every 2.8 min, the longest wait 8.5 min. Not yet: small road events.
 3. A half-abandoned town at the start (the owner, 20 Nov): many people lived here, few are left. **Its era lies
    between 2020 and Cyberpunk** (concrete, glass, signs and screens, some of them broken neon; some cars of 2026
    already fly). Taken until the owner says otherwise: it is the start's own town (Hope grows into it), its outer

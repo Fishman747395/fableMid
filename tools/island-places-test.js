@@ -395,7 +395,8 @@ test('the first zone has packs of its own: young ones of levels 1–2 round the 
   const byKm = [];
   for (const p of W.packs) if (p.city in Z.lands) (byKm[Math.floor(flat(p, S0) / 1000)] ||= []).push(p.lv);
   const mean = byKm.map(a => (a ? a.reduce((s, v) => s + v, 0) / a.length : 0)).filter(Boolean);
-  assert.ok(mean.every((m, i) => i === 0 || m > mean[i - 1]) && mean[0] < 3 && mean.at(-1) > 17, `the levels by km from the start: ${mean.map(m => m.toFixed(1)).join(' ')}`);
+  // (rising, but where it has reached the zone's top: the fields along the far roads stand at their land's highest level)
+  assert.ok(mean.every((m, i) => i === 0 || m > mean[i - 1] || m === Math.max(...mean)) && mean[0] < 3 && mean.at(-1) > 17, `the levels by km from the start: ${mean.map(m => m.toFixed(1)).join(' ')}`);
   console.log(`      (${young.length} young packs, ${zone.length} of the zone; the nearest pack ${median.toFixed(0)} m at the median, ${p90.toFixed(0)} m for nine in ten; levels by km: ${mean.map(m => m.toFixed(0)).join(' ')})`);
 });
 
@@ -407,8 +408,9 @@ test('a pack stands where it may: in no place, off the roads, out of the water, 
     assert.ok(W.roadClear(p.x, p.z, P.clear - 0.01) && !W.riverAt(p.x, p.z, P.water - 0.01) && (p.y !== undefined || !W.col.blocked(p.x, p.z, true)), `a pack of ${p.city} on a road, by a river or in a wall`);
     assert.ok(Math.abs(p.x) < W.edge - 60 && Math.abs(p.z) < W.edge - 60 && !W.dunAt(p.x, p.z));
     // (a villa's crowd stands close together on its grounds, and its rooms' packs in its rooms: tools/villas-test.js;
-    // a glen's groups every few steps of its bed, on a short leash, and a nook's: tools/glens-test.js)
-    const near = o => o.layer === 'villa' || o.layer === 'glen' || o.layer === 'nook';
+    // a glen's groups every few steps of its bed, on a short leash, and a nook's: tools/glens-test.js; the fields along
+    // the ways one after another, over two aggros apart: tools/hunt-test.js)
+    const near = o => o.layer === 'villa' || o.layer === 'glen' || o.layer === 'nook' || o.layer === 'field';
     for (const q of PACKS.slice(i + 1)) assert.ok(near(p) || near(q) || flat(p, q) > 2 * MON.leash, `two packs ${flat(p, q).toFixed(0)} m apart`);
     const g = sim.monsters.packs[i], T = TIER[p.tier].pack;
     assert.ok(g.x === p.x && g.z === p.z && g.kind === p.kind && g.lv === p.lv && (p.size ? g.members.length === p.size : g.members.length >= T[0] && g.members.length <= T[1]), 'the game\'s pack is not the map\'s');

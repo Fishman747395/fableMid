@@ -8,6 +8,7 @@ import { ARCHER, ASSASSIN, HEALER, WARLOCK } from './config/classes.js';
 import { cdsOf } from './classes.js';
 import { SLOPE } from './config/vehicles.js';
 import { floorAt, footWall, pushOut } from './map.js';
+import { stepPark, touchDown } from './parkour.js';
 
 /**
  * @typedef {Object} Hero
@@ -58,13 +59,14 @@ import { floorAt, footWall, pushOut } from './map.js';
  * @property {string} spec  her way, chosen at the change of class ('': none yet; spec.js)
  * @property {number} rally  s her pet still strikes harder by the tracker's call of the pack (spec.js)
  * @property {boolean} plunge  she dives from the air, her blow to land with her (aerial.js)
+ * @property {import('./parkour.js').Park | null} park  the move of parkour she is in: a vault, a mantle, a hang, a leap (parkour.js); null: none
  */
 
 /** @param {{x:number, z:number, y:number, yaw:number}} at @returns {Hero} */
 export const newHero = at => ({
   x: at.x, z: at.z, yaw: at.yaw, tilt: 0, y: at.y, vy: 0, air: false, vx: 0, vz: 0, moving: false, run: false, slide: false,
   swing: -1, swingCd: 0, jumpCd: 0, again: 1, inCar: false, r: HERO.r, hp: FIGHT.hp, dead: 0, safe: 0, calm: 0, hurt: 0, fast: 1, quick: 1, mend: 0, mendT: 0,
-  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, rollCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0, lvl: 1, xp: 0, spec: '', rally: 0, plunge: false,
+  combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, rollCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0, lvl: 1, xp: 0, spec: '', rally: 0, plunge: false, park: null,
 });
 
 // the blow on the left button of a class that has its own (the archer's bow, the assassin's daggers, the healer's
@@ -114,6 +116,7 @@ export function stepSwing(h, inp, dt) {
 export function stepHero(h, inp, W, dt) {
   const landed = stepSwing(h, inp, dt);
   h.jumpCd = Math.max(0, h.jumpCd - dt);
+  if (stepPark(h, inp, W, dt)) return landed; // (a vault, a mantle, a hang carries her: parkour.js)
 
   // her feet: the keys give a direction, her speed follows it (fast on the ground, slowly in the air)
   const len = Math.hypot(inp.mx, inp.mz);
@@ -172,7 +175,7 @@ export function stepHero(h, inp, W, dt) {
     if (h.y > cap) (h.y = cap), (h.vy = Math.min(h.vy, 0));
     if (h.y <= floor) {
       h.y = floor; // (still rising past a ledge she can reach: lifted onto it, the jump goes on)
-      if (h.vy <= 0) (h.vy = 0), (h.air = false), (h.jumpCd = JUMP.cd), (h.again = 1);
+      if (h.vy <= 0) touchDown(h, h.vy), (h.vy = 0), (h.air = false), (h.jumpCd = JUMP.cd), (h.again = 1);
     }
   }
   return landed;

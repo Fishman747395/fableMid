@@ -56,8 +56,8 @@ export function saveOf(sim) {
   };
 }
 
-/** @param {Item} it */
-const copyItem = it => ({ slot: it.slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })), ...(it.en ? { en: it.en } : {}) });
+/** A thing's clean copy (nothing of it shared with the thing). @param {Item} it */
+export const copyItem = it => ({ slot: it.slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })), ...(it.en ? { en: it.en } : {}) });
 const num = (x, lo, hi) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
 const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
@@ -73,6 +73,17 @@ function readItem(it, slot) {
   if (!it.af.every(a => a && has(AFFIX, a.k) && num(a.v, 0, affixMost(a.k, it.tier) + ROUND))) return null;
   if (it.en !== undefined && !int(it.en, 1, ENCHANT.most)) return null; // (enchanted: enchant.js)
   return copyItem(it);
+}
+
+/**
+ * What she wears as loot.js keeps it, a slot a place (a thing or null): a clean copy, or null if a word of it is not
+ * what the game could have written. The record of the browser and her record on the server (server/players.js) read it so.
+ * @returns {(Item | null)[] | null}
+ */
+export function readWorn(worn) {
+  if (!Array.isArray(worn) || worn.length !== SLOTS.length) return null;
+  const things = Array.from(worn, (it, slot) => (it === null ? null : readItem(it, slot))); // (Array.from: a hole in the list is looked at too)
+  return things.some((it, slot) => !it && worn[slot] !== null) ? null : things;
 }
 
 // her bag as loot.js keeps it: a clean copy, or null (a record without one carries nothing)
@@ -119,9 +130,8 @@ export function readSave(data) {
   const level = data.lvl === undefined && data.xp === undefined ? { lvl: 1, xp: 0 } : readProgress(data);
   if (!level) return null;
   if (!cards || typeof cards !== 'object' || Array.isArray(cards) || !Object.keys(cards).every(k => has(SPECIES, k) && int(cards[k], 1, 1e9))) return null;
-  if (!Array.isArray(worn) || worn.length !== SLOTS.length || !num(pity, 0, 1)) return null;
-  const things = Array.from(worn, (it, slot) => (it === null ? null : readItem(it, slot))); // (Array.from: a hole in the list is looked at too)
-  if (things.some((it, slot) => !it && worn[slot] !== null)) return null;
+  const things = readWorn(worn);
+  if (!things || !num(pity, 0, 1)) return null;
   const bag = readBag(data.bag), book = readBook(data.book);
   const cubes = readCubes(data.cubes); // (a record kept before enchanting: no cubes)
   if (!bag || !book || !cubes) return null;

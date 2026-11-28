@@ -17,7 +17,8 @@
 // Her level is the room's word too (shared/progress.js): every player who struck a creature that falls gets its
 // experience here, and a creature of a tier her level has not opened is not there for her at all (not sent, not in
 // her game). Her level and experience are kept on the server's disk by who she is (server/players.js): read as she
-// comes in, written every few seconds when they change and as she leaves.
+// comes in, written every few seconds when they change and as she leaves. So is what she wears (a kill's or a chest's
+// thing is hers on the server: her page is sent it as she comes in, `me.worn`).
 // So are her tasks (shared/quests.js): begun in her game as she comes in (a new heroine stands out of the town, as
 // alone), a creature that falls counted for each player who struck it (as its experience), kept with her level, and
 // sent to her page when they change (her snapshot's `me.quest`). What her own keys do of them (she walks up to the
@@ -47,6 +48,7 @@ import { RoomPeds } from '../shared/room-peds.js';
 import { noSide, sideWire } from '../shared/side-quests.js';
 import { Pool, give } from '../shared/chests.js';
 import { CHESTS } from '../shared/config/chests.js';
+import { copyItem } from '../shared/save.js';
 
 /**
  * A player in the room.
@@ -99,9 +101,9 @@ const still = inp => ({ ...NO_INPUT, aim: inp.aim });
 const busy = inp => inp.mx !== 0 || inp.mz !== 0 || inp.jump || inp.attack || inp.dash || !!inp.roll || !!inp.spell || inp.swap || inp.use || !!inp.throttle || !!inp.steer;
 const RIDES = Math.ceil(1 / TICK / NET.snap);
 const last = (list, n) => (list.length > n && list.splice(0, list.length - n), list); // (the newest n of what waits for a page) // snapshots' cars kept: a second of them (the newest one a page has is older by the wire's time there and back)
-// what of her game is kept on the server's disk (server/players.js): her level, her experience, her task, her side tasks, her way
-const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got }, side: sim.quests.side.save(), spec: sim.hero.spec });
-const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.spec === b.spec && a.quest.i === b.quest.i && a.quest.got === b.quest.got && JSON.stringify(a.side) === JSON.stringify(b.side);
+// what of her game is kept on the server's disk (server/players.js): her level, her experience, her task, her side tasks, her way, what she wears
+const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got }, side: sim.quests.side.save(), spec: sim.hero.spec, worn: sim.loot.worn.map(it => it && copyItem(it)) });
+const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.spec === b.spec && a.quest.i === b.quest.i && a.quest.got === b.quest.got && JSON.stringify(a.side) === JSON.stringify(b.side) && JSON.stringify(a.worn) === JSON.stringify(b.worn);
 
 export class Room {
   /**
@@ -148,7 +150,9 @@ export class Room {
     h.lvl = kept.lvl;
     h.xp = kept.xp;
     h.spec = kept.spec || ''; // (her way, chosen at the change of class: shared/spec.js)
-    h.hp = sim.loot.hpMax; // (whole, at her level)
+    const bare = JSON.stringify(sim.loot.worn); // (nothing on: what her page has as it begins; what she wears is sent if it is more)
+    if (kept.worn) (sim.loot.worn = kept.worn.map(it => it && copyItem(it))), sim.loot.sum(); // (what she wears: what it gives her counts from her first step)
+    h.hp = sim.loot.hpMax; // (whole, at her level and with what she wears)
     h.mp = sim.loot.mpMax;
     sim.garage.color = RIDE.colors[(id - 1) % RIDE.colors.length];
     // her tasks, where she was in them: a new heroine is put out of the town, facing it, as alone (quests.js begin);
@@ -163,7 +167,7 @@ export class Room {
     if (came) Object.assign(h, this.entry(came), { yaw: came.yaw });
     /** @type {Player} */
     const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who: record ? parseInt(record.slice(0, 12), 16) : id, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
-      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: JSON.stringify(sim.loot.worn) }, theirs: new Map(), owe: { hits: [], ev: [] } };
+      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare }, theirs: new Map(), owe: { hits: [], ev: [] } };
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
     this.players.set(id, p);
     send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '' });
@@ -496,7 +500,7 @@ export class Room {
     const P = pvpOf(p.sim), pv = /** @type {import('../shared/protocol.js').PvpWire} */ ([P.on ? 1 : 0, P.off]), ps = pv.join();
     if (ps !== M.pv) (M.pv = ps), (me.pv = pv);
     const ws = JSON.stringify(p.sim.loot.worn);
-    if (ws !== M.worn) (M.worn = ws), (me.worn = p.sim.loot.worn); // (what she wears: a chest's thing put on)
+    if (ws !== M.worn) (M.worn = ws), (me.worn = p.sim.loot.worn); // (what she wears: as she comes in, from her record; then a chest's thing put on)
     // the chests in her sight she has not opened: the numbers of those new to her page, and of those gone from it
     const ch = [], chx = [], lying = new Set();
     for (const c of this.chests.near(h.x, h.z, NET.sight, p.who)) (lying.add(c.id), p.chests.has(c.id) || (p.chests.add(c.id), ch.push(c.id)));

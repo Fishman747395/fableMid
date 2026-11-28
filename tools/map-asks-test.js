@@ -75,6 +75,7 @@ const ISLE_ONLY = {
   wayTo: 'a body\'s next place on its way to another through a house\'s door and stairs (villas.js): monsters.js asks `W.wayTo ?` (the old map: straight at it)',
   bossName: 'a villa\'s boss\'s own name (villas.js): dungeons.js titleOf asks `W.bossName ?`',
   questKits: 'what settle-places.js laid where, for its own settleData: the island\'s builders alone ask it',
+  course: 'the obstacle course by Город Надежды (island-course.js courseBy, its boxes in W.solids as every wall): the island\'s alone; the page draws it only `W.course ?` (game.js, client/course-view.js)',
   hope: 'the village of Hope\'s notice board and signpost (hope-village.js settleHope, their walls in W.solids as every wall): its people and the page ask `W.hope ?` (client/hope-village.js)',
 };
 // Names read of another thing a file calls W (the warlock's state, a look's table, the car's Land), not of the map.

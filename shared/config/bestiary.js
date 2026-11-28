@@ -236,6 +236,7 @@ export const LOOT = {
   green: [0.3, 0.38, 0.45, 0.45, 0.3],
   pity: 0.02, // every drop under blue adds this to the share of blue, until a blue one falls
   leaderTier: 3, // a leader's thing is blue at least, rolled as from the tier over its own
+  elite: 2, // a creature of this grade and over (config/dungeon.js GRADES: seasoned, a warden, a boss) surely drops a thing, its colour as from the tier over its own
   floor: [0, 0.15, 0.22, 0.45, 0.55, 0.65], // by the thing's tier: the share of its stat it has at level 1 (all of it at level 100)
   lo: [0.05, 0.5], hi: [0.25, 1], // a property is rolled between lo and hi of its top (each grows from level 1 to 100)
   tm: [0, 0.35, 0.5, 0.65, 0.8, 1], // times this, by the thing's tier

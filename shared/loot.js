@@ -83,7 +83,7 @@ export class Loot {
     this.enchant.drop(m); // (a cube now and then: alone only)
     let it = null;
     if (m.boss) it = this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1))), TIER[m.tier].lv);
-    else if (this.random() < LOOT.item[ti]) it = this.roll(this.tier(ti), TIER[m.tier].lv);
+    else if (this.random() < LOOT.item[ti] || (m.grade || 0) >= LOOT.elite) it = this.roll(this.tier((m.grade || 0) >= LOOT.elite ? Math.min(4, ti + 1) : ti), TIER[m.tier].lv);
     if (it) D ? D.item(it, m) : this.take(it);
   }
 

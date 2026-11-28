@@ -309,3 +309,37 @@ export const RIDE = { type: 'sport', wait: 5, gap: 0.6, lead: 30, hold: 36, colo
 //   shorter: 0.72 gives the day ~17 min and the night ~7); dawn, dusk: h; start: h at step 0 (alone: as the game
 //   begins; online: as the room is made); 15.3 is the hour the looks of the picture stood at before the day went round
 export const DAYTIME = { cycle: 1440, day: 0.72, dawn: 5.5, dusk: 21, start: 15.3 };
+
+// Parkour (shared/parkour.js): what she vaults, mantles, hangs from. A ledge is the top edge of a box of the map that
+// has a top; what she can reach of it is all here (the owner's choice: any such box counts, a house's wall has no top).
+// Heights are m over her feet. With JUMP as it is (a jump lifts her feet ~1.9 m) a plain jump reaches a top up to
+// ~3.8 m over the floor, her second jump ~5.1 m; from the ground her hands reach `mantle.hi`.
+export const PARKOUR = {
+  on: false, // is the parkour in the game? Off: no move, no landing roll, no course (shared/island-course.js); its code waits for real clips of her moves (tools/parkour-test.js turns it on)
+  hands: 1.85, // m over her feet: where her hands hold the ledge she hangs from
+  over: 0.1, under: 0.3, // m: in the air she catches a ledge whose top is from `under` below her hands' height to `over` above it
+  near: 0.35, // m from her body to a ledge's face: within it she catches it, or mantles it at a jump
+  edge: 0.15, // m from her middle to each hand: both must find the ledge
+  level: 0.15, // m: two tops no further apart in height are one ledge (a wall of several boxes)
+  face: 0.5, // the cosine: she goes into a face (or along it, hanging) if her way is at least this much its
+  fall: 14, // m/s: falling faster she catches nothing
+  gap: 0.05, in: 0.1, // m: between her body and the face she hangs on; from the edge to where she stands once up
+  // a vault, at a run: over a thing no higher than `hi` and no deeper than `deep`, found `near` m ahead of her body, at
+  // `speed` m/s at least (her own, if more); she lands `past` m beyond it, her feet `clear` m over its top on the way;
+  // the floor beyond may be `drop` m lower at most
+  vault: { hi: 1.25, deep: 1.3, speed: 7, near: 0.5, past: 0.25, clear: 0.15, drop: 1.5 },
+  // a mantle: a top up to `hi` over her feet, at a jump from the ground; it takes time[0] s and time[1] s more a metre
+  // of rise; `to`: the share of it in which she comes to the face, `up`: the share at which she is up and goes in over the edge
+  mantle: { hi: 2.2, time: [0.2, 0.22], to: 0.25, up: 0.7 },
+  // a hang: `wait` s on the ledge before the key into the wall pulls her up; `off`: the cosine of the key's way to the
+  // wall's that pulls her up or lets her go; `shimmy` m/s along the ledge
+  hang: { wait: 0.15, off: 0.7, shimmy: 1.3 },
+  // a leap from a hang to another ledge: one `min`..`up` m higher, or one beside whose end is within `side` m (looked
+  // for every `pace` m) and whose top is within `dy` m of hers; its face up to `deep` m nearer or further than hers;
+  // it takes `time` s, her feet `arc` m higher in the middle
+  leap: { min: 0.3, up: 1.7, side: 2.6, pace: 0.2, dy: 0.6, deep: 0.7, time: 0.35, arc: 0.25 },
+  off: { v: 5, up: 7 }, // m/s: a jump off the wall, away from it and up
+  // the landing roll: landing at `v` m/s or faster (a fall of ~2.7 m) while going `speed` m/s or faster, she rolls
+  // `far` m on in ROLL.time
+  roll: { v: 11, far: 3, speed: 2 },
+};

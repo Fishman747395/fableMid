@@ -1,5 +1,19 @@
 # Next session: where GtaMidFable stands
 
+## 27 Nov 2026, night: READ THIS FIRST (the 26 Nov section below still holds for the Mac and the tests)
+- **Stage 2.2 built, nothing committed** (`PLAN.md` «The hunt's rhythm»): fields along the first zone's roads, elites
+  (20 % of the packs, the seasoned grade, a sure thing), camps (105: always an elite, the square's chest by the fire).
+  All of `test:fast` passed file by file, lint and typecheck too.
+- **Parkour built, then switched off by the owner** (`PARKOUR.on: false`: its poses are poor; `PLAN.md` «Parkour»; checked again by the lead on the Mac: parkour, villas, map-asks, camera, page,
+  online tests pass, lint and typecheck clean). Open: `hero.park` rides in snapshots without `PROTOCOL` + 1 (the owner's
+  call). Files (Fable agents, uncommitted; their note `tools/headless/out/night/parkour/PROGRESS.md`): `shared/parkour.js`,
+  `config/course.js`, `island-course.js`, `client/hero-climb.js`, `course-view.js`, `tools/parkour-*`. The owner's open
+  question was decided for the night: any wall or box within the reach limits (config), houses out of reach by height.
+- The Mac slept 17:40–19:48 and the work stood: before a night's work, `caffeinate -dis` in a Terminal.
+- An elite is marked (the lead's call, the owner asleep): a golden ring at its feet, a golden diamond over its head.
+- **Road map 1.5 built**: what she wears is kept on the server with her level (`PLAN.md`). Next by value: 1.2 a thing's
+  card, 1.3 things seen on her; or stage 5's daily boss (now unblocked).
+
 ## 26 Nov 2026, evening: READ THIS FIRST (everything below is older; CLAUDE.md is the truth on the rules)
 - **The owner works on a Mac now**: the project is `~/Documents/GitHub/fableMid` (GitHub Desktop), reached through the
   `mcp__remote-devices__` tools (device_bash: `$HOME/mnt/fableMid`). macOS guards `Documents`: Claude has Full Disk
