@@ -52,4 +52,19 @@ test('with her real clip, most of her hand\'s way is in the moment just before t
   assert.ok(whip >= 0.4 && whip >= even * 1.4, `the last 0.15 before the blow holds ${whip.toFixed(2)} of her hand's way (evenly ${even.toFixed(2)})`);
 });
 
+test('her chain has three cuts of its own, each telling where its cut begins, before its blow; the first two sweep opposite ways', () => {
+  // (tools/hf/hero-cuts.py adds them; client/views.js plays cut1..cut3 by the cut's place in the chain)
+  const g = readGlb(new URL('../assets/models/hero/blade.glb', import.meta.url).pathname);
+  const cuts = JSON.parse(g.json.scenes[0].extras.cuts), across = {};
+  for (const name of ['cut1', 'cut2', 'cut3']) {
+    const anim = g.json.animations.find(a => a.name === name), c = cuts[name];
+    assert.ok(anim && c, `her model has no ${name}, or no word of where it begins`);
+    assert.ok(Math.abs(c.hit - AT) < 1e-6 && c.top > 0.1 && c.top < AT, `${name}: its cut begins at ${c.top}, its blow lands at ${c.hit}`);
+    const len = Math.max(...anim.samplers.map(s => Math.max(...floats(g, s.input))));
+    const hand = p => poseAt(g, name, cutTime(p, AT, { ...CUT, top: c.top }) * len).RightHand;
+    across[name] = hand(AT + 0.05).x - hand(AT - 0.05).x; // (+: to her left)
+  }
+  assert.ok(across.cut1 * across.cut2 < 0, `the first two cuts sweep the same way (${across.cut1.toFixed(2)}, ${across.cut2.toFixed(2)} m)`);
+});
+
 await run();

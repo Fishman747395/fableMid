@@ -19,7 +19,7 @@ const HEROES = path.join(DIR, '..', 'hero');
 // view plays (client/views.js) and those she may have besides (what she does now and then while she stands:
 // client/hero-life.js); how far over her height her horns, her hood or her antlers may stand, as a share.
 // `fine`: her detailed model's own numbers (assets/models/hero/fine/: client/hero-looks.js), the rest as above
-const HERO_LOOK = { tris: 10000, kb: 1500, paints: 2, clips: ['idle', 'walk', 'run', 'jump', 'attack'], spare: ['idle2', 'idle3'], over: 0.12, fine: { tris: 31000, kb: 4500 } };
+const HERO_LOOK = { tris: 10000, kb: 1500, paints: 2, clips: ['idle', 'walk', 'run', 'jump', 'attack'], spare: ['idle2', 'idle3', 'cut1', 'cut2', 'cut3'], over: 0.12, fine: { tris: 31000, kb: 4500 } };
 // by look: triangles and KB a model at most; pictures it carries
 const BUDGET = { low: { tris: 7000, kb: 600, pictures: 0 }, fine: { tris: 14000, kb: 1600, pictures: 1 } };
 const HIGH = 0.02; // the share a model's height may differ from its kind's

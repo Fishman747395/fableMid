@@ -22,8 +22,15 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
   `step`, drawn as no dash) to 0.5 m from its edge by 0.4 of the swing; a wall stops it, a dash, a roll or a spell
   break it (`fight-test` «steps her»). Online: the same Sim on both ends, `rush` already goes on the wire;
   `PROTOCOL` not raised (an old page would mispredict her step until it reloads: the owner's word before a deploy).
-- **Next:** three different cuts (Mixamo, the heroine re-rigged: `heroes.py`, `kinetic` borrows `blade.glb`); not
-  yet seen in a browser of the owner's: the curve, the fan, the step.
+- **Built, her three cuts** (`tools/hf/hero-cuts.py`, new; Mixamo's auto-rigger failed on her body, so the cuts were
+  taken on Mixamo's Y Bot and carried onto her own Meshy skeleton, her A-pose first turned onto Mixamo's T): `cut1`
+  Stable Sword Outward Slash (flat, right to left), `cut2` Inward Slash (flat, left to right: its wave mirrored,
+  `blade-fx.js LOOK.wave.back`), `cut3` Great Sword Downward Slash (two hands, over the shoulder; Power Slash walked a
+  metre and read as a parry); each lands at `SLASH.at`, its `top` in the scene's extras `cuts`, read by
+  `views.js cutsOf`; the old `attack` stays (spells, the plunge, the other classes). Her file: 1380 KB, its old
+  bytes untouched. Raw: `tools/blender/raw/mixamo/heroine/`; look: `tools/hf/cut-sheet.py`; test: `cut-curve-test`.
+  Known: in `cut2` the katana brushes her left arm for ~3 frames; cut1/cut2 begin in a low side-on stance.
+- **Not yet seen in a browser of the owner's:** the curve, the fan, the step, the three cuts.
 
 ## Creatures that move like creatures (28-29 Nov): the yeti on bones, the wisps as flame (the owner: «бьёт телом… дёшево», «все крипы на уровне босса»)
 

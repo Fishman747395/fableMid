@@ -36,7 +36,8 @@ const LOOK = {
   // it lies across the blow's own arc and `wider` times that (its thin ends); its band is drawn from the share
   // `inner` of its outer edge to `outer` (past the edge: the picture's glow); the heavy cut's: this many times as
   // long seen, and a burst m across at her blade
-  wave: { n: 3, at: 0.48, y: 1.15, tilt: 0.24, life: 0.24, grow: 0.5, wider: 1.3, inner: 0.45, outer: 1.07, heavy: 1.5, flare: 3 },
+  // the wave of a cut her katana sweeps the other way (her clip's name: views.js CHAIN) is its mirror, rising to her right
+  wave: { n: 3, at: 0.48, y: 1.15, tilt: 0.24, life: 0.24, grow: 0.5, wider: 1.3, inner: 0.45, outer: 1.07, heavy: 1.5, flare: 3, back: ['cut2'] },
   // the storm's whirl: `y` m over her feet, it turns `spin` rad/s, comes in `open` s and goes in the last `close` s;
   // sparks a second flung from her blade's circle (m from her) at m/s
   storm: { y: 1, spin: 9, see: 0.6, open: 0.12, close: 0.25, sparks: 90, ring: 1.5, fling: [4, 9] },
@@ -204,7 +205,7 @@ export class BladeFx {
     this.waves = Array.from({ length: L.wave.n }, () => {
       const mesh = add(new THREE.Mesh(arc, new THREE.MeshBasicMaterial(over(crescent, L.gold[0]))));
       mesh.rotation.order = 'YXZ';
-      return { mesh, left: 0, life: 1, r: 1 };
+      return { mesh, left: 0, life: 1, r: 1, side: 1 };
     });
     // the storm's whirl
     this.whirl = add(new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ ...over(this.dot, 0xffffff), color: new THREE.Color(0xffffff) }))); // (its picture's own gold: brighter, it is a white disc)
@@ -347,7 +348,8 @@ export class BladeFx {
       w.life = w.left = L.wave.life * (heavy ? L.wave.heavy : 1);
       w.r = SLASH.range * SLASH.reach[h.combo];
       w.mesh.position.set(at.x, at.y + L.wave.y, at.z);
-      w.mesh.rotation.set(0, at.yaw, L.wave.tilt);
+      w.side = L.wave.back.includes(this.heroView.rig?.now) ? -1 : 1;
+      w.mesh.rotation.set(0, at.yaw, L.wave.tilt * w.side);
       w.mesh.material.color.copy(heavy ? ember : gold);
       if (heavy && this.heroView.held(this.a, this.b)) {
         const o = this.hits.find(q => q.left <= 0) || this.hits[0];
@@ -362,7 +364,8 @@ export class BladeFx {
       w.mesh.visible = w.left > 0;
       if (!w.mesh.visible) continue;
       const age = 1 - w.left / w.life;
-      w.mesh.scale.setScalar(w.r * (L.wave.grow + (1 - L.wave.grow) * (1 - (1 - age) ** 2))); // (fast at first, slower as it reaches the blow's edge)
+      const size = w.r * (L.wave.grow + (1 - L.wave.grow) * (1 - (1 - age) ** 2)); // (fast at first, slower as it reaches the blow's edge)
+      w.mesh.scale.set(size * w.side, size, size);
       w.mesh.material.opacity = Math.min(1, age * 6) * (1 - age) ** 0.7;
     }
 

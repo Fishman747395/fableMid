@@ -32,6 +32,14 @@ const LIGHT = new Set(['kinetic']);
 const KATANA = new Set(['blade', 'kinetic']);
 // The clips of the three cuts of her chain, by the cut's place in it (h.combo): tools/hf/hero-cuts.py adds them.
 const CHAIN = ['cut1', 'cut2', 'cut3'];
+/** Where in each of her chain's clips its cut begins and lands: the model's own word (its scene's extras, a JSON text). */
+function cutsOf(scene) {
+  try {
+    return JSON.parse(scene.userData.cuts || '{}');
+  } catch {
+    return {}; // (a word spoiled: her cuts are shown by the curve's own numbers)
+  }
+}
 // A class that can be unseen (the assassin's stealth: hero.unseen) is drawn seen-through then, this much of her left.
 // Its model is drawn as a see-through thing from the start, whole: so its shader is the one built ahead, and the
 // first time she hides builds nothing (a material that becomes see-through in the game needs another shader).
@@ -143,7 +151,7 @@ export class HeroView {
     const grip = gripOf(root);
     if (grip && LIGHT.has(cls)) grip.mesh.visible = false;
     // (her chain's cuts, if her model has them, say where in each the cut itself begins: hero-cuts.py writes it)
-    const cuts = g.scene.userData.cuts || {};
+    const cuts = cutsOf(g.scene);
     (fine ? this.fine : this.rigs)[cls] = { root, mixer, clips, cuts, now: '', mats, see: 1, grip, life: new HeroLife(root) };
     this.all = [...Object.values(this.rigs), ...Object.values(this.fine)];
   }
