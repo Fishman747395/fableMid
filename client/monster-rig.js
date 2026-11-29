@@ -1,4 +1,4 @@
-// A creature whose model has bones and clips (the yeti: tools/blender/yeti-rig.py), played by the Sim's state: it
+// A creature whose model has bones and clips (Mixamo's: tools/blender/mixamo-rig.py), played by the Sim's state: it
 // walks by the way it has gone, winds its blow up with its arm and lets it go in the frame the Sim's blow lands,
 // brings both fists down for its blow on a circle, leaps and comes down for a boss's crash, falls when it dies.
 // It decides nothing: it reads the creature's state (swing, slam, feat, dash, act, after, dead: the Sim's, or the

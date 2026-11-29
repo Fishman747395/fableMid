@@ -36,7 +36,7 @@ test('the fields: packs along the roads of the first zone\'s lands, a little off
     assert.ok(lands.includes(landAt(p.x, p.z)), `a field in ${landAt(p.x, p.z)} at ${Math.round(p.x)}, ${Math.round(p.z)}`);
     const d = offRoad(p.x, p.z);
     assert.ok(d >= P.clear - 0.5 && d <= P.fields.off[1] + 1, `a field ${d.toFixed(1)} m off the road at ${Math.round(p.x)}, ${Math.round(p.z)}`);
-    assert.ok(W.packs.every(q => q === p || q.layer === 'villa' || q.layer === 'glen' || q.layer === 'nook' || q.layer === 'drill' || Math.hypot(q.x - p.x, q.z - p.z) > P.fields.apart - 0.01), `a pack within ${P.fields.apart} m of a field at ${Math.round(p.x)}, ${Math.round(p.z)}`);
+    assert.ok(W.packs.every(q => q === p || q.layer === 'villa' || q.layer === 'glen' || q.layer === 'nook' || q.layer === 'drill' || q.layer === 'test' || Math.hypot(q.x - p.x, q.z - p.z) > P.fields.apart - 0.01), `a pack within ${P.fields.apart} m of a field at ${Math.round(p.x)}, ${Math.round(p.z)}`);
     assert.ok(W.sites.every(s => Math.hypot(p.x - s.x, p.z - s.z) > s.r + ISLE.sites.zone + MON.leash + MON.spread), 'a field in a place\'s leash');
     assert.ok((W.villas || []).every(v => Math.hypot(p.x - v.x, p.z - v.z) > v.r + MON.leash + MON.spread), 'a field on a villa\'s grounds');
     assert.ok(P.fields.size.includes(p.size), `a field of ${p.size}`);
@@ -104,7 +104,7 @@ test('the fields lie along the roads: a point of a road of the first zone every 
       const q = along(rd, s);
       if (!lands.includes(landAt(q.x, q.z)) || W.sites.some(o => Math.hypot(q.x - o.x, q.z - o.z) < o.r + 120) || (home && Math.hypot(q.x - home.x, q.z - home.z) < P.first.ring[1] + P.zone.apart)) continue;
       n++;
-      if (W.packs.some(p => p.layer !== 'drill' && Math.hypot(p.x - q.x, p.z - q.z) < P.fields.every * 2)) near++;
+      if (W.packs.some(p => p.layer !== 'drill' && p.layer !== 'test' && Math.hypot(p.x - q.x, p.z - q.z) < P.fields.every * 2)) near++;
     }
   assert.ok(near / n > 0.75, `only ${((100 * near) / n).toFixed(0)} % of the zone's roads out of the places have a pack near`);
 });

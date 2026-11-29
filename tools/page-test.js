@@ -721,9 +721,9 @@ console.log('  ok  a creature\'s trick: drawn where it will fall while wound up,
 
 // a leader's own moves (a boss of the day: shared/boss-moves.js): each is marked on the floor while it is wound up, the
 // boss acts it with its whole body (squashed as it gathers itself, stretched in the air: client/boss-act.js), and dust
-// is thrown up where it lands or runs (client/boss-fx.js). (An orc: a model in one piece. The yeti has bones: below.)
+// is thrown up where it lands or runs (client/boss-fx.js). (A naga: a model in one piece. The yeti has bones: below.)
 {
-  const b = sim.monsters.add('orc', h.x + 9, h.z, { boss: true, moves: ['crash', 'rush', 'combo'], k: 1.6, home: { x: h.x, z: h.z, leash: 300 } });
+  const b = sim.monsters.add('naga', h.x + 9, h.z, { boss: true, moves: ['crash', 'rush', 'combo'], k: 1.6, home: { x: h.x, z: h.z, leash: 300 } });
   for (const [i, key] of b.moves.entries()) {
     Object.assign(b, { foe: 'hero', featCd: 0, slamCd: 999, cd: 999, turn: 1 + i });
     Object.assign(h, { hp: sim.loot.hpMax, safe: 0 });
@@ -745,19 +745,19 @@ console.log('  ok  a creature\'s trick: drawn where it will fall while wound up,
   t = await runFrames(2, 16, t);
   console.log('  ok  a leader\'s own moves: a crash, a rush, a combo marked on the floor, acted with its whole body, dust where they land');
 }
-// a creature on bones (the yeti: client/monster-rig.js, its clips tools/blender/yeti-rig.py): a boss yeti strikes with
+// a creature on bones (the yeti: client/monster-rig.js, its clips tools/blender/mixamo-rig.py): a boss yeti strikes with
 // its arm and comes down on its fists, its whole body neither leaning nor squashed into the blow; the dust is still
 // thrown up; and a kind with no clips beside it is drawn as it ever was (it leans back into its blow, whole)
 {
   const b = sim.monsters.add('yeti', h.x + 3.4, h.z, { boss: true, moves: ['crash'], k: 1.6, home: { x: h.x, z: h.z, leash: 300 } });
-  const orc = sim.monsters.add('orc', h.x - 1.9, h.z, { home: { x: h.x - 1.9, z: h.z } });
+  const orc = sim.monsters.add('naga', h.x - 1.9, h.z, { home: { x: h.x - 1.9, z: h.z } }); // (a kind in one piece)
   Object.assign(b, { foe: 'hero', featCd: 999, slamCd: 999, cd: 0 });
   Object.assign(orc, { foe: 'hero', featCd: 999, cd: 0 });
   Object.assign(h, { hp: sim.loot.hpMax, safe: 0 });
   for (let n = 0; n < 120 && (b.swing < 0 || orc.swing < 0); n++) (t = await runFrames(1, 16, t)), (h.hp = sim.loot.hpMax);
   const v = monsterViews.views.get(b.id), o = monsterViews.views.get(orc.id);
-  assert.ok(b.swing >= 0 && orc.swing >= 0 && v && o, 'the yeti or the orc did not wind a blow up');
-  assert.ok(v.rig && v.whole && v.model.getObjectByProperty('isSkinnedMesh', true) && !o.rig, 'the yeti is not drawn on bones, or the orc is');
+  assert.ok(b.swing >= 0 && orc.swing >= 0 && v && o, 'the yeti or the naga did not wind a blow up');
+  assert.ok(v.rig && v.whole && v.model.getObjectByProperty('isSkinnedMesh', true) && !o.rig, 'the yeti is not drawn on bones, or the naga is');
   const hands = ['LeftHand', 'RightHand'].map(n => v.model.getObjectByName(n)), P = new THREE.Vector3(), where = () => hands.map(q => v.root.worldToLocal(q.getWorldPosition(P)).clone());
   let was = where(), swept = 0, lean = 0, squash = 0, back = 0, at = -1;
   for (let n = 0; n < 200 && (b.swing >= 0 || v.rig.busy); n++) {
@@ -774,7 +774,7 @@ console.log('  ok  a creature\'s trick: drawn where it will fall while wound up,
   const M = v.rig.marks.attack;
   assert.ok(at >= M.hit && at < M.hit + 0.05, `as the yeti's blow landed its clip was at ${at.toFixed(3)} s, the blow's mark is ${M.hit}`);
   assert.ok(swept > 6 * b.k && lean < 0.02 && squash < 0.02, `the yeti's blow: its hand went ${swept.toFixed(1)} m/s at most, its whole body leaned ${lean.toFixed(2)} rad and was squashed ${squash.toFixed(2)} in the wind-up`);
-  assert.ok(back < -0.2 && o.whole && !o.lean.children[0].getObjectByProperty('isSkinnedMesh', true), `the orc beside it leaned ${back.toFixed(2)} rad into its blow: a kind with no clips is not drawn as before`);
+  assert.ok(back < -0.2 && o.whole && !o.lean.children[0].getObjectByProperty('isSkinnedMesh', true), `the naga beside it leaned ${back.toFixed(2)} rad into its blow: a kind with no clips is not drawn as before`);
   orc.gone = true;
   // its crash: the clip leaves the floor and lands by its marks, the picture rises, dust where it comes down
   Object.assign(h, { x: b.x - 9, hp: sim.loot.hpMax });
@@ -796,7 +796,7 @@ console.log('  ok  a creature\'s trick: drawn where it will fall while wound up,
   b.gone = true;
   h.hp = sim.loot.hpMax;
   t = await runFrames(2, 16, t);
-  console.log(`  ok  a creature on bones: the yeti's arm goes ${swept.toFixed(0)} m/s into its blow and is there as it lands, its crash by its clip's marks; the orc beside it leans whole, as before`);
+  console.log(`  ok  a creature on bones: the yeti's arm goes ${swept.toFixed(0)} m/s into its blow and is there as it lands, its crash by its clip's marks; the naga beside it leans whole, as before`);
 }
 
 // an invasion in the city: the leader is drawn huge with its health on the screen; fallen, she is told so and rises

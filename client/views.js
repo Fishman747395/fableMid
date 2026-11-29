@@ -8,6 +8,7 @@ import { CARFLY, OWN_CAR, TRAFFIC } from '../shared/config/vehicles.js';
 import { carLand } from '../shared/map.js';
 import { loadModel } from './hero-model.js';
 import { gripOf } from './hero-grip.js';
+import { CUT, cutTime } from './cut-curve.js';
 import { heroLookNow } from './hero-looks.js';
 import { HeroLife, IDLE } from './hero-life.js';
 import { stream } from './stream-loader.js';
@@ -27,6 +28,10 @@ export const BORROWED = { kinetic: 'blade' };
 // A class whose weapon is light, drawn by its own module (kinetic-fx.js): the thing her model holds is not drawn, but
 // where it is still says where her blade of light is (`held`).
 const LIGHT = new Set(['kinetic']);
+// The classes whose blow is the katana's cut (the blade's clip): shown wound up and let go (cut-curve.js).
+const KATANA = new Set(['blade', 'kinetic']);
+// The clips of the three cuts of her chain, by the cut's place in it (h.combo): tools/hf/hero-cuts.py adds them.
+const CHAIN = ['cut1', 'cut2', 'cut3'];
 // A class that can be unseen (the assassin's stealth: hero.unseen) is drawn seen-through then, this much of her left.
 // Its model is drawn as a see-through thing from the start, whole: so its shader is the one built ahead, and the
 // first time she hides builds nothing (a material that becomes see-through in the game needs another shader).
@@ -129,7 +134,7 @@ export class HeroView {
     root.visible = false;
     this.scene.add(root);
     const clips = Object.fromEntries(g.animations.map(c => [c.name, mixer.clipAction(c)]));
-    for (const once of ['attack', 'jump']) {
+    for (const once of ['attack', 'jump', ...CHAIN]) {
       if (!clips[once]) continue;
       clips[once].setLoop(THREE.LoopOnce, 1);
       clips[once].clampWhenFinished = true;
@@ -137,7 +142,9 @@ export class HeroView {
     const mats = unseen(cls, root);
     const grip = gripOf(root);
     if (grip && LIGHT.has(cls)) grip.mesh.visible = false;
-    (fine ? this.fine : this.rigs)[cls] = { root, mixer, clips, now: '', mats, see: 1, grip, life: new HeroLife(root) };
+    // (her chain's cuts, if her model has them, say where in each the cut itself begins: hero-cuts.py writes it)
+    const cuts = g.scene.userData.cuts || {};
+    (fine ? this.fine : this.rigs)[cls] = { root, mixer, clips, cuts, now: '', mats, see: 1, grip, life: new HeroLife(root) };
     this.all = [...Object.values(this.rigs), ...Object.values(this.fine)];
   }
 
@@ -279,10 +286,13 @@ export class HeroView {
       a.paused = true;
       a.time = SLASH.at * a.getClip().duration;
     } else if (h.swing >= 0) {
-      // the cut is not played, it is set: the Sim knows how far into the swing she is, the clip shows exactly that
-      const a = this.play('attack');
+      // the cut is not played, it is set: the Sim knows how far into the swing she is, the clip shows exactly that (a
+      // katana's cut wound up and let go like a whip, cut-curve.js; its blow's frame where the Sim's blow lands)
+      // (the blade's chain: each of its three cuts its own clip, cut1..cut3, if her model has them; else her one blow)
+      const R = this.rig, cut = KATANA.has(h.cls) && R.clips[CHAIN[h.combo]] ? CHAIN[h.combo] : 'attack', p = h.swing / h.cast;
+      const a = this.play(cut);
       a.paused = true;
-      a.time = (h.swing / h.cast) * a.getClip().duration;
+      a.time = (KATANA.has(h.cls) ? cutTime(p, SLASH.at, R.cuts[cut] ? { ...CUT, top: R.cuts[cut].top } : CUT) : p) * a.getClip().duration;
     } else if (h.air) {
       const a = this.play('jump');
       a.paused = false; // (let go of a ledge, she is in this very clip: it runs on)

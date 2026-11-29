@@ -1,4 +1,4 @@
-# NOT the game's yeti: a fallback kept for the day Mixamo's clips (tools/blender/yeti-rig.py: the game's) cannot be
+# NOT the game's yeti: a fallback kept for the day Mixamo's clips (tools/blender/mixamo-rig.py yeti: the game's) cannot be
 # had. A first pass only: its skin has stray points between a hand and a foot, its poses are rough. It writes into
 # backups/yeti-rig/keyed/ (OUT=<folder> for another place), never over the game's model.
 # The yeti on bones, with clips keyframed here:  python3 tools/blender/yeti-keyed.py [--sheets] [low|fine]
@@ -462,7 +462,7 @@ def write(look, ob, rig, marks):
     sc = bpy.context.scene
     sc.render.fps = FPS
     sc['marks'] = json.dumps(marks)
-    sc['bake'] = 'tools/blender/yeti-rig.py'
+    sc['bake'] = 'tools/blender/mixamo-rig.py'
     path = os.path.join(OUT_AS or OUT, look, 'yeti.glb')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.object.select_all(action='SELECT')

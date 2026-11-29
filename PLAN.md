@@ -10,12 +10,27 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## Her cut made a cut (29 Nov): the owner's video of a sword fight («как он машет мечом — самое главное»)
+
+- **Built, the page:** the katana's cut is no longer shown evenly over the swing (`client/cut-curve.js`, its test
+  `tools/cut-curve-test.js`): drawn back fast and held, then let go like a whip into the Sim's blow (its frame where
+  the Sim's blow lands, `SLASH.at`), then carried through; in her real clip the last 0.15 of the swing before the blow
+  now holds 0.48 of her hand's way (evenly 0.29). Its light (`blade-fx.js LOOK.fan`): a fan of the whole blade from
+  by the hilt with a white edge, drawn only from the moment the cut is let go; the heavy third: longer, seen longer.
+- **Built, the Sim:** her step into a cut (`shared/close-in.js`, `SLASH.close`): a swing of the blade's chain begun
+  with a creature within reach + 3 m and ±1.2 × the arc of her aim turns her to it and carries her (a `rush` marked
+  `step`, drawn as no dash) to 0.5 m from its edge by 0.4 of the swing; a wall stops it, a dash, a roll or a spell
+  break it (`fight-test` «steps her»). Online: the same Sim on both ends, `rush` already goes on the wire;
+  `PROTOCOL` not raised (an old page would mispredict her step until it reloads: the owner's word before a deploy).
+- **Next:** three different cuts (Mixamo, the heroine re-rigged: `heroes.py`, `kinetic` borrows `blade.glb`); not
+  yet seen in a browser of the owner's: the curve, the fan, the step.
+
 ## Creatures that move like creatures (28-29 Nov): the yeti on bones, the wisps as flame (the owner: «бьёт телом… дёшево», «все крипы на уровне босса»)
 
 - **The yeti on bones** (Mixamo, the owner's Adobe account, in Chrome): its fine model given to Mixamo's auto-rigger
-  (`tools/blender/raw/yeti-for-mixamo.fbx`), 10 of its clips back (`tools/blender/raw/mixamo/*.fbx`: idle with the
+  (`tools/blender/raw/yeti-for-mixamo.fbx`), 10 of its clips back (`tools/blender/raw/mixamo/yeti/*.fbx`: idle with the
   skin, walk and run in place, swipe, punch, slam (two hands over its head), crash (a jump attack), roar, hit, death).
-  `python3 tools/blender/yeti-rig.py` (bpy) joins them into `assets/models/mon/<low|fine>/yeti.glb`: 33 bones, the low
+  `python3 tools/blender/mixamo-rig.py yeti` (bpy; one script for every kind Mixamo rigs, a line of `KINDS` each) joins them into `assets/models/mon/<low|fine>/yeti.glb`: 33 bones, the low
   model hung on the same skeleton; each clip cut to the Sim's numbers (its blow's frame where `SPECIES.yeti.wind`,
   `RAID.slam.wind`, `MOVES.crash` land), floor travel taken out, the marks in the scene's extras.
   `client/monster-rig.js` plays it by the creature's state (the wind-up laid over the Sim's, so the arm lands in the
@@ -31,6 +46,35 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
   rears and lunges, blink gutters out and flares up, charge streams like a comet, death bursts into embers. +1..2 draw
   calls whatever the count, shaders linked 0. `tools/wisp-test.js`; sheets `tools/headless/out/night/wisps/`. Not seen
   on a real video card yet.
+- **The orc on bones** (29 Nov, the owner: «орки ваще никак не бьют, телом как раньше»): the other tab's Mixamo files of
+  it (`tools/hf/raw/mixamo/orc/`, copied to `tools/blender/raw/mixamo/orc/`) through the same converter:
+  `python3 tools/blender/mixamo-rig.py orc` (25 bones; its club comes down in front of it at 0.5 s, `SPECIES.orc.wind`).
+  Its plain models kept in `tools/blender/raw/orc/`. Tests that took the orc for «a model in one piece» now take the naga.
+- **The skeleton on bones** (29 Nov): Mixamo's auto-rigger fails on its sword (a blade hung by the leg is taken for a
+  limb), so `mixamo-rig.py skeleton --for-mixamo` writes the body without it (`tools/blender/raw/skeleton-for-mixamo.fbx`),
+  and the converter puts the blade back from the plain model, given wholly to the right hand with the hilt and the
+  fingers round it (`KINDS.skeleton.weapon`): it never bends. 9 clips of Mixamo's «Sword And Shield» (a downward
+  slash and a lunging cut by turns at 0.4 s, its leap cut to `FEATS.leap`, the crouch the pirate gathers itself in
+  before its rush); `home`: a lunge's leftover travel taken out evenly. The pirate (its sort) wears the same model.
+- **The tyrant of death on bones** (29 Nov): a knight in a cloak to the floor, its great sword cut off for Mixamo by two
+  capsules (`weapon.parts`: a blade aslant by the cloak) and put back in its right hand. Mixamo's «Great Sword» clips: a
+  downward slash, and a sword raised high and brought down (the turn about before it cut: `looks-test` refuses a clip
+  whose hand is fastest before its mark), both at 0.7 s; the sword raised to the sky as it howls (`FEATS.howl`); a fall
+  forward. The sheets' cameras stand as far again for a kind as tall again.
+- **The angel on bones** (29 Nov): Mixamo would take a wing for an arm, so its wings and its sword are cut off
+  (`--for-mixamo`, `KINDS.angel.wings`: far out to the side, behind the back over the hands, over the shoulders); after
+  Mixamo the sword goes back to its right hand and the wings onto four bones of their own from `Spine2` (two a wing,
+  the tip's weight blended in along the wing: `mixamo-rig.py wings`). Mixamo's clips have no wings: `beat()` writes
+  theirs into every clip (a slow beat standing; raised over a blow's wind-up and brought down hard as it lands, the
+  more for the slam; a cringe struck; drooping as it dies; the tip a little late, like a whip). It flies: no walk (it
+  glides in its stance). 37 bones. `looks-test`: a kind may strike with one hand (`one`), and has its own `high` where
+  its height is not its body's (the halo and the wings' tops).
+- **The test field** (29 Nov, the owner: «все пачки крипов рядом с надеждой как тест»): `shared/island-test-packs.js`,
+  `config/test-packs.js`: a live pack of every kind and sort (19) in a grid past the drill line, 62..170 m from the
+  start; its creatures count as tier D at level 1 (`monsters.js fill`: `test`), so every level sees them and they are
+  weak. OFF before players come (`TODO.md` «Last»). Online a test pack's shots are still filtered by their kind's tier
+  (`monsters.js`, `room.js` read `SPECIES[s.kind].tier`): a low player online does not see a test dragon's fire.
+  `tools/test-packs-test.js`; the start's budget `load-test` 4.70 → 4.72 MB (its few KB).
 - **The rest of the creatures:** `TODO.md` «Every creature on bones, as the yeti». Another tab rigs the orc and the
   wolf (`tools/blender/mixamo-mon.py`, `mon-rig.py`, `assets/models/mon/rig/`); `monster-rig.js` plays their models too
   (`rigOf(g, marks)`), so the game keeps one player.

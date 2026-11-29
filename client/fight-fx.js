@@ -145,7 +145,7 @@ export class FightFx {
     this.stop = Math.max(0, this.stop - dt);
 
     // carried (a dash, the lunge) she leaves sparks behind; each blow of the phantom rush blinks the screen
-    if (h.rush && dt > 0) this.burst(at.x, at.y + S.y, at.z, FX.rush, FX.colors.rush, 0, 0);
+    if (h.rush && !h.rush.step && dt > 0) this.burst(at.x, at.y + S.y, at.z, FX.rush, FX.colors.rush, 0, 0);
     const blows = h.spell && h.spell.kind === 'phantom' ? h.spell.n : 0;
     if (blows > this.blows) this.flash = Math.max(this.flash, FX.blink);
     this.blows = blows;

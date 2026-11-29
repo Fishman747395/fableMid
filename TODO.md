@@ -103,7 +103,7 @@ Parties; big fights of players as the end game.
 
 ## Every creature on bones, as the yeti (no stage yet)
 29 Nov, the owner: «надо чтобы все крипы были проработаны на уровне босса». The yeti is done (28 Nov: Mixamo's
-skeleton and 10 clips, `tools/blender/yeti-rig.py`, played by `client/monster-rig.js` from the Sim's state); the orc
+skeleton and 10 clips, `tools/blender/mixamo-rig.py yeti`, played by `client/monster-rig.js` from the Sim's state); the orc
 and the wolf are being done by another tab (`tools/blender/mixamo-mon.py`, `mon-rig.py`, `assets/models/mon/rig/`).
 The way, agreed with the owner:
 - **Each kind its own movement, one kind at a time.** A kind is known from afar by how it moves before its name is
@@ -112,9 +112,10 @@ The way, agreed with the owner:
   and a spent budget leaves finished kinds, not fifteen half-made.
 - **One skeleton per kind of body, not per creature** (DRY): one script makes the bones and weights for a body
   group, fitted to each creature's proportions; only the clips are written anew.
-  - Humanoids, by Mixamo (as the yeti): skeleton (and its sort `pirate`), deathTyrant, angel (wings: own bones on
-    Mixamo's). A weapon grown into the mesh (the skeleton's and the angel's sword, the deathTyrant's spear) is cut
-    off and bound to the hand bone, or it bends with the wrist.
+  - Humanoids, by Mixamo (as the yeti; one script, `tools/blender/mixamo-rig.py <kind>`): ~~orc~~, ~~skeleton (and its
+    sort `pirate`)~~, ~~deathTyrant~~, ~~angel (wings: own bones on
+    Mixamo's)~~ — built 29 Nov (`PLAN.md`): every humanoid is done. A weapon grown into the mesh is cut off and bound
+    to the hand bone (`KINDS[kind].weapon`), or it bends with the wrist.
   - Four-legged, own skeleton in Blender (Mixamo and Meshy rig only humanoids; Fable 5.2, the owner's rule for 3D):
     wolf (other tab), cerberus, predator, nightmare, unicorn, dragon (+ wings), salamander.
   - A torso on a tail or a horse, own skeleton: centaur, naga, djinn (a smoke tail), kraken (tentacles: a wave
@@ -156,6 +157,9 @@ The way, agreed with the owner:
 
 ## Last
 The look polished by Fable (`FABLE-LATER.md`), and, before the game opens to everybody:
+- **The test field off**: `TEST_PACKS.on: false` in `shared/config/test-packs.js` (on since 29 Nov, the owner: «все пачки
+  крипов рядом с надеждой как тест»): a live pack of every kind and sort past the drill line, seen and weak at every
+  level. On, a level-1 player meets dragons by the start, against the rule that a tier she has not opened does not exist for her.
 - **The daily boss's test mode off**: `DAILY.test: false` in `shared/config/daily.js` (on since 28 Nov, the owner: any boss
   from any level, as often as she likes, nothing counted). On, a player's attempts and points mean nothing.
 - **Players must not read my code; obfuscate it** (15 Nov, the owner saw a viewer open the debugger on stream).

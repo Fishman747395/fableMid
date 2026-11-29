@@ -158,6 +158,37 @@ test('the dash carries her the way she goes, or looks; nothing hurts her the whi
   assert.ok(hc.z > WALL && isFree(W, hc.x, hc.z, 0.1, hc.y), 'the dash carried her into the house');
 });
 
+test('her cut steps her to a creature a little beyond her reach: she turns to it and is carried to it before the blow lands, which lands on it; too far, or out of her aim, she cuts where she aimed; a wall stops the step; a dash breaks it', () => {
+  const C = SLASH.close, edge = (h, m) => flat(h, m) - m.r - HERO.r;
+  const { sim, h, them: [orc], H } = field('orc', SLASH.range + 1.5);
+  once(sim, { attack: true, aim: EAST + 0.4 }); // (her aim a little off it: she turns to it)
+  assert.ok(h.rush && h.rush.step && near(h.yaw, Math.atan2(orc.x - h.x, orc.z - h.z), 0.02), 'her cut did not step her to the orc');
+  const was = h.x;
+  assert.ok(until(sim, 1, () => H.length > 0) && lost(orc) > 0, 'the blow of her step did not land on the orc');
+  assert.ok(!h.rush && h.x - was > 1 && edge(h, orc) < C.keep + 0.4, `her step left her ${edge(h, orc).toFixed(2)} m from the orc's edge`);
+
+  const far = field('orc', SLASH.range + C.far + 2); // (beyond the step)
+  once(far.sim, { attack: true, aim: EAST });
+  assert.ok(!far.h.rush && far.h.yaw === EAST, 'her cut stepped to a creature beyond its reach');
+  const aside = field('orc', 4); // (it is to her east; she aims north)
+  once(aside.sim, { attack: true, aim: NORTH });
+  assert.ok(!aside.h.rush && aside.h.yaw === NORTH, 'her cut stepped to a creature out of her aim');
+
+  // (round the house's corner: the straight way to it goes through the house's south wall)
+  const city = alone(), corner = HOUSE.x + HOUSE.w / 2, hc = stand(city, corner - 1.5, WALL + 0.8, NORTH);
+  const by = tame(beast(city, 'orc', corner + 1.2, WALL - 2, { hp: 100 }));
+  city.step(NO_INPUT);
+  once(city, { attack: true, aim: Math.atan2(by.x - hc.x, by.z - hc.z) });
+  assert.ok(hc.rush && hc.rush.step, 'her cut did not step to the orc round the corner');
+  play(city, SLASH.cast);
+  assert.ok(hc.z > WALL && isFree(W, hc.x, hc.z, 0.1, hc.y), 'her step carried her into the house');
+
+  const broken = field('orc', 5);
+  once(broken.sim, { attack: true, aim: EAST });
+  once(broken.sim, { dash: true, mx: 0, mz: 1 });
+  assert.ok(broken.h.rush && !broken.h.rush.step && broken.h.rush.vz > 0, 'a dash did not break her step');
+});
+
 // ---- the mana ----
 test('a spell costs mana, which comes back; with too little she is told so; a spell is not cast again before its time; fallen, she casts nothing', () => {
   const sim = alone(), h = stand(sim, X0, Z0, EAST), S = SPELLS.storm;

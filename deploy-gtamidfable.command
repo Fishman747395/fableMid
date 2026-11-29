@@ -1,6 +1,5 @@
 #!/bin/bash
-# The Mac's deploy-gtamidfable.bat: GtaMidFable to the server, in the place of GTA MID (deploy/deploy.sh).
-# GTA MID is stopped, nothing of it is deleted. Back: restore-gtamid.command
+# The Mac's deploy: GtaMidFable to its own server (deploy/deploy.sh). A double click in Finder runs it.
 cd "$(dirname "$0")" || exit 1
 bash deploy/deploy.sh
 echo

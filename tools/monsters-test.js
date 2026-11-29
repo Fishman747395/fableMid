@@ -410,7 +410,7 @@ test('a sort of a kind (SUBS): a skeleton pirate is a skeleton three times as st
   assert.ok(until(rush, 1, () => p2.feat >= 0) && until(rush, 3, () => her.hp < FIGHT.hp), 'it did not rush at her');
   // where they stand: packs of pirates by the bay's sea; in the bay a pack of three skeletons or more has its last one a pirate
   const bay = W.packs.filter(p => p.city === 'bay');
-  assert.ok(bay.some(p => p.kind === 'skeleton' && p.sub === 'pirate') && !W.packs.some(p => p.sub && p.city !== 'bay'), 'no packs of pirates by the bay, or some elsewhere');
+  assert.ok(bay.some(p => p.kind === 'skeleton' && p.sub === 'pirate') && !W.packs.some(p => p.sub && p.city !== 'bay' && !p.test), 'no packs of pirates by the bay, or some elsewhere');
   const mixed = { x: X0 + 80, z: Z0, out: 0, city: 'bay', tier: 'D', kind: 'skeleton', size: 3, members: [], wait: 0, lv: 20 };
   sim.monsters.fill(mixed);
   assert.deepEqual(mixed.members.map(m => m.sub || ''), ['', '', 'pirate'], 'a big pack of the bay\'s skeletons has no pirate at its end');

@@ -34,6 +34,10 @@ export const SLASH = {
   // a heavy one. By its place in the chain: its blow ×, its whole swing s, its reach ×, s it keeps the struck from
   // striking (a leader stands and strikes on). The heavy one throws them up (KNOCK, config/bestiary.js)
   chain: 0.55, dmgK: [1, 1.15, 1.9], casts: [0.42, 0.42, 0.56], reach: [1, 1, 1.25], stun: [0, 0, 0.8],
+  // her step into a cut (close-in.js): a swing begun with a creature within the blow's reach and `far` m more, and
+  // ±`wide` × the blow's arc of her aim, turns her to it and carries her to `keep` m from its edge by the share `by`
+  // of the swing (by then the cut is let go: client/cut-curve.js), so that her blade is seen to meet it
+  close: { far: 3, wide: 1.2, keep: 0.5, by: 0.4 },
 };
 
 // her plunge (aerial.js), every class's: her blow begun in the air as she falls (no faster up than `rise` m/s), `high`

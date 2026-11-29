@@ -13,6 +13,7 @@ import { PLACES } from '../shared/config/worldgen.js';
 import { roadsPrint } from '../shared/island-roads.js';
 import { Room } from '../server/room.js';
 import { duel } from './lib/online.js';
+import { MON } from '../shared/config/bestiary.js';
 
 const I = buildIsland(), PAGE = buildIsland(); // the room's island, and one a page built for itself
 const tests = [], test = (name, fn) => tests.push({ name, fn });
@@ -26,13 +27,13 @@ const fight = (me, other, t, first) => {
   const turn = Math.floor(t / 1700) % 2 ? 1 : -1, act = Math.floor(t / 16.7), o = other && other.at;
   return input({ mx: -AHEAD.z * turn + (first ? 0.3 : -0.3) * AHEAD.x, mz: AHEAD.x * turn + (first ? 0.3 : -0.3) * AHEAD.z, run: true, attack: !!other && act % 20 === 0, aim: o ? Math.atan2(o.x - me.x, o.z - me.z) : S.yaw, jump: first && act % 97 === 0 });
 };
-// (the car's players: on open level ground near the start, nothing within 90 m of them: where the first two stand a
+// (the car's players: on open level ground near the start, nothing within 90 m of them (no wall, nor the test field's packs with their leash: config/test-packs.js): where the first two stand a
 // car's circles reach Город Надежды's houses, and a crash into a wall is not what the car's test measures)
 const OPEN = (() => {
   for (let r = 100; r < 2000; r += 50)
     for (let a = 0; a < 16; a++) {
       const x = S.x + r * Math.sin((a * Math.PI) / 8), z = S.z + r * Math.cos((a * Math.PI) / 8);
-      let good = I.roadClear(x, z, 90);
+      let good = I.roadClear(x, z, 90) && I.packs.every(p => !p.test || Math.hypot(p.x - x, p.z - z) > 90 + MON.leash);
       for (let dx = -90; dx <= 90 && good; dx += 6) for (let dz = -90; dz <= 90 && good; dz += 6) good = !I.col.blocked(x + dx, z + dz) && !(I.waterAt(x + dx, z + dz) > I.groundAt(x + dx, z + dz) - 0.5) && I.slopeAt(x + dx, z + dz).s < 0.15;
       if (good) return { x, z };
     }

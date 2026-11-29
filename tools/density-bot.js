@@ -32,7 +32,7 @@ const arg = name => {
 /** What is worth stopping for on the island: [{x, z, r, kind}]. */
 export function worthStopping(W) {
   const out = [];
-  for (const p of W.packs) if (p.layer !== 'drill') out.push({ x: p.x, z: p.z, r: R.pack, kind: 'pack' }); // (the drill's dummies teach, they are no hunt)
+  for (const p of W.packs) if (p.layer !== 'drill' && p.layer !== 'test') out.push({ x: p.x, z: p.z, r: R.pack, kind: 'pack' }); // (the drill's dummies teach, they are no hunt)
   for (const s of W.sites) out.push({ x: s.x, z: s.z, r: s.r || R.place, kind: 'site' });
   for (const q of W.questPlaces || []) out.push({ x: q.x, z: q.z, r: q.r || R.place, kind: 'quest' });
   for (const s of W.stops || []) out.push({ x: s.x, z: s.z, r: R.stop, kind: 'stop' });
@@ -79,7 +79,7 @@ export function measure(W, skip = []) {
  */
 export function alongRoads(W, near = ROADS.near, step = ROADS.step) {
   const cell = 64, grid = new Map(), key = (i, k) => i * 4096 + k;
-  for (const p of W.packs) if (p.layer !== 'drill') (grid.get(key(Math.floor(p.x / cell), Math.floor(p.z / cell))) || grid.set(key(Math.floor(p.x / cell), Math.floor(p.z / cell)), []).get(key(Math.floor(p.x / cell), Math.floor(p.z / cell)))).push(p);
+  for (const p of W.packs) if (p.layer !== 'drill' && p.layer !== 'test') (grid.get(key(Math.floor(p.x / cell), Math.floor(p.z / cell))) || grid.set(key(Math.floor(p.x / cell), Math.floor(p.z / cell)), []).get(key(Math.floor(p.x / cell), Math.floor(p.z / cell)))).push(p);
   const by = new Map();
   for (const rd of W.roads) {
     if (rd.rail || rd.mouth) continue;

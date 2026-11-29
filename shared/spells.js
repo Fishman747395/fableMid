@@ -18,6 +18,8 @@ import { spellOpen, spellLevel } from './progress.js';
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // the creatures she can strike within r m of her (of their edge), on her level
 const within = (sim, r) => sim.monsters.near.filter(m => !m.dead && !m.gone && flat(m, sim.hero) < r + m.r && Math.abs(m.y - sim.hero.y) < MON.level * 2 * m.k);
+// she is not carried, or only by her step into a cut (close-in.js): a dash, a roll, a spell may break it
+const unheld = h => !h.rush || !!h.rush.step;
 // one blow of a spell on a creature
 function strike(sim, m, kind) {
   const blow = sim.loot.blow();
@@ -88,7 +90,7 @@ export function stepSpells(sim, inp, dt) {
   for (const k in h.cds) h.cds[k] = Math.max(0, h.cds[k] - dt);
   if (h.dead || h.inCar) return void (h.spell = h.rush = null);
   // the dash: the way she goes, or the way she looks if she stands
-  if (inp.dash && h.dashCd === 0 && !h.spell && !h.rush) {
+  if (inp.dash && h.dashCd === 0 && !h.spell && unheld(h)) {
     const len = Math.hypot(inp.mx, inp.mz), dx = len ? inp.mx / len : Math.sin(h.yaw), dz = len ? inp.mz / len : Math.cos(h.yaw);
     h.rush = { vx: dx * DASH.speed, vz: dz * DASH.speed, left: DASH.time };
     h.dashCd = DASH.cd;
@@ -96,7 +98,7 @@ export function stepSpells(sim, inp, dt) {
     h.swing = -1;
   }
   // the roll: to her left or her right, across where the camera looks (her left of an aim: +x of it, as the keys' A)
-  if (inp.roll && h.rollCd === 0 && !h.spell && !h.rush) {
+  if (inp.roll && h.rollCd === 0 && !h.spell && unheld(h)) {
     const side = Math.sign(inp.roll), v = (side * ROLL.far) / ROLL.time;
     h.rush = { vx: Math.cos(inp.aim) * v, vz: -Math.sin(inp.aim) * v, left: ROLL.time, roll: side };
     h.rollCd = ROLL.cd;
@@ -104,7 +106,7 @@ export function stepSpells(sim, inp, dt) {
     h.swing = -1;
     sim.tell('roll', { side });
   }
-  if (inp.spell && !h.spell && !h.rush) {
+  if (inp.spell && !h.spell && unheld(h)) {
     // (a spell of hers her level has not opened yet: she is told from which level it is hers; progress.js)
     if (spellOpen(sim, inp.spell)) CAST[h.cls](sim, inp.spell, inp.aim, inp.tilt || 0);
     else if (spellLevel(h, inp.spell) < Infinity) sim.tell('spellLocked', { spell: inp.spell, lvl: spellLevel(h, inp.spell) });

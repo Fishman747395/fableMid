@@ -118,7 +118,7 @@ export class Sound {
   // what of her state a sound begins with
   state(sim) {
     const h = sim.hero, news = sim.police.news;
-    return { swing: h.swing >= 0, rush: !!h.rush, spell: h.spell ? h.spell.kind : '', hurt: h.hurt, inCar: h.inCar, air: h.air, again: h.again, wanted: news && news.kind === 'wanted' ? news.tick : -1 };
+    return { swing: h.swing >= 0, rush: !!h.rush && !h.rush.step, spell: h.spell ? h.spell.kind : '', hurt: h.hurt, inCar: h.inCar, air: h.air, again: h.again, wanted: news && news.kind === 'wanted' ? news.tick : -1 };
   }
 
   /** She has clicked or pressed a key: the browser lets the page sound from now on. The files are asked for once. */

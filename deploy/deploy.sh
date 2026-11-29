@@ -1,13 +1,11 @@
 #!/bin/bash
-# GtaMidFable: выложить игру на сервер MID с Mac (то же, что deploy.ps1 на Windows). Запускается из
-# deploy-gtamidfable.command; вернуть GTA MID на место: restore-gtamid.command (deploy.sh restore).
-# Служба gtamid останавливается, но НИЧЕГО её не удаляется: /opt/gtamid с сохранениями игроков и настройками остаётся
-# как есть. Перед остановкой копия её папки data скачивается в ~/Documents/GTAMID-backups.
-# Адрес сервера — одна строка в ~/.ssh/mid_deploy_host, ключ — ~/.ssh/mid_deploy (оба вне папки игры: в git им не
-# попасть). Как их завести на Mac — README, «Выкладка с Mac».
-# МЫ СТРИМИМ: адрес сервера нигде не печатается. Всё, что отвечают ssh и scp, идёт через hide, который заменяет адрес на <SERVER_IP>.
+# GtaMidFable: put the game on its own server from the Mac. Run by deploy-gtamidfable.command (a double click).
+# The players' progress on the server is copied to ~/Documents/fable-backups first, then the game's files are sent and
+# deploy/setup.sh sets the server up (the first time: Node.js, the user, the service) and restarts the game.
+# The server's address is one line in ~/.ssh/mid_deploy_host, the key ~/.ssh/mid_deploy (both outside the game's
+# folder: git never takes them; README «Новый сервер»).
+# We stream: the address is never printed. Whatever ssh and scp answer goes through hide, which writes <SERVER_IP> for it.
 set -o pipefail
-MODE="${1:-}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE" || exit 1
 fail() { printf '\033[31m%s\033[0m\n' "$1"; exit 1; }
@@ -16,40 +14,32 @@ for t in ssh scp tar; do command -v "$t" > /dev/null || fail "На Mac не на
 
 HOST_FILE="$HOME/.ssh/mid_deploy_host"
 KEY="$HOME/.ssh/mid_deploy"
-[ -f "$HOST_FILE" ] || fail "Нет файла ~/.ssh/mid_deploy_host с адресом сервера (README, «Выкладка с Mac»)."
+[ -f "$HOST_FILE" ] || fail "Нет файла ~/.ssh/mid_deploy_host с адресом сервера (README, «Новый сервер»)."
 IP="$(tr -d ' \t\r\n' < "$HOST_FILE")"
 [[ "$IP" =~ ^[0-9a-zA-Z.:-]+$ ]] || fail "В ~/.ssh/mid_deploy_host не адрес сервера."
 hide() { local esc="${IP//./\\.}"; sed -e "s/$esc/<SERVER_IP>/g"; }
 echo "Сервер: адрес из ~/.ssh/mid_deploy_host (не показываю: идёт стрим)"
 
-[ -f "$KEY" ] || fail "Нет ключа ~/.ssh/mid_deploy (README, «Выкладка с Mac»)."
+[ -f "$KEY" ] || fail "Нет ключа ~/.ssh/mid_deploy (README, «Новый сервер»)."
+# (accept-new: a new server's key is learned at the first visit, a changed one later is refused)
 OPTS=(-q -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes)
 ssh "${OPTS[@]}" "root@$IP" "echo ok" > /dev/null 2>&1 || fail "Войти на сервер по ключу не получилось."
 
-if [ "$MODE" = "restore" ]; then
-  echo "Возвращаю GTA MID на её место..."
-  ssh "${OPTS[@]}" "root@$IP" "test -f /opt/gtamidfable/deploy/setup.sh && bash /opt/gtamidfable/deploy/setup.sh restore" 2>&1 | hide
-  [ $? -eq 0 ] || fail "Вернуть не получилось. Пришлите Claude текст выше (адреса в нём уже скрыты)."
-  echo
-  say 32 "  ГОТОВО. GTA MID снова на своём месте (https://gta.mid.now), служба GtaMidFable остановлена."
-  exit 0
-fi
-
-# Before GTA MID is stopped: a copy of its whole data folder (the players' saves, the wallets, the economy) to this
-# computer. A failure here stops the deploy: the players' data come first.
-# (tar ends with 1 when a file changed while it read — the server saves every 30 s: the copy is still good)
-BK="$HOME/Documents/GTAMID-backups"
-mkdir -p "$BK" || fail "Не удалось сделать папку ~/Documents/GTAMID-backups. Выкладка остановлена: GTA MID работает как прежде."
-SAVED="$(ssh "${OPTS[@]}" "root@$IP" 'if test -d /opt/gtamid/data; then tar --warning=no-file-changed --warning=no-file-removed -czf /root/gtamid-data-backup.tgz -C /opt/gtamid data; [ $? -le 1 ]; else echo none; fi' 2>&1 | hide)"
-[ $? -eq 0 ] || fail "Не удалось сделать копию сохранений GTA MID на сервере. Выкладка остановлена: GTA MID работает как прежде."
+# Before anything changes: a copy of the players' progress (their levels, tasks, what they wear) to this computer.
+# A failure here stops the deploy: the players' data come first.
+# (tar ends with 1 when a file changed while it read — the server saves every few seconds: the copy is still good)
+BK="$HOME/Documents/fable-backups"
+mkdir -p "$BK" || fail "Не удалось сделать папку ~/Documents/fable-backups. Выкладка остановлена: на сервере ничего не менялось."
+SAVED="$(ssh "${OPTS[@]}" "root@$IP" 'if test -d /opt/gtamidfable/data; then tar --warning=no-file-changed --warning=no-file-removed -czf /root/fable-data-backup.tgz -C /opt/gtamidfable data; [ $? -le 1 ]; else echo none; fi' 2>&1 | hide)"
+[ $? -eq 0 ] || fail "Не удалось сделать копию прогресса игроков на сервере. Выкладка остановлена: на сервере ничего не менялось."
 if [[ "$SAVED" == *none* ]]; then
-  echo "  Папки data у GTA MID на сервере нет: копировать нечего."
+  echo "  Прогресса игроков на сервере ещё нет: копировать нечего."
 else
-  BK_DATA="$BK/gtamid-data-$(date +%d.%m.%Y_%H.%M).tgz"
-  scp "${OPTS[@]}" "root@$IP:/root/gtamid-data-backup.tgz" "$BK_DATA" 2>&1 | hide
-  [ $? -eq 0 ] || fail "Не удалось скачать копию сохранений GTA MID. Выкладка остановлена: GTA MID работает как прежде."
-  ssh "${OPTS[@]}" "root@$IP" "rm -f /root/gtamid-data-backup.tgz" > /dev/null 2>&1
-  say 32 "  Копия сохранений GTA MID: ~/Documents/GTAMID-backups/$(basename "$BK_DATA")"
+  BK_DATA="$BK/fable-data-$(date +%d.%m.%Y_%H.%M).tgz"
+  scp "${OPTS[@]}" "root@$IP:/root/fable-data-backup.tgz" "$BK_DATA" 2>&1 | hide
+  [ $? -eq 0 ] || fail "Не удалось скачать копию прогресса игроков. Выкладка остановлена: на сервере ничего не менялось."
+  ssh "${OPTS[@]}" "root@$IP" "rm -f /root/fable-data-backup.tgz" > /dev/null 2>&1
+  say 32 "  Копия прогресса игроков: ~/Documents/fable-backups/$(basename "$BK_DATA")"
 fi
 
 echo "Собираю файлы игры..."
@@ -69,7 +59,7 @@ rm -f "$PACK"
 # The developer's wallet: the ADMIN_WALLET line of this game's own env file on this computer (deploy/gtamidfable.env,
 # never in git: its form is deploy/gtamidfable.env.example), put on the server for this game's service only (setup.sh:
 # /etc/gtamidfable/admin.env, root's alone). Without the file the wallet sent before stays on the server.
-# WE STREAM: the line is read and sent, never printed.
+# We stream: the line is read and sent, never printed.
 OWN_ENV="$HERE/deploy/gtamidfable.env"
 ADM="$( [ -f "$OWN_ENV" ] && grep -E -m1 '^[[:space:]]*ADMIN_WALLET[[:space:]]*=[[:space:]]*[^[:space:]]' "$OWN_ENV" )"
 if [ -n "$ADM" ]; then
@@ -81,7 +71,7 @@ if [ -n "$ADM" ]; then
   [ $SENT_ADM -eq 0 ] || fail "Не удалось отправить кошелёк разработчика."
   echo "Кошелёк разработчика отправлен (не показываю: идёт стрим)"
 else
-  say 33 "Нет deploy/gtamidfable.env со строкой ADMIN_WALLET: на сервере остаётся кошелёк разработчика, отправленный раньше."
+  say 33 "Нет deploy/gtamidfable.env со строкой ADMIN_WALLET: на сервере остаётся кошелёк, отправленный раньше (на новом — никакого)."
 fi
 
 echo "Настраиваю и запускаю..."
@@ -91,7 +81,6 @@ REMOTE="mkdir -p /opt/gtamidfable && cd /opt/gtamidfable && rm -rf client shared
 ssh "${OPTS[@]}" "root@$IP" "$REMOTE" 2>&1 | hide
 [ $? -eq 0 ] || fail "Настройка на сервере завершилась с ошибкой. Пришлите Claude текст выше (адреса в нём уже скрыты)."
 echo
-say 32 "  ГОТОВО. https://fable.mid.now (и gta.mid.now) показывает Fable (разработчик входит кошельком Phantom на стартовом экране)."
+say 32 "  ГОТОВО. https://fable.mid.now (и gta.mid.now) показывает игру (разработчик входит кошельком Phantom на стартовом экране)."
 say 32 "  Там только онлайн: все, кто заходит, играют вместе (одиночной игры на сервере нет)."
-say 33 "  GTA MID остановлена, её файлы, сохранения и настройки на сервере не тронуты. Вернуть её: restore-gtamid.command."
 echo "  Обновить игру после правок: запустите deploy-gtamidfable.command ещё раз."

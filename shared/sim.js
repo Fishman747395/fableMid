@@ -26,6 +26,7 @@ import { Chests } from './chests.js';
 import { Book } from './book.js';
 import { stepLife } from './life.js';
 import { stepSpells } from './spells.js';
+import { closeIn } from './close-in.js';
 import { chooseWay } from './spec.js';
 import { dive, landed } from './aerial.js';
 import { Archer } from './archer.js';
@@ -180,6 +181,7 @@ export class Sim {
       // (the blade has landed, or the arrow leaves the bow, or a dagger has landed, or a bolt leaves her hand: of light, of shadow)
       // (her blow begun as she falls is a plunge, every class's: it lands with her; aerial.js)
       if (stepHero(h, dive(this, inp) ? { ...inp, attack: false } : inp, this.world, dt)) h.cls === 'archer' ? this.archer.loose('arrow') : h.cls === 'assassin' ? this.assassin.stab() : h.cls === 'healer' ? this.healer.bolt() : h.cls === 'warlock' ? this.warlock.shade() : this.cut();
+      closeIn(this); // (her cut just begun steps her to the creature before her)
       landed(this);
       this.keepOff(h);
     }

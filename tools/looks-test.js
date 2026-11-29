@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SPECIES, RAID } from '../shared/config/bestiary.js';
+import { SPECIES, RAID, FEATS } from '../shared/config/bestiary.js';
 import { MOVES } from '../shared/config/daily.js';
 import { readGlb, poseAt } from './lib/glb-pose.js';
 import { HERO } from '../shared/config/core.js';
@@ -24,13 +24,18 @@ const HERO_LOOK = { tris: 10000, kb: 1500, paints: 2, clips: ['idle', 'walk', 'r
 const BUDGET = { low: { tris: 7000, kb: 600, pictures: 0 }, fine: { tris: 14000, kb: 1600, pictures: 1 } };
 const HIGH = 0.02; // the share a model's height may differ from its kind's
 // The kinds whose model has bones and clips (client/monster-rig.js plays them by the Sim's state; the yeti's:
-// tools/blender/yeti-rig.py). clips: those it must have; hands, hips: its bones' names; bones: joints at most; kb: KB
+// tools/blender/mixamo-rig.py). clips: those it must have; hands, hips: its bones' names; bones: joints at most; kb: KB
 // more than a model in one piece may weigh (its weights and clips); frame: s, a frame of a clip (a mark may be that
 // far from the Sim's number); swift: s before its mark a blow's hand is at its fastest, at most; fore: m before its
 // hips the striking hand is as a plain blow lands; high, low: × its height, where both fists are before and as a slam
-// or a crash lands
+// or a crash lands; leap: its crash is its kind's leap (FEATS.leap), not a boss's move (MOVES.crash); one: the hand it
+// strikes with alone (a sword in one hand); high: its own `high`, where its height is not its body's
 const BONES = {
   yeti: { clips: ['idle', 'walk', 'attack', 'slam', 'crash', 'roar', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'] },
+  orc: { clips: ['idle', 'walk', 'run', 'attack', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'] },
+  skeleton: { clips: ['idle', 'walk', 'run', 'attack', 'attack2', 'crash', 'roar', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'], leap: true },
+  deathTyrant: { clips: ['idle', 'walk', 'run', 'attack', 'attack2', 'roar', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'] },
+  angel: { clips: ['idle', 'attack', 'attack2', 'slam', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'], one: 'RightHand', high: 0.6 }, // (it flies: no walk; its sword in one hand; its height counts its halo and wings' tops, 2.6 m, its head is at 2.25)
   most: 40, kb: { low: 700, fine: 1000 }, frame: 1 / 30, swift: 0.3, fore: 0.5, high: 0.75, low: 0.5, slide: 0.12,
 };
 
@@ -64,25 +69,31 @@ function bones(name, kind, file, g) {
     assert.ok(sw.t <= M.hit + F + 1e-6 && sw.t >= M.hit - BONES.swift, `${name}: ${c}'s hand is at its fastest at ${sw.t.toFixed(2)} s (${sw.v.toFixed(1)} m/s), its blow is marked at ${M.hit}`);
     assert.ok(at > BONES.fore, `${name}: as ${c}'s blow lands its hand is ${at.toFixed(2)} m before its hips (${BONES.fore} at least)`);
   }
-  // the blow on a circle, and a boss's crash: both fists high before the mark, low at it
-  const fists = (clip, t) => Math.max(...hand(clip, t).map(p => p.y)) / S.h;
+  // the blow on a circle, and a boss's crash: both fists high before the mark, low at it (one, for a kind that strikes
+  // with one hand: its `one`)
+  const striking = (clip, t) => (B.one ? [poseAt(G, clip, t)[B.one]] : hand(clip, t));
+  const fists = (clip, t) => Math.max(...striking(clip, t).map(p => p.y)) / S.h;
   const drop = (clip, from, to) => {
     let top = 0;
-    for (let t = from; t < to; t += F) top = Math.max(top, Math.min(...hand(clip, t).map(p => p.y)) / S.h);
+    for (let t = from; t < to; t += F) top = Math.max(top, Math.min(...striking(clip, t).map(p => p.y)) / S.h);
     return top;
   };
-  assert.ok(Math.abs(marks.slam.hit - RAID.slam.wind) <= F / 2 + 1e-6, `${name}: the slam is marked at ${marks.slam.hit} s, a leader's blow on a circle lands at ${RAID.slam.wind}`);
-  assert.ok(drop('slam', 0, marks.slam.hit) > BONES.high && fists('slam', marks.slam.hit) < BONES.low, `${name}: the slam: its fists were ${drop('slam', 0, marks.slam.hit).toFixed(2)} of its height up, and are ${fists('slam', marks.slam.hit).toFixed(2)} as it lands`);
-  const C = marks.crash, K = MOVES.crash;
-  assert.ok(Math.abs(C.off - K.winds[0]) <= F / 2 + 1e-6 && Math.abs(C.land - C.off - K.time[0]) <= F + 1e-6, `${name}: the crash leaves the floor at ${C.off} and comes down at ${C.land}; the move's wind-up is ${K.winds[0]} s, its flight ${K.time[0]}`);
-  assert.ok(drop('crash', C.off, C.land) > BONES.high && fists('crash', C.land + 2 * F) < BONES.low, `${name}: the crash: its fists were ${drop('crash', C.off, C.land).toFixed(2)} of its height up in the air, and are ${fists('crash', C.land + 2 * F).toFixed(2)} as it lands`);
+  if (marks.slam) {
+    assert.ok(Math.abs(marks.slam.hit - RAID.slam.wind) <= F / 2 + 1e-6, `${name}: the slam is marked at ${marks.slam.hit} s, a leader's blow on a circle lands at ${RAID.slam.wind}`);
+    assert.ok(drop('slam', 0, marks.slam.hit) > (B.high || BONES.high) && fists('slam', marks.slam.hit) < BONES.low, `${name}: the slam: its fists were ${drop('slam', 0, marks.slam.hit).toFixed(2)} of its height up, and are ${fists('slam', marks.slam.hit).toFixed(2)} as it lands`);
+  }
+  const C = marks.crash, K = B.leap ? { winds: [FEATS.leap.wind], time: [FEATS.leap.time] } : MOVES.crash;
+  if (C) {
+    assert.ok(Math.abs(C.off - K.winds[0]) <= F / 2 + 1e-6 && Math.abs(C.land - C.off - K.time[0]) <= F + 1e-6, `${name}: the crash leaves the floor at ${C.off} and comes down at ${C.land}; its wind-up is ${K.winds[0]} s, its flight ${K.time[0]}`);
+    assert.ok(B.leap || (drop('crash', C.off, C.land) > BONES.high && fists('crash', C.land + 2 * F) < BONES.low), `${name}: the crash: its fists were ${drop('crash', C.off, C.land).toFixed(2)} of its height up in the air, and are ${fists('crash', C.land + 2 * F).toFixed(2)} as it lands`);
+  }
   // the walk: a round of it carries it `stride` m; a clip that is to stand in its place (all but its death) does not travel
-  assert.ok(marks.walk.stride > 0.5 * S.h && marks.walk.stride < 2.5 * S.h, `${name}: its walk's stride is ${marks.walk.stride} m`);
+  assert.ok(!marks.walk || (marks.walk.stride > 0.5 * S.h && marks.walk.stride < 2.5 * S.h), `${name}: its walk's stride is ${marks.walk && marks.walk.stride} m`);
   for (const c of B.clips.filter(n => n !== 'death')) {
     const a = hips(c, 0), b = hips(c, marks[c].len), far = Math.hypot(a.x - b.x, a.z - b.z);
     assert.ok(far < BONES.slide * S.h, `${name}: the clip ${c} ends ${far.toFixed(2)} m from where it began: the Sim moves a creature, never a clip`);
   }
-  return `${kind} on ${g.skins[0].joints.length} bones, ${clips.length} clips (its blow at ${marks.attack.hit} s, its slam at ${marks.slam.hit}, its crash ${C.off}..${C.land})`;
+  return `${kind} on ${g.skins[0].joints.length} bones, ${clips.length} clips (its blow at ${marks.attack.hit} s` + (marks.slam ? `, its slam at ${marks.slam.hit}` : '') + (C ? `, its crash ${C.off}..${C.land}` : '') + ')';
 }
 
 /** The JSON part of a .glb file. */

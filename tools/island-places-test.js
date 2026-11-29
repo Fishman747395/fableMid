@@ -67,7 +67,7 @@ const putIn = (h, x, z, yaw = 0) => Object.assign(h, { x, z, yaw, y: floorAt(W, 
 
 // ------------------------------------------------------------------ 1. the places
 // the packs that fight: the drill line's dummies (island-drill.js, last of W.packs) stand where the game begins, in its place, by their own rules (tools/drill-test.js)
-const PACKS = W.packs.filter(p => !p.dummy);
+const PACKS = W.packs.filter(p => !p.dummy && !p.test); // (the drill line's dummies and the test field: the developer's, by the start, out of the land's rules on purpose)
 
 test('every town, village and camp of the plan is built by its kind\'s template: a lot by its road, in the plan\'s clearing, all its houses, its board, its car', () => {
   const plan = G.places.filter(p => BUILT_KINDS.includes(p.kind));
@@ -203,7 +203,7 @@ test('a place is safe: no pack\'s home within a creature\'s leash of its edge, a
     assert.ok(near > s.r + S.zone + MON.leash + MON.spread, `${s.name}: a pack's home ${near.toFixed(0)} m from its middle`);
   }
   // (a villa's grounds are its crowd's, and no pack of the land's stands there: tools/villas-test.js)
-  for (const p of sim.monsters.packs) for (const m of p.members) assert.ok(p.layer === 'villa' || p.dummy || W.zoneAt(m.x, m.z) !== 'village', `a ${m.kind} stands in a place`);
+  for (const p of sim.monsters.packs) for (const m of p.members) assert.ok(p.layer === 'villa' || p.dummy || p.test || W.zoneAt(m.x, m.z) !== 'village', `a ${m.kind} stands in a place`);
 });
 
 // ------------------------------------------------------------------ 2. where she rises

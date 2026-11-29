@@ -98,9 +98,9 @@ export class WispLife {
    * @returns {Flame}
    */
   step(m, S, lies, dt, going = 0) {
-    const K = this.K, W = this.was, F = this.now, sort = S.feat, trick = FEATS[sort];
+    const K = this.K, was = this.was, F = this.now, sort = S.feat, trick = FEATS[sort];
     const swing = m.swing >= 0 ? m.swing : -1, feat = m.feat >= 0 ? m.feat : -1, dead = m.dead > 0;
-    const ail = m.ail || {}, held = ail.stun > 0 || ail.sleep > 0 || ail.fear > 0, struck = m.hit > 0 && !(W.hit > 0);
+    const ail = m.ail || {}, held = ail.stun > 0 || ail.sleep > 0 || ail.fear > 0, struck = m.hit > 0 && !(was.hit > 0);
     F.spit = '', F.sparks = 0, F.from = null;
     const spit = (kind, n) => ((F.spit = kind), (F.sparks = n));
 
@@ -111,17 +111,17 @@ export class WispLife {
     if (!dead) {
       // (its blow landed: its wind-up was well under way and nothing took it from it; a blink's own blow begins at
       // once where it comes out, so a wind-up that begins is never a blow)
-      const landed = W.swing >= S.wind * SEEN && swing < 0 && !held && !struck;
-      const came = W.feat >= 0 && feat < 0 && sort === 'blink' && !held && W.set;
+      const landed = was.swing >= S.wind * SEEN && swing < 0 && !held && !struck;
+      const came = was.feat >= 0 && feat < 0 && sort === 'blink' && !held && was.set;
       if (landed) (this.flare = 0), spit(this.bite ? 'bite' : 'shot', K.flare.sparks);
       else if (this.flare >= 0 && (this.flare += dt) > K.flare.for) this.flare = -1;
-      if (came) (this.back = 0), (F.from = { x: W.x, y: W.y, z: W.z }), spit('in', 10);
+      if (came) (this.back = 0), (F.from = { x: was.x, y: was.y, z: was.z }), spit('in', 10);
       else if (this.back >= 0 && (this.back += dt) > K.back.for) this.back = -1;
       if (struck) (this.hurt = 0), F.spit || spit('hurt', 5);
       else if (this.hurt >= 0 && (this.hurt += dt) > K.hurt.for) this.hurt = -1;
     }
     this.comet += ((m.dash && sort === 'charge' && !dead ? 1 : 0) - this.comet) * ease(m.dash ? COMET.in : COMET.out, dt);
-    Object.assign(W, { swing, feat, hit: m.hit || 0, x: m.x, y: m.y, z: m.z, set: true });
+    Object.assign(was, { swing, feat, hit: m.hit || 0, x: m.x, y: m.y, z: m.z, set: true });
 
     // at rest: it hovers, its tongues go, it is swept back a little as it goes
     this.clock += dt;

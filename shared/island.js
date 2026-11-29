@@ -30,6 +30,7 @@ import { sites, settleSites } from './island-places.js';
 import { doors } from './island-doors.js';
 import { islandWays } from './map-ways.js';
 import { drillLine } from './island-drill.js';
+import { testPacks } from './island-test-packs.js';
 import { courseBy } from './island-course.js';
 import { dailyPlaces } from './daily-arena.js';
 import { packs, zonePacks, elites } from './island-packs.js';
@@ -193,6 +194,7 @@ export function buildIsland(seed = ISLE.seed) {
   settleData(W); // (the settlements and the quest places as the quests name them: config/settlements.js; last, the packs' levels known)
   stopData(W); // (the first zone's stops as the quests name them: island-stops.js)
   drillLine(W); // (the dummies of every kind, and where the game begins: it moves nothing laid before it)
+  testPacks(W); // (the developer's test field past the drill line: config/test-packs.js, off before players come)
   courseBy(W); // (the obstacle course by where the game begins: on free ground clear of all the rest, so after it)
   W.underAt = () => null; // (nothing is dug under the island yet: asked as on the old world, shared/under.js)
   return W;

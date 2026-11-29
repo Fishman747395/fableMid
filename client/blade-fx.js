@@ -15,6 +15,7 @@ import { Sparks, softDot } from './archer-fx.js';
 import { STREAK, HEAT, Streaks, free, heat, loadPic, over } from './fx-parts.js';
 import { stream } from './stream-loader.js';
 import { saberColor } from './saber.js';
+import { CUT } from './cut-curve.js';
 
 // (the picture's own numbers, not the game's)
 const LOOK = {
@@ -25,6 +26,11 @@ const LOOK = {
   // storm, carried by the lunge: longer); `n` pieces at most, `cuts` more put between two of them (a bend, not a
   // corner); a move of more than `gap` m in one frame breaks it (the phantom rush: she is somewhere else at once)
   trail: { span: [0.25, 1.3], from: 0.3, to: 0.92, life: 0.16, storm: 0.3, lunge: 0.25, n: 28, cuts: 3, gap: 2.5 },
+  // her cut's fan (the blade's and Лерони's chain): the whole sweep of the blade, from by its hilt (`span`) to past
+  // its tip, drawn from the moment the cut is let go (cut-curve.js: the end of the wind-up) to `to` of the swing;
+  // over it a white edge (`core`: the shares of the blade it lies between, seen `life` × as long as the fan); the
+  // heavy third cut: `wide` × as long a blade of light and seen `heavy` × as long
+  fan: { span: [0.06, 1.22], to: 0.8, core: { span: [0.88, 1.12], life: 0.6 }, wide: 1.2, heavy: 1.7 },
   // the wave of a cut: let go at this share of the swing, `y` m over her feet, tilted `tilt` rad (it rises to her
   // left, as her katana does), seen `life` s; it flies out from the share `grow` of the blow's reach to all of it;
   // it lies across the blow's own arc and `wider` times that (its thin ends); its band is drawn from the share
@@ -103,7 +109,9 @@ const KEYS = ['ax', 'ay', 'az', 'bx', 'by', 'bz'];
 // the streak's upper half: the streak's bright middle runs along the blade's tip, its head is where the blade is now.
 // (juice-fx.js lays one behind the other classes' weapons and her plunge)
 export class Ribbon {
-  constructor(root, map) {
+  /** @param {number[]} [span]  the shares of the way from its pommel to its tip it lies between (LOOK.trail's) */
+  constructor(root, map, span = LOOK.trail.span) {
+    this.span = span;
     const T = LOOK.trail, points = (T.n - 1) * T.cuts + 1, index = [];
     /** Where the blade was: its inner end (a), its outer end (b), s ago. @type {{ax:number, ay:number, az:number, bx:number, by:number, bz:number, age:number}[]} */
     this.list = [];
@@ -121,9 +129,9 @@ export class Ribbon {
     root.add(free(this.mesh));
   }
 
-  /** The blade is here now. @param a  its pommel @param b  its tip (vectors of the world) */
-  add(a, b) {
-    const T = LOOK.trail, [lo, hi] = T.span, first = this.list[0];
+  /** The blade is here now. @param a  its pommel @param b  its tip (vectors of the world) @param wide  × its length past its inner end */
+  add(a, b, wide = 1) {
+    const T = LOOK.trail, [lo, far] = this.span, hi = lo + (far - lo) * wide, first = this.list[0];
     const s = this.list.length >= T.n ? this.list.pop() : this.spare.pop() || { ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, age: 0 };
     Object.assign(s, { ax: a.x + (b.x - a.x) * lo, ay: a.y + (b.y - a.y) * lo, az: a.z + (b.z - a.z) * lo, bx: a.x + (b.x - a.x) * hi, by: a.y + (b.y - a.y) * hi, bz: a.z + (b.z - a.z) * hi, age: 0 });
     if (first && Math.hypot(s.bx - first.bx, s.by - first.by, s.bz - first.bz) > T.gap) this.clear();
@@ -178,6 +186,8 @@ export class BladeFx {
     this.gone = 0; // m she has been carried since the last after-image
     this.hot = { gold: hot(L.gold), ember: hot(L.ember), pale: hot(L.pale) };
     this.saber = new THREE.Color(); // Лерони's blade's light, this frame (saber.js)
+    this.white = bright(0xffffff); // the edge of her cut's fan
+    this.cutting = false; // a frame ago, her cut's fan was being drawn
     this.a = new THREE.Vector3();
     this.b = new THREE.Vector3();
     this.dot = softDot();
@@ -185,6 +195,7 @@ export class BladeFx {
     // the streaks: the way of a lunge, of a dash, between two blows of the phantom rush
     this.streaks = new Streaks(add, L.streak.n, L.pale[0], L.streak);
     this.ribbon = new Ribbon(root, this.streaks.line);
+    this.edge = new Ribbon(root, this.streaks.line, L.fan.core.span); // (the white edge of her cut's fan)
     /** The katana's ribbon, as the page's test and the pictures' scripts look for it. */
     this.trail = this.ribbon.mesh;
 
@@ -220,7 +231,7 @@ export class BladeFx {
     });
     load(PICS.slash, this.waves.map(w => w.mesh.material));
     load(PICS.whirl, [this.whirl.material]);
-    load(PICS.streak, [this.ribbon.mesh.material, ...this.streaks.list.map(s => s.mesh.material), ...this.cuts.map(o => o.s.material)]);
+    load(PICS.streak, [this.ribbon.mesh.material, this.edge.mesh.material, ...this.streaks.list.map(s => s.mesh.material), ...this.cuts.map(o => o.s.material)]);
     load(PICS.impact, this.hits.map(o => o.s.material));
   }
 
@@ -298,14 +309,36 @@ export class BladeFx {
     }
     this.seen = sim.monsters.struck;
 
-    // her katana's ribbon: through a cut, round her in the storm, behind her in the lunge
-    const p = mine && !kind && h.swing >= 0 ? h.swing / h.cast : -1, T = L.trail;
-    const live = (p >= T.from && p <= T.to) || kind === 'storm' || flight;
-    if (live && dt > 0 && this.heroView.held(this.a, this.b)) this.ribbon.add(this.a, this.b);
-    if (!mine) this.ribbon.clear();
-    this.ribbon.update(dt, kind === 'storm' ? T.storm : flight ? T.lunge : T.life);
-    this.ribbon.mesh.material.opacity = 1;
-    this.ribbon.mesh.material.color.copy(flight && !light ? hot.pale[0] : h.combo === 2 && !kind ? ember : gold);
+    // her katana's ribbon: through a cut a fan of the whole blade with a white edge, from the moment the cut is let go
+    // (the wind-up draws none); round her in the storm, behind her in the lunge: a ribbon of its outer part
+    const p = mine && !kind && h.swing >= 0 ? h.swing / h.cast : -1, T = L.trail, F = L.fan, heavy = h.combo === 2;
+    const cut = p >= SLASH.at * CUT.hold && p <= F.to, live = cut || kind === 'storm' || flight;
+    if (cut && !this.cutting) {
+      // (a new cut is let go: what is left of the last one's fan goes, or a strip would join them over the wind-up)
+      this.ribbon.clear();
+      this.edge.clear();
+    }
+    this.cutting = cut;
+    if (live && dt > 0 && this.heroView.held(this.a, this.b)) {
+      if (cut) {
+        this.ribbon.span = F.span;
+        this.ribbon.add(this.a, this.b, heavy ? F.wide : 1);
+        this.edge.add(this.a, this.b, heavy ? F.wide : 1);
+      } else {
+        this.ribbon.span = T.span;
+        this.ribbon.add(this.a, this.b);
+      }
+    }
+    if (!mine) {
+      this.ribbon.clear();
+      this.edge.clear();
+    }
+    const life = kind === 'storm' ? T.storm : flight ? T.lunge : T.life * (heavy && !kind ? F.heavy : 1);
+    this.ribbon.update(dt, life);
+    this.edge.update(dt, life * F.core.life);
+    this.ribbon.mesh.material.opacity = this.edge.mesh.material.opacity = 1;
+    this.ribbon.mesh.material.color.copy(flight && !light ? hot.pale[0] : heavy && !kind ? ember : gold);
+    this.edge.mesh.material.color.copy(this.white); // (a blade of light has a white heart too)
 
     // the wave of a cut is let go as the swing passes its share, before her, as wide as the blow reaches
     const now = mine && !kind ? h.swing : -1, edge = h.cast * L.wave.at;
@@ -348,7 +381,7 @@ export class BladeFx {
     }
 
     // carried (the lunge, a dash): a streak from where it began to where she is, after-images along the way
-    const rush = mine && !!h.rush && (flight || !kind) && dt > 0, clip = kind ? 'attack' : 'run';
+    const rush = mine && !!h.rush && !h.rush.step && (flight || !kind) && dt > 0, clip = kind ? 'attack' : 'run';
     if (this.streaks.follow(rush, L.streak.wide[kind ? 'lunge' : 'dash'], was, at)) (this.gone = 0), this.ghost(was.x, was.y, was.z, at.yaw, clip);
     else if (rush && (this.gone += Math.hypot(at.x - was.x, at.z - was.z)) >= L.ghost.step) (this.gone -= L.ghost.step), this.ghost(at.x, at.y, at.z, at.yaw, clip);
     // the phantom rush: she is by the next creature at once: an after-image where she struck from, a streak to where she is

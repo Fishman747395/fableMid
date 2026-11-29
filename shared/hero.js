@@ -43,7 +43,7 @@ import { stepPark, touchDown } from './parkour.js';
  * @property {number} chainT  s since her last swing began
  * @property {number} cast  s the swing she is in takes
  * @property {number} mp  her mana (spells.js)
- * @property {{vx:number, vz:number, left:number, roll?:number} | null} rush  she is carried: a dash, the lunge, a roll (m/s, s left; roll: 1 to her left, -1 to her right)
+ * @property {{vx:number, vz:number, left:number, roll?:number, step?:number} | null} rush  she is carried: a dash, the lunge, a roll, her step into a cut (m/s, s left; roll: 1 to her left, -1 to her right; step: 1, close-in.js)
  * @property {number} dashCd  s until the next dash
  * @property {number} rollCd  s until the next roll
  * @property {number} dodge  s nothing hurts her (a dash, a spell that carries her)
