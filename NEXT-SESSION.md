@@ -1,5 +1,11 @@
 # Next session: where GtaMidFable stands
 
+## 29 Nov 2026, morning: the yeti on bones, the wisps as flame (`PLAN.md` «Creatures that move like creatures»), uncommitted
+- All 75 files of `test:fast` pass on the Mac, lint and typecheck too. PROTOCOL stays 20.
+- Next: the other creatures on bones (`TODO.md`), one at a time; decide with the owner which tab does it (another
+  tab rigs the orc and the wolf in the same folder). The owner has not yet seen the yeti or the wisps in a real browser.
+- The Mac sleeps at night unless `caffeinate -dis` runs in a Terminal: the night of 28-29 Nov stood from ~01:45.
+
 ## 28 Nov 2026, evening: the daily bosses act (Fable; `PLAN.md` «The daily bosses act»), PROTOCOL 20, uncommitted
 - Checked by the lead on the Mac: lint, typecheck; boss-moves, daily, feats, fight, monsters, online, island-online,
   load, first-sight, page; the bot's naga 1/6, cerberus 2/6. Another session is adding a class «kinetic» in the same

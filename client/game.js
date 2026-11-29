@@ -243,6 +243,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const monsterViews = new MonsterViews(scene);
   warmLooks(model => renderer.compileAsync && renderer.compileAsync(model, camera, scene).catch(() => {})); // (the creatures' shaders, built as their models come: not at the first fight)
   const glow = new Glow(renderer, scene, camera); // what is of magic and of a blow shines (not on the lowest graphics)
+  monsterViews.glow = glow.root; // (the spirits' sparks and lights are of what glows: wisp-fx.js)
   gfx.add(glow);
   const fightFx = new FightFx(glow.root, new Numbers(scene), document.getElementById('flash')); // the look of a blow
   gfx.add(fightFx);

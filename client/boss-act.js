@@ -54,23 +54,23 @@ export class BossAct {
    * @param {number} t  s, for what trembles @param {{kind:string, x:number, y:number, z:number, yaw:number, r:number, power:number}[]} ends
    */
   step(m, S, lies, dt, t, ends) {
-    const A = ACT, W = this.was, open = m.open > 0, move = m.act ? MOVES[m.act] : null, sort = move ? move.as : S.feat;
+    const A = ACT, was = this.was, open = m.open > 0, move = m.act ? MOVES[m.act] : null, sort = move ? move.as : S.feat;
     const reach = (S.shot ? 1.5 : S.range) * (m.k || 1), trem = Math.sin(t * A.tremble.rate) * A.tremble.rad;
     if (!(dt > 0)) return this.pose; // (the picture stands: nothing ends, nothing is missed)
     const end = (kind, to, r, power) => ((this.done = { from: { ...this.pose }, to, t: 0 }), ends.push({ kind, x: m.x, y: m.y, z: m.z, yaw: m.yaw, r, power }));
     // what has just ended (its guard broken, a blow is lost: nothing lands)
     if (!open && dt > 0) {
-      if (W.swing >= 0 && m.swing < 0) end('blow', { tilt: A.blow.fore, sy: 1 + A.blow.stretch, sx: 1 - A.blow.stretch * 0.4, sz: 1 - A.blow.stretch * 0.4, fwd: A.blow.reach * reach, twist: -this.side * A.blow.twist * 0.6 }, reach, 0.3), (this.side = -this.side);
-      if (W.slam >= 0 && m.slam < 0) end('ring', squash(A.ring.flat, { tilt: A.ring.fore }), slamR(m), 1);
-      if (W.feat >= 0 && m.feat < 0 && W.sort === 'slam') end('ring', squash(A.ring.flat, { tilt: A.ring.fore }), FEATS.slam.r + m.r, 0.8);
-      if (W.dash && (!m.dash || m.feat >= 0) && W.fly) end('land', squash(A.leap.flat, { tilt: A.leap.fore }), W.r, Math.min(1, 0.25 + W.top / 6));
-      if (W.dash && !m.dash && !W.fly) end('skid', squash(A.charge.squash, { tilt: -A.charge.skid }), m.r, 0.3);
+      if (was.swing >= 0 && m.swing < 0) end('blow', { tilt: A.blow.fore, sy: 1 + A.blow.stretch, sx: 1 - A.blow.stretch * 0.4, sz: 1 - A.blow.stretch * 0.4, fwd: A.blow.reach * reach, twist: -this.side * A.blow.twist * 0.6 }, reach, 0.3), (this.side = -this.side);
+      if (was.slam >= 0 && m.slam < 0) end('ring', squash(A.ring.flat, { tilt: A.ring.fore }), slamR(m), 1);
+      if (was.feat >= 0 && m.feat < 0 && was.sort === 'slam') end('ring', squash(A.ring.flat, { tilt: A.ring.fore }), FEATS.slam.r + m.r, 0.8);
+      if (was.dash && (!m.dash || m.feat >= 0) && was.fly) end('land', squash(A.leap.flat, { tilt: A.leap.fore }), was.r, Math.min(1, 0.25 + was.top / 6));
+      if (was.dash && !m.dash && !was.fly) end('skid', squash(A.charge.squash, { tilt: -A.charge.skid }), m.r, 0.3);
     }
     let P = REST, snap = false;
     if (open || lies) (this.done = null), (P = lies ? REST : { ...REST, tilt: A.slump + Math.sin(t * 2) * A.sway, sy: 0.94 });
     else if (m.dash && sort !== 'charge') {
       // in the air: stretched, its nose up as it rises and down as it falls
-      const k = clamp01(0.5 - (m.lift - W.lift) / Math.max(1e-3, dt) / 12);
+      const k = clamp01(0.5 - (m.lift - was.lift) / Math.max(1e-3, dt) / 12);
       P = { ...REST, tilt: -A.leap.up + (A.leap.up + A.leap.down) * k, sy: 1 + A.leap.stretch, sx: 1 - A.leap.stretch * 0.4, sz: 1 - A.leap.stretch * 0.4 };
     } else if (m.dash) P = { ...REST, tilt: A.charge.fore, sz: 1 + A.charge.long, sy: 1 - A.charge.long * 0.3, sx: 1 - A.charge.long * 0.25 };
     else if (m.feat >= 0) {
@@ -95,8 +95,8 @@ export class BossAct {
     }
     if (m.hit > 0 && !open) P = { ...P, tilt: P.tilt - A.stagger };
     this.pose = snap ? { ...P } : mix(this.pose, P, 1 - Math.exp(-A.quick * dt));
-    Object.assign(W, { swing: m.swing, slam: m.slam, feat: m.feat, dash: !!m.dash, fly: !!m.dash && sort !== 'charge', lift: m.lift || 0, sort });
-    if (m.dash || m.feat >= 0) (W.r = move && move.r ? moveR(m, move, m.chain) : sort === 'leap' ? FEATS.leap.r : m.r), (W.top = move && move.top ? move.top[m.chain] : FEATS.leap.top);
+    Object.assign(was, { swing: m.swing, slam: m.slam, feat: m.feat, dash: !!m.dash, fly: !!m.dash && sort !== 'charge', lift: m.lift || 0, sort });
+    if (m.dash || m.feat >= 0) (was.r = move && move.r ? moveR(m, move, m.chain) : sort === 'leap' ? FEATS.leap.r : m.r), (was.top = move && move.top ? move.top[m.chain] : FEATS.leap.top);
     return this.pose;
   }
 }

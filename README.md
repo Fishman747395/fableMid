@@ -897,6 +897,16 @@ npm run test:fast    всё ниже, ~9 минут (и остров: worldgen-t
 Достопримечательности (`tools/hf/raw/model/landmark/`) подгоняет `python3 tools/hf/landmarks.py`: настоящие ширина, глубина и высота из
 `shared/config/landmarks.js`, фасад вперёд; готовое — в `assets/models/landmark/`. Модель Дворца культуры из картинки вышла пустой рамой,
 поэтому Дворец строится из чисел скриптом Blender `python3 tools/blender/palace.py` (ярусы, рёбра-пилястры, аттики с башенками, часы, шпиль; 8 тыс. треугольников). Трамвай подогнан, но не поставлен: он будет ездить.
+**Существа на костях.** Модель существа обычно цельная, и игра может только наклонять её целиком. Йети теперь на скелете
+из Mixamo (бесплатный авториггер Adobe и библиотека движений, снятых с актёров): `tools/blender/raw/yeti-for-mixamo.fbx`
+загружали в Mixamo, его 10 клипов лежат в `tools/blender/raw/mixamo/`. Скрипт `python3 tools/blender/yeti-rig.py` (нужен
+`bpy`) собирает из них `assets/models/mon/<low|fine>/yeti.glb` и подгоняет каждый клип под числа Sim: удар в клипе приходится
+ровно на тот кадр, где Sim засчитывает удар. Играет клипы `client/monster-rig.js`: он сам ничего не решает, а смотрит на
+состояние существа (замах, удар, прыжок, смерть) и показывает нужный кадр. Огоньки костей не имеют: это пламя в шейдере
+(`client/wisp-life.js`, `client/wisp-fx.js`). Проверка: `node tools/looks-test.js`, `node tools/monster-rig-test.js`,
+`node tools/wisp-test.js`; кадры: `tools/headless/boss-fx-shots.mjs`, `tools/headless/wisp-shots.mjs`. Остальных существ
+переводят на кости по одному: план в `TODO.md`.
+
 Звуки из `tools/hf/raw/sound/` копируются в `assets/sound/` (только те, что названы в `client/sound.js`), картинки эффектов из
 `tools/hf/raw/fx/` уменьшаются до 512 px и кладутся в `assets/fx/` (лучника: `circle-trap.jpg`, `circle-rain.jpg`, `flare.jpg`; ассасина: `mark-dagger.jpg`, `death-mark.jpg`, `smoke.jpg`, `burst-shadow.jpg`, `circle-smoke.jpg`). Пока файла
 нет, звук молчит, а вместо картинки рисуется простая фигура: игра ничего не ждёт.

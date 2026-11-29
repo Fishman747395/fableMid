@@ -145,7 +145,7 @@ export class MonsterRig {
     const went = this.gone < 0 ? 0 : Math.max(0, walked - this.gone), size = m.k || 1;
     this.gone = walked;
     if (A.walk) {
-      const W = M.walk, fast = !!A.run && dt > 0 && went / dt > ((W.stride || 2) * size / W.len) * RIG.run, L = fast ? M.run : W;
+      const walkM = M.walk, fast = !!A.run && dt > 0 && went / dt > ((walkM.stride || 2) * size / walkM.len) * RIG.run, L = fast ? M.run : walkM;
       this.runs += ((fast ? 1 : 0) - this.runs) * (1 - Math.exp(-RIG.out * dt));
       this.pace = (this.pace + Math.min(went / ((L.stride || 2) * size), (RIG.pace * dt) / L.len)) % 1;
     }

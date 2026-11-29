@@ -18,6 +18,10 @@ import { freeBones } from './drop.js';
 // before it has come leans as a common creature does until then
 let BossAct = null;
 import('./boss-act.js').then(m => (BossAct = m.BossAct), () => {});
+// a spirit is a flame (wisp-fx.js: its fire by the Sim's state, its sparks), after the page's start too: until it has
+// come a spirit is laid as every kind is
+let Flames = null;
+import('./wisp-fx.js').then(m => (Flames = m), () => {});
 
 const DRAW = 170; // m from the camera: the creatures nearer than this are drawn
 const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45 }; // a creature's health over its head: m wide, high, over it; shown from this near
@@ -129,6 +133,7 @@ class BeastView {
   drop() {
     this.scene.remove(this.root);
     if (this.rig) this.rig.drop(), freeBones(this.model);
+    if (this.flame) this.flame.drop();
     if (this.mark) this.scene.remove(this.mark);
     if (this.crest) this.scene.remove(this.crest);
     if (this.circle) this.scene.remove(this.circle);
@@ -262,6 +267,9 @@ class BeastView {
     }
     if (this.circle) this.circle.visible = m.slam >= 0;
     if (m.feat !== undefined) this.warnOf(m, A, t, W); // (a pet has no trick)
+    // (a spirit is laid again as a flame: it burns, gutters and bursts; it never leans nor falls over)
+    if (this.flame === undefined && Flames) this.flame = Flames.WispView.of(this);
+    if (this.flame) this.flame.update(this, m, S, lies, dt, eye);
   }
 }
 
@@ -321,6 +329,8 @@ export class MonsterViews {
       ball.position.set(S[i].x, S[i].y, S[i].z);
       ball.scale.setScalar(S[i].kind === 'dragon' ? 0.8 : 0.4);
     });
+
+    if (Flames) Flames.frame(this, dt, eye); // (the spirits' sparks and lights: one thing for them all)
 
     // the pet's place, and the flash of what it has just done
     this.post.visible = !!(p && p.post);

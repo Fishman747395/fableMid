@@ -10,6 +10,33 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## Creatures that move like creatures (28-29 Nov): the yeti on bones, the wisps as flame (the owner: «бьёт телом… дёшево», «все крипы на уровне босса»)
+
+- **The yeti on bones** (Mixamo, the owner's Adobe account, in Chrome): its fine model given to Mixamo's auto-rigger
+  (`tools/blender/raw/yeti-for-mixamo.fbx`), 10 of its clips back (`tools/blender/raw/mixamo/*.fbx`: idle with the
+  skin, walk and run in place, swipe, punch, slam (two hands over its head), crash (a jump attack), roar, hit, death).
+  `python3 tools/blender/yeti-rig.py` (bpy) joins them into `assets/models/mon/<low|fine>/yeti.glb`: 33 bones, the low
+  model hung on the same skeleton; each clip cut to the Sim's numbers (its blow's frame where `SPECIES.yeti.wind`,
+  `RAID.slam.wind`, `MOVES.crash` land), floor travel taken out, the marks in the scene's extras.
+  `client/monster-rig.js` plays it by the creature's state (the wind-up laid over the Sim's, so the arm lands in the
+  frame the blow does; the legs by the way gone, the run past 1.5× the walk's speed); it reads only what is on the
+  wire, so it works online. `boss-act.js` keeps its dust and cracks; the whole-body lean is dropped for a body on bones.
+  Proof: `tools/looks-test.js` (marks on the Sim's frames, the hand in front of the hips at the mark),
+  `tools/monster-rig-test.js`, `page-test.js`, the bot (yeti 6/6), shaders linked in a fight 0. Sheets:
+  `tools/headless/out/night/yeti-rig/`. Left: roar unused (no feat of the yeti's uses it), the zombie clips' stance in
+  the flinch and the slam's first frames, its hunched idle (the bar floats a little high).
+- **The wisps as living flame** (Fable 5.2): no bones; `client/wisp-life.js` (pure: the Sim's state → this frame's
+  flame) and `client/wisp-fx.js` (the flame's shader written into the model's own material, `customProgramCacheKey`
+  `wisp-flame`; one instanced mesh of sparks for all, in `glow.root`). The blue gathers and flares on its shot, the red
+  rears and lunges, blink gutters out and flares up, charge streams like a comet, death bursts into embers. +1..2 draw
+  calls whatever the count, shaders linked 0. `tools/wisp-test.js`; sheets `tools/headless/out/night/wisps/`. Not seen
+  on a real video card yet.
+- **The rest of the creatures:** `TODO.md` «Every creature on bones, as the yeti». Another tab rigs the orc and the
+  wolf (`tools/blender/mixamo-mon.py`, `mon-rig.py`, `assets/models/mon/rig/`); `monster-rig.js` plays their models too
+  (`rigOf(g, marks)`), so the game keeps one player.
+- Found by the full test pass: a local `W` (not the map) in `boss-act.js` and `monster-rig.js` was read by
+  `map-asks-test` as a question to the map; renamed (`was`, `walkM`). All 75 files of `test:fast` pass, lint, typecheck.
+
 ## The daily bosses act (28 Nov, evening, by Fable): the owner, «анимация очень дешёвая… эффектно, красиво, быстрее»
 
 No bones (a creature's model is one piece), so the whole body acts (`client/boss-act.js`, every leader's: raid

@@ -17,6 +17,8 @@ import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 // what plays a model that has bones and clips (monster-rig.js) comes after the page's start (tools/load-test.js weighs
 // the start), and only such a model waits for it
 const rigging = import('./monster-rig.js').catch(() => null);
+// so does a spirit's fire (wisp-fx.js): its model is given the flame's shader before that shader is built
+const flames = import('./wisp-fx.js').catch(() => null);
 
 export const LOOKS = /** @type {const} */ (['low', 'fine']);
 const DIR = 'assets/models/mon';
@@ -97,6 +99,8 @@ function fetchModel(l, kind, prio = PRIO.far) {
       const R = g.animations && g.animations.length ? await rigging : null, rig = R ? R.rigOf(g) : null;
       const model = ready(as ? tinted(g.scene, as.tint, !!rig) : g.scene, l === 'low', GLOW.kinds.includes(kind));
       if (rig) rigs.set(key, rig);
+      const fire = GLOW.kinds.includes(kind) ? await flames : null;
+      if (fire) fire.dress(model);
       // (the driver's word is waited for WARM ms at most: a creature is never left in its plain shapes for it)
       Promise.race([Promise.resolve(warm && warm(model)), new Promise(done => setTimeout(done, WARM))]).then(() => models.set(key, model));
     },

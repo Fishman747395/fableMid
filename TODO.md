@@ -101,6 +101,37 @@ daily bosses' share of the pool (stage 5, step 3) lands here.
 ## Stage 8. Together (pillar 7)
 Parties; big fights of players as the end game.
 
+## Every creature on bones, as the yeti (no stage yet)
+29 Nov, the owner: «надо чтобы все крипы были проработаны на уровне босса». The yeti is done (28 Nov: Mixamo's
+skeleton and 10 clips, `tools/blender/yeti-rig.py`, played by `client/monster-rig.js` from the Sim's state); the orc
+and the wolf are being done by another tab (`tools/blender/mixamo-mon.py`, `mon-rig.py`, `assets/models/mon/rig/`).
+The way, agreed with the owner:
+- **Each kind its own movement, one kind at a time.** A kind is known from afar by how it moves before its name is
+  read: the wolf leaps, the dragon beats its wings and breathes, the kraken lashes a tentacle, the unicorn rears and
+  gores. Her dodge depends on reading the wind-up. One kind at a time: each is seen and fixed in the game as it comes,
+  and a spent budget leaves finished kinds, not fifteen half-made.
+- **One skeleton per kind of body, not per creature** (DRY): one script makes the bones and weights for a body
+  group, fitted to each creature's proportions; only the clips are written anew.
+  - Humanoids, by Mixamo (as the yeti): skeleton (and its sort `pirate`), deathTyrant, angel (wings: own bones on
+    Mixamo's). A weapon grown into the mesh (the skeleton's and the angel's sword, the deathTyrant's spear) is cut
+    off and bound to the hand bone, or it bends with the wrist.
+  - Four-legged, own skeleton in Blender (Mixamo and Meshy rig only humanoids; Fable 5.2, the owner's rule for 3D):
+    wolf (other tab), cerberus, predator, nightmare, unicorn, dragon (+ wings), salamander.
+  - A torso on a tail or a horse, own skeleton: centaur, naga, djinn (a smoke tail), kraken (tentacles: a wave
+    down a chain of bones).
+  - ~~The wisps: no bones (a flame); the flicker and tongues of fire in their shader~~ — built 29 Nov (`PLAN.md`).
+- **One player for all**, `client/monster-rig.js`: it reads a model's marks («the blow at 0.6 s») and lays the clip
+  over the Sim's wind-up; a new kind is a new file with marks, no new page code. Clips: idle, walk, run, attack, hit,
+  death, and one for the kind's trick (`feat`: leap, charge, slam, blink, howl). The clip is cut to the Sim's
+  numbers, never the Sim to the clip.
+- **Order:** the first zone first (skeleton, the wisps; check the other tab's wolf and orc), then the rest by level.
+- **Proof for each kind** (not the agent's own eye): `tools/looks-test.js` (the blow's mark on the Sim's frame, the
+  striking limb in front of the body), `tools/page-test.js` (stands, walks, strikes, dies), no new shader in a fight
+  (`blow-gl.mjs`: noughts), triangles and draw calls in an invasion's crowd before and after (30 creatures on bones
+  must not cost the frame), a before/after sheet of the blow, then the owner's eye and F8.
+- **Open for the owner:** which tab does it (one only: two would undo each other's files); four-legged clips made
+  by keyframes will be simpler than Mixamo's motion capture.
+
 ## Classes the owner wants (no stage yet)
 - **Лерони: built, step 1 (28 Nov, evening; not yet played by the owner).** The developer's class `kinetic`
   (`shared/kinetic.js`, `KINETIC` in `config/classes.js`, `client/kinetic-fx.js`, `client/saber.js`, `tools/kinetic-test.js`):
