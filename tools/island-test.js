@@ -106,6 +106,9 @@ test('the game begins in Город Надежды: on dry level ground, her car
 
 test('she walks 500 m from the start, on the ground (on the Tract\'s first bridge: its deck) all the way', () => {
   const sim = new Sim(W), h = sim.hero, yaw = h.yaw;
+  // (the developer's test field stands on her way north, every kind of creature in it: whether they fell her on the
+  // way is the creatures' luck, which any new pack laid before them moves; the walk is about the ground)
+  sim.monsters.packs = sim.monsters.packs.filter(p => !p.test);
   for (let i = 0; i < 90 / TICK && Math.hypot(h.x - W.start.x, h.z - W.start.z) < 500; i++) {
     sim.step(input({ mx: Math.sin(yaw), mz: Math.cos(yaw), run: true, aim: yaw, jump: i % 300 === 299 }));
     assert.ok(Number.isFinite(h.x + h.y + h.z));

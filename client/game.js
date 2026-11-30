@@ -54,6 +54,7 @@ import { HealerFx } from './healer-fx.js';
 import { TameFx } from './tame-fx.js';
 import { DropsView } from './drops-view.js';
 import { ChestsView } from './chests-view.js';
+import { RoadView } from './road-view.js';
 import { ChestFeed } from './chest-feed.js';
 import { Inventory } from './inventory.js';
 import { EnchantFx } from './enchant-fx.js';
@@ -106,7 +107,7 @@ const BUDGET = { land: 5, city: 4 };
 // builds the tiles by her at once and a further one every sixth time it is asked (a tile is a long frame); asked this
 // many times, it has built every tile in sight (36 of them on the highest graphics) before the first picture
 const CITY_ASKS = 300;
-const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: 'Выбери героя и кликни, чтобы играть', menu: 'Как будешь играть?', again: 'Кликни в окно игры, чтобы снова управлять' };
+const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: 'Пауза', online: 'Меню · онлайн игра идёт дальше', menu: 'Как будешь играть?', again: 'Кликни в окно игры, чтобы снова управлять' };
 
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
 const QUIET = { update() {}, setQuality() {} }; // (a drawer of the old map's on the island: nothing to draw)
@@ -151,7 +152,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   sim.levels = true; // (her level counts: what she earns, the creatures she sees, the spells she has: shared/progress.js)
   // the game online (?online: client/online.js): her game is the arena's, and the server's word puts it right
   const net = isOnline() ? new Online(sim) : null;
-  sim.drops.on = !net; // (alone, what kills leave lies on the ground: shared/drops.js; online the server's rules, as before)
+  sim.drops.on = sim.roadEvents.on = !net; // (alone, what kills leave lies on the ground: shared/drops.js; online the server's rules, as before; and the road's happenings: shared/road-events.js)
   // (the start screen's way to the other game: alone → online, online → alone; a click on it is no click into the game)
   // (where the game is online only, the public server, there is no other game to go to)
   Object.assign(document.getElementById('mode'), { href: net ? (onlineOnly() ? './?solo' : './') : './?online', textContent: net ? 'Одиночная игра' : 'Играть онлайн — с другими игроками', hidden: false, onclick: e => e.stopPropagation() });
@@ -259,7 +260,10 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   gfx.add(healerFx);
   const tameFx = new TameFx(glow.root, W, monsterViews); // the taming: the circle under the creature, the thread to it, her mark
   const dropsView = new DropsView(glow.root, scene, document.getElementById('hud')); // what lies on the ground: the thing, its beam in its tier's colour
+  let things = /** @type {import('./things.js').Things | null} */ (null); // the things' models, a thing's card, what she wears seen on her: they come after the page's start, as bossFx
+  import('./things.js').then(m => (game.things = things = new m.Things(scene, heroView, dropsView, /** @type {HTMLElement} */ (document.getElementById('thing')), !!renderer.isWebGLRenderer)), e => console.error('things.js', e)); // what lies on the ground: the thing, its beam in its tier's colour
   const chestsView = new ChestsView(glow.root, scene, sim); // the chests lying about the island: shut, opening, their burst (shared/chests.js)
+  const roadView = new RoadView(scene); // the road's small happenings: their things by the road (shared/road-events.js)
   const chestFeed = new ChestFeed(document.getElementById('loot'), sim); // what came out of a chest, listed on the right
   const enchantFx = new EnchantFx(glow.root, scene, heroView); // her weapon's glow by its enchanting (shared/enchant.js)
   const juice = new JuiceFx(glow.root, sim, heroView, fightFx); // a blow felt: its star, the shock rings, the ribbons, the picture held a moment
@@ -319,7 +323,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (net && wasPlaying && !playing) hud.note(TEXT.again);
     wasPlaying = playing;
     played = played || playing;
-    hud.start(!menu.done ? TEXT.menu : (net && net.wait) || (playing || (net && played) ? '' : TEXT.play));
+    // (online, after Esc the menu comes back over the game, which plays on: input.paused)
+    hud.start(!menu.done ? TEXT.menu : (net && net.wait) || (playing || (net && played && !input.paused) ? '' : net ? TEXT.online : TEXT.play));
     classPick.update(!playing, dt);
     // (online the game does not stand while she is on the start screen: the others play on, and so does her game,
     // with no key pressed; what the server said since the last frame puts it right first)
@@ -384,6 +389,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     tameFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved);
     dropsView.update(sim, t, camera);
     chestsView.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved, t);
+    roadView.update(sim);
     chestFeed.update(sim, dt);
     enchantFx.update(sim, camera.position, dt, t);
     juice.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, dt, moved);
@@ -424,6 +430,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     hud.update(sim, dt);
     mapWay.update();
     inventory.update(sim, input.bag && playing);
+    if (things) things.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, t, inventory, camera.position);
     progressHud.update(dt);
     questView.update();
     specView.update();
@@ -447,6 +454,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // a click takes the mouse
   const lock = () => menu.done && input.capture(); // (not before she has chosen whom she plays)
   for (const el of [canvas, document.getElementById('start')]) el.addEventListener('click', lock);
+  // the pause's menu (client/menu.js): what its lines do
+  menu.give({ resume: lock, map: () => input.openFree('map'), bag: () => input.openFree('bag'), journal: () => (journal.open || journal.toggle(), lock()), keep: () => saver && saver.flush() });
   requestAnimationFrame(frame);
   landed();
   splashDone(); // (the menu answers from now on: client/splash.js)
@@ -466,7 +475,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, details: stream };
+  const game = { menu, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, things: /** @type {any} */ (null), details: stream };
   Object.assign(window, { game });
   return game;
 }

@@ -21,7 +21,7 @@ English whole again (`i18n-test`); the Mac's `.command` launchers; `NEXT-SESSION
 From Wednesday the development is streamed: viewers write ideas (`!идея`), vote (`!за`), the owner approves each on
 stream, an agent builds it, its author gets prompter points (tokens at the launch). The studio (`tools/stream/`,
 `start-stream.bat`) is built; part B of its task file (F8 for every player, the idea button, «что нового», `?watch`,
-error reports, a beta address) waits for the owner's yes line by line. The AI's budget: ≤ 14 % Opus or 20 % Fable a day.
+error reports, a beta address) waits for the owner's yes line by line.
 
 ## 1. Every kill is a loot moment (pillar 1, first)
 1. Things drop as in Fortnite: they burst out of the creature in an arc, lie as their own model turning, the beam of
@@ -57,12 +57,18 @@ ground; a save test that an old record still loads.
    of 1–3, `ISLE.packs.fields`): a pack within 60 m of 64 % of Hope's roads (was 18 %) and 74 % of the meadows' (was
    17 %); elites (`ISLE.packs.elite`: 20 % of the packs led by a seasoned one, a thing surely, its colour a tier up);
    camps (`ISLE.packs.camp`: the 105 packs at a kit of their own always led, their square's chest always by their fire).
-   The pace bot to level 15: a peak (an elite felled) every 2.8 min, the longest wait 8.5 min. Not yet: small road events.
+   The pace bot to level 15: a peak (an elite felled) every 2.8 min, the longest wait 8.5 min.
+   **Small road events built 29 Nov, night** (the game alone; `PLAN.md`): every 500–900 m of the zone's roads a wreck,
+   an ambush on a cart or a wounded man waits ahead by the road, a fight of a minute and a chest's loot.
 3. A half-abandoned town at the start (the owner, 20 Nov): many people lived here, few are left. **Its era lies
    between 2020 and Cyberpunk** (concrete, glass, signs and screens, some of them broken neon; some cars of 2026
    already fly). Taken until the owner says otherwise: it is the start's own town (Hope grows into it), its outer
    blocks are a hunt (creatures in the empty streets and houses, chests inside), its core alive (survivors, the
    elder, a trader, fires). First a grey box of blocks the owner runs through, then its dress.
+   **The grey box built 29 Nov, night** (not run through by the owner yet; `PLAN.md`): «Старый город» 364 m west of
+   Hope's middle, 21 blocks round a plaza, 30 shells of 2–5 storeys with doors, windows and stairs to the roofs, frames
+   and ruins; 24 packs in its outer blocks' streets and houses, its chests on their upper floors, none on the plaza
+   (`W.town.core`: where the living will stand). Next: the owner's run, its place and size; then its dress.
 Proof: on 90 % of the reachable land something is ≤ 15 s away on foot; the owner's run from level 1 to 10.
 
 ## 3. Darker towards МИД (pillar 3)

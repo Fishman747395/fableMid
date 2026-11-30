@@ -69,6 +69,19 @@ function skillText(s) {
 // what happened (Sim.events) in words; a thing of a tier worth telling is shown in its colour
 // why the stone refuses a boss (shared/daily.js barOf, daily-fight.js)
 const DAILY_NO = { tier: 'Монстры его тира тебе ещё не открыты (уровень выше)', tried: 'Сегодня ты уже бросала вызов. Приходи завтра', level: 'Этот босс тебе пока не по уровню', gear: 'Снаряжение слабовато для этого босса', far: 'Подойди к камню вызова', busy: '', none: '' };
+// the small happenings by the first zone's roads (shared/road-events.js): as one begins ahead of her, as it is won
+const ROAD_SAY = {
+  begin: {
+    wreck: 'У дороги впереди — разбитая машина, у неё твари. В багажнике что-то есть',
+    ambush: 'Впереди на телегу напали твари! Возница прячется за колесом',
+    wounded: 'У дороги сидит раненый: «Тварь, что меня порвала, рядом… убей её»',
+  },
+  won: {
+    wreck: 'Твари у машины перебиты — багажник твой',
+    ambush: 'Телега отбита! Возница делится грузом',
+    wounded: 'Раненый: «Спасибо… возьми, это всё, что у меня есть»',
+  },
+};
 const SAY = {
   died: () => 'Ты пала в бою',
   // her level (shared/progress.js; its bar: client/progress-hud.js)
@@ -170,6 +183,7 @@ const SAY = {
   raid: e => `Нашествие на ${e.city}! Главарь: ${e.name}`,
   raidWon: e => `Главарь повержен! ${e.city} спасён`,
   raidGone: e => `Нашествие ушло. Главарь (${e.name}) уцелел`,
+  road: e => (ROAD_SAY[e.what] && ROAD_SAY[e.what][e.of]) || '',
   // the daily boss (shared/daily-fight.js; its board: client/daily-view.js)
   dailyNo: e => DAILY_NO[e.why] || '',
   dailyStart: e => `Босс дня: ${e.name}. У тебя ${e.left} с`,

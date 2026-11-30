@@ -82,7 +82,7 @@
   #inv .cell b { font-size: 22px; line-height: 1; font-weight: 400; }
   #inv .cell.sel { outline: 2px solid #fff; }
   #inv .cell.empty { cursor: default; opacity: .45; }
-  #inv .card { width: 270px; flex: none; padding: 10px 12px; border-radius: 9px; background: #ffffff0d; white-space: pre-wrap; }
+  #inv .card { width: 270px; flex: none; padding: 10px 12px; border-radius: 9px; background: #ffffff0d; white-space: pre-wrap; overflow-y: auto; }
   #inv .card .name { font-size: 15px; font-weight: 700; }
   #inv .card .up { color: #7ee08f; } #inv .card .down { color: #ff7a7a; }
   #inv .card button { font: inherit; margin: 10px 6px 0 0; padding: 5px 12px; color: #fff; background: #2f6fb6; border: 0; border-radius: 6px; cursor: pointer; }
@@ -96,6 +96,12 @@
   #inv .cell i.en { position: absolute; top: 2px; right: 4px; font-style: normal; font-weight: 700; font-size: 12px; color: #ffe27a; text-shadow: 0 0 4px #000; }
   #inv .cubes { margin-bottom: 8px; } #inv .cubes .cube { margin-right: 10px; font-weight: 700; } #inv .card .note { margin-top: 6px; font-size: 11px; opacity: .7; }
   #inv .card button.off { background: #555; cursor: default; }
+  /* a thing's card (client/item-card.js): by a thing on the ground, at the right, clear of the fight; .model: its turning 3D model */
+  #thing { right: 26px; top: 50%; transform: translateY(-50%); width: 214px; padding: 8px 12px 10px; border-radius: 10px; background: #0b1220d9; border: 1px solid #ffffff22; font-size: 13px; line-height: 1.35; }
+  #thing .name { font-size: 15px; font-weight: 700; } #thing h4 { margin: 6px 0 2px; font-size: 11px; letter-spacing: 1px; color: #9fb6cf; font-weight: 600; }
+  #thing .up { color: #7ee08f; } #thing .down { color: #ff7a7a; } #thing .note { margin-top: 6px; opacity: .75; }
+  #thing .model, #inv .card .model { height: 132px; margin-bottom: 4px; text-align: center; background: radial-gradient(closest-side, #ffffff1f, #0000); }
+  canvas.thingview { width: 132px; height: 132px; }
   #quest { right: 26px; top: 76px; max-width: 34%; padding: 6px 12px; border-radius: 8px; background: #0007; font-size: 15px; text-align: right; } /* (her task: client/quest-view.js) */
   #quest b { display: block; color: #ffd76a; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
   #quest .side { margin-top: 6px; font-size: 13px; opacity: 0.92; } /* (a side task: client/quest-view.js) */
@@ -208,13 +214,13 @@
   #menu button b { display: block; font-size: 18px; font-weight: 600; }
   #menu button span { display: block; margin-top: 2px; font-size: 13px; color: #a9c4c0; }
   #menu button:disabled { opacity: .6; cursor: default; border-color: transparent; background: none; }
-  body.menu #menu button:first-child { margin-bottom: 10px; padding: 18px 22px; border-radius: 14px; background: #7ff3e6; color: #04201f; box-shadow: 0 0 32px #7ff3e640; }
-  body.menu #menu button:first-child b { font-size: 24px; }
-  body.menu #menu button:first-child span { font-size: 14px; color: #0b3b38; }
-  body:not(.menu) #menu button { width: auto; padding: 8px 14px; border-color: #1f3a3e; } /* (on the pause's screen: only «Настройки», small) */
-  body:not(.menu) #menu button span { display: none; }
-  body:not(.menu) #menu button b { font-size: 15px; }
-  body.menu:not(.pick) #classes, body.menu #classNote { display: none; } /* (first whom she plays, then which hero; «Выбрать героя» shows them at once) */
+  #menu button:first-child { margin-bottom: 10px; padding: 18px 22px; border-radius: 14px; background: #7ff3e6; color: #04201f; box-shadow: 0 0 32px #7ff3e640; }
+  #menu button:first-child b { font-size: 24px; }
+  #menu button:first-child span { font-size: 14px; color: #0b3b38; }
+  body:not(.menu) #menu button:not(:first-child) { padding: 7px 14px; } /* (the pause's menu, Esc: seven lines, closer) */
+  body:not(.menu) #menu button:not(:first-child) b { font-size: 16px; }
+  body:not(.pick) #classes, body.menu #classNote { display: none; } /* (the cards only by «Выбрать героя»: first whom she plays, then which hero; on the pause the same) */
+  body:not(:has(#start:not([hidden]))) #keys, body.pick #keys { display: none; } /* (the keys' help is the pause's, beside its menu: while she plays the screen is the world's) */
   #settings { cursor: default; }
   #settings > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   #settings > div:last-child button { padding: 6px 14px; border: 1px solid #ffffff40; border-radius: 8px; background: #ffffff14; color: #fff; font: inherit; cursor: pointer; }
@@ -266,6 +272,7 @@
   <div id="mp"><div id="mpFill"></div></div>
   <div id="spells" hidden></div>
   <div id="inv" hidden></div>
+  <div id="thing" hidden></div>
   <div id="keys">
     Пешком: WASD — идти · Shift — бег · Пробел — прыжок (в воздухе ещё раз) · Q — рывок · Ctrl с A или D — кувырок вбок (уклонение: в нём ничто не ранит) · F — сесть в машину<br>
     В прыжке: ЛКМ на взлёте — удар в воздухе · ЛКМ в падении — удар с неба: бьёт всех вокруг, где приземлишься<br>

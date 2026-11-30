@@ -9,28 +9,18 @@
 // The mouse is the window's while it is open (client/input.js toggleBag); the game runs on under it.
 // The window is written as HTML of the game's own words and numbers only (no player's text is ever put into it), and
 // written again only when what it shows has changed.
-import { LOOT, SLOTS, AFFIX, SPECIES, TIER, TIERS, DROPS, PET } from '../shared/config/bestiary.js';
-import { itemName } from '../shared/loot.js';
+import { LOOT, SPECIES, TIER, TIERS, DROPS, PET } from '../shared/config/bestiary.js';
+import { itemName, itemGives } from '../shared/loot.js';
+import { SLOT_NAMES, word, thingLines } from './thing-words.js';
 import { cardTier } from '../shared/drops.js';
 import { sees } from '../shared/progress.js';
-import { enchantK, tryOf } from '../shared/enchant.js';
-import { ENCHANT } from '../shared/config/enchant.js';
+import { tryOf } from '../shared/enchant.js';
 
 export const TABS = /** @type {const} */ (['bag', 'cards', 'book', 'forge']);
 const TAB_NAMES = { bag: 'Сумка', cards: 'Карты питомцев', book: 'Бестиарий', forge: 'Кузница' };
-const SLOT_NAMES = ['Оружие', 'Шлем', 'Доспех', 'Сапоги', 'Кольцо', 'Амулет']; // (SLOTS, in their order)
 const GLYPH = ['⚔', '⛑', '⛨', '≫', '◯', '✧'];
-const num = v => String(+Math.abs(v).toFixed(2)), sg = v => (v < 0 ? '−' : '+') + num(v);
-// what a thing gives, a key of loot.js Bonus and its value, in words (signed: a difference reads the same)
-const WORD = { dmg: v => `${sg(v)} урон`, hp: v => `${sg(v)} здоровье`, armor: v => `${sg(v)}% брони`, speed: v => `${sg(v)}% скорость`, crit: v => `${sg(v)}% крит`, regen: v => `${sg(v)} здоровья/с` };
-const word = (k, v) => (WORD[k] ? WORD[k](v) : `${sg(v * 100)}% ${AFFIX[k].what}`);
-
-/** What a thing gives: its slot's stat and its properties, enchanted (`en`: at another level). @param {import('../shared/loot.js').Item} it @returns {Record<string, number>} */
-export function gives(it, en = it.en || 0) {
-  const K = enchantK({ en }), out = { [SLOTS[it.slot].k]: it.v * K };
-  for (const a of it.af) out[a.k] = (out[a.k] || 0) + a.v * K;
-  return out;
-}
+/** What a thing gives (shared/loot.js itemGives: the one rule of it). */
+export const gives = itemGives;
 
 /** @typedef {{at:'bag' | 'worn', i:number}} Ref  a cell of the window: of her bag, or of a slot she wears */
 const refOf = s => {
@@ -53,19 +43,7 @@ function cell(it, ref, sel, slot = -1) {
 export function thingCard(sim, r) {
   const it = thingAt(sim, r);
   if (!it || !r) return '<div>Наведи на вещь, чтобы увидеть её</div><div>Двойной щелчок — надеть или снять</div>';
-  const out = [`<div class="name" style="color:${LOOT.colors[it.tier]}">${itemName(it)}</div>`, `<div>${SLOT_NAMES[it.slot]} · ${LOOT.tiers[it.tier]}, ур. ${it.lv}</div>`];
-  const mine = gives(it);
-  for (const k in mine) out.push(`<div>${word(k, mine[k])}</div>`);
-  if (it.en) out.push(`<div class="up">Заточка +${it.en}: всё на ${Math.round(ENCHANT.add[it.en] * 100)}% сильнее</div>`);
-  const was = sim.loot.worn[it.slot];
-  if (r.at === 'worn') out.push('<h4>НАДЕТО</h4>');
-  else if (!was) out.push('<h4>В ЭТОМ СЛОТЕ НИЧЕГО НЕ НАДЕТО</h4>');
-  else {
-    const theirs = gives(was), keys = [...new Set([...Object.keys(mine), ...Object.keys(theirs)])];
-    const diff = keys.map(k => [k, (mine[k] || 0) - (theirs[k] || 0)]).filter(([, d]) => Math.abs(d) > 1e-6);
-    out.push(`<h4>ПРОТИВ НАДЕТОГО: ${itemName(was)}</h4>`);
-    out.push(...(diff.length ? diff.map(([k, d]) => `<div class="${d > 0 ? 'up' : 'down'}">${word(k, d)}</div>`) : ['<div>Ничем не отличается</div>']));
-  }
+  const out = ['<div class="model"></div>', thingLines(it, sim.loot.worn[it.slot], r.at === 'worn')]; // (.model: where the thing's turning model is put, item-card.js)
   out.push(r.at === 'bag' ? '<button data-do="wear">Надеть</button><button class="away" data-do="drop">Выбросить</button>' : '<button data-do="off">Снять</button><button class="away" data-do="dropWorn">Выбросить</button>');
   return out.join('');
 }
@@ -158,6 +136,12 @@ export class Inventory {
       const r = refOf(/** @type {HTMLElement} */ (e.target).closest?.('[data-ref]')?.dataset.ref);
       if (r) (this.sel = r), this.ask(r.at === 'bag' ? 'wear' : 'off');
     });
+  }
+
+  /** The thing whose card the window shows now (its turning model: item-card.js), or null. @param {import('../shared/sim.js').Sim} sim */
+  thing(sim) {
+    if (this.el.hidden || (this.tab !== 'bag' && this.tab !== 'forge')) return null;
+    return thingAt(sim, this.tab === 'forge' ? this.sel || this.hover : this.hover || this.sel);
   }
 
   /** A tab is shown. @param {typeof TABS[number]} tab */

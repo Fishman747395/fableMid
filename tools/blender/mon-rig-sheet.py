@@ -1,9 +1,10 @@
 # Pictures of a creature's clips, to look at before it goes into the game (tools/blender/mon-rig.py made the file):
-#   python3 tools/blender/mon-rig-sheet.py [kind: wolf] [out folder: tools/headless/out/mon-rig] [in: assets/models/mon/rig]
-# Writes <out>/<kind>-<clip>.jpg for each clip (its moments from the left side and from the front-left, on a floor
-# at 0 with a mark every 0.5 m) and <out>/<kind>-sheet.jpg, all of them one under another. The moments of a clip are
-# TIMES (parts of its length); the blow's are its rest, the deepest of its wind-up, the jaws at their widest, the
-# frame the bite lands (rig.json), the hold, the way back. ONLY=<clip> draws one clip; TILE=<px> a picture's side.
+#   python3 tools/blender/mon-rig-sheet.py <kind> [out folder: tools/headless/out/mon-rig] [look: fine]
+# Writes <out>/<kind>-<look>-<clip>.jpg for each clip (its moments from the left side and from the front-left, on a
+# floor at 0 with a mark every 0.5 m) and <out>/<kind>-<look>-sheet.jpg, all of them one under another. The moments
+# of a clip are TIMES (parts of its length); a blow's are its rest, the deepest of its wind-up, just before its mark,
+# the frame the blow lands (its mark in the file), the hold, the way back; a leap's: its marks `off` and `land` too.
+# ONLY=<clip>,<clip> draws those clips; TILE=<px> a picture's side.
 # What to look for: feet on the floor (not in it, not over it), no torn or stretched fur at a joint, the jaw.
 import json, math, os, sys
 import bpy
@@ -14,22 +15,28 @@ ARGS = [a for a in sys.argv[1:] if not a.startswith('-')]
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 KIND = ARGS[0] if ARGS else 'wolf'
 OUT = ARGS[1] if len(ARGS) > 1 else os.path.join(ROOT, 'tools/headless/out/mon-rig')
-SRC = ARGS[2] if len(ARGS) > 2 else os.path.join(ROOT, 'assets/models/mon/rig')
+LOOK = ARGS[2] if len(ARGS) > 2 else 'fine'
+SRC = os.path.join(ROOT, 'assets/models/mon', LOOK, KIND + '.glb')
 TILE = int(os.environ.get('TILE', 420))
-ONLY = os.environ.get('ONLY', '')
-WIDE = 2.0  # m: what a picture shows across
-TIMES = {'idle': (0, 0.17, 0.33, 0.5, 0.67, 0.83), 'walk': (0, 0.17, 0.33, 0.5, 0.67, 0.83), 'run': (0, 0.14, 0.29, 0.43, 0.57, 0.79),
-         'hit': (0, 0.1, 0.2, 0.35, 0.6, 1), 'die': (0, 0.16, 0.3, 0.44, 0.6, 1)}
+ONLY = [c for c in os.environ.get('ONLY', '').split(',') if c]
+LOOPS = (0, 0.17, 0.33, 0.5, 0.67, 0.83)
+TIMES = {'hit': (0, 0.1, 0.2, 0.35, 0.6, 1), 'death': (0, 0.16, 0.3, 0.44, 0.6, 1)}
 # the views: where the camera stands from the creature's middle (m: x its left, -y its front)
 VIEWS = (('side', (6, 0, 0)), ('front-left', (3.2, -4.6, 1.6)))
 
 
-def attack_times(rig):
-    hit, length = rig['attack']['hit'], rig['attack']['len']
-    return (0, 0.63 * hit / length, (hit - 0.04) / length, hit / length, (hit + 0.07) / length, (hit + length) / 2 / length)
+def times_of(name, M):
+    """The parts of a clip that are drawn."""
+    L = M['len']
+    if 'off' in M:
+        return (0, 0.6 * M['off'] / L, M['off'] / L, (M['off'] + M['land']) / 2 / L, M['land'] / L, (M['land'] + L) / 2 / L)
+    if 'hit' in M:
+        hit = M['hit']
+        return (0, 0.63 * hit / L, (hit - 0.04) / L, hit / L, (hit + 0.07) / L, (hit + L) / 2 / L)
+    return TIMES.get(name, LOOPS)
 
 
-def scene():
+def scene(wide):
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_WORKBENCH'
     sh = sc.display.shading
@@ -41,12 +48,12 @@ def scene():
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
     sc.collection.objects.link(cam)
     sc.camera = cam
-    cam.data.type, cam.data.ortho_scale = 'ORTHO', WIDE
+    cam.data.type, cam.data.ortho_scale = 'ORTHO', wide
     # the floor, and marks on it every 0.5 m along the way it looks: a foot that stands stays by its mark
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -0.5), scale=(12, 12, 1))  # (from the side: a dark band under the feet)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -0.5), scale=(40, 40, 1))  # (from the side: a dark band under the feet)
     floor = bpy.context.object
-    for i in range(-6, 7):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, i * 0.5, -0.004), scale=(6, 0.006, 0.01))
+    for i in range(-12, 13):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, i * 0.5, -0.004), scale=(12, 0.006, 0.01))
         m = bpy.data.materials.new('mark')
         m.diffuse_color = (0.25, 0.25, 0.25, 1)
         bpy.context.object.data.materials.append(m)
@@ -57,41 +64,47 @@ def scene():
 
 
 def main():
-    rig = json.load(open(os.path.join(SRC, 'rig.json')))[KIND]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 30  # (before the file is read: its clips' seconds become frames by it)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, KIND + '.glb'))
+    bpy.ops.import_scene.gltf(filepath=SRC)
+    marks = json.loads(bpy.context.scene['marks'])
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     arm.hide_render = True
-    sc, cam = scene()
+    body = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.data.vertices))  # (the reader also makes a small ball to draw bones with)
+    hi = max((body.matrix_world @ v.co).z for v in body.data.vertices)
+    long = max(abs((body.matrix_world @ v.co).y) for v in body.data.vertices) * 2
+    wide = max(hi * 1.2, long) * 1.3  # m: what a picture shows across
+    sc, cam = scene(wide)
+    if LOOK == 'low':
+        sc.display.shading.color_type = 'VERTEX'
     os.makedirs(OUT, exist_ok=True)
     acts = {a.name: a for a in bpy.data.actions}
     for tr in arm.animation_data.nla_tracks:
         tr.mute = True
     sheets = []
-    for name in ('idle', 'walk', 'run', 'attack', 'hit', 'die'):
-        if name not in acts or (ONLY and ONLY != name):
+    for name in marks:
+        if name not in acts or (ONLY and name not in ONLY):
             continue
         act = acts[name]
         arm.animation_data.action = act
         if hasattr(arm.animation_data, 'action_slot') and act.slots:
             arm.animation_data.action_slot = act.slots[0]
         f0, f1 = act.frame_range
-        times = attack_times(rig) if name == 'attack' else TIMES[name]
+        times = times_of(name, marks[name])
         sheet = Image.new('RGB', (TILE * len(times), TILE * len(VIEWS)), 'white')
         draw = ImageDraw.Draw(sheet)
         for i, part in enumerate(times):
             f = f0 + (f1 - f0) * part
             sc.frame_set(int(f), subframe=f - int(f))
             for j, (view, off) in enumerate(VIEWS):
-                c = Vector((0, -0.05, 0.42))
-                cam.location = c + Vector(off)
+                c = Vector((0, -0.05 * wide / 2, hi * 0.42))
+                cam.location = c + Vector(off) * (wide / 2)
                 cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
                 sc.render.filepath = f'/tmp/mon-rig-{name}-{i}-{j}.png'
                 bpy.ops.render.render(write_still=True)
                 sheet.paste(Image.open(sc.render.filepath).convert('RGB'), (i * TILE, j * TILE))
             draw.text((i * TILE + 6, 4), f'{name}  {(f - f0) / sc.render.fps:.2f} s', fill=(0, 0, 0))
-        sheet.save(os.path.join(OUT, f'{KIND}-{name}.jpg'), quality=88)
+        sheet.save(os.path.join(OUT, f'{KIND}-{LOOK}-{name}.jpg'), quality=88)
         sheets.append(sheet)
     if sheets and not ONLY:
         full = Image.new('RGB', (sheets[0].width, sum(s.height for s in sheets)), 'white')
@@ -99,7 +112,7 @@ def main():
         for s in sheets:
             full.paste(s, (0, y))
             y += s.height
-        full.save(os.path.join(OUT, f'{KIND}-sheet.jpg'), quality=85)
+        full.save(os.path.join(OUT, f'{KIND}-{LOOK}-sheet.jpg'), quality=85)
     print('sheets in', OUT, len(sheets))
 
 

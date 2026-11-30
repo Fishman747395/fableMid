@@ -22,10 +22,12 @@ import { killXp, gainXp, sees } from './progress.js';
 import { itemName } from './loot.js';
 import { levelsOf } from './island-packs.js';
 import { kindsOf } from './monsters.js';
+import { townSpots } from './town.js';
 
 /**
  * A place for a chest. by: what hides it ('rock': a thing of the land, 'ruin': a thing of a kit, 'tree', 'water',
- * 'camp': a camp's fire, guarded by its pack (a camp's square has no other place), or 'open': nothing); lv, tier: the level and the creatures' tier of its land there.
+ * 'camp': a camp's fire, guarded by its pack (a camp's square has no other place), 'town': a house of the town's outer
+ * blocks (the town's squares have no other place), or 'open': nothing); lv, tier: the level and the creatures' tier of its land there.
  * @typedef {{x:number, y:number, z:number, yaw:number, by:string, lv:number, tier:'D' | 'C' | 'B' | 'A' | 'S'}} Spot
  * A chest alive. id: its number (its square's, times GENS, and which of the square's chests it is); rare: 0..3.
  * @typedef {Spot & {id:number, key:number, g:number, rare:number}} Chest
@@ -95,6 +97,13 @@ function find(W, G, key, levelOf) {
       for (let iz = Math.floor(z0 / cell); iz <= Math.floor((z0 + C.cell - 1) / cell); iz++) for (const p of of(ix, iz)) if (p.x >= x0 && p.x < x0 + C.cell && p.z >= z0 && p.z < z0 + C.cell) l.push(p);
     return l;
   };
+  // in the town (town.js): a square that holds a part of its outer blocks has its chests in their houses, and only there
+  const town = townSpots(W, x0, z0, C.cell);
+  if (town.length) {
+    const land = G.land[at(W.town.x) + at(W.town.z) * g.n], L = LANDS[land];
+    for (const s of town) if (out.length < C.pool && out.every(o => Math.hypot(o.x - s.x, o.z - s.z) >= S.apart)) out.push({ ...s, by: 'town', lv: levelOf(land, s.x, s.z, L.tier), tier: /** @type {Spot['tier']} */ (L.tier) });
+    return out;
+  }
   // in a camp (island-packs.js elites: a pack at its kit's middle): the square's chest lies by its fire, and only there
   for (const p of W.packs) {
     if (!p.camp || p.x < x0 || p.x >= x0 + C.cell || p.z < z0 || p.z >= z0 + C.cell) continue;

@@ -37,7 +37,7 @@ scripts in Blender (`tools/blender/`), so that every thing is ours (pillar 6: th
 | crit | ring | as `refs/rings.png` |
 | regen | amulet | a carved frame on a chain; the biggest heart of all |
 
-## Technical (to be settled by the first samples)
+## Technical (settled: `ITEMS-PROGRESS.md`; all thirty are built, `tools/things-test.js` holds the budget)
 - A `.glb` a thing and a rarity, made by one Blender script from one table (slot × rarity), the glowing heart a mesh
   of its own (so the page can make it glow: `client/glow.js`) and its colour from `TIER`.
 - Budget, first guess: ≤ 3 k triangles a thing, one 512 px picture; measured by `gl-probe.mjs` with 30 things on the

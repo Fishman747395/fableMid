@@ -209,6 +209,7 @@ for (const s of (await import('./zone-shots-road.mjs')).ROAD_SHOTS) if (s[0].inc
 for (const s of (await import('./zone-shots-daily.mjs')).DAILY_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the daily boss's stone and arena: zone-shots-daily.mjs)
 for (const s of (await import('./zone-shots-hunt.mjs')).HUNT_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the hunt's fields, elites and camps: zone-shots-hunt.mjs)
 for (const s of (await import('./zone-shots-villa.mjs')).VILLA_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the villas: zone-shots-villa.mjs)
+for (const s of (await import('./zone-shots-town.mjs')).TOWN_SHOTS) if (s[0].includes(ONLY) || ONLY.split(',').includes(s[0])) shots.push(s); // (the half-abandoned town: zone-shots-town.mjs)
 const spotsIn = process.env.SPOTS_IN ? JSON.parse(fs.readFileSync(process.env.SPOTS_IN, 'utf8')) : null, spots = {};
 fs.mkdirSync(OUT, { recursive: true });
 for (const [name, put] of shots) {

@@ -18,6 +18,7 @@ import { Police } from './police.js';
 import { Monsters } from './monsters.js';
 import { Pet } from './pet.js';
 import { Raid } from './raid.js';
+import { RoadEvents } from './road-events.js';
 import { Quests } from './quests.js';
 import { DailyFight } from './daily-fight.js';
 import { Loot } from './loot.js';
@@ -105,6 +106,7 @@ export class Sim {
     this.monsters = new Monsters(this); // the creatures round the cities
     this.pet = new Pet(this); // the taming, and her pet
     this.raid = new Raid(this); // the invasions of the cities
+    this.roadEvents = new RoadEvents(this); // the small happenings by the first zone's roads (the game alone: the page sets `on`)
     this.quests = new Quests(this); // her tasks (quests.js): only where her level counts
     this.daily = new DailyFight(this); // the daily boss challenge: her record, her fight in her arena (daily-fight.js)
     /** The classes she may be (classes.js openClasses); null: every one. @type {(keyof typeof import('./config/classes.js').CLASSES)[] | null} */
@@ -198,6 +200,7 @@ export class Sim {
     this.warlock.step(dt);
     this.pet.step(inp, dt);
     this.raid.step(dt);
+    this.roadEvents.step();
     this.quests.step();
     this.daily.step(dt);
     this.stepDummies(dt);

@@ -69,6 +69,12 @@ export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, 
       const meshes = m.dailyMeshes(W);
       return stream.built(meshes).then(() => meshes.forEach(o => heroView.scene.add(o)));
     }).catch(lost('daily-arena-view.js'));
+  // the town's grey boxes (a map that has a town: shared/town.js), in the scene once their shader is built
+  if (W && W.town)
+    import('./town-view.js').then(m => {
+      const meshes = m.townMeshes(W);
+      return stream.built(meshes).then(() => meshes.forEach(o => heroView.scene.add(o)));
+    }).catch(lost('town-view.js'));
   if (W && W.course)
     import('./course-view.js').then(m => {
       const mesh = m.courseMesh(W);

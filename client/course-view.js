@@ -7,7 +7,8 @@ import * as THREE from 'three';
 // sides go down into the ground
 export const LOOK = { cell: 1, light: '#bdbab4', dark: '#a3a09a', line: '#8d8a85', deep: 1.5 };
 
-function checker() {
+/** The checker of metres the prototype boxes wear (the course, the town: client/town-view.js), its squares two a repeat. */
+export function checker() {
   const c = document.createElement('canvas'), n = 128;
   c.width = c.height = n;
   const x = c.getContext('2d');

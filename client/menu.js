@@ -5,7 +5,11 @@
 //   alone:  «Продолжить» (the game kept in this browser: her class and level said once it is read), «Создать героя»
 //           (it is put aside: client/save.js startAnew);
 //   both:   «Выбрать героя» (the class cards, at once: client/class-pick.js), «Настройки» (graphics, the look, the
-//           shake, the sound, the language; on the pause's screen too), «Токеномика» (not yet: config/token.js SHOW_TOKEN).
+//           shake, the sound, the language), «Токеномика» (not yet: config/token.js SHOW_TOKEN).
+// Once she has chosen, the same place is the pause's menu (Esc lets the mouse go: client/input.js `paused`):
+// «Продолжить», the map, the bag, the journal (what M, I, J open, for those who do not know the keys), «Выбрать
+// героя», «Настройки», «Главное меню» (her game is kept, and the first screen comes back: whom she plays). What each
+// does is the game's (game.js gives it: `give`); the menu only lists them.
 // The first line is what she most likely wants: the page draws it as the big one (index.html #menu).
 // Online the page joins the room only once she has chosen (game.js waits for `ready`): who she is goes with her first
 // word (client/online.js). A choice is remembered for this tab (sessionStorage), so a load the game does by itself (a
@@ -28,6 +32,12 @@ const T = {
   settings: ['Настройки', 'Графика, вид, тряска, звук, язык'],
   pick: ['Выбрать героя', 'Клинок, лучник и другие классы'],
   token: ['Токеномика', 'Скоро'],
+  resume: ['Продолжить', 'Или кликни по миру'],
+  map: ['Карта', 'M'],
+  bag: ['Сумка', 'I: вещи, карты, бестиарий'],
+  journal: ['Журнал', 'J: задания и записи мира'],
+  main: ['Главное меню', 'Игра сохранится'],
+  mainOnline: ['Главное меню', 'Выйти из комнаты: герой хранится на сервере'],
   signing: 'Подпиши текст в кошельке…',
   back: 'Назад',
 };
@@ -43,6 +53,11 @@ const session = {
   set: () => {
     try {
       sessionStorage.setItem(CHOSEN, '1');
+    } catch {}
+  },
+  clear: () => {
+    try {
+      sessionStorage.removeItem(CHOSEN);
     } catch {}
   },
 };
@@ -78,6 +93,8 @@ export class Menu {
     /** Resolved once she has chosen. @type {Promise<void>} */
     this.ready = new Promise(done => (this.resolve = done));
     this.own = document.createElement('div'); // (the settings' own lines: the sound, the language, back)
+    /** What the pause's lines do: the game's own deeds (`give`). @type {Record<string, () => void> | null} */
+    this.acts = null;
     settings.append(...panels, this.own);
     if (session.get()) this.choose(online ? playsAs() || 'guest' : '');
     else this.show();
@@ -141,8 +158,26 @@ export class Menu {
     session.set();
     this.done = true;
     document.body.classList.remove('menu', 'pick');
-    this.el.replaceChildren(button(T.settings, () => this.openSettings())); // (the pause's screen keeps only the settings)
+    this.pause();
     this.resolve();
+  }
+
+  /**
+   * The game's deeds for the pause's lines: resume (takes the mouse), map, bag, journal, keep (her game written down).
+   * @param {Record<string, () => void>} acts
+   */
+  give(acts) {
+    this.acts = acts;
+    if (this.done) this.pause();
+  }
+
+  /** The pause's menu (until the game has given its deeds: only the settings). */
+  pause() {
+    const A = this.acts, items = [];
+    if (A) items.push(button(T.resume, A.resume), button(T.map, A.map), button(T.bag, A.bag), button(T.journal, A.journal));
+    items.push(button(T.pick, () => document.body.classList.toggle('pick')), button(T.settings, () => this.openSettings()));
+    if (A) items.push(button(this.online ? T.mainOnline : T.main, () => (A.keep(), session.clear(), location.reload())));
+    this.el.replaceChildren(...items);
   }
 
   openSettings() {

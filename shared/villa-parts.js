@@ -13,8 +13,8 @@ const V = VILLA;
 /** A storey's floor, m over the lot. */
 export const floorOf = k => k * V.h;
 
-// a rect less another: the rects left of it (at most four)
-function less(r, hole) {
+/** A rect less another: the rects left of it (at most four). @param {number[]} r @param {number[]} hole */
+export function less(r, hole) {
   const [x0, z0, x1, z1] = r, hx0 = Math.max(x0, hole[0]), hz0 = Math.max(z0, hole[1]), hx1 = Math.min(x1, hole[2]), hz1 = Math.min(z1, hole[3]);
   if (hx0 >= hx1 || hz0 >= hz1) return [r];
   const out = [];

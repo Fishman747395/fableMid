@@ -37,6 +37,31 @@ export const itemName = it => (it.en ? `+${it.en} ` : '') + SLOTS[it.slot].names
 /** How good a thing is, to tell the better of two of one slot: its stat and its properties, each as a share of the best there is. @param {Item} it */
 export const itemWorth = it => (it.v / SLOTS[it.slot].v[5] + it.af.reduce((sum, a) => sum + a.v / AFFIX[a.k].v[1], 0) / 10) * enchantK(it);
 
+/**
+ * What a thing gives: its slot's stat and its properties, enchanted (`en`: as it would at another level), by the keys
+ * of Bonus. The one rule of it: her sum (Loot.sum), a thing's card and the smith's read it here.
+ * @param {Item} it @returns {Record<string, number>}
+ */
+export function itemGives(it, en = it.en || 0) {
+  const K = enchantK({ en }), out = { [SLOTS[it.slot].k]: it.v * K };
+  for (const a of it.af) out[a.k] = (out[a.k] || 0) + a.v * K;
+  return out;
+}
+/**
+ * A thing against another of its slot (what she wears; none: against nothing): `rows`, each number that would change
+ * for her, [its key, by how much] (over 0: more of it); `better`: 1, -1 or 0, by the very rule that chooses what she
+ * wears (itemWorth: Loot.take).
+ * @param {Item} it @param {Item | null} was @returns {{rows:[string, number][], better:number}}
+ */
+export function itemDiff(it, was) {
+  const mine = itemGives(it), theirs = was ? itemGives(was) : {}, rows = [];
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    const d = (mine[k] || 0) - (theirs[k] || 0);
+    if (Math.abs(d) > 1e-6) rows.push(/** @type {[string, number]} */ ([k, d]));
+  }
+  return { rows, better: was ? Math.sign(itemWorth(it) - itemWorth(was)) : 1 };
+}
+
 export class Loot {
   /** @param {import('./sim.js').Sim} sim */
   constructor(sim) {
@@ -181,9 +206,8 @@ export class Loot {
     const h = this.sim.hero, share = h.hp / this.hpMax, B = (this.bonus = noBonus());
     for (const it of this.worn) {
       if (!it) continue;
-      const K = enchantK(it); // (enchanted: all it gives, a share more)
-      B[SLOTS[it.slot].k] += it.v * K;
-      for (const a of it.af) B[a.k] += a.v * K;
+      const gives = itemGives(it); // (enchanted: all it gives, a share more)
+      for (const k in gives) B[k] += gives[k];
     }
     const gifts = this.sim.pet ? this.sim.pet.gifts() : null; // (her pet's bond and auras, while it is on its feet)
     if (gifts) for (const k in gifts) B[k] += gifts[k];

@@ -10,6 +10,68 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The half-abandoned town and the road's happenings (29 Nov, night): road map 2.3 and the rest of 2.2 (pillar 2)
+
+**The town, as a grey box** (`shared/town.js`, its houses `shared/town-parts.js`, numbers `shared/config/town.js`; the
+owner's of 20 Nov: «many people lived here, few are left»; its era 2020–Cyberpunk is its dress, the next slice's):
+- **Where:** found by rule, the nearest good ground to the start's village (`townLot`, before a height is asked of the
+  mesh): of the points 260–760 m from Hope's lot, the one with the least of (the land's range under it + m / 30), its
+  ground within 12 m, dry, no road within 8 m, the forest under 0.7, off the stops, the other lots and three rounds
+  round the drill spawn (the spawn, the drill line's far end, the test field). On seed 1: at (-7328, 6838), 364 m
+  west-north-west of the village's middle, 317 m from where the game begins, a run of 33 s; its lot levelled at
+  18.96 m (`W.lotCut`, 34 m of fade). **The owner's to decide:** its place (next to the village, as now, or another)
+  and its size (5 × 5 cells of 40 m, a round of 116 m).
+- **What:** a plaza in the middle (the core: no pack; `W.town.core`, the places of the elder, the trader, a fire, a
+  board and the survivors, for the next slice), 8 inner blocks (houses of 2–3 storeys, whole) and 12 outer ones (the
+  hunt: houses of 2–4 storeys with a third of their upper bays fallen out, towers of 4–5, the bare frames of houses
+  never finished, ruins without a roof; rubble and a burnt-out car in their streets). Every house: a doorway on its
+  face (and one to its yard), windows (sill 1 m, lintel 2.3), floors, two lanes of stairs up its back wall to its roof
+  with a rim (a ruin's to its top floor). 30 houses, **6362 boxes of `W.solids`** (a floor, a lintel, a step up there
+  hangs: `base`), heights the world's: she, a car and a creature meet them as any wall. The town is a place of the
+  map (`W.zoneAt` 'village' in its round): no tree, kit, thing of the land or pack of the land's in it; its paving
+  bare of flora and tufts.
+- **The hunt:** 24 packs of Hope's kinds (wolves, wisps; levels 3–4, the land's there +1, +2 inside), layer 'town'
+  (after the villas', before the glens'): one in each outer block's yard or street, one inside the ground storey of
+  each of its houses (kept to its room: leash 22, aggro 9; a third led by a seasoned one); none within 40 m of the
+  plaza. A creature inside comes out of its door to her (goTo's detour finds the doorway: tested for every house);
+  **creatures keep to the ground storeys**: a floor above or a roof is hers (the archer can shoot down from a roof:
+  the owner's to judge; `villa-ways.js` made a factory would take them up the stairs). Chests: a square of the map that
+  holds the town's outer houses has its chests there only, on the highest floor of a house, across from its stairs
+  (8 places in 2 squares: 2 chests alive at once; `chests.js find`).
+- **Drawn** (`client/town-view.js`, fetched after the game has begun by `late-models.js`): the course's checker of
+  metres, tinted by what a box is and by ring (inner warm, outer cold), a mesh a block and the paving: 22 draws; at the
+  town about **+25–30 draw calls and +90 k triangles a frame** (every pass, the town shown against hidden in the same
+  page: `high`, headless). Pictures: `zone-shots.mjs <dir> mid town-` (`zone-shots-town.mjs`).
+- **Cost:** `townLot` about 0.14 s of the island's build; the island's start +49 KB of code with the road's
+  happenings (`load-test` budget 4.72 → 4.77 MB); `density-bot`: Hope's land without the chests 91.5 → 91.8 % within
+  15 s (packs 2103 → 2121; all of the land 78.6 %, as before).
+- Tests: `tools/town-test.js` (in `test:quick`, `test:fast`): its place clear of the start's things, its ground level,
+  its plan, the same town from the same seed, a bot by her keys from the start into the plaza and through every outer
+  block (no stuck spot), up every house to its top (87 floors and roofs), a wall and a sill stop her, its packs, a
+  creature out of each door, its chests. The bot: `tools/lib/town-bot.js`. Older tests taught the town: `chests-test`
+  (a town chest lies in a place), `island-places-test` (the town's packs stand in a place, close together; the
+  dungeon test looks for its own creatures, not for any seasoned one), `glens-test` (unchanged: the town's packs come
+  before the glens'), `island-test` (her 500 m walk north leaves out the test field, whose creatures' luck the town's
+  packs moved).
+- Not built: its dress (concrete, glass, signs, broken neon), its name on the map (M), the people of the core, a car
+  street through it (none of the island's roads goes in: she walks or drives over the open land), creatures up the
+  stairs, a lamp a street by night.
+
+**Small happenings by the roads** (`shared/road-events.js`, numbers `shared/config/road-events.js`): as she travels the
+roads of Берег Надежды and Южные луга (on foot or at the wheel), every 500–900 m of them a happening waits 70–110 m
+ahead by the road's side, 7–14 m off its edge, out of every place: **a wreck** (a broken-down car, 2 creatures at it:
+its boot is hers), **an ambush** (a cart beset by 3–4, the carter hiding by it: he shares his load), **a wounded man**
+(sitting by the road, the seasoned creature that tore him 18–24 m off: he gives what he has). Its creatures are loose
+ones (`monsters.add`), of Hope's or the meadows' kinds there, of her level in their tier's band, only of a tier open to
+her. Felled, its reward is a chest's loot by the thing (`chests.js give`: the page opens a chest there and lists it),
+a rarity rolled by the land's tier, an ambush's and a wounded man's one higher; left behind 260 m or unmet for 4 min,
+it is over, its creatures gone, nothing told. One at a time, a look every 0.5 s, its own stream (`rng(seed ^ 0x40ade)`).
+Told by `sim.tell('road', {what, of})`: `hud.js ROAD_SAY`, its English in `i18n-fable.js`; its things grey boxes
+(`client/road-view.js`, made with the game and heated). **The game alone only** (`sim.roadEvents.on`, set by the page
+as `drops.on`): online a happening of hers would be the room's to make (`PROTOCOL`: the owner's). On 2.5 km of the
+Tract from the start: a wreck and a wounded man. Tests in `town-test.js`. Not built: their sound, their dress, the
+man's own words when she comes near, a happening online.
+
 ## Her cut made a cut (29 Nov): the owner's video of a sword fight («как он машет мечом — самое главное»)
 
 - **Built, the page:** the katana's cut is no longer shown evenly over the swing (`client/cut-curve.js`, its test
@@ -76,6 +138,57 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
   more for the slam; a cringe struck; drooping as it dies; the tip a little late, like a whip). It flies: no walk (it
   glides in its stance). 37 bones. `looks-test`: a kind may strike with one hand (`one`), and has its own `high` where
   its height is not its body's (the halo and the wings' tops).
+- **The four-legged on bones** (29 Nov, night; Fable 5.2): `tools/blender/mon-rig.py <kind>`, the wolf's own skeleton
+  and keyed clips, now written where the page reads a creature: `assets/models/mon/<low|fine>/<kind>.glb` with the
+  marks in the scene's extras (as Mixamo's kinds; the wolf's old `mon/rig/` + `rig.json` was read by nothing: left
+  there, the owner may delete it). A kind is a file `tools/blender/mon_kind_<kind>.py` (its joints read off
+  `mon-rig-look.py`'s ruled grid, its own bones, its clips); its two models are different shapes, so the low one has
+  its own joints (`low`; `mirror`: it is the detailed one's mirror image). Clips are cut from the wolf's
+  (`mon_rig_clips.py`: `sized`, `timed` to the kind's `wind`, `paced`, `leap` for `FEATS.leap`); the plain models are
+  kept in `tools/blender/raw/<kind>/`. `looks-test`: `QUAD` (it strikes with its head: the head is further forward
+  or lower as the blow lands, `lunge`). In the page: `tools/headless/rig-shots.mjs <folder> <kind>` (the Sim stepped
+  by hand to each moment: a headless frame takes a second).
+  - **wolf**: 32 bones (low 31: no jaw), a bite at 0.3 s, a howl (`roar`, 0.8 s: `FEATS.howl`), 1504 / 408 KB.
+  - **cerberus**: 36 bones (two more necks, heads and jaws; no ears), 12445 / 2492 triangles, 1326 / 425 KB. The
+    three heads bite one after another round 0.35 s (the one that looks aside swings to the front and snaps last);
+    its leap `crash` 0.55..1.05 s; walk 1.5 m a round, gallop 4.0 m.
+  - **predator** (a sabre-toothed cat): 30 bones (no ears), 12472 / 6938 triangles, 1314 / 679 KB. It stalks low and
+    lashes its tail; its blow at 0.28 s: it rears, the right paw raised beside the fangs, and comes down with both;
+    its leap `crash` 0.55..1.05 s. Its low-poly model stands on straight legs and has two tails (one chain of bones
+    moves both; `ease` 0.72: its clips' ways shorter).
+  - **nightmare** (a war horse, its mane and tail burning): 29 bones (no ears, no jaw), 12467 / 4086 triangles,
+    1450 / 523 KB. A horse's leg on the common skeleton: the front `foot` is knee to hoof, the hind one hock to hoof
+    (they fold back in the air). Its blow at 0.45 s: it rears, paws the air and comes down on her with both front
+    hooves (`mon_kind_nightmare.py rear`); before it blinks it rears to its full height (`roar`, gone at 0.45 s); a
+    walk with a nodding head, a gallop 4 m a round. `HORSE`: the clips any horse has (the unicorn's are cut from them).
+  - **unicorn**: 29 bones, 12477 / 3262 triangles, 1342 / 448 KB. A horse's clips (`HORSE`); its blow at 0.6 s is
+    the horn's: it rears, then comes down with its neck low and its chin in, the horn driven forward; before its
+    charge (`roar`, 0.7 s) it levels the horn and scrapes the ground twice with a front hoof, and holds the horn
+    low into the rush.
+  - **salamander** (a lizard of fire, 2.8 m long on sprawled legs): 30 bones, 12531 / 5606 triangles, 1218 / 631 KB.
+    It goes as a lizard: opposite feet together, one wave down its body and tail (`slither`); its blow at 0.5 s is its
+    spit of fire: it coils back, the jaws opening, and throws its head forward; its leap `crash` 0.55..1.05 s. Its
+    legs are short: a round of its run is 0.62 m in 0.3 s, so at its full speed (6.2 m/s) its feet slide (the
+    player's `RIG.pace` lets a clip go 1.8 times its own speed at most): a lizard's skitter, said here, not hidden.
+  - **dragon**: 36 bones (three a wing from the chest, the fingers' skin with the last; no ears), 12510 / 5049
+    triangles, 1335 / 665 KB. Its wings are never still (`mon_kind_dragon.py wings`, `beat`): they breathe as it
+    stands, beat once to every bound of its run, rise as it draws breath and come down hard as the fire leaves
+    (its blow at 0.7 s is its breath: the neck drawn back, then thrown out, the jaws held wide); before its charge
+    (`roar`, 0.7 s) it throws its head up, the wings spread full, then drops the head and folds them back. It dies
+    on its chest: the legs give way, the neck and the wings come down last. Its low-poly model is another shape (a
+    short body, a long straight tail): its own joints and its own death (`low.clips`).
+  - **centaur** (the first of the torsos: it has four legs, so it is on the common skeleton): 35 bones (its trunk is
+    the skeleton's neck; its arms its own, `upper`, `lower`, `hand`: the bow is the left hand's, walled off the knee
+    it rests against), 12396 / 5968 triangles, 1382 / 694 KB. A horse's clips with the trunk riding upright; its blow
+    at 0.5 s is its arrow: it raises the bow, reaches for the string, draws to its shoulder (the draw is the hand's
+    fastest: `looks-test` holds it to that) and looses; before it calls its pack (`roar`, 0.8 s) it rears, the bow
+    over its head.
+- **Not done** (the night's budget): naga, djinn, kraken: no legs, so they need skeletons of their own (`mon-rig.py`
+  asks for four legs: a chain of bones with a wave down it, as `tail_wave`, is the start). **Not seen on a real video
+  card or by the owner yet**: all eight kinds (headless Chrome only: `tools/headless/rig-shots.mjs`). Known: the
+  low-poly predator's mesh has near-doubled faces (the stretch check counts them, the picture is whole); the
+  salamander's feet slide at its full speed; a sheet of every kind's clips:
+  `python3 tools/blender/mon-rig-sheet.py <kind> <folder> [low]`.
 - **The test field** (29 Nov, the owner: «все пачки крипов рядом с надеждой как тест»): `shared/island-test-packs.js`,
   `config/test-packs.js`: a live pack of every kind and sort (19) in a grid past the drill line, 62..170 m from the
   start; its creatures count as tier D at level 1 (`monsters.js fill`: `test`), so every level sees them and they are
@@ -197,6 +310,41 @@ online (the room's herd lays the same packs from the same map):
 - Tests: `tools/hunt-test.js` (in `test:quick` and `test:fast`); the pictures `zone-shots.mjs <dir> high hunt`
   (`zone-shots-hunt.mjs`): `tools/headless/out/night/hunt/`. `tools/load-test.js`'s start budget 4.6 → 4.65 MB.
 - Not done: small road events; the bot does not open chests, so the camps' chests are not in its peaks.
+
+## Stage 1, items 2–4 (29 Nov, night): the things' models, a thing's card, things seen on her
+
+Built by an agent overnight, alone-first; nothing of the wire, the server or the save changed.
+- **The models (1.4).** `tools/blender/items.py` builds every slot of every rarity: `assets/models/item/<rarity>/<slot>.glb`
+  (white, green, blue, red, gold × dmg, hp, armor, speed, crit, regen). Four builders were added to the two samples (a
+  blade, a breastplate, boots, an amulet), four rows to `RARITY` (the metal, the enamel, the heart's nebula of each),
+  and `rich`: how much ornament stands out of the silhouette (white: a plain helmet; gold: nine points on its crown).
+  A white thing has no heart: a boss of its own metal. `shine`: the metal's share is under 1, because the lowest
+  graphics have no sky to mirror and a pure metal is black there. 792–2292 triangles a thing (budget 3000), 70–191 KB a
+  file, 3.7 MB all thirty; the sheet: `SHOTS=<folder> PX=320 SAMPLES=16 python3 tools/blender/items.py --shots`.
+  One model a slot for every class (the weapon is a blade for the archer too): a class's own weapon is a builder more.
+- **On the ground.** `client/item-models.js`: a model is fetched when a thing of its slot and rarity is first to be
+  drawn, through the page's queue (its pictures go up one a frame); `ITEM.keep` (10) are kept on the video card, the
+  longest unused give their pictures back. `drops-view.js` draws the body in the scene and the heart among what glows,
+  the plain shape until the file has come. The page's start fetches none of it, nor the module: `client/things.js` is
+  an `import()` of `game.js` (the start weighs what it did: `load-test.js`). Every body wears one recipe of material
+  and every heart another; a stand-in of each is drawn in the heat when the module comes: no shader is built when a
+  thing drops or its card opens (`tools/headless/things-gl.mjs`: noughts on `high` and `low`).
+- **A thing's card (1.2).** What a thing gives and which of two is better is one rule, `shared/loot.js` `itemGives`,
+  `itemDiff` (her sum, the bag, the smith and the card read it; `better` is `itemWorth`, the rule that chooses what
+  she wears). `client/thing-words.js` makes the lines (green and red against what she wears, «▲ Лучше надетого»);
+  `client/item-card.js` shows them by the nearest landed thing within `CARD.near` (4 m), at the screen's right, and
+  puts the thing's turning model (a renderer of its own, one 132 px canvas made once) there and into the bag's card.
+  Hidden, it draws and writes nothing.
+- **Seen on her (1.3).** `client/hero-wear.js`: her armour's rarity is her model's own light in that colour (little:
+  more paints her over) with a soft halo from blue up, a sprite in the scene behind her as the camera sees her (among
+  what glows it lay over her and made her a gold statue: the glow knows no bodies); her weapon's rarity glows on what her model holds (the katana,
+  the bow, the sceptre: `hero-grip.js`). No light, no new shader (a material's own light is there from the start).
+Tests: `tools/things-test.js` (in `test:quick` and `test:fast`), `page-test.js` (the card, the model on the drop, the
+glow on her). Pictures: `tools/headless/things-shots.mjs`.
+Not done: wings and a cloak (a mesh bound to her bones: a decision of its own); the helmet, boots, ring and amulet do
+not show on her; other players do not see her things online (their rarities are not on the wire: `PROTOCOL` + 1, the
+owner's yes); the models were looked at in Cycles' sheet and a headless Chrome, never by the owner; a model a class's
+weapon; `ITEM-STYLE.md`'s weak points left (the carving is flat at grazing edges; green's bronze reads brown).
 
 ## The loot moment, step 1 (26 Nov): a thing bursts out of the body and lies as its own shape (road map 1.1)
 

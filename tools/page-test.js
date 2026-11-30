@@ -38,6 +38,23 @@ const { sim, input, carViews, cam } = game;
 assert.ok(!game.menu.done && !document.getElementById('menu').hidden, 'the menu is not on the start screen, or the game may be played before she chose');
 game.menu.choose('');
 assert.ok(game.menu.done, 'her choice in the menu does not let the game be played');
+// the pause's menu (Esc lets the mouse go): its lines; the map opened from it is over the game, and its Esc comes back to the pause
+{
+  // (the page's test DOM keeps no children: the lines are caught as the menu lays them out)
+  const el = document.getElementById('menu'), was = el.replaceChildren;
+  let lines = [];
+  el.replaceChildren = (...items) => void (lines = items);
+  game.menu.pause();
+  el.replaceChildren = was;
+  assert.equal(lines.length, 7, `the pause's menu has ${lines.length} lines, not seven (resume, map, bag, journal, heroes, settings, main menu)`);
+  lines[1].onclick();
+  assert.ok(input.map && input.playing && !input.paused, 'the map from the pause is not opened over the game');
+  input.shutMap(false);
+  assert.ok(!input.map && !input.playing && input.paused, 'the map shut by its Esc does not come back to the pause');
+  input.openFree('bag');
+  assert.ok(input.bag && input.playing, 'the bag from the pause is not opened');
+  input.shutBag(false);
+}
 console.log(`  ok  the game is built: ${scene.children.length} things on the stage, ${sim.cars.length} cars on the map`);
 
 // The game began with one hero model, the class she is; the rest are details (client/stream-loader.js, late-models.js):
@@ -229,13 +246,38 @@ console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered
   const d = sim.drops.lay(sim.loot.roll(4, 30));
   t = await runFrames(3, 16, t); // (its heat, fx-parts.js HEAT, was long over)
   const v = dropsView.of.get(d.id), shape = v.shapes[d.item.slot];
-  // in its arc: its slot's shape up in the air, no beam yet; no name, no F
-  assert.ok(v && shape.visible && v.shapes.filter(g => g.visible).length === 1 && shape.position.y > LOOK.thing.up && !v.core.visible && v.tag.hidden && !text('hint').startsWith('F — подобрать'), 'a thing in its arc is not drawn flying as its own slot\'s shape, or its beam, its name or F came before it landed');
+  // in its arc: its slot's shape (or, come already, its model: client/item-models.js) up in the air, no beam yet; no name, no F
+  assert.ok(v && (v.model ? v.body.visible && v.shapes.every(g => !g.visible) : shape.visible && v.shapes.filter(g => g.visible).length === 1) && shape.position.y > LOOK.thing.up && !v.core.visible && v.tag.hidden && !text('hint').startsWith('F — подобрать'), 'a thing in its arc is not drawn flying as its own slot\'s shape, or its beam, its name or F came before it landed');
   t = await runFrames(60, 16, t); // (DROPS.fly, then the beam's LOOK.beam.grow)
   assert.ok(v.lit.visible && v.soft.visible && v.core.visible && v.core.scale.y === LOOK.beam.h[4] && Math.hypot(v.lit.position.x - d.x, v.lit.position.z - d.z) < 0.01 && Math.hypot(shape.position.x, shape.position.z) < 0.01, 'the thing on the ground is not drawn with its beam where it lies');
   assert.ok(!v.tag.hidden && v.tag.textContent === itemName(d.item) && [LOOT.colors[4], 'rgb(255, 90, 90)'].includes(v.tag.style.color), `by her, its name is not over it in its tier's colour: «${v.tag.textContent}» ${v.tag.style.color}`);
   assert.ok(v.core.children[0].material.color.getHex() !== 0 && v.core.children[0].material === dropsView.mats[3].core && LOOT.colors[4], 'the beam is not of its tier\'s colour');
   assert.ok(text('hint').startsWith('F — подобрать: ') && text('hint').endsWith('(красная)'), `by a thing, the screen says «${text('hint')}»`);
+  // the things' module has come after the start (client/things.js): the thing's card is by it, with what it gives and
+  // how it differs from what she wears; its model is asked for (and worn by the drop when it has come)
+  {
+    for (let i = 0; i < 200 && !game.things; i++) (t = await runFrames(1, 16, t)), await new Promise(done => setTimeout(done, 10));
+    const { card, models, wear } = game.things, el = document.getElementById('thing');
+    assert.ok(dropsView.models === models && v.body, 'the things\' module did not come, or the drops do not draw its models');
+    t = await runFrames(2, 16, t);
+    assert.ok(!el.hidden && card.now && card.now.it === d.item && card.now.at === 'ground' && card.html.includes(itemName(d.item)) && card.html.includes('F — подобрать') && card.html.includes('class="model"'), 'by a thing on the ground its card does not show');
+    assert.ok(models.of.has(4 * 8 + d.item.slot), 'the thing\'s model was not asked for');
+    for (let i = 0; i < 400 && !v.model; i++) (t = await runFrames(1, 16, t)), await new Promise(done => setTimeout(done, 10));
+    assert.ok(v.model && v.body.visible && v.heart.visible && v.shapes.every(g => !g.visible), 'the thing\'s model came and the drop still wears its plain shape');
+    // what she wears is seen on her: a gold armour and a red blade glow on her model; taken off, they do not
+    const { WEAR } = await import('../client/hero-wear.js'), was = [...sim.loot.worn];
+    sim.loot.worn[2] = { slot: 2, tier: 5, lv: 30, v: 5, af: [] };
+    sim.loot.worn[0] = { slot: 0, tier: 4, lv: 30, v: 5, af: [] };
+    t = await runFrames(2, 16, t);
+    let lit = 0;
+    game.heroView.root.traverse(o => o.isMesh && [].concat(o.material).forEach(m => m.emissiveIntensity > 0 && lit++));
+    assert.ok(wear.now.armor === 5 && wear.now.weapon === 4 && lit >= 1 && wear.aura.visible && WEAR.armor[5] > 0, `her gold armour and red weapon do not show on her (${lit} materials glow)`);
+    sim.loot.worn = was;
+    t = await runFrames(2, 16, t);
+    lit = 0;
+    game.heroView.root.traverse(o => o.isMesh && [].concat(o.material).forEach(m => m.emissiveIntensity > 0 && lit++));
+    assert.ok(wear.now.armor === 0 && lit === 0 && !wear.aura.visible, 'taken off, her things still glow on her');
+  }
   input.pressed.add('KeyF');
   t = await runFrames(3, 16, t);
   assert.ok(!sim.drops.list.includes(d) && !dropsView.of.has(d.id) && !v.lit.visible && !h.inCar && (sim.loot.worn.includes(d.item) || sim.loot.bag.includes(d.item)), 'F did not pick the thing up, or its beam is still drawn');
@@ -243,7 +285,7 @@ console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered
   sim.loot.bag = [];
   sim.loot.sum();
 }
-console.log('  ok  a thing on the ground: its beam in its tier\'s colour, «F — подобрать», picked up');
+console.log('  ok  a thing on the ground: its beam in its tier\'s colour, its card and its model, «F — подобрать», picked up; what she wears glows on her');
 
 // enchanting (shared/enchant.js): a cube on the ground is drawn as a cube with its beam and is hers as she walks over
 // it; F at the smith opens his tab of the bag's window, a try there raises her weapon, and her weapon glows by its

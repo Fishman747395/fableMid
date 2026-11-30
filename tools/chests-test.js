@@ -48,7 +48,7 @@ test('a chest\'s place is dry open ground off the roads, the stops and the place
       assert.ok(!wet(s.x, s.z), `${at}: in water`);
       assert.ok(W.roadClear(s.x, s.z, C.spot.road), `${at}: by a road`);
       assert.ok(isFree(W, s.x, s.z, C.r, s.y), `${at}: in a wall`);
-      assert.ok(W.placeBy(s.x, s.z) >= C.spot.stop, `${at}: in a place of the plan`);
+      assert.ok(s.by === 'town' || W.placeBy(s.x, s.z) >= C.spot.stop, `${at}: in a place of the plan`); // (but the town's, in its houses: tools/town-test.js)
       assert.ok(W.stops.every(p => Math.hypot(p.x - s.x, p.z - s.z) >= p.r + C.spot.stop), `${at}: in a stop's yard`);
       assert.ok(W.slopeAt(s.x, s.z).s <= C.spot.slope, `${at}: on a slope of ${W.slopeAt(s.x, s.z).s.toFixed(2)}`);
       assert.ok(Math.abs(s.y - floorAt(W, s.x, s.z, s.y)) < 0.01, `${at}: not on the ground`);

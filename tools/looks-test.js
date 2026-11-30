@@ -30,7 +30,21 @@ const HIGH = 0.02; // the share a model's height may differ from its kind's
 // hips the striking hand is as a plain blow lands; high, low: × its height, where both fists are before and as a slam
 // or a crash lands; leap: its crash is its kind's leap (FEATS.leap), not a boss's move (MOVES.crash); one: the hand it
 // strikes with alone (a sword in one hand); high: its own `high`, where its height is not its body's
+// A four-legged kind (tools/blender/mon-rig.py: its own skeleton, clips by keys) strikes with its head: QUAD. Its
+// head is before its hips as it stands, so `fore` says nothing of it: `lunge` does: × its height its head is further
+// forward (or lower: a horn brought down, a breath) as the blow lands than as the clip begins. stride: × its height a
+// round of its walk carries it at least, where that is not a half (short legs under a long body).
+const QUAD = { hands: ['head'], one: 'head', hips: 'hips', feet: ['frontToesL', 'frontToesR', 'hindToesL', 'hindToesR'], lunge: 0.12 };
 const BONES = {
+  wolf: { ...QUAD, clips: ['idle', 'walk', 'run', 'attack', 'roar', 'hit', 'death'] },
+  predator: { ...QUAD, clips: ['idle', 'walk', 'run', 'attack', 'crash', 'hit', 'death'], leap: true },
+  nightmare: { ...QUAD, clips: ['idle', 'walk', 'run', 'attack', 'roar', 'hit', 'death'] },
+  unicorn: { ...QUAD, clips: ['idle', 'walk', 'run', 'attack', 'roar', 'hit', 'death'] },
+  salamander: { ...QUAD, clips: ['idle', 'walk', 'run', 'attack', 'crash', 'hit', 'death'], leap: true, stride: 0.3 }, // (a lizard: long and low on short legs)
+  dragon: { ...QUAD, clips: ['idle', 'walk', 'run', 'attack', 'roar', 'hit', 'death'], stride: 0.3 }, // (its height is its horns' and its wings', not its legs')
+  // (a horse with a man's trunk: it strikes with an arrow, drawn by its right hand: the hand's rules, not the head's)
+  centaur: { ...QUAD, hands: ['handR'], one: 'handR', lunge: 0, clips: ['idle', 'walk', 'run', 'attack', 'roar', 'hit', 'death'] },
+  cerberus: { ...QUAD, clips: ['idle', 'walk', 'run', 'attack', 'crash', 'hit', 'death'], leap: true },
   yeti: { clips: ['idle', 'walk', 'attack', 'slam', 'crash', 'roar', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'] },
   orc: { clips: ['idle', 'walk', 'run', 'attack', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'] },
   skeleton: { clips: ['idle', 'walk', 'run', 'attack', 'attack2', 'crash', 'roar', 'hit', 'death'], hands: ['LeftHand', 'RightHand'], hips: 'Hips', feet: ['LeftToeBase', 'RightToeBase'], leap: true },
@@ -68,6 +82,10 @@ function bones(name, kind, file, g) {
     assert.ok(Math.abs(M.hit - S.wind) <= F / 2 + 1e-6, `${name}: ${c}'s blow is marked at ${M.hit} s, its kind's blow lands at ${S.wind}`);
     assert.ok(sw.t <= M.hit + F + 1e-6 && sw.t >= M.hit - BONES.swift, `${name}: ${c}'s hand is at its fastest at ${sw.t.toFixed(2)} s (${sw.v.toFixed(1)} m/s), its blow is marked at ${M.hit}`);
     assert.ok(at > BONES.fore, `${name}: as ${c}'s blow lands its hand is ${at.toFixed(2)} m before its hips (${BONES.fore} at least)`);
+    if (B.lunge) {
+      const a = hand(c, 0)[sw.i], b = hand(c, M.hit)[sw.i], went = Math.max(b.z - a.z, a.y - b.y) / S.h;
+      assert.ok(went > B.lunge, `${name}: as ${c}'s blow lands its head has gone ${went.toFixed(2)} of its height forward or down (${B.lunge} at least)`);
+    }
   }
   // the blow on a circle, and a boss's crash: both fists high before the mark, low at it (one, for a kind that strikes
   // with one hand: its `one`)
@@ -88,7 +106,7 @@ function bones(name, kind, file, g) {
     assert.ok(B.leap || (drop('crash', C.off, C.land) > BONES.high && fists('crash', C.land + 2 * F) < BONES.low), `${name}: the crash: its fists were ${drop('crash', C.off, C.land).toFixed(2)} of its height up in the air, and are ${fists('crash', C.land + 2 * F).toFixed(2)} as it lands`);
   }
   // the walk: a round of it carries it `stride` m; a clip that is to stand in its place (all but its death) does not travel
-  assert.ok(!marks.walk || (marks.walk.stride > 0.5 * S.h && marks.walk.stride < 2.5 * S.h), `${name}: its walk's stride is ${marks.walk && marks.walk.stride} m`);
+  assert.ok(!marks.walk || (marks.walk.stride > (B.stride || 0.5) * S.h && marks.walk.stride < 2.5 * S.h), `${name}: its walk's stride is ${marks.walk && marks.walk.stride} m`);
   for (const c of B.clips.filter(n => n !== 'death')) {
     const a = hips(c, 0), b = hips(c, marks[c].len), far = Math.hypot(a.x - b.x, a.z - b.z);
     assert.ok(far < BONES.slide * S.h, `${name}: the clip ${c} ends ${far.toFixed(2)} m from where it began: the Sim moves a creature, never a clip`);

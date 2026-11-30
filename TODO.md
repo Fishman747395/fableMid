@@ -17,18 +17,23 @@ Within a stage, newest first.
 1. ~~A thing bursts out of the creature in an arc, lies as its own shape turning, the beam of its rarity, a sound by
    rarity, its name near~~ — built 26 Nov, alone only (`PLAN.md`). Left of it: the owner's landing sounds `drop1..5`;
    drops on the ground online (the room decides whose a thing is: `PROTOCOL` + 1, the owner's yes).
-2. A thing's card: its 3D model, its numbers, better or worse than what she wears.
-3. Things seen on her: the weapon in her hand, wings or a cloak, the glow of her armour.
-4. The models: 6 slots × 5 rarities by `tools/blender/items.py` (in the place of the stand-in shapes).
+2. ~~A thing's card: its 3D model, its numbers, better or worse than what she wears~~ — built 29 Nov (`PLAN.md`
+   «Stage 1, items 2–4»): by a thing on the ground and in her bag.
+3. ~~Things seen on her: the glow of her armour, her weapon's rarity on what she holds~~ — built 29 Nov. Left: wings
+   or a cloak (a mesh on her bones), the other slots on her, the others' things seen online (`PROTOCOL` + 1, the
+   owner's yes).
+4. ~~The models: 6 slots × 5 rarities by `tools/blender/items.py`~~ — built 29 Nov, in the place of the stand-in
+   shapes. Left: the owner's look at them; a weapon's model a class (now every class's is a blade).
 5. ~~Things kept on the server, in her record~~ — what she wears, built 27 Nov (`PLAN.md`). Left for when they come
    online: her bag, her cards and cubes (online today a kill's thing is worn or left, cards are not used, cubes are alone-only).
 
 ## Stage 2. Hunt, don't commute (pillar 2)
 1. A density map: a bot measures from every point she can reach the seconds to the nearest thing worth stopping for:
    the «before».
-2. ~~Fields of creatures along the roads, camps of creatures round a chest, elites~~ — built 27 Nov (`PLAN.md`). Left:
-   small events on the road.
-3. A half-abandoned town by the start: grey boxes first, the owner runs through them, then its dress.
+2. ~~Fields of creatures along the roads, camps of creatures round a chest, elites~~ — built 27 Nov (`PLAN.md`);
+   ~~small events on the road~~ — built 29 Nov, night, the game alone (`PLAN.md`). Left: their sound and dress; online.
+3. A half-abandoned town by the start: ~~grey boxes first~~ (built 29 Nov, night: `PLAN.md`), the owner runs through
+   them (and says: its place, its size, creatures up the stairs or not), then its dress.
 Proof: on 90 % of the land she can reach something is within 15 s on foot; the owner's run from level 1 to 10.
 
 ## Stage 3. Parkour (Fable)
@@ -117,9 +122,10 @@ The way, agreed with the owner:
     Mixamo's)~~ — built 29 Nov (`PLAN.md`): every humanoid is done. A weapon grown into the mesh is cut off and bound
     to the hand bone (`KINDS[kind].weapon`), or it bends with the wrist.
   - Four-legged, own skeleton in Blender (Mixamo and Meshy rig only humanoids; Fable 5.2, the owner's rule for 3D):
-    wolf (other tab), cerberus, predator, nightmare, unicorn, dragon (+ wings), salamander.
-  - A torso on a tail or a horse, own skeleton: centaur, naga, djinn (a smoke tail), kraken (tentacles: a wave
-    down a chain of bones).
+    ~~wolf~~, ~~cerberus~~ (29 Nov, night: `PLAN.md` «The four-legged on bones»; `tools/blender/mon-rig.py <kind>`,
+    a kind is `mon_kind_<kind>.py`), ~~predator~~, ~~nightmare~~, ~~unicorn~~, ~~dragon (+ wings)~~, ~~salamander~~: every four-legged kind is done.
+  - A torso on a tail or a horse, own skeleton: ~~centaur~~ (29 Nov, night: four legs, so the four-legged skeleton
+    with a trunk and arms), naga, djinn (a smoke tail), kraken (tentacles: a wave down a chain of bones).
   - ~~The wisps: no bones (a flame); the flicker and tongues of fire in their shader~~ — built 29 Nov (`PLAN.md`).
 - **One player for all**, `client/monster-rig.js`: it reads a model's marks («the blow at 0.6 s») and lays the clip
   over the Sim's wind-up; a new kind is a new file with marks, no new page code. Clips: idle, walk, run, attack, hit,

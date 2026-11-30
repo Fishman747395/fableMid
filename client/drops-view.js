@@ -1,6 +1,7 @@
 // What lies on the ground (shared/drops.js), drawn as in Fortnite: the thing bursts out of the body in an arc
 // (DROPS.fly s, from the drop's ox, oy, oz to where it lies), then lies there turning and bobbing as a shape of its own
-// slot (a blade, a helmet, armour, boots, a ring, an amulet: stand-ins until the models of tools/blender/items.py), a
+// slot's and rarity's model (item-models.js: carved metal lit as the world is, its heart among what glows; until its
+// file has come, a plain shape of its slot: a blade, a helmet, armour, boots, a ring, an amulet), a
 // card, or a cube of enchanting (shared/enchant.js); a soft light under it, a beam of light straight up in its tier's
 // colour that shoots up as it lands, the rarer the taller, seen from afar (no fog on it); and, when she is near, its name
 // over it in its tier's colour. It decides nothing: it reads sim.drops.list.
@@ -25,6 +26,7 @@ export const LOOK = {
   thing: { size: 2.4, card: [0.3, 0.42], cube: 0.22, up: 0.9, bob: 0.08, beat: 3, spin: 1.8 }, // a shape's scale ×; m: a card's size, a cube's edge; m over the ground, m up and down, rad/s
   arc: { h: 2.2, tumble: 11 }, // m its arc rises over the straight line from the body; rad/s it tumbles in the air
   base: { size: 1.3, up: 0.12, see: 0.7 }, // the soft light under it: m across, m over the ground
+  model: { size: [1.8, 1.05, 1.2, 1.0, 0.85, 1.1], lean: [0.35, 0, 0, 0, 0, 0] }, // a thing's model, by its slot: m its longest side as it lies (bigger than in the hand: read from afar), rad it leans
   shape: { metal: 0.25, rough: 0.45, glow: 0.35 }, // the shapes' paint: their tier's colour, a little of it their own light (seen in the shade)
   name: { near: 7, most: 4, up: 0.75, letter: 7.5, line: 18 }, // m from her within which its name shows over it; names at most; m over the thing; px a letter and a line of its words (a name lifted over a nearer one's)
 };
@@ -69,6 +71,12 @@ const nameOf = d => (d.what === 'item' ? itemName(d.item) : d.what === 'card' ? 
 export class DropsView {
   /** @param {THREE.Object3D} root  what glows (glow.js root) @param {THREE.Object3D} scene @param {HTMLElement | null} [hud]  where the names go */
   constructor(root, scene, hud = null) {
+    this.root = root;
+    this.scene = scene;
+    /** The things' models, once they have come (`useModels`); until then a thing is its plain shape. @type {import('./item-models.js').ItemModels | null} */
+    this.models = null;
+    /** The stand-ins of the models' two shaders, in the frames they are given to the video card. @type {{things:THREE.Object3D[], left:number} | null} */
+    this.late = null;
     const pic = beamPic(), dot = softDot(), L = LOOK;
     const C = LOOT.colors, color = t => new THREE.Color(C[t]);
     const beamMat = (t, see) => new THREE.MeshBasicMaterial({ map: pic, color: bright(C[t]), transparent: true, opacity: see, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -93,7 +101,7 @@ export class DropsView {
       g.scale.set(wide, 1, wide);
       return g;
     };
-    /** The places of the pool. @type {{lit:THREE.Group, soft:THREE.Group, core:THREE.Group, halo:THREE.Group, card:THREE.Mesh, cube:THREE.Mesh, base:THREE.Sprite, shapes:THREE.Group[], tag:HTMLElement | null}[]} */
+    /** The places of the pool. @type {{lit:THREE.Group, soft:THREE.Group, core:THREE.Group, halo:THREE.Group, card:THREE.Mesh, cube:THREE.Mesh, base:THREE.Sprite, shapes:THREE.Group[], tag:HTMLElement | null, body:THREE.Mesh, heart:THREE.Mesh, model:any}[]} */
     this.slots = [];
     for (let i = 0; i < L.pool; i++) {
       const core = cross(m.core, L.beam.core), halo = cross(m.halo, L.beam.halo), card = new THREE.Mesh(cardShape, m.card), cube = new THREE.Mesh(cubeShape, m.gem), base = new THREE.Sprite(m.base);
@@ -116,7 +124,7 @@ export class DropsView {
         tag.hidden = true;
         hud.append(tag);
       }
-      this.slots.push({ lit, soft, core, halo, card, cube, base, shapes, tag });
+      this.slots.push({ lit, soft, core, halo, card, cube, base, shapes, tag, body: /** @type {any} */ (null), heart: /** @type {any} */ (null), model: /** @type {import('./item-models.js').ItemModel | null} */ (null) });
     }
     this.free = [...this.slots].reverse(); // the places not in use
     /** A drop's number → its place. @type {Map<number, typeof this.slots[number]>} */
@@ -130,6 +138,27 @@ export class DropsView {
     for (const t of TIERS) this.dress(this.slots[k++], { what: 'item', tier: t, item: /** @type {any} */ ({ slot: t % SHAPES.length }) });
     for (const t of TIERS) this.dress(this.slots[k++], { what: 'card', tier: t });
     for (const t of TIERS) this.dress(this.slots[k++], { what: 'cube', tier: t });
+  }
+
+  /**
+   * The things' models have come (things.js, after the page's start): every place gets a body, lit as the world is,
+   * and a heart, among what glows; they wear the stand-ins of the models' two recipes (item-models.js `warm`) until a
+   * drop's model is put on, and one pair of stand-ins is drawn far under the world for the frames of the heat: the two
+   * shaders are built then, not when the first thing falls.
+   * @param {import('./item-models.js').ItemModels} models @param {() => THREE.Mesh[]} warm
+   */
+  useModels(models, warm) {
+    this.models = models;
+    for (const s of this.slots) {
+      [s.body, s.heart] = warm();
+      s.body.visible = s.heart.visible = false;
+      s.soft.add(free(s.body));
+      s.lit.add(free(s.heart));
+    }
+    const [body, heart] = warm();
+    this.scene.add(free(body));
+    this.root.add(free(heart));
+    this.late = { things: [body, heart], left: HEAT.frames };
   }
 
   // a place is made to show a drop: its tier's materials, its slot's shape, a card or a cube, its beam's height
@@ -148,6 +177,25 @@ export class DropsView {
     s.cube.visible = d.what === 'cube';
     s.card.visible = d.what === 'card';
     s.core.scale.y = s.halo.scale.y = LOOK.beam.h[d.tier];
+    s.model = null;
+    if (s.body) s.body.visible = s.heart.visible = false; // (its model is put on by update: the heat's dressing asks for no file)
+  }
+
+  // a thing's model is put on its place in the stead of its plain shape, if it has come (asked every frame: that
+  // also says it is in use)
+  /** @param {{tier:number, item:{slot:number}}} d */
+  wear(s, d) {
+    const m = this.models ? this.models.get(d.tier, d.item.slot) : null;
+    if (!m || m === s.model) return;
+    s.model = m;
+    s.shapes[d.item.slot].visible = false;
+    for (const [o, part] of [[s.body, m.body], [s.heart, m.heart]]) {
+      o.visible = !!part;
+      if (!part) continue;
+      o.geometry = part.geo;
+      o.material = part.mat;
+      o.scale.setScalar(LOOK.model.size[d.item.slot] / m.size);
+    }
   }
 
   /**
@@ -157,6 +205,10 @@ export class DropsView {
    */
   update(sim, t, camera) {
     if (this.warm > 0) return void heat(this.things, --this.warm > 0);
+    if (this.late) {
+      heat(this.late.things, --this.late.left > 0);
+      if (this.late.left <= 0) this.late = null;
+    }
     const list = sim.drops.list, from = Math.max(0, list.length - LOOK.pool), T = LOOK.thing, A = LOOK.arc, live = new Set(), fly = DROPS.fly / TICK;
     const h = sim.hero, near = [];
     for (let i = from; i < list.length; i++) {
@@ -170,6 +222,7 @@ export class DropsView {
         this.dress(s, d);
         s.lit.visible = s.soft.visible = true;
       }
+      if (d.what === 'item') this.wear(s, /** @type {any} */ (d));
       s.lit.position.set(d.x, d.y, d.z);
       s.soft.position.set(d.x, d.y, d.z);
       // its arc: from the body's middle to where it lies, high over the straight line; then it rests, turning and bobbing
@@ -178,6 +231,11 @@ export class DropsView {
       const turn = t * T.spin + d.id, tumble = k < 1 ? t * A.tumble : 0;
       for (const o of [s.card, s.cube, ...s.shapes]) o.position.set(ox, oy, oz);
       for (const g of s.shapes) g.rotation.set(tumble, turn, 0);
+      if (s.model)
+        for (const o of [s.body, s.heart]) {
+          o.position.set(ox, oy, oz);
+          o.rotation.set(tumble, turn, LOOK.model.lean[d.item.slot]);
+        }
       s.card.rotation.set(tumble, turn, 0);
       s.cube.rotation.set(0.6 + tumble, turn, 0.6); // (on a corner: a cube, not a box)
       // the beam and the light under it come as it lands: the beam shoots up

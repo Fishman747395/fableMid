@@ -10,6 +10,23 @@ import EN from './i18n-en.js';
 
 /** Whole pieces of text, by their Russian. */
 export const EXACT = {
+  // ---------- the pause's menu, Esc (client/menu.js, client/game.js)
+  'Пауза': 'Paused',
+  'Меню · онлайн игра идёт дальше': 'Menu · the online game goes on',
+  'Или кликни по миру': 'Or click the world',
+  'Карта': 'Map',
+  'I: вещи, карты, бестиарий': 'I: things, cards, bestiary',
+  'J: задания и записи мира': 'J: tasks and the world\'s notes',
+  'Главное меню': 'Main menu',
+  'Игра сохранится': 'Your game will be kept',
+  'Выйти из комнаты: герой хранится на сервере': 'Leave the room: your hero is kept on the server',
+  // ---------- the small happenings by the roads (shared/road-events.js, client/hud.js ROAD_SAY)
+  'У дороги впереди — разбитая машина, у неё твари. В багажнике что-то есть': 'Ahead by the road: a wrecked car, creatures at it. Something is in its boot',
+  'Впереди на телегу напали твари! Возница прячется за колесом': 'Ahead, creatures have set upon a cart! The carter hides behind a wheel',
+  'У дороги сидит раненый: «Тварь, что меня порвала, рядом… убей её»': 'A wounded man sits by the road: «The beast that tore me is near… kill it»',
+  'Твари у машины перебиты — багажник твой': 'The creatures at the car are dead: its boot is yours',
+  'Телега отбита! Возница делится грузом': 'The cart is saved! The carter shares his load',
+  'Раненый: «Спасибо… возьми, это всё, что у меня есть»': 'The wounded man: «Thank you… take this, it is all I have»',
   // ---------- the daily boss (config/daily.js, client/daily-view.js, client/hud.js)
   'Камень вызова': 'The challenge stone',
   'Esc — уйти': 'Esc — leave',
@@ -604,6 +621,9 @@ export const EXACT = {
   'Двойной щелчок — надеть или снять': 'Double click: equip or take off',
   'В ЭТОМ СЛОТЕ НИЧЕГО НЕ НАДЕТО': 'NOTHING IS WORN IN THIS SLOT',
   'Ничем не отличается': 'No different',
+  '▲ Лучше надетого': '▲ Better than what you wear',
+  '▼ Хуже надетого': '▼ Worse than what you wear',
+  'F — подобрать': 'F: pick up',
   Надеть: 'Equip',
   Снять: 'Take off',
   Выбросить: 'Drop',

@@ -202,8 +202,8 @@ test('a place is safe: no pack\'s home within a creature\'s leash of its edge, a
     const near = Math.min(...PACKS.map(p => flat(p, s)));
     assert.ok(near > s.r + S.zone + MON.leash + MON.spread, `${s.name}: a pack's home ${near.toFixed(0)} m from its middle`);
   }
-  // (a villa's grounds are its crowd's, and no pack of the land's stands there: tools/villas-test.js)
-  for (const p of sim.monsters.packs) for (const m of p.members) assert.ok(p.layer === 'villa' || p.dummy || p.test || W.zoneAt(m.x, m.z) !== 'village', `a ${m.kind} stands in a place`);
+  // (a villa's grounds are its crowd's, and no pack of the land's stands there: tools/villas-test.js; the town's outer blocks are its packs': tools/town-test.js)
+  for (const p of sim.monsters.packs) for (const m of p.members) assert.ok(p.layer === 'villa' || p.layer === 'town' || p.dummy || p.test || W.zoneAt(m.x, m.z) !== 'village', `a ${m.kind} stands in a place`);
 });
 
 // ------------------------------------------------------------------ 2. where she rises
@@ -286,7 +286,7 @@ test('she steps into each door and is in its dungeon, at its entrance; its creat
     assert.ok(!W.dunAt(h.x, h.z) && flat(h, INS[i]) < DUNGEON.out + 1 && flat(h, INS[i]) > INS[i].r && told(sim, 'dunOut').length === 1, `${d.name}: the way back did not bring her out beside its door`);
     assert.ok(Math.abs(h.y - W.floorAt(h.x, h.z, h.y + 1)) < 0.05 && W.zoneAt(h.x, h.z) === 'village', 'she is not on the ground by the door');
     play(sim, 1);
-    assert.ok(!sim.monsters.densUp.length && !sim.monsters.near.some(m => m.grade >= 1), 'the dungeon is stepped with nobody in it');
+    assert.ok(!sim.monsters.densUp.length && !sim.monsters.near.some(m => den.packs.some(p => p.members.includes(m))), 'the dungeon is stepped with nobody in it'); // (its own creatures: a land's elite pack may stand by its door)
   });
 });
 
@@ -346,8 +346,8 @@ test('the packs are the generator\'s, by their lands: a land\'s kinds and tier, 
   const gen = W.packs.filter(p => !p.layer); // (the first zone's own layers: the next test)
   assert.ok(gen.length >= G.packs.length - 8 && gen.length > 250 && W.packsLeft === G.packs.length - gen.length && W.packs.slice(0, gen.length).every(p => !p.layer), `${gen.length} packs of the generator's ${G.packs.length}, or not first in the list`);
   const byLand = new Map();
-  // (a villa's packs are its land's kinds some levels over the land's: tools/villas-test.js)
-  for (const p of PACKS.filter(q => q.layer !== 'villa')) {
+  // (a villa's packs are its land's kinds some levels over the land's: tools/villas-test.js; the town's, tools/town-test.js)
+  for (const p of PACKS.filter(q => q.layer !== 'villa' && q.layer !== 'town')) {
     const L = LANDS.find(l => l.key === p.city), c = Math.round((p.x + G.g.half) / G.g.cell) + Math.round((p.z + G.g.half) / G.g.cell) * G.g.n;
     assert.ok(L && LANDS[G.land[c]] === L, `a pack of ${p.city} stands in ${LANDS[G.land[c]].key}`);
     assert.ok(L.kinds.some(k => k[0] === p.kind) && SPECIES[p.kind].tier === p.tier && p.tier === L.tier, `a ${p.kind} (${p.tier}) in ${L.key} (${L.tier})`);
@@ -404,13 +404,13 @@ test('a pack stands where it may: in no place, off the roads, out of the water, 
   const sim = new Sim(W), P = ISLE.packs;
   assert.equal(sim.monsters.packs.length, W.packs.length);
   PACKS.forEach((p, i) => {
-    assert.ok((p.layer === 'villa' || !['village', 'water'].includes(W.zoneAt(p.x, p.z))) && !W.seaAt(p.x, p.z) && W.waterAt(p.x, p.z) < W.groundAt(p.x, p.z), `a pack of ${p.city} in a place or in water`);
+    assert.ok((p.layer === 'villa' || p.layer === 'town' || !['village', 'water'].includes(W.zoneAt(p.x, p.z))) && !W.seaAt(p.x, p.z) && W.waterAt(p.x, p.z) < W.groundAt(p.x, p.z), `a pack of ${p.city} in a place or in water`);
     assert.ok(W.roadClear(p.x, p.z, P.clear - 0.01) && !W.riverAt(p.x, p.z, P.water - 0.01) && (p.y !== undefined || !W.col.blocked(p.x, p.z, true)), `a pack of ${p.city} on a road, by a river or in a wall`);
     assert.ok(Math.abs(p.x) < W.edge - 60 && Math.abs(p.z) < W.edge - 60 && !W.dunAt(p.x, p.z));
-    // (a villa's crowd stands close together on its grounds, and its rooms' packs in its rooms: tools/villas-test.js;
+    // (a villa's crowd stands close together on its grounds, and its rooms' packs in its rooms: tools/villas-test.js; the town's in its streets and houses: tools/town-test.js;
     // a glen's groups every few steps of its bed, on a short leash, and a nook's: tools/glens-test.js; the fields along
     // the ways one after another, over two aggros apart: tools/hunt-test.js)
-    const near = o => o.layer === 'villa' || o.layer === 'glen' || o.layer === 'nook' || o.layer === 'field';
+    const near = o => o.layer === 'villa' || o.layer === 'town' || o.layer === 'glen' || o.layer === 'nook' || o.layer === 'field';
     for (const q of PACKS.slice(i + 1)) assert.ok(near(p) || near(q) || flat(p, q) > 2 * MON.leash, `two packs ${flat(p, q).toFixed(0)} m apart`);
     const g = sim.monsters.packs[i], T = TIER[p.tier].pack;
     assert.ok(g.x === p.x && g.z === p.z && g.kind === p.kind && g.lv === p.lv && (p.size ? g.members.length === p.size : g.members.length >= T[0] && g.members.length <= T[1]), 'the game\'s pack is not the map\'s');

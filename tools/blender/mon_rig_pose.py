@@ -85,7 +85,7 @@ def pose(K, ch):
         Rfoot = body @ Matrix.Rotation(get(leg, 'heel'), 3, 'X')
         Rtoes = body @ Matrix.Rotation(get(leg, 'toe'), 3, 'X')
         D1 = D0.lerp(G[parent] @ D0, ride) + Vector((get(leg, 'x'), -get(leg, 'f'), get(leg, 'z')))
-        D1.z = max(D1.z, min(D0.z, FLOOR))  # (a foot carried by a falling body does not go into the ground)
+        D1.z = max(D1.z, min(D0.z, FLOOR * K.get('size', 1)))  # (a foot carried by a falling body does not go into the ground)
         A1 = G[parent] @ A0
         Rup, Rlow, C1 = two_bones(A0, B0, C0, A1, D1 - Rfoot @ (D0 - C0), body)
         B1 = A1 + Rup @ (B0 - A0)

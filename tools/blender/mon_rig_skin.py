@@ -22,6 +22,15 @@ KIN = 2  # a vertex is shared only by bones this many joints or fewer from its n
 LEAST = 0.03  # a bone's share of a vertex under this is dropped
 MOST = 4  # bones a vertex at most (what three.js skins with)
 
+SIZE = 1.0  # the size the metres above now stand at
+
+
+def size(s):
+    """The metres above are the wolf's: a kind `s` times its size has them `s` times as long (the same count of cubes,
+    a joint bent as softly for its size)."""
+    global VOXEL, REACH, SOFT, THICK
+    VOXEL, REACH, SOFT, THICK = VOXEL * s, REACH * s, SOFT * s, THICK * s
+
 
 # The mouth: the model comes with its mouth shut, in one piece. It is cut open along the lips' plane (the kind's
 # `mouth`: the lips' front and the two corners), given a palate, a tongue and teeth, and a strip of the picture.
@@ -358,7 +367,7 @@ def weigh(V, T, K):
         S[near] += (nn * (np.sign(d) * (VOXEL - np.abs(d)))[:, None])[near]
     D = np.empty((len(V), len(BONES)))
     for n, (bone, _, end, thick) in enumerate(BONES):
-        lines = [(J[bone], J[end], thick)] + [(a, b, t) for who, a, b, t in K.get('flesh', []) if who == bone]
+        lines = [(J[bone], J[end], thick * K.get('size', 1))] + [(a, b, t) for who, a, b, t in K.get('flesh', []) if who == bone]
         field = through(open_, lo, lines)
         D[:, n] = at_vertices(field, open_, lo, S)
         lost = D[:, n] > 1e8  # (its reading place fell out of the body: read where it is)
@@ -367,7 +376,7 @@ def weigh(V, T, K):
             D[D[:, n] > K['only'][bone], n] = 1e9
     W = np.exp(-(D - D.min(1, keepdims=True)) / SOFT)
     W *= kin(KIN)[D.argmin(1)]  # (only the bones next to its nearest one: the tail's end has no say over the rump)
-    deep = (D + np.array([b[3] for b in BONES])).min(1)  # m from the vertex to the nearest bone's line
+    deep = (D + np.array([b[3] for b in BONES]) * K.get('size', 1)).min(1)  # m from the vertex to the nearest bone's line
     W = even(W, V, T, np.clip(deep / THICK, EVEN_LEAST, 1) * 0.7)
     return few(W), solid, lo
 

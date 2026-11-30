@@ -87,6 +87,9 @@ export class Input {
     this.map = false; // the map of the world is open (M)
     this.onMap = false; // the mouse is let go for the map or the bag: the game runs on, the pointer is theirs (client/world-map.js, inventory.js)
     this.back = false; // the mouse is being taken back from the map (the browser answers a moment later): still played meanwhile
+    // she let the mouse go herself (Esc: the window kept the focus, no map or bag took it): the pause's menu is shown,
+    // online too (a window that lost the focus to another, two players side by side, shows none: game.js)
+    this.paused = false;
     addEventListener('keydown', e => {
       if (this.playing && e.ctrlKey) e.preventDefault();
       if (!this.playing && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
@@ -127,6 +130,7 @@ export class Input {
       this.locked = document.pointerLockElement === el;
       if (this.locked) this.mouse.lockedAt = performance.now();
       else (this.held.clear(), this.pressed.clear());
+      this.paused = !this.locked && !this.onMap && document.hasFocus();
     });
   }
 
@@ -166,6 +170,17 @@ export class Input {
     document.exitPointerLock?.();
   }
 
+  /**
+   * From the pause's menu: the map or the bag opens over the game, the mouse already free (no lock is asked: the
+   * game runs on under it, as with M or I); its Esc comes back to the pause.
+   * @param {'map' | 'bag'} what
+   */
+  openFree(what) {
+    if (this.map || this.bag) return;
+    this[what] = this.onMap = true;
+    this.paused = false;
+  }
+
   /** The bag's window shut; `back`: the mouse is taken back for the game (as the map's). */
   shutBag(back) {
     this.bag = false;
@@ -178,7 +193,7 @@ export class Input {
    */
   shutMap(back) {
     this.map = this.onMap = false;
-    if (!back) return;
+    if (!back) return void (this.paused = !this.locked); // (its Esc: the pause's menu)
     this.back = true;
     Promise.race([this.capture(), new Promise(done => setTimeout(done, MOUSE.back))]).finally(() => (this.back = false));
   }

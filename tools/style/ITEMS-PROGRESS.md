@@ -52,3 +52,13 @@ dummy for scale) is not written. Sketches:
   small orb at the instep; mirror for the second boot.
 - bow: two limbs = sweep along bez() with tapering flat section, tips as spiral curls, collar+orb in the riser,
   string = thin 3-sided sweep.
+
+## 29 Nov, night: all six slots, all five rarities
+`items.py` builds 30 models into `assets/models/item/<rarity>/<slot>.glb` (bpy 5.3, about a second each; the atlases
+go through a temp folder, nothing but the `.glb` is left in assets). New: `blade`, `breastplate`, `boots`, `amulet`;
+`RARITY` rows white, green, blue, red, gold with `rich` (how much stands out of the silhouette) and `shine` (the
+metal's share, under 1: the lowest graphics mirror no sky); `orb()` gives a white thing a boss of its metal in the
+heart's place. Triangles 792..2292, files 70..191 KB. The sheet (a row a rarity): `SHOTS=<folder> PX=320 SAMPLES=16
+python3 tools/blender/items.py --shots` (two minutes). In the game: `client/item-models.js` (PLAN.md «Stage 1, items 2–4»).
+Still weak: the ring's and helmet's notes above but the tongues (shortened, by `rich`); the blade's face is plain
+between its fuller and its edges; the pauldrons read as discs from the front; the boots' toes are round.
