@@ -87,6 +87,7 @@ import { Online, isOnline, onlineOnly, isBot } from './online.js';
 import { MapWay, arrive, wayAddress, inFlight } from './map-way.js';
 import { splashStep, splashDone } from './splash.js';
 import { buildDrillNames } from './drill-names.js';
+import { rightMap, hearLevel } from './which-game.js';
 import { openClasses } from '../shared/classes.js';
 import { Menu } from './menu.js';
 import { Clips } from './clip.js';
@@ -125,7 +126,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const landed = inFlight(mapName()); // (come through a portal from the other map: the flight goes on while the map is built, client/map-way.js)
   // the look of the picture (client/look.js), before anything is built: it words the shaders every material gets
   const atmo = new Atmosphere(chosenLook());
-  if (mapName() === 'island') islandHaze(undefined, atmo.look.paint ? HAZE_PAINT : HAZE); // (the island's haze lies low: worded into the shaders after the look's, before any is built)
+  if (mapName() !== 'world') islandHaze(undefined, atmo.look.paint ? HAZE_PAINT : HAZE); // (the island's haze lies low: worded into the shaders after the look's, before any is built)
   mountLooks(document.getElementById('look'), atmo.key);
   // the menu (client/menu.js): whom she plays and the settings, chosen while the world is built; online she joins the
   // room only once she has chosen (who she is goes with her first word)
@@ -147,7 +148,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // (the trees' pictures and the island kit's: they change shaders or are cut into a big texture, so the game begins
   // with them, never puts them on in play; asked for now, they come while the map is built)
   for (const pic of [...treePics(), FLOOR_PIC]) stream.pic(pic, PRIO.first).catch(() => {});
-  if (mapName() === 'island') askKitPics();
+  if (mapName() !== 'world') askKitPics();
   await say('world');
   const sim = new Sim(await loadMap(mapName())), W = sim.world; // (the map this page's server names: client/island.js; the old world's code and data are fetched only for it)
   const old = !W.island; // the old map's own things (its houses and signs, its mountain, its stadium, its decor, the HQ's sign): the island has none
@@ -155,6 +156,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   sim.levels = true; // (her level counts: what she earns, the creatures she sees, the spells she has: shared/progress.js)
   // the game online (?online: client/online.js): her game is the arena's, and the server's word puts it right
   const net = isOnline() ? new Online(sim) : null;
+  let heardLvl = 0; // her level as the server last said it (0: not yet)
+  if (net) sim.noob.mirror = true; // (the trainee island's lessons are judged by her game on the server: shared/noob.js)
   sim.drops.on = sim.roadEvents.on = !net; // (alone, what kills leave lies on the ground: shared/drops.js; online the server's rules, as before; and the road's happenings: shared/road-events.js)
   // (the start screen's way to the other game: alone → online, online → alone; a click on it is no click into the game)
   // (where the game is online only, the public server, there is no other game to go to)
@@ -166,7 +169,9 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // the portals to the other map (shared/map-ways.js): she goes through one (the page loads that map; online the room
   // of that map, server/net.js), and one who came through stands before its twin here (online the room's word as well)
   arrive(sim); // (after her first task's start, which puts a new heroine out of the town; her pet comes to her side by itself)
-  const mapWay = new MapWay(sim, e => (saver && saver.flush(), (location.href = wayAddress(e.map, e.key))));
+  // (the ship from the trainee island: its sailing is played first, client/noob-view.js)
+  const byShip = e => e.key === 'ship' && !!noobView;
+  const mapWay = new MapWay(sim, e => (saver && saver.flush(), byShip(e) ? noobView.sail(() => (location.href = wayAddress(e.map, e.key))) : (location.href = wayAddress(e.map, e.key))), byShip);
   // the classes a player may be; the developer (client/dev.js: her wallet, or her own computer) may be DEV_CLASSES
   // (online the server's: NET.classes); online the developer sees the wire's numbers
   if (!net) openClasses(sim, OPEN);
@@ -214,6 +219,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // island, shared/map-ways.js)
   const dungeons = buildDungeons(scene, Object.create(W, { portals: { value: W.portals.filter(p => p.map || !W.realCityAt(p.x, p.z)) } }), () => sim.dungeons.shut); // (the seals: the Sim's word, online the room's)
   if (view) view.buildHq(scene, W); // the sign over the Defenders' HQ in МИД, where she starts
+  const noobView = W.noob ? new (await import('./noob-view.js')).NoobView(scene, sim, hud, camera) : null; // the trainee island's lessons, their marker, its chest and its ship (client/noob-view.js)
   buildDrillNames(scene, W); // (the names and levels over the drill line's dummies: client/drill-names.js)
   gfx.add({ setQuality: q => setPictures(q.pics) }); // the pictures of the land and of the real cities: none on «Низкие» (real-city-pics.js), on either map
   const realCities = view ? view.buildRealCities(scene, W, atmo) : QUIET; // Minsk and Warsaw, each built when the camera comes into it
@@ -334,6 +340,13 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     // (online the game does not stand while she is on the start screen: the others play on, and so does her game,
     // with no key pressed; what the server said since the last frame puts it right first)
     if (net) net.receive();
+    // (the server's word of her level, once it has come: noted for this browser's next visit; and a page that guessed
+    // her map wrong, a new heroine on the big island or an old one on the trainee island, goes to the right one)
+    if (net && net.link.stats.snaps && sim.hero.lvl !== heardLvl) {
+      const to = heardLvl ? (hearLevel(sim.hero.lvl), null) : rightMap(sim.hero.lvl);
+      heardLvl = sim.hero.lvl;
+      if (to) return void location.replace(to);
+    }
     intro.update(playing && !sim.hero.dead); // (the film begins as she first plays: from this frame her keys are held)
     const bow = sim.hero.cls === 'archer' && !sim.hero.inCar && !sim.hero.dead;
     aimDot.hidden = !bow || !playing || talk.on;
@@ -345,7 +358,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
       const tilt = bow && playing ? tiltOf(W, sim.hero, sim.monsters.near, ray()) : 0;
       for (; owed >= TICK; owed -= TICK) {
         before = now;
-        const inp = playing && !talk.on ? (pilot ? pilot.take() : input.take(cam.yaw, ray, spellsOf(sim.hero), tilt)) : { ...NO_INPUT, aim: cam.yaw };
+        const inp = playing && !talk.on && !(noobView && noobView.sailing) ? (pilot ? pilot.take() : input.take(cam.yaw, ray, spellsOf(sim.hero), tilt)) : { ...NO_INPUT, aim: cam.yaw };
         inp.spec = specView.take(); // (her answer to the elder: a key of hers, sent online as the rest)
         inp.daily = dailyView ? dailyView.take() : null; // (the boss of the day she chose at the stone: the same)
         if (net) net.step(inp);
@@ -380,7 +393,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
     const feet = mine ? { x: mine.at.x, y: carViews.of(mine.c).y, z: mine.at.z } : { x: hero.x, y: heroView.y, z: hero.z };
     const yawWas = cam.yaw, distWas = cam.dist, look = pilot ? pilot.look(dt) : touch ? touch.look(dt) : input.look();
-    if (!talk.on) cam.update(dt, look, feet, mine ? { yaw: mine.at.yaw, speed: mine.speed } : null); // (a talk holds the camera)
+    if (!talk.on && !(noobView && noobView.sailing)) cam.update(dt, look, feet, mine ? { yaw: mine.at.yaw, speed: mine.speed } : null); // (a talk holds the camera)
     // (a jerk of the camera goes into the F8 log with what it was: a turn, with the mouse's own move of that frame —
     // a hand's flick goes on the same way over several frames, a false move stands alone — or its distance)
     if (playing && Math.abs(turnTo(yawWas, cam.yaw)) > JERK.yaw) window.REC?.note('камера', `рывок ${turnTo(yawWas, cam.yaw).toFixed(2)} рад (${mine ? 'машина' : 'пешком'}), мышь за кадр ${look.x},${look.y}, кадр ${(dt * 1000).toFixed(0)} мс`);
@@ -440,6 +453,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (things) things.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, t, inventory, camera.position);
     progressHud.update(dt);
     questView.update();
+    if (noobView) noobView.update(dt, t);
     specView.update();
     if (dailyView) dailyView.update();
     if (!net) sim.daily.day = dayOf(Date.now()); // (today, alone by the browser's clock; online the room's word: the Sim has no clock)

@@ -30,16 +30,7 @@ import { IslandDress } from './island-dress.js';
 import { IslandFlora } from './island-flora.js';
 import { IslandSmoke } from './island-smoke.js';
 
-/**
- * The map this page plays on, as its server says (serve.js: <body data-map>): 'island' (the default), or 'world'; or
- * the one a portal to the other map sent her to (?map= in the address: client/map-way.js). Online the server has a
- * room on each, and the page says which it is on (client/online.js).
- */
-export const mapName = () => {
-  const named = (typeof document !== 'undefined' && document.body?.dataset?.map) || 'island';
-  const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('map') : null;
-  return asked === 'island' || asked === 'world' ? asked : named;
-};
+export { mapName } from './which-game.js'; // (the map this page plays on: the island, the old world, the trainee island)
 
 // The far land. every: it takes each so-manyth of the generator's cells (40 m); tiles: a side: so many pieces, each
 // left out when the camera looks away; sink: m it lies under the true land (where both are drawn, the true one is
@@ -220,9 +211,10 @@ export function buildIslandView(scene, W) {
   sea(group, W);
   scene.add(group);
   fresh(scene, W);
-  const spire = buildSpire(scene, W); // (МИД's spire: a thing of the scene of its own)
+  // (МИД's spire: a thing of the scene of its own; the trainee island lies out of its sight)
+  const spire = W.noob ? { halo: { position: new THREE.Vector3() }, update() {} } : buildSpire(scene, W);
   // (the painted looks' view: pale ranges beyond the sea, the spire's sign by day: client/vista.js; `low` has neither)
-  const P = painted(), beacon = P && P.beacon ? new Beacon(scene, P.beacon, spire.halo.position) : null;
+  const P = painted(), beacon = P && P.beacon && !W.noob ? new Beacon(scene, P.beacon, spire.halo.position) : null;
   if (P && P.beyond) new Beyond(scene, P.beyond);
   const roads = buildIslandRoads(scene, W); // (the roads' surfaces, the bridges, the tunnels' mouths: in squares of the map)
   const places = buildIslandPlaces(scene, W); // (the towns, villages and camps: their houses, yards and boards)

@@ -179,6 +179,7 @@ export function arena(sim) {
   sim.monsters = /** @type {any} */ (new Rivals(sim)); // (in the creatures' place: the same face to her blows)
   openClasses(sim, NET.classes);
   sim.levels = true;
+  sim.noob.solo = false; // (the trainee island's lessons of things, cards and pets are passed over online: noob.js)
   sim.quests.side.gifts = false; // (her side tasks give no card and no thing online: none is kept there yet)
   return sim;
 }

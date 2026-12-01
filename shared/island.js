@@ -18,12 +18,12 @@
 // Plain functions of a seed: no DOM, no three.js, no Math.random, no clock. The same island on every machine.
 import { generate } from './worldgen/index.js';
 import { atan2, sin, cos } from './worldgen/det.js';
-import { LAND, LANDS, BIOME } from './config/worldgen.js';
 import { SparseGrid, Collision } from './grid.js';
 import { freeSpot } from './map.js';
 import { growForest } from './forest.js';
 import { growTrees } from './trees.js';
 import { land } from './island-land.js';
+import { bareIsle, cover } from './island-cover.js';
 import { water } from './island-water.js';
 import { roads } from './island-roads.js';
 import { sites, settleSites } from './island-places.js';
@@ -46,32 +46,10 @@ import { kits } from './island-kits.js';
 import { ISLE } from './config/island.js';
 import { DUMMY } from './config/core.js';
 
-// The ground's kinds the page has colours for (client/terrain.js LAND), and which of them each land of the island is:
-// on its plain ground, and on its upland. (Each land's own look is a task of its own: this is the nearest there is.)
-const KINDS = ['fields', 'hills', 'forest', 'swamp', 'steppe', 'mountains', 'taiga', 'canyon', 'desert', 'coast'];
-const OF_LAND = {
-  sea: ['coast', 'coast'], hope: ['fields', 'hills'], meadows: ['fields', 'hills'], bay: ['coast', 'hills'], canyons: ['canyon', 'canyon'], moon: ['taiga', 'taiga'],
-  steppe: ['steppe', 'steppe'], swamps: ['swamp', 'hills'], pass: ['mountains', 'mountains'], crystal: ['desert', 'desert'], ash: ['mountains', 'mountains'],
-  sky: ['hills', 'hills'], heart: ['canyon', 'canyon'], rim: ['mountains', 'mountains'], peak: ['mountains', 'mountains'], rift: ['mountains', 'mountains'],
-};
-// what the ground is whatever its land (the generator's BIOME). Under the forest the ground is its land's own: how
-// much of a place is forest is not a kind of a cell but the generator's forest map, read smoothly (W.biomeW below).
-const OF_BIOME = { [BIOME.beach]: 'coast', [BIOME.wet]: 'swamp', [BIOME.rock]: 'mountains', [BIOME.snow]: 'mountains', [BIOME.salt]: 'desert' };
-
 /** The island of a seed, as a map of the game: the same from the same seed. */
 export function buildIsland(seed = ISLE.seed) {
-  const G = /** @type {any} */ (generate(seed)), { g } = G, n = g.n; // (every layer of the generator adds its own to the world it is given)
-  const W = {
-    seed, island: G, edge: ISLE.edge, VC: 64,
-    cityR: 0, // (no city square round the middle)
-    inner: 1, // (the old map's «new lands» begin this far out: there a beach and a canyon's wall have their colours, client/terrain.js. Here: everywhere)
-    mountain: { snow: ISLE.snow }, // (the snow's line, for the ground's colours)
-    // what the old map has and the island has not: none of each
-    cities: [], villages: [], camps: [], ponds: [], arenas: [], urb: [], lamps: [], houses: [], stations: [], wrecks: [], tires: [], stones: [],
-    deadTrees: [], fires: [], safeSpots: [], portals: [], dungeons: [], realCities: [], shops: [], buildings: [], blocks: [], parks: [], noVeg: [], rivers: [],
-    cityAt: () => null, realCityAt: () => null, dunAt: () => null, inCity: () => false, riverAt: () => null,
-  };
-  W.clearVeg = a => W.noVeg.push(a);
+  const G = /** @type {any} */ (generate(seed)); // (every layer of the generator adds its own to the world it is given)
+  const W = bareIsle(seed, G, ISLE.edge);
   land(W, G);
   roads(W, G); // (before the first height is asked of the mesh: the roads' beds are in the land)
   water(W, G);
@@ -80,56 +58,7 @@ export function buildIsland(seed = ISLE.seed) {
   glenLots(W, G); // (the glens' troughs and the nooks' hollows by the start's place, dug into the land the same way: glens.js)
   townLot(W, G); // (the half-abandoned town by the start's village: its place and plan, its lot levelled the same way: town.js)
 
-  // ---- what the ground is: a kind of KINDS a cell
-  const kind = new Uint8Array(n * n);
-  for (let c = 0; c < n * n; c++) {
-    const b = G.biome[c], name = OF_BIOME[b] || OF_LAND[LANDS[G.land[c]].key][b === BIOME.high ? 1 : 0];
-    kind[c] = KINDS.indexOf(name);
-  }
-  const last = n - 1, inside = v => (v < 0 ? 0 : v > last ? last : v);
-  // The shares of the kinds round a place, by the four cells round it: the ground's colours run into each other.
-  // The forest's share is the generator's forest map (0..255 a cell: how thick), smooth between its cells: under
-  // ISLE.forest.edge of it less than a half (the game's forest begins at a half: forest.js forestDepth), from
-  // there up to all of it; the rest is the land's own kinds.
-  // In a place of the plan (a town, a village, a camp, a door: ISLE.places.clear m round it, by its kind) there is
-  // no forest: its share falls to nothing over the last ISLE.places.fade m outside the place.
-  const FE = ISLE.forest.edge, F = G.forest, PL = ISLE.places, PC = 512, placed = new Map();
-  const clear = G.places.map(p => ({ x: p.x, z: p.z, r: PL.clear[p.kind] || 0 })).concat(W.sites.map(s => ({ x: s.x, z: s.z, r: s.r + ISLE.sites.zone })), W.villas.map(v => ({ x: v.x, z: v.z, r: VILLAS.grounds })), W.town ? [W.town] : []); // (and a place's lot, wherever by its road it was laid)
-  for (const p of clear)
-    for (let ix = Math.floor((p.x - p.r - PL.fade) / PC); ix <= Math.floor((p.x + p.r + PL.fade) / PC); ix++)
-      for (let iz = Math.floor((p.z - p.r - PL.fade) / PC); iz <= Math.floor((p.z + p.r + PL.fade) / PC); iz++) {
-        const key = ix * 4096 + iz;
-        (placed.get(key) || placed.set(key, []).get(key)).push(p);
-      }
-  /** m from a place to the edge of the nearest place of the plan it is in or by (0 and less: inside it); Infinity: none near. */
-  const placeBy = (x, z) => {
-    const l = placed.get(Math.floor(x / PC) * 4096 + Math.floor(z / PC));
-    let by = Infinity;
-    if (l) for (const p of l) by = Math.min(by, Math.sqrt((x - p.x) * (x - p.x) + (z - p.z) * (z - p.z)) - p.r);
-    return by;
-  };
-  W.placeBy = placeBy; // (island-props.js keeps its things clear of the places)
-  W.biomeW = (x, z) => {
-    const fx = inside((x + g.half) / g.cell), fz = inside((z + g.half) / g.cell), ix = Math.min(last - 1, Math.floor(fx)), iz = Math.min(last - 1, Math.floor(fz));
-    const tx = fx - ix, tz = fz - iz, c = ix + iz * n;
-    const s = ((F[c] * (1 - tx) + F[c + 1] * tx) * (1 - tz) + (F[c + n] * (1 - tx) + F[c + n + 1] * tx) * tz) / 255;
-    const by = s > 0 ? placeBy(x, z) : Infinity, k = by >= PL.fade ? 1 : by <= 0 ? 0 : by / PL.fade;
-    const forest = (s <= 0 ? 0 : s < FE ? (0.5 * s) / FE : 0.5 + (0.5 * (s - FE)) / (1 - FE)) * k, rest = 1 - forest, w = { forest };
-    const add = (cell, share) => share > 0 && (w[KINDS[kind[cell]]] = (w[KINDS[kind[cell]]] || 0) + share);
-    add(c, (1 - tx) * (1 - tz) * rest);
-    add(c + 1, tx * (1 - tz) * rest);
-    add(c + n, (1 - tx) * tz * rest);
-    add(c + n + 1, tx * tz * rest);
-    return w;
-  };
-  W.biomeAt = (x, z) => {
-    const c = inside(Math.round((x + g.half) / g.cell)) + inside(Math.round((z + g.half) / g.cell)) * n;
-    return G.land[c] === LAND.sea ? 'sea' : W.biomeW(x, z).forest > 0.5 ? 'forest' : KINDS[kind[c]];
-  };
-  // What a place is: under water (the sea, a lake) 'water'; within a place of the plan 'village'; else its land. The forest grows only where
-  // this says 'forest' (forest.js), and no creature is put in a 'village' (monsters.js place): the places themselves
-  // (their houses, their names here) are the next slice's. (A lot to keep clear of trees besides: W.clearVeg.)
-  W.zoneAt = (x, z) => (W.waterAt(x, z) > W.groundAt(x, z) ? 'water' : placeBy(x, z) < 0 ? 'village' : W.biomeAt(x, z));
+  cover(W, G, G.places.map(p => ({ x: p.x, z: p.z, r: ISLE.places.clear[p.kind] || 0 })).concat(W.sites.map(q => ({ x: q.x, z: q.z, r: q.r + ISLE.sites.zone })), W.villas.map(v => ({ x: v.x, z: v.z, r: VILLAS.grounds })), W.town ? [W.town] : [])); // (what the ground is, the forest's share, the places kept clear: island-cover.js)
 
   // ---- the walls: the cliffs' rock (island-land.js: W.vegCell), and what is added later (a place's houses, the forest's trunks)
   W.solids = new SparseGrid(16);
@@ -205,9 +134,10 @@ export function buildIsland(seed = ISLE.seed) {
 }
 
 /** The names of the maps the game may be played on; the first is the default. */
-export const MAPS = ['island', 'world'];
+export const MAPS = ['island', 'world', 'noob'];
 /**
  * The map of a name (MAPS; any other word: the default), built: the page and its server build the same one. The old
- * world's code and its real cities' maps (7.6 MB) are fetched only when it is asked for: never by the island's page.
+ * world's code and its real cities' maps (7.6 MB) are fetched only when it is asked for: never by the island's page;
+ * so is the trainee island's builder (noob-island.js): only a new heroine's page needs it.
  */
-export const loadMap = async (name, seed) => (name === 'world' ? (await import('./old-map.js')).buildMap(seed) : buildIsland(seed));
+export const loadMap = async (name, seed) => (name === 'world' ? (await import('./old-map.js')).buildMap(seed) : name === 'noob' ? (await import('./noob-island.js')).buildNoob(seed) : buildIsland(seed));

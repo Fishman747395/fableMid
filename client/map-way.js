@@ -7,6 +7,7 @@ import { warp } from './portal-warp.js';
 
 /** The address of the game on `map`, she standing before the twin of the portal `key` there: online or alone, as this page is (?online, ?solo). */
 export const wayAddress = (map, key) => {
+  // (the address's own words are kept: alone or online)
   const now = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
   return `./?${['online', 'solo'].filter(k => now.has(k)).map(k => k + '&').join('')}map=${map}&at=${encodeURIComponent(key)}`;
 };
@@ -17,7 +18,7 @@ export const wayAddress = (map, key) => {
  */
 export function inFlight(map) {
   const at = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('at') : null;
-  return at ? warp(`${wayName(map === 'world' ? 'world' : 'island', at)}…`) : () => {};
+  return at ? warp(`${wayName(map === 'world' ? 'world' : 'island', at)}…`, at === 'ship') : () => {};
 }
 
 /** She came through a portal (?at= in the address): she stands before its twin on this map, if it has one. */
@@ -33,9 +34,11 @@ export function arrive(sim) {
 
 /** Watches what the Sim tells: at the first `mapWay`, leave(event) once (keep her game, then go: game.js). */
 export class MapWay {
-  constructor(sim, leave) {
+  /** @param sim @param {(e: any) => void} leave @param {(e: any) => boolean} [calm]  a way that begins with a scene of its own, not with the tunnel (the ship: client/noob-view.js) */
+  constructor(sim, leave, calm = () => false) {
     this.sim = sim;
     this.leave = leave;
+    this.calm = calm;
     this.seen = sim.told;
     this.gone = false;
   }
@@ -43,6 +46,6 @@ export class MapWay {
     if (this.gone) return;
     const e = this.sim.events.find(q => q.n > this.seen && q.kind === 'mapWay');
     this.seen = this.sim.told;
-    if (e) (this.gone = true), warp(`${e.name}…`), this.leave(e); // (the flight begins at once: the page goes on after it, inFlight)
+    if (e) (this.gone = true), this.calm(e) || warp(`${e.name}…`), this.leave(e); // (the flight begins at once: the page goes on after it, inFlight)
   }
 }

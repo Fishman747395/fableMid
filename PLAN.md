@@ -1949,3 +1949,16 @@ rule on the land as it is: the generator's world does not move. On the map (M) b
 `tools/glen-bot.js`, `tools/headless/glen-shots.mjs`.
 Not built: the stream is no water to the Sim (no wading sound, no splash); a nook is on the map from the start (not
 only once found); no task leads to a glen; a lane a car drives to a glen (a trodden path leads from the road).
+
+## The trainee island, Росток (1 Dec; the owner's yes: a ship from a pier, players with progress skip it)
+Built: a third map, `noob` (shared/noob-island.js over the island's own layers; config/noob.js), where a heroine under
+level 5 begins; twelve lessons in turn (shared/noob.js), the last a ship to Город Надежды (the page plays a sailing
+scene, then loads the big island where the game begins there: the owner's word, no harbour of its own yet). Where
+she is among the lessons is her level and experience alone: no new word in a browser's record or the server's, no
+change of `PROTOCOL`. Proof: tools/noob-test.js, tools/noob-bot.js (a bot's run by the keys: ~9 min), pictures
+tools/headless/noob-shots.mjs.
+Not built, to decide with the owner: a harbour on the big island for the ship to land at (Город Надежды's own pier
+stands 1.9 km west of it); people on the trainee island (a teacher who speaks the lessons as a talk scene: now they
+are lines of the HUD); a look of its own for the ship (now a model made by code) and sounds; the lessons of the
+chest, the bag and the pet online (they wait for things and pets online); a counter of the lesson's kills on the
+page online (the server counts; the page shows the lesson without its number).

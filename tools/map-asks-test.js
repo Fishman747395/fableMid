@@ -1,5 +1,6 @@
 // «A map answers what the game asks», on BOTH maps:  node tools/map-asks-test.js ["a part of a test's name"]
-// The game has two maps: the old world (shared/old-map.js buildMap) and the island (shared/island.js buildIsland). The Sim,
+// The game has three maps: the old world (shared/old-map.js buildMap), the island (shared/island.js buildIsland) and the
+// trainee island (shared/noob-island.js buildNoob: an island as the big one is, held to its answers). The Sim,
 // the room and the page ask a map by the names of its members (`W.groundAt`, `W.roads`, ...). This holds both maps to
 // the same answers:
 //   1. every member the game's code reads of a map is there on both, of one kind (a function, a list, a number), or
@@ -16,11 +17,12 @@ import { TICK, HERO } from '../shared/config/core.js';
 import { startOf, carStartOf, carLand, floorAt, footWall, pushOut, isFree, freeSpot } from '../shared/map.js';
 import { buildMap } from '../shared/old-map.js';
 import { buildIsland, loadMap, MAPS } from '../shared/island.js';
+import { buildNoob } from '../shared/noob-island.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { Room } from '../server/room.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAP = { world: buildMap(), island: buildIsland() };
+const MAP = { world: buildMap(), island: buildIsland(), noob: buildNoob() };
 const tests = [], test = (name, fn) => tests.push({ name, fn });
 const input = over => ({ ...NO_INPUT, ...over });
 
@@ -81,6 +83,18 @@ const ISLE_ONLY = {
   course: 'the obstacle course by Город Надежды (island-course.js courseBy, its boxes in W.solids as every wall): the island\'s alone; the page draws it only `W.course ?` (game.js, client/course-view.js)',
   hope: 'the village of Hope\'s notice board and signpost (hope-village.js settleHope, their walls in W.solids as every wall): its people and the page ask `W.hope ?` (client/hope-village.js)',
 };
+// What only the trainee island has (shared/noob-island.js): it is an island as the big one is, and answers all the big
+// one answers but what is listed in NOT_NOOB.
+const NOOB_ONLY = {
+  noob: 'the trainee island\'s own places, its chest, its pier and its ship (noob-island.js): the lessons ask `!!W.noob` (noob.js on), progress.js fallCost and the page (game.js, client/island.js) the same',
+};
+// What the big island has and the trainee island has not: asked only behind a guard, or by the big island's own builders.
+const NOT_NOOB = {
+  begin: 'the big island\'s drill line (island-drill.js): map.js startOf asks `W.begin || W.start`', beginCar: 'as `begin`: map.js carStartOf',
+  lotCut: 'the places\' lots levelled into the land: island-land.js asks `W.lotCut ?`',
+  questKits: 'settle-places.js\'s own, on the big island alone',
+  villaAt: 'asked by villas.js alone', storeyOf: 'storeys.js asks `!W.storeyOf ||`', wayTo: 'monsters.js asks `W.wayTo ?`',
+};
 // Names read of another thing a file calls W (the warlock's state, a look's table, the car's Land), not of the map.
 const NOT_THE_MAP = ['js', 'aimed', 'on', 'lay', 'plain', 'leech', 'curses', 'landAt', 'landWall', 'pushOut', 'sun', 'moon', 'texture', 'wider', 'outer', 'deep', 'size', 'speed', 'ripple', 'mirror', 'glint'];
 
@@ -108,14 +122,21 @@ test('every member the game reads of a map is on both maps, of one kind; or it i
     }
     if (name in OLD_ONLY) assert.ok(a !== 'undefined' && b === 'undefined', `W.${name} is listed as the old world's only, and is ${a} there, ${b} on the island`);
     else if (name in ISLE_ONLY) assert.ok(a === 'undefined' && b !== 'undefined', `W.${name} is listed as the island's only, and is ${a} on the old world, ${b} on the island`);
+    else if (name in NOOB_ONLY) assert.ok(a === 'undefined' && b === 'undefined', `W.${name} is listed as the trainee island's only, and is ${a} on the old world, ${b} on the island`);
     else assert.ok(a === b && a !== 'undefined', `W.${name} (read in ${where}) is ${a} on the old world and ${b} on the island: give it to both, or list it with its reason`);
+    // (the trainee island: what the island has, of the same kind; or listed)
+    const c = kindOf(MAP.noob[name]), same = c === b || (b === 'null' && c === 'object') || (b === 'object' && c === 'null'); // (a thing a map may have or not: `W.town`, `W.hope`)
+    if (name in NOOB_ONLY) assert.ok(c !== 'undefined', `W.${name} is listed as the trainee island's, and it has none`);
+    else if (name in NOT_NOOB) assert.ok(c === 'undefined' && b !== 'undefined', `W.${name} is listed as not the trainee island's, and is ${c} there, ${b} on the island`);
+    else assert.ok(same, `W.${name} (read in ${where}) is ${b} on the island and ${c} on the trainee island: give it to both, or list it with its reason`);
   }
   // (a list that names what nobody reads any more is a list that lies)
-  for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...Object.keys(COMING), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
+  for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...Object.keys(COMING), ...Object.keys(NOOB_ONLY), ...Object.keys(NOT_NOOB), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
 });
 
 test('the maps have their names: the first is the default, and each is built by its name', async () => {
-  assert.deepEqual(MAPS, ['island', 'world']);
+  assert.deepEqual(MAPS, ['island', 'world', 'noob']);
+  assert.ok((await loadMap('noob')).noob, 'the trainee island is not built by its name');
   const [isle, world, none, nonsense] = await Promise.all(['island', 'world', undefined, 'nonsense'].map(name => loadMap(name)));
   assert.ok(isle.start && isle.island && !world.island && world.hq && none.island && nonsense.island);
   assert.ok(new Sim().world.island, 'a game given no map is not on the island');

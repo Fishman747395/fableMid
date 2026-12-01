@@ -3,6 +3,8 @@
 // and pictures for an agent with no phone. Each check prints ok/FAIL; the exit code is the number of FAILs.
 //   1. PORT=8152 node serve.js
 //   2. PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs URL=http://127.0.0.1:8152/ node tools/headless/touch-shots.mjs [folder]
+// A new heroine begins on the trainee island Росток (client/which-game.js): the alone part plays there; the small
+// phone's part asks for the big island, where the opening film plays (?map=island&intro).
 // Three parts: a phone of 844×390 alone (the game's buttons, a fight, the car, a talk, a fall, the pause, the bag,
 // the map, the journal, a notch, held upright); a small phone of 667×375 from the menu (the class cards, the settings,
 // the opening film, the buttons); a phone online (?online: the menu's guest, the room takes her stick's keys).
@@ -324,7 +326,7 @@ if (!PART || PART === 'alone') {
 // ---------------------------------------------------------------- a small phone of 667×375, from the menu, with the opening film
 if (!PART || PART === 'small') {
   console.log('a small phone of 667×375, from the menu');
-  const P = await phone({ width: 667, height: 375 }, '?intro', false), { page, frames, shot, touch, state, tap } = P;
+  const P = await phone({ width: 667, height: 375 }, '?map=island&intro', false), { page, frames, shot, touch, state, tap } = P;
   await frames(20);
   const fits = sel => page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; }, sel);
   check(await fits('#menu button'), 'the menu\'s first line is on the screen');

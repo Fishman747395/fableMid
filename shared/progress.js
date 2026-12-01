@@ -107,12 +107,13 @@ export function killed(sim, m) {
   if (!sim.levels) return;
   gainXp(sim, killXp(sim.hero.lvl, m));
   sim.quests.felled(m); // (her tasks count it: quests.js)
+  sim.noob.felled(m); // (and the trainee island's lessons: noob.js)
 }
 
 /** She has fallen: the share DEATH.share of her level's experience is lost, never more than she has in it. */
 export function fallCost(sim) {
   const h = sim.hero;
-  if (!sim.levels) return 0;
+  if (!sim.levels || sim.world.noob) return 0; // (the trainee island: a fall costs nothing, and her level there is her place among its lessons, noob.js)
   const lost = Math.min(h.xp, Math.round(need(h.lvl) * DEATH.share));
   if (lost > 0) (h.xp -= lost), sim.tell('xpLost', { xp: lost });
   return lost;

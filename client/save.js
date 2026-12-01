@@ -16,6 +16,19 @@ export function hasSave(store = globalThis.localStorage) {
 }
 
 /**
+ * The level of the game kept in this browser (0: none kept, or a record that cannot be read): asked before the game
+ * is built, to choose its map (client/which-game.js). @param {{getItem(k:string):string|null} | null} [store]
+ */
+export function keptLevel(store = globalThis.localStorage) {
+  try {
+    const lvl = JSON.parse((store && store.getItem(KEY)) || 'null')?.lvl;
+    return Number.isInteger(lvl) && lvl > 0 ? lvl : store && store.getItem(KEY) ? 1 : 0; // (a record from before the levels: level 1)
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * A new game alone (the menu's «Новая игра»): the kept game is not thrown away but put aside (KEY.prev: one, the
  * last), so a wrong click costs nothing that cannot be brought back by hand.
  * @param {{getItem(k:string):string|null, setItem(k:string, v:string):void, removeItem(k:string):void}} [store]

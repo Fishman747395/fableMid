@@ -13,6 +13,8 @@ const LOOK = { rays: 36, ray: 0.9, spin: 4, fade: 0.8, colour: '#7ff3e6', deep: 
 const CSS = `
 #warp { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; background: radial-gradient(circle at 50% 50%, ${LOOK.glow} 0%, ${LOOK.deep} 65%); transition: opacity ${LOOK.fade}s ease-out; }
 #warp.gone { opacity: 0; }
+#warp.sea { background: linear-gradient(#0b2a3a 0%, #06141c 60%); }
+#warp.sea .swirl, #warp.sea .ray, #warp.sea .core { display: none; }
 #warp .swirl { position: absolute; left: 50%; top: 50%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, ${LOOK.colour}26 0deg 5deg, transparent 5deg 15deg);
   -webkit-mask: radial-gradient(circle, transparent 4%, #000 30%, transparent 70%); mask: radial-gradient(circle, transparent 4%, #000 30%, transparent 70%);
@@ -27,8 +29,8 @@ const CSS = `
 @keyframes warp-pulse { to { transform: scale(1.35); } }
 `;
 
-/** The tunnel over the page, saying `text` (Russian: the page's words are turned by i18n.js). Returns its end: it fades and goes. */
-export function warp(text) {
+/** The tunnel over the page, saying `text` (Russian: the page's words are turned by i18n.js); `sea`: no tunnel but the dark of a night at sea (come by the ship from the trainee island). Returns its end: it fades and goes. */
+export function warp(text, sea = false) {
   if (typeof document === 'undefined') return () => {};
   let el = document.getElementById('warp');
   if (!el) {
@@ -53,6 +55,7 @@ export function warp(text) {
     document.body.append(el);
   }
   el.classList.remove('gone');
+  el.classList.toggle('sea', sea);
   el.querySelector('p').textContent = t(text);
   const shown = el;
   return () => {

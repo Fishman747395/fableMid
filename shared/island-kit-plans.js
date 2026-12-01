@@ -563,7 +563,7 @@ function trail(env, kit, s, t, n) {
 }
 
 /** A pier on the coast by a place: its deck out over the shallows, a boat on the sand, barrels, a lamp, a path towards the place. */
-function pier(env, kit, s, n) {
+export function pier(env, kit, s, n) {
   const W = env.W, P = KITS.pier;
   // the nearest shore: looked for round the place, then the pier lies along the axis that looks most out to sea
   let best = null;

@@ -20,6 +20,7 @@ import { Pet } from './pet.js';
 import { Raid } from './raid.js';
 import { RoadEvents } from './road-events.js';
 import { Quests } from './quests.js';
+import { Noob } from './noob.js';
 import { DailyFight } from './daily-fight.js';
 import { Loot } from './loot.js';
 import { Drops } from './drops.js';
@@ -108,6 +109,7 @@ export class Sim {
     this.raid = new Raid(this); // the invasions of the cities
     this.roadEvents = new RoadEvents(this); // the small happenings by the first zone's roads (the game alone: the page sets `on`)
     this.quests = new Quests(this); // her tasks (quests.js): only where her level counts
+    this.noob = new Noob(this); // the lessons of the trainee island (noob.js): only on its map
     this.daily = new DailyFight(this); // the daily boss challenge: her record, her fight in her arena (daily-fight.js)
     /** The classes she may be (classes.js openClasses); null: every one. @type {(keyof typeof import('./config/classes.js').CLASSES)[] | null} */
     this.classes = null;
@@ -165,7 +167,7 @@ export class Sim {
   step(inp, dt = TICK) {
     const h = this.hero, was = { x: h.x, y: h.y, z: h.z };
     if (h.dead || this.metro.step(dt)) inp = NO_INPUT; // (she lies, fallen, or rides the metro: nothing she asks for is done)
-    if (inp.use && !this.quests.use() && !this.daily.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use() && !this.shops.use() && !this.station.use() && !this.underWays.use() && !this.metro.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then a shop's door; then the station's; then the underground's; then a train; then her car)
+    if (inp.use && !this.quests.use() && !this.noob.use() && !this.daily.use() && !this.drops.pick() && !this.chests.use() && !this.dungeons.use() && !this.shops.use() && !this.station.use() && !this.underWays.use() && !this.metro.use()) this.useCar(); // (F: a person or a task's thing by her first, quests.js; then a drop; then a chest; then a portal to the other map; then a shop's door; then the station's; then the underground's; then a train; then her car)
     if (inp.bag) this.loot.act(inp.bag);
     if (inp.spec) chooseWay(this, inp.spec); // (her way, chosen at the elder: spec.js)
     if (inp.daily) this.daily.start(inp.daily); // (the boss of the day, chosen at the stone)
@@ -202,6 +204,7 @@ export class Sim {
     this.raid.step(dt);
     this.roadEvents.step();
     this.quests.step();
+    this.noob.step();
     this.daily.step(dt);
     this.stepDummies(dt);
     this.trams.step(); // (after the cars: a tram pushes them out of its way)

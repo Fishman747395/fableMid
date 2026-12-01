@@ -6,13 +6,16 @@
 //   islandWays(W)      the island's two, by where the game begins: after the village of Hope's board (island.js)
 //   homeWay(W, key, at, to)   one ring back to Город Надежды, where the old world's city `key` puts it
 //   arrivalOf(W, key)  where one who came from the other map through the twin of `key` stands, or null
+//                      (the ship from the trainee island, `ship`, has no twin: she stands where the game begins)
 //   wayName(map, key)  the name over the portal one came to `map` by (the page's flight says it)
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock.
 import { MAP_WAYS as M } from './config/map-ways.js';
 import { DUMMY } from './config/core.js';
+import { NOOB } from './config/noob.js';
 import { isFree } from './map.js';
 import { atan2, sin, cos } from './worldgen/det.js';
 
+const SHIP = 'ship'; // the word of the way by sea from the trainee island (noob.js tells it; the page's address carries it: ?at=ship): it leads to where the game begins on the big island
 // a ring: its id ends in `_in` as a way out of the world (the page puts a beam of light over it: client/dungeon-scene.js)
 const ring = (key, map, name, x, z, y, yaw, to) => ({ id: `${key}_${map}_in`, key, map, name, x, z, y, r: M.r, yaw, to });
 
@@ -54,7 +57,7 @@ export function homeWay(W, key, at, to) {
 }
 
 /** The name of the portal one comes to `map` by, at the twin of `key` there (the name over the one she stepped into). */
-export const wayName = (map, key) => (map === 'island' ? M.home : (M.cities.find(c => c.key === key) || { name: M.home }).name);
+export const wayName = (map, key) => (key === SHIP ? NOOB.ship.name : map === 'island' ? M.home : (M.cities.find(c => c.key === key) || { name: M.home }).name);
 
 /** Where one who came from the other map through the twin of `key` stands ({x, z, yaw}), or null: no such ring on this map. */
 export const arrivalOf = (W, key) => {

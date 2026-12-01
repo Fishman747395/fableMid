@@ -16,6 +16,7 @@
 // lost line, a signature) does not ask again. The menu decides nothing of the game: it picks who joins, and when.
 import { signIn, playsAs, setPlaysAs, signedIn, hadGuest, newGuest } from './dev.js';
 import { hasSave, startAnew } from './save.js';
+import { freshAddress } from './which-game.js'; // (a new heroine's game is loaded with no map in its address: hers is chosen anew, the trainee island)
 import { lang, setLang } from './i18n.js';
 import { CLASSES } from '../shared/config/classes.js';
 import { isTouch } from './phone.js';
@@ -111,7 +112,7 @@ export class Menu {
       items.push(this.twice(T.newGuest, T.sure, hadGuest(), () => (newGuest(), this.choose('guest'))));
     } else {
       if (hasSave()) items.push(button(T.solo, () => this.choose('')));
-      items.push(this.twice(T.newSolo, T.sureSolo, hasSave(), () => (startAnew(), session.set(), location.reload())));
+      items.push(this.twice(T.newSolo, T.sureSolo, hasSave(), () => (startAnew(), session.set(), location.assign(freshAddress()))));
     }
     items.push(button(T.pick, () => document.body.classList.toggle('pick')), button(T.settings, () => this.openSettings()));
     const token = button(T.token, null);

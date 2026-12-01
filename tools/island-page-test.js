@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { frames, runFrames } from './lib/page.js';
 
 document.body.dataset.map = 'island';
+location.search = '?map=island'; // (a heroine past the trainee island: a new one's page would build it instead, client/which-game.js; tools/noob-page-test.js)
 const THREE = await import('three');
 const { startGame } = await import('../client/game.js');
 const { Hud } = await import('../client/hud.js');

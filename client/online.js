@@ -29,14 +29,7 @@ const SAY = {
 /** s as MM:SS. @param {number} s */
 export const clockOf = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 
-/** Is the game here online only? (the public server says so in the page: serve.js onlineOnly) */
-export const onlineOnly = () => typeof document !== 'undefined' && document.body?.dataset?.online === '1';
-/** Is this page the game online? (?online in its address, or a server where it is online only) */
-// (?solo: the game alone even where the server is online only: a player may play with no network once the page is in)
-const asked = k => typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
-export const isOnline = () => (onlineOnly() && !asked('solo')) || asked('online');
-/** ?bot: the page plays by itself (client/autopilot.js) */
-export const isBot = () => asked('bot');
+export { onlineOnly, isOnline, isBot } from './which-game.js'; // (which game this page is: alone or online, a hand's or its own)
 // «3 игрока»: the word's form by the number
 const players = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'игрока' : 'игроков'}`;
 

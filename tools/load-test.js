@@ -24,7 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = f => path.relative(ROOT, f).replaceAll('\\', '/');
 // the island's start: at most this many bytes of code (three.js is 1.27 MB of it); before the old world was split
 // off it was 11.5 MB (Warsaw's and Minsk's maps 7.6, the old world's code 0.3)
-const START = { most: 4.78e6 }; // (a guard against a big file pulled in by an import, not against a feature's few KB: the town's builder and the road's happenings were 49 KB of it, the stream's bot's words on the wire and in the dictionary 3 KB (its autopilot is fetched only for ?bot))
+const START = { most: 4.82e6, noob: 60e3 }; // (a guard against a big file pulled in by an import, not against a feature's few KB: the town's builder and the road's happenings were 49 KB of it, the stream's bot's words on the wire and in the dictionary 3 KB (its autopilot is fetched only for ?bot), the trainee island's lessons, their words and the page's choice of its map 30 KB (its builder and its view are fetched only for it: `noob`, the most they may weigh), the phone's 8 KB (client/phone.js, its words, the pages' phone lines; its stick and buttons, client/touch.js, are fetched only on a phone))
 // what the old world's two doors import that the island's start needs too (the reason, for the next reader)
 const BOTH = {
   'shared/forest.js': 'the forest: grown on both maps',
@@ -100,6 +100,14 @@ test('the island\'s page never fetches the old world as it starts: its map and i
 test(`the island's start weighs under ${MB(START.most)}`, () => {
   const n = bytes(start), big = [...start].sort((a, b) => fs.statSync(b).size - fs.statSync(a).size).slice(0, 4).map(f => `${rel(f)} ${MB(fs.statSync(f).size)}`);
   assert.ok(n < START.most, `the island's start is ${MB(n)} (${n} B): what made it heavier? the biggest: ${big.join(', ')}`);
+});
+
+test('the trainee island\'s builder and view are fetched only for it, and are light: a new heroine\'s page starts with the island\'s code and a little more', () => {
+  const own = ['shared/noob-island.js', 'shared/noob-kits.js', 'client/noob-view.js'].map(f => path.join(ROOT, f));
+  for (const f of own) assert.ok(!start.has(f), `${rel(f)} is fetched by every page as it starts`);
+  const more = [...closure(own)].filter(f => !start.has(f));
+  assert.ok(bytes(more) < START.noob, `the trainee island's own code is ${bytes(more)} B: ${more.map(rel).join(', ')}`);
+  for (const [file, word] of [['shared/island.js', "import('./noob-island.js')"], ['client/game.js', "import('./noob-view.js')"]]) assert.ok(fs.readFileSync(path.join(ROOT, file), 'utf8').includes(word), `${file} does not fetch it where it is asked for`);
 });
 
 // ---- the server: the code's name, and what the browser may keep

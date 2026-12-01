@@ -140,6 +140,8 @@ export class Kit {
     this.at0 = o.at || null;
     /** The place it belongs to without being its dress (a town's gate and wall: island-gate.js): it stands by the place's lot. */
     this.town = o.town || null;
+    /** A kit of a map that lays its places itself (the trainee island: noob-kits.js): nothing is kept clear for it, of a pack's home, of the start, of a place. */
+    this.open = !!o.open;
     this.far = 0;
     this.c = [1, 0, -1, 0][this.q];
     this.n = [0, 1, 0, -1][this.q];
@@ -279,8 +281,8 @@ export class Kit {
   }
 }
 
-/** Gives the island W its kits: W.kits, W.dress, their walls into W.solids, their trees planted. After the places, the packs, the forest and the trees; before the lands' own things (island-props.js keeps clear of them). */
-export function kits(W, G) {
+/** Gives the island W its kits (laid by `lay`: the big island's plans, island-kit-plans.js; the trainee island's own, noob-kits.js): W.kits, W.dress, their walls into W.solids, their trees planted. After the places, the packs, the forest and the trees; before the lands' own things (island-props.js keeps clear of them). */
+export function kits(W, G, lay = layKits) {
   const { g } = G, last = g.n - 1, top = ISLE.cliff.from - C.under;
   const walls = new Collision(W.solids, { cell: W.VC, get: W.vegCell }); // (the map's walls and the cliffs' rock; the forest's trunks are kept off by W.clearVeg)
   const landAt = (x, z) => G.land[Math.max(0, Math.min(last, Math.round((x + g.half) / g.cell))) + Math.max(0, Math.min(last, Math.round((z + g.half) / g.cell))) * g.n];
@@ -357,9 +359,9 @@ export function kits(W, G) {
     free(kit, p, o) {
       const K = T[p.kind], reach = reachOf(p), x = p.x, z = p.z, pier = p.kind === 'pier';
       if (!pier && !env.dry(x, z, o.low)) return false;
-      if (kit.place ? hypot(x - kit.place.x, z - kit.place.z) + Math.min(reach, 3) > kit.place.r + (o.out || 0) : !kit.town && W.placeBy(x, z) < reach + 2) return false;
+      if (kit.place ? hypot(x - kit.place.x, z - kit.place.z) + Math.min(reach, 3) > kit.place.r + (o.out || 0) : !kit.town && !kit.open && W.placeBy(x, z) < reach + 2) return false;
       const bs = wallsOf(p);
-      if (!o.near && (bs.length ? bs.some(markedBox) : marked(x, z, 0))) return false;
+      if (!o.near && !kit.open && (bs.length ? bs.some(markedBox) : marked(x, z, 0))) return false;
       // the roads: a house keeps a house's distance from a carriageway, a thing its own
       const need = o.road ?? (K.house ? ISLE.sites.other : C.road), by = W.roadNear(x, z, reach + need + 12);
       if (by && by.edge - reach < need) {
@@ -482,7 +484,7 @@ export function kits(W, G) {
       return set;
     },
   };
-  layKits(env, (kind, x, z, q, n, o) => new Kit(env, kind, x, z, q, (W.seed * 31 + KITS.seed) ^ Math.imul(n + 1, 0x9e3779b1), o));
+  lay(env, (kind, x, z, q, n, o) => new Kit(env, kind, x, z, q, (W.seed * 31 + KITS.seed) ^ Math.imul(n + 1, 0x9e3779b1), o));
   W.trees.plant(trees.map(t => ({ x: t.x, z: t.z, kind: t.kind, size: t.size })));
 
   // ---- the things in the squares the page draws them by

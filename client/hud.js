@@ -16,6 +16,7 @@ import { LEAD } from '../shared/config/dungeon.js';
 import { beastOf } from '../shared/subs.js';
 import { pvpOf } from '../shared/rivals.js';
 import { bossOf } from '../shared/daily.js';
+import { noobHint } from './noob-words.js';
 
 const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйти', talk: 'F — поговорить', pick: 'F — поднять', chest: 'F — открыть сундук', daily: 'F — камень вызова: босс дня' };
 /** F by a thing on the ground (shared/drops.js near): its name and its tier. @param {import('../shared/drops.js').Drop} d */
@@ -314,7 +315,7 @@ export class Hud {
     const station = !side && !drop && !chest && !way && !shop && sim.station && sim.station.near();
     const under = !side && !drop && !chest && !way && !shop && !station && sim.underWays && sim.underWays.near();
     const train = !side && !drop && !chest && !way && !shop && !station && !under && sim.metro && sim.metro.near();
-    this.show(el.hint, this.tameHint(sim) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : station ? (station.to === 'out' ? 'F — выйти на улицу' : station.to === 'trains' ? 'F — к поездам' : `F — войти: ${sim.world.stationHall.name}`) : under ? (under.down ? 'F — спуститься под землю' : 'F — подняться на улицу') : train ? `F — поезд ${train.line} до «${train.to}»` : HINTS[side || (chest ? 'chest' : sim.daily && !sim.daily.fight && sim.daily.atStone() ? 'daily' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
+    this.show(el.hint, this.tameHint(sim) || (sim.noob && noobHint(sim)) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : station ? (station.to === 'out' ? 'F — выйти на улицу' : station.to === 'trains' ? 'F — к поездам' : `F — войти: ${sim.world.stationHall.name}`) : under ? (under.down ? 'F — спуститься под землю' : 'F — подняться на улицу') : train ? `F — поезд ${train.line} до «${train.to}»` : HINTS[side || (chest ? 'chest' : sim.daily && !sim.daily.fight && sim.daily.atStone() ? 'daily' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
     // her ride in the metro: the dark of the tunnel over the picture, where to, how far (shared/metro-ride.js)
     const ride = sim.metro && sim.metro.ride;
