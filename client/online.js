@@ -26,12 +26,17 @@ const SAY = {
   closed: 'Связь с сервером потеряна. Возвращаю в игру…',
 };
 
+/** s as MM:SS. @param {number} s */
+export const clockOf = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
+
 /** Is the game here online only? (the public server says so in the page: serve.js onlineOnly) */
 export const onlineOnly = () => typeof document !== 'undefined' && document.body?.dataset?.online === '1';
 /** Is this page the game online? (?online in its address, or a server where it is online only) */
 // (?solo: the game alone even where the server is online only: a player may play with no network once the page is in)
 const asked = k => typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
 export const isOnline = () => (onlineOnly() && !asked('solo')) || asked('online');
+/** ?bot: the page plays by itself (client/autopilot.js) */
+export const isBot = () => asked('bot');
 // «3 игрока»: the word's form by the number
 const players = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'игрока' : 'игроков'}`;
 
@@ -158,10 +163,13 @@ export class Online {
       d.tag.hidden = p.z > 1 || far > TAG.far;
       if (!d.tag.hidden) {
         // (just come or just risen, nothing hurts her for a while: said, or her arrows would seem to do nothing)
-        // (her PvP on: a red sword and a red name, rivals.js stepPvp)
-        const h = o.view.hero, who = o.pv ? '⚔ ' + o.name : o.name, me = `${who} · ур. ${h.lvl || 1}`, line = h.dead > 0 ? `${me} · повержен(а)` : h.safe > 0 ? `${me} · неуязвим(а) ${Math.ceil(h.safe)} с` : me;
+        // (her PvP on: a red sword and a red name, rivals.js stepPvp; the stream's bot: «бот», its shield: bot-guard.js)
+        const h = o.view.hero, who = o.pv ? '⚔ ' + o.name : o.name, me = `${o.bot ? 'бот · ' : ''}${who} · ур. ${h.lvl || 1}`;
+        const line = h.dead > 0 ? `${me} · повержен(а)` : h.aegis > 0 ? `${me} · неуязвим ещё ${clockOf(h.aegis)}` : h.safe > 0 ? `${me} · неуязвим(а) ${Math.ceil(h.safe)} с` : me;
         if (d.name.textContent !== line) d.name.textContent = line;
         d.tag.classList.toggle('pvp', o.pv);
+        d.tag.classList.toggle('bot', o.bot);
+        d.tag.classList.toggle('aegis', h.aegis > 0);
         d.tag.style.transform = `translate(-50%, -100%) translate(${((p.x + 1) / 2) * innerWidth}px, ${((1 - p.y) / 2) * innerHeight}px)`;
         d.fill.style.width = `${Math.max(0, Math.min(100, (h.hp / o.max) * 100))}%`;
       }

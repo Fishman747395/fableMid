@@ -21,8 +21,8 @@
 //                   {t:'h', h}           her tab is hidden (h: 1) or seen again (0): a hidden page is sent no snapshots
 //                                        (it draws nothing, and what piles up for it would get her shut out on a slow
 //                                        line); seen again, the next snapshot brings her all that changed meanwhile
-//   server → page   {t:'hi', v, id, name, kept}   she is in: the protocol, her number, her name, what her progress is
-//                                           kept by ('wallet', 'browser'; '': nowhere)
+//   server → page   {t:'hi', v, id, name, kept, bot}   she is in: the protocol, her number, her name, what her progress
+//                                           is kept by ('wallet', 'browser'; '': nowhere); bot: 1, the stream's bot
 //                   {t:'s', ...Snapshot}    20 a second, unless her page is hidden or behind (server/room.js ready):
 //                                           a snapshot carries only what has changed since the last she was SENT, so a
 //                                           skipped one is never missed
@@ -43,7 +43,7 @@ import { walkOn } from './peds.js';
 import { bossOf } from './daily.js';
 import { MOVES } from './config/daily.js';
 
-export const PROTOCOL = 20; // (20: a leader on the wire, the boss of the day: its own size and health, its guard, its blow on a circle, its own move (boss-moves.js). 19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
+export const PROTOCOL = 22; // (22: the stream's bot, server/bot-guard.js: `bot` in 'hi' and `them`, its shield `aegis`. 21: her step into a cut (close-in.js: her `rush` marked `step`), the town's map, the road events: a page of 20 would foresee her cut without the step. 20: a leader on the wire, the boss of the day: its own size and health, its guard, its blow on a circle, its own move (boss-moves.js). 19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, tilt, the pressed ones as bits (BITS), the spell or 0],
@@ -84,8 +84,9 @@ export const PROTOCOL = 20; // (20: a leader on the wire, the boss of the day: i
  *   going], when it has changed (none in the first snapshot: off, as she comes in)
  * @typedef {[number[], number[]]} SideWire  [the side tasks she has: each its place in SIDES and how far she is in it,
  *   flat; the ones she has handed in, by their place] (side-quests.js sideWire); `side` as `quest`: when it has changed
- * @typedef {{id:number, name?:string, max?:number, hero:Partial<import('./hero.js').Hero>, archer:Partial<Shots>, car?:RideWire | null, pv?:0 | 1, ev?:{kind:string, [more:string]:any}[]}} Theirs
- *   name, max (her whole health), car (her car, or null: she has called none), pv (her PvP is on: 1; none sent: off): when they have changed; hero, archer:
+ * @typedef {{id:number, name?:string, max?:number, hero:Partial<import('./hero.js').Hero>, archer:Partial<Shots>, car?:RideWire | null, pv?:0 | 1, bot?:1, ev?:{kind:string, [more:string]:any}[]}} Theirs
+ *   name, max (her whole health), car (her car, or null: she has called none), pv (her PvP is on: 1; none sent: off): when they have changed;
+ *   bot: 1, once: the stream's bot; hero, archer:
  *   their keys that have changed, to a millimetre (OTHERS: what is drawn of her, not what only her own page needs);
  *   ev: what she did that is seen and heard (PUBLIC), since the last snapshot (none: no word)
  * @typedef {{arrows:import('./archer.js').Arrow[], traps:import('./archer.js').Trap[], rains:import('./archer.js').Rain[]}} Shots

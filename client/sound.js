@@ -169,10 +169,10 @@ export class Sound {
     if (long) {
       gain.gain.setValueAtTime(loud, now + long * 0.67);
       gain.gain.linearRampToValueAtTime(0, now + long);
-      src.stop(now + long);
     }
     src.connect(gain).connect(this.out);
     src.start(now, F.from);
+    if (long) src.stop(now + long); // (after its start: a stop before it throws, and the sound was lost)
   }
 
   /**

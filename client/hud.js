@@ -24,8 +24,8 @@ const pickHint = d => `F — подобрать: ${itemName(/** @type {import('.
 const NEWS = { wanted: 'Розыск! Уходи от полиции', lost: 'Ушла от погони', busted: 'Арестована' }, NEWS_FOR = 4;
 const FPS_EVERY = 0.5; // s between two readings of the frame counter
 const FEED = { lines: 6, each: 7 }; // the news of the creatures: how many lines at most, s a line stays
-const KEY_NAMES = ['ПКМ', 'E', 'R', '1', '2', '3', '4']; // the keys of a class's spells, in the order of its list (config/classes.js CLASSES)
-const SPELL_NAMES = { lunge: 'Выпад', storm: 'Вихрь', phantom: 'Натиск', aimed: 'Прицельный', rain: 'Град', pierce: 'Пронзающая', trap: 'Капкан', leap: 'Отскок', quiver: 'Колчан', shadow: 'Шаг в тень', finisher: 'Расправа', smoke: 'Дым', stealth: 'Невидимость', poison: 'Яд', doom: 'Метка смерти',
+export const KEY_NAMES = ['ПКМ', 'E', 'R', '1', '2', '3', '4']; // the keys of a class's spells, in the order of its list (config/classes.js CLASSES)
+export const SPELL_NAMES = { lunge: 'Выпад', storm: 'Вихрь', phantom: 'Натиск', aimed: 'Прицельный', rain: 'Град', pierce: 'Пронзающая', trap: 'Капкан', leap: 'Отскок', quiver: 'Колчан', shadow: 'Шаг в тень', finisher: 'Расправа', smoke: 'Дым', stealth: 'Невидимость', poison: 'Яд', doom: 'Метка смерти',
   mend: 'Лечение', grace: 'Исцеление', renew: 'Обновление', ward: 'Щит', purge: 'Очищение', raise: 'Поднятие', haven: 'Святилище',
   agony: 'Агония', leech: 'Вытягивание', plague: 'Чума', rune: 'Руна', sleep: 'Сон', tap: 'Дань крови', reap: 'Жатва',
   surge: 'Бросок', push: 'Толчок', // (Лерони's: shared/kinetic.js)
@@ -249,6 +249,7 @@ export class Hud {
   start(text) {
     if (this.shown.get(this.el.start) === text) return;
     this.shown.set(this.el.start, text);
+    if (text !== '' && this.el.start.hidden && this.el.startText.parentElement) this.el.startText.parentElement.scrollTop = 0; // (shown anew: its panel from the top, scrolled as a phone scrolls it)
     this.el.start.hidden = text === '';
     if (text !== '') this.el.startText.textContent = text;
   }

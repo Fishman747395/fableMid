@@ -13,6 +13,7 @@ import { STOP } from '../shared/config/stops.js';
 import { VILLAS } from '../shared/config/villa.js';
 import { GLENS, NOOKS } from '../shared/config/glens.js';
 import { FACES, QUEST_KINDS } from '../shared/config/settlements.js';
+import { isTouch } from './phone.js';
 
 // a pack's home by the kit laid at it (shared/island-kit-plans.js AT_PACK); a pack with none is «a pack»
 export const CAMPS = { 'orc-camp': 'Лагерь орков', 'wolf-den': 'Волчье логово', ruin: 'Руины', 'wisp-stones': 'Камни огоньков', wreck: 'Обломки корабля' };
@@ -120,7 +121,7 @@ export function cardOf(m, sim, camps) {
 
 const SCALES = [50, 100, 200, 500, 1000, 2000, 5000]; // m the scale's bar may stand for
 // what the keys do, and what the marks are
-const KEYS = ['ЛКМ — тащить карту', 'Колёсико, + и − — масштаб', 'Пробел, средняя кнопка — к себе', 'M — закрыть карту'];
+const KEYS = isTouch() ? ['Тащи карту пальцем', 'Два пальца — масштаб', '✕ — закрыть карту'] : ['ЛКМ — тащить карту', 'Колёсико, + и − — масштаб', 'Пробел, средняя кнопка — к себе', 'M — закрыть карту']; // (a phone: client/touch.js)
 const LEGEND = [['her', 'Ты'], ['car', 'Твоя машина'], ['quest', 'Цель задания'], ['giver', 'Даёт задание (!), ждёт тебя (?)'], ['site', 'Город, деревня'], ['door', 'Подземелье, портал'], ['mark', 'Достопримечательность'], ['camp', 'Лагерь монстров'], ['raid', 'Вторжение'], ['pet', 'Питомец']];
 const box = (g, x, y, w, h, r) => (g.beginPath(), g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h));
 

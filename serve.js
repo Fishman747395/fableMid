@@ -309,6 +309,13 @@ export const onlineOnly = (env = process.env) => isPublic(env) && env.ONLINE ===
  */
 export const dataDir = (env = process.env) => env.DATA || path.join(ROOT, 'data');
 
+/**
+ * The bots of the stream (server/bot-guard.js): BOT_IDS of the service's environment (the public server's: the owner's
+ * deploy/gtamidfable.env, sent by deploy/deploy.sh to /etc/gtamidfable/bots.env), the records its pages show once
+ * (?bot&id: client/autopilot.js), split by commas or spaces; what is not a record's form is no bot.
+ */
+export const botIds = (env = process.env) => String(env.BOT_IDS || '').split(/[\s,]+/).filter(s => /^[0-9a-f]{64}$/.test(s));
+
 // (started as a program, not imported by a test)
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const server = http.createServer(answer).listen(PORT, '127.0.0.1', () => console.log(`GtaMidFable: http://localhost:${PORT}  (Ctrl+C stops it)${mapName() === 'world' ? '  [the old world: MAP=world]' : ''}`));
@@ -322,7 +329,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       .then(async ([{ goOnline }, { loadMap, MAPS }]) => {
         const maps = {};
         for (const name of [mapName(), ...MAPS.filter(n => n !== mapName())]) maps[name] = await loadMap(name);
-        const on = goOnline(server, maps, { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir() });
+        const on = goOnline(server, maps, { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir(), bots: botIds() });
         // (stopped, by Ctrl+C or by its service at a deploy: every player's progress is written first)
         const bye = () => (on.save(), process.exit(0));
         process.once('SIGINT', bye);

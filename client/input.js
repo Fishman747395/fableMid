@@ -7,7 +7,7 @@ import { MouseTrace } from './mouse-trace.js';
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyQ', 'KeyR', 'KeyT', 'KeyC', 'KeyM', 'KeyP', 'KeyI', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Tab', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
 // The keys of a class's spells, in the order of its list (config/classes.js CLASSES): which spell a key casts is the
 // class's own matter, the page only knows the key's place.
-const SPELL_KEYS = ['Mouse2', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
+export const SPELL_KEYS = ['Mouse2', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
 // An order to the pet is the right button, or Ctrl + the left one. With Ctrl held the browser takes the keys for
 // its own (Ctrl+S saves the page, Ctrl+D bookmarks it): while the game is played every key with Ctrl is kept from
 // it. Ctrl+W (close the tab) no page can keep, and the page does not ask the browser to: the tab closes at once (the
@@ -90,6 +90,16 @@ export class Input {
     // she let the mouse go herself (Esc: the window kept the focus, no map or bag took it): the pause's menu is shown,
     // online too (a window that lost the focus to another, two players side by side, shows none: game.js)
     this.paused = false;
+    this.auto = false; // the game plays itself (the stream's autopilot: client/autopilot.js): played with no mouse
+    // played with fingers (client/touch.js): no mouse to capture, `locked` is «the game is played», and the stick is
+    // where the thumb holds it: {ahead, left} in -1..1 (any way round), run, and the pedals as keys (gas, turn: -1/0/1)
+    this.touch = false;
+    /** @type {{ahead:number, left:number, run:boolean, gas:number, turn:number} | null} */
+    this.stick = null;
+    /** @type {(() => void) | null} */
+    this.onTouch = null; // (the game taken up with a tap: client/touch.js asks for the whole screen then)
+    /** @type {((inp: import('../shared/sim.js').Input) => void) | null} */
+    this.assist = null; // (a phone's aim: a step's keys turned to the creature before her, client/touch-aim.js)
     addEventListener('keydown', e => {
       if (this.playing && e.ctrlKey) e.preventDefault();
       if (!this.playing && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
@@ -136,6 +146,7 @@ export class Input {
 
   /** Takes the mouse for the game (a click asks for it). How it was taken decides whether its moves are filtered. */
   async capture() {
+    if (this.touch) return void ((this.locked = true), (this.paused = false), this.onTouch?.());
     const mode = await captureMouse(this.el);
     if (!mode) return;
     this.mouse.raw = mode === 'raw';
@@ -144,7 +155,7 @@ export class Input {
 
   /** The game is played: the mouse is the game's, or the map's while it is open (the game runs on under the map). */
   get playing() {
-    return this.locked || this.onMap || this.back;
+    return this.auto || this.locked || this.onMap || this.back;
   }
 
   /**
@@ -156,7 +167,7 @@ export class Input {
     if (this.map) return this.shutMap(true);
     if (!this.locked) return;
     this.map = this.onMap = true;
-    document.exitPointerLock?.();
+    this.letGo(false);
   }
 
   /**
@@ -167,7 +178,33 @@ export class Input {
     if (this.bag) return this.shutBag(true);
     if (!this.locked || this.map) return;
     this.bag = this.onMap = true;
-    document.exitPointerLock?.();
+    this.letGo(false);
+  }
+
+  /**
+   * The mouse let go: for the map or the bag (the game runs on under them), or `pause`: the game stands and the pause's
+   * menu comes (a phone's ☰, as Esc lets the mouse go). With the mouse captured the browser lets it go and says so
+   * (pointerlockchange); with fingers there is nothing to let go but the game.
+   * @param {boolean} pause
+   */
+  letGo(pause) {
+    if (!this.touch) return void document.exitPointerLock?.();
+    this.locked = false;
+    this.held.clear();
+    this.pressed.clear();
+    this.stick = null;
+    this.paused = pause;
+  }
+
+  /** A key down from the screen (client/touch.js): as the keyboard's keydown. @param {string} code */
+  press(code) {
+    this.held.add(code);
+    this.pressed.add(code);
+  }
+
+  /** @param {string} code */
+  release(code) {
+    this.held.delete(code);
   }
 
   /**
@@ -217,15 +254,16 @@ export class Input {
   take(camYaw, ray, spells = CLASSES.blade.spells, tilt = 0) {
     const on = code => this.held.has(code), once = code => this.pressed.has(code);
     const slot = SPELL_KEYS.findIndex(once);
-    const ahead = +on('KeyW') - +on('KeyS'), left = +on('KeyA') - +on('KeyD');
+    const st = this.stick, ahead = st ? st.ahead : +on('KeyW') - +on('KeyS'), left = st ? st.left : +on('KeyA') - +on('KeyD');
     const sn = Math.sin(camYaw), cs = Math.cos(camYaw);
     const inp = {
       mx: sn * ahead + cs * left, mz: cs * ahead - sn * left,
-      run: on('ShiftLeft') || on('ShiftRight'), jump: once('Space'), attack: once('Mouse0'), aim: camYaw, tilt, use: once('KeyF'),
-      throttle: ahead, steer: left, handbrake: on('Space'),
+      run: on('ShiftLeft') || on('ShiftRight') || !!st?.run, jump: once('Space'), attack: once('Mouse0'), aim: camYaw, tilt, use: once('KeyF'),
+      throttle: st ? st.gas : ahead, steer: st ? st.turn : left, handbrake: on('Space'),
       dash: once('KeyQ'), roll: once('ControlLeft') || once('ControlRight') ? left : 0, spell: (slot >= 0 && spells[slot]) || null, swap: once('KeyC'),
       tame: once('KeyT'), pvp: once('KeyP'), order: once('Order') && ray ? ray() : null, bag: this.ask,
     };
+    if (this.assist) this.assist(inp);
     this.pressed.clear();
     this.ask = null;
     return inp;

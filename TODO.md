@@ -13,6 +13,12 @@ Within a stage, newest first.
 - **The guard against bots before the economy**: a currency only once things live on the server and farming by a
   bot is seen not to pay.
 
+## The stream's bot (30 Nov, night: `PLAN.md` «The stream's bot»)
+- ~~The game plays itself on the public server (`?bot`), PvP with a cap of 3 falls an hour, its id in `BOT_IDS`~~ —
+  built. Left: the owner registers it (README «Автострим») and watches an hour of it; `BOT_IDS=` into
+  `deploy/gtamidfable.env.example`; long drives past level 24 (a cap, or a teleport between villages: an open
+  decision of VISION.md); the blade online (`NET.classes`, `Rivals.cut`); the bot's chat with viewers, if wanted.
+
 ## Stage 1. Every kill is a loot moment (pillar 1, first)
 1. ~~A thing bursts out of the creature in an arc, lies as its own shape turning, the beam of its rarity, a sound by
    rarity, its name near~~ — built 26 Nov, alone only (`PLAN.md`). Left of it: the owner's landing sounds `drop1..5`;

@@ -6,6 +6,8 @@
 //   1. the game's server:   node serve.js            (in the game's folder)
 //   2. this script:         PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs node tools/headless/gl-probe.mjs [seconds] [low|mid|high|ultra]
 // (the graphics setting; the look of the picture and the hour are the address's: URL='http://127.0.0.1:8092/?look=high&time=0')
+// PHONE=1: a phone held sideways (844×390 CSS px, 3 screen px to one, touch, no mouse: client/phone.js), played as it is
+// on one (its graphics `low` and its pixel ratio cap: client/gfx.js); its picture's size is printed
 // Playwright is not a dependency of the game: the agent's workspace has it (and /usr/bin/google-chrome); CHROME and URL
 // may name another browser and another address.
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
@@ -13,7 +15,8 @@ const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env
 const SECS = Number(process.argv[2] || 30), GFX = process.argv[3] || 'ultra';
 const AT = process.env.AT || ''; // (AT=<a road's id>: her car is put on that road in the middle of its longest run deep in the forest: AT=N on the old map, AT=tract-n or AT=rail on the island)
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 240, height: 135 } });
+const PHONE = !!process.env.PHONE;
+const page = await browser.newPage(PHONE ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: 240, height: 135 } });
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('ReadPixels')) console.log('[console]', m.type(), m.text().slice(0, 300)); });
 page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 400)));
 await page.addInitScript(gfx => {
@@ -32,7 +35,7 @@ await page.addInitScript(gfx => {
 }, GFX);
 await page.goto(URL, { waitUntil: 'load' });
 await page.waitForFunction(() => window.game, null, { timeout: 180000 });
-console.log('game built');
+console.log('game built', await page.evaluate(() => { const r = window.game.renderer, c = r.domElement; return `${c.width}×${c.height} px drawn (pixel ratio ${r.getPixelRatio()}), a phone: ${!!window.game.touch}`; }));
 await page.evaluate(() => { window.game.renderer.shadowMap.enabled = false; window.game.scene.traverse(o => { if (o.isDirectionalLight) o.castShadow = false; }); });
 await page.waitForTimeout(6000);
 const t1 = Date.now();

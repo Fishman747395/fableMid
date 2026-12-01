@@ -7,6 +7,7 @@
 // The choice lives in this browser (localStorage); the panel is on the start / pause screen.
 import { LIGHT } from './daynight.js';
 import { FramePace, PACES } from './frame-pace.js';
+import { PHONE, isTouch } from './phone.js';
 
 const KEY = 'gtamid.gfx', AUTO = 'gtamid.gfx.auto', FPSK = 'gtamid.fps', PACEK = 'gtamid.pace';
 export const PRESETS = {
@@ -31,6 +32,7 @@ const set = (k, v) => {
 
 // a first guess by the video card: built-in ones and software rendering get less
 function guess(renderer) {
+  if (isTouch()) return 'low'; // (a phone: its video card shares the battery and the heat with everything else)
   try {
     const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
     const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
@@ -77,7 +79,7 @@ export class Gfx {
   }
   apply() {
     const q = this.q, r = this.renderer;
-    r.setPixelRatio(Math.min(2, (window.devicePixelRatio || 1) * q.pixel));
+    r.setPixelRatio(Math.min(isTouch() ? PHONE.ratio : 2, (window.devicePixelRatio || 1) * q.pixel));
     r.setSize(innerWidth, innerHeight);
     r.shadowMap.enabled = q.shadows;
     this.sun.castShadow = q.shadows;

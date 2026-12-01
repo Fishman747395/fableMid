@@ -136,18 +136,19 @@ export class WorldMap {
     this.listen();
   }
 
-  // the mouse and the keys are the map's while it is open (the pointer is free then: client/input.js)
+  // the mouse and the keys are the map's while it is open (the pointer is free then: client/input.js); pointer events,
+  // so that a finger drags it on a phone as the mouse does
   listen() {
     const el = this.el;
-    el.addEventListener('mousedown', e => {
+    el.addEventListener('pointerdown', e => {
       e.preventDefault(); // (the middle button would start the page's own scrolling)
       if (e.button === 0) this.press(e.clientX, e.clientY);
       else if (e.button === 1) this.home();
     });
     // (the button let go out of the window sends no mouseup here: the next move tells it)
-    addEventListener('mousemove', e => this.open && (this.grab && !(e.buttons & 1) && this.release(), this.move(e.clientX, e.clientY)));
-    addEventListener('mouseup', e => e.button === 0 && this.release());
-    el.addEventListener('mouseleave', () => this.grab || (this.mouse = null));
+    addEventListener('pointermove', e => this.open && (this.grab && !(e.buttons & 1) && this.release(), this.move(e.clientX, e.clientY)));
+    addEventListener('pointerup', e => e.button === 0 && this.release());
+    el.addEventListener('pointerleave', () => this.grab || (this.mouse = null));
     el.addEventListener('contextmenu', e => e.preventDefault());
     // (a notch of the wheel is 100 px of deltaY; a browser that counts it in lines or pages is told the same)
     addEventListener('wheel', e => this.open && this.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1), e.clientX, e.clientY), { passive: true });

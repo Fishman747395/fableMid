@@ -2,6 +2,7 @@
 // task stories (client/journal.js). Which note is open is the Sim's (shared/journal.js, config/lore.js NOTES); what
 // each says is here. LORE.md: monsters came out in the cities; driven out of all but МИД, where Bane, the Nightmare,
 // rules with six riders of fire; she is a newcomer, one of many, out to reach level 100 and overthrow him with friends.
+import { isTouch } from './phone.js';
 
 // the opening film: [its shot (intro.js SHOT), the narrator's line]
 export const INTRO = [
@@ -14,7 +15,7 @@ export const INTRO = [
   ['village', 'Ближе всех — деревня Надежды. Там живёт староста: он знает, что творится в мире.'],
   ['her', 'Беги в Надежду. Путь к МИДу начинается здесь.'],
 ];
-export const INTRO_HINT = 'Enter — дальше · Esc — пропустить';
+export const INTRO_HINT = isTouch() ? 'Нажми на экран — дальше · ☰ — пропустить' : 'Enter — дальше · Esc — пропустить'; // (a phone: client/touch.js)
 
 // her journal's notes of the world, by their id (config/lore.js NOTES): its title, its text
 export const NOTES_TEXT = {
@@ -54,6 +55,6 @@ export const JOURNAL = {
   none: 'Пока ничего.',
   allMain: 'Все главные задания выполнены — новые впереди.',
   fresh: 'новое',
-  keys: 'J — закрыть · ← → — вкладки · ↑ ↓ — листать',
+  keys: isTouch() ? '✕ — закрыть · вкладки и листание — пальцем' : 'J — закрыть · ← → — вкладки · ↑ ↓ — листать',
   news: 'Новая запись в журнале (J)',
 };

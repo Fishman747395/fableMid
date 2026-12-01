@@ -18,8 +18,10 @@ import { signIn, playsAs, setPlaysAs, signedIn, hadGuest, newGuest } from './dev
 import { hasSave, startAnew } from './save.js';
 import { lang, setLang } from './i18n.js';
 import { CLASSES } from '../shared/config/classes.js';
+import { isTouch } from './phone.js';
 
 const CHOSEN = 'gtamidfable.chosen'; // (sessionStorage: chosen in this tab)
+const PHONE = isTouch(); // (a phone has no mouse and no keys: its lines say a tap, and the keys' names go)
 const T = {
   wallet: ['Продолжить героем кошелька', 'Твой герой хранится на сервере по кошельку'],
   walletIn: ['Продолжить героем кошелька', 'Войти через Phantom: подпись текста, без транзакций'],
@@ -32,10 +34,10 @@ const T = {
   settings: ['Настройки', 'Графика, вид, тряска, звук, язык'],
   pick: ['Выбрать героя', 'Клинок, лучник и другие классы'],
   token: ['Токеномика', 'Скоро'],
-  resume: ['Продолжить', 'Или кликни по миру'],
-  map: ['Карта', 'M'],
-  bag: ['Сумка', 'I: вещи, карты, бестиарий'],
-  journal: ['Журнал', 'J: задания и записи мира'],
+  resume: ['Продолжить', PHONE ? 'Или нажми на мир' : 'Или кликни по миру'],
+  map: ['Карта', PHONE ? 'Где ты и куда идти' : 'M'],
+  bag: ['Сумка', PHONE ? 'Вещи, карты, бестиарий' : 'I: вещи, карты, бестиарий'],
+  journal: ['Журнал', PHONE ? 'Задания и записи мира' : 'J: задания и записи мира'],
   main: ['Главное меню', 'Игра сохранится'],
   mainOnline: ['Главное меню', 'Выйти из комнаты: герой хранится на сервере'],
   signing: 'Подпиши текст в кошельке…',
@@ -158,6 +160,7 @@ export class Menu {
     session.set();
     this.done = true;
     document.body.classList.remove('menu', 'pick');
+    this.el.hidden = false; // (chosen before this load, the first screen was never shown: its place is the pause's lines now)
     this.pause();
     this.resolve();
   }
@@ -195,10 +198,16 @@ export class Menu {
     l.onclick = () => (this.done && session.set(), setLang(lang === 'en' ? 'ru' : 'en')); // (chosen already: the load does not ask again)
     const back = quiet(document.createElement('button'));
     back.textContent = T.back;
-    back.onclick = () => ((this.settings.hidden = true), (this.el.hidden = false));
+    back.onclick = () => ((this.settings.hidden = true), (this.el.hidden = false), this.top());
     lines.push(l, back);
     this.own.replaceChildren(...lines);
     this.el.hidden = true;
     this.settings.hidden = false;
+    this.top();
+  }
+
+  /** The panel shows its top (on a phone it is scrolled: the settings are longer than the menu). */
+  top() {
+    if (this.el.parentElement) this.el.parentElement.scrollTop = 0;
   }
 }

@@ -12,6 +12,12 @@ import EN from './i18n-en.js';
 export const EXACT = {
   // ---------- the pause's menu, Esc (client/menu.js, client/game.js)
   'Пауза': 'Paused',
+  // ---------- the stream's autopilot (client/autopilot.js: ?bot)
+  'АВТОПИЛОТ · игра играет сама': 'AUTOPILOT · the game plays itself',
+  'ID бота для BOT_IDS:': 'The bot\'s ID for BOT_IDS:',
+  'Сервер узнаёт бота: да': 'The server knows the bot: yes',
+  'Сервер узнаёт бота: нет (впиши ID в deploy/gtamidfable.env и выложи)': 'The server knows the bot: no (write the ID into deploy/gtamidfable.env and deploy)',
+  'Бот Fable': 'Fable Bot',
   'Меню · онлайн игра идёт дальше': 'Menu · the online game goes on',
   'Или кликни по миру': 'Or click the world',
   'Карта': 'Map',
@@ -1067,6 +1073,19 @@ export const EXACT = {
   'Круг стоит на лугу, к нему ведёт просёлок. Метка на карте.': "The circle stands in the meadow, a lane leads to it. It is marked on the map.",
   'Камни стоят. И святилище в середине цело.': "The stones stand. And the shrine in the middle is whole.",
   'Значит, и ветер не уйдёт. Спасибо тебе.': "Then the wind will not leave either. Thank you.",
+  // ---------- played on a phone (client/touch.js: its buttons; the hints of the keys, the phone's way)
+  'Действие': 'Action', 'Ещё': 'More', 'Тормоз': 'Brake', 'Приручить': 'Tame', 'Приказ': 'Order',
+  'Поверни телефон боком': 'Turn the phone sideways', 'Нажми на мир, чтобы играть': 'Tap the world to play',
+  'Нажми на экран, чтобы снова управлять': 'Tap the screen to take control again',
+  'Или нажми на мир': 'Or tap the world', 'Где ты и куда идти': 'Where you are and where to go',
+  'Вещи, карты, бестиарий': 'Things, cards, bestiary', 'Задания и записи мира': "Tasks and the world's notes",
+  'Нажми на экран — дальше · ☰ — закончить разговор': 'Tap the screen — next · ☰ — end the talk',
+  'Нажми на экран — дальше · ☰ — пропустить': 'Tap the screen — next · ☰ — skip',
+  '1 — Следопыт · 2 — Снайпер · ☰ — подумать': '1 — Tracker · 2 — Sniper · ☰ — think it over',
+  '☰ — не сегодня': '☰ — not today', '☰ — уйти': '☰ — leave', '✕ — закрыть': '✕ — close',
+  '✕ — закрыть · вкладки и листание — пальцем': '✕ — close · tabs and scrolling — by finger',
+  'Нажми на вещь, чтобы увидеть её': 'Tap a thing to see it', 'На её карточке — надеть, снять, выбросить': 'On its card: wear, take off, drop',
+  'Тащи карту пальцем': 'Drag the map with a finger', 'Два пальца — масштаб': 'Two fingers — zoom', '✕ — закрыть карту': '✕ — close the map',
 };
 
 /** Templates: a piece with holes ({0}: a number or a name, itself translated), its English with the same holes. */
@@ -1124,6 +1143,8 @@ export const TPL = [
   ['{0} игрока', '{0} players'],
   ['{0} игроков', '{0} players'],
   ['неуязвим(а) {0} с', 'invulnerable for {0} s'],
+  ['{0} · неуязвим ещё {1}', '{0} · invulnerable for {1}'], // (the bot of the stream's shield: client/online.js, client/autopilot.js)
+  ['бот · {0}', 'bot · {0}'],
   ['PvP: вкл · выкл через {0} с', 'PvP: on · off in {0} s'],
   ['PvP выключится через {0} с (P — остаться)', 'PvP turns off in {0} s (P — stay on)'],
   ['пинг {0} мс', 'ping {0} ms'],

@@ -11,6 +11,7 @@ STATE=${STATE:-/opt/gtamidfable}
 UNITS=${UNITS:-/etc/systemd/system}
 ETC=${ETC:-/etc/gtamidfable} # the developer's wallet, root's alone (dev-gate.js)
 ADMIN_FROM=${ADMIN_FROM:-/root/gtamidfable-admin.env} # where deploy.sh put it
+BOTS_FROM=${BOTS_FROM:-/root/gtamidfable-bots.env} # the bots of the stream (server/bot-guard.js), where deploy.sh put them
 PORT=8092       # serve.js's port; the tunnel's routes point at http://localhost:8092
 NODE_MAJOR=22   # the Node.js line the game and its tools are run on (CLAUDE.md, «Stack»)
 START_WAIT=120  # s: the server builds the island before it listens (10–30 s, more as the island grows)
@@ -58,11 +59,23 @@ else
   echo "  не прислан"
 fi
 
+echo "== бот стрима"
+# (sent by deploy.sh, never printed. Not sent: the one kept before stays)
+if [ -s "$BOTS_FROM" ]; then
+  mkdir -p "$ETC" && chmod 700 "$ETC"
+  install -m 600 "$BOTS_FROM" "$ETC/bots.env"
+  rm -f "$BOTS_FROM"
+  echo "  есть (не показываю)"
+else
+  echo "  не прислан"
+fi
+
 echo "== служба"
 # PUBLIC=1: the visitors are strangers, nobody of them is the developer (serve.js: the F8 replay is not for them)
 # ONLINE=1: the game online is on here (serve.js isOnline): WebSockets at /ws on the same port, through the same tunnel
 # DATA: where the players' progress is kept (serve.js dataDir), the one folder the service may write (ReadWritePaths)
 # MAP=island: the game is played on the island (shared/island.js; serve.js mapName names it to the page and the room)
+# admin.env, bots.env: the developer's wallet (ADMIN_WALLET) and the bots of the stream (BOT_IDS: serve.js botIds)
 cat > "$UNITS/gtamidfable.service" <<UNIT
 [Unit]
 Description=GtaMidFable (serve.js: the site and the game online)
@@ -78,6 +91,7 @@ Environment=ONLINE=1
 Environment=DATA=$STATE/data
 Environment=MAP=island
 EnvironmentFile=-$ETC/admin.env
+EnvironmentFile=-$ETC/bots.env
 ExecStart=$NODE serve.js
 Restart=always
 RestartSec=2

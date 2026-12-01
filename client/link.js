@@ -109,6 +109,7 @@ function keep(old, now, same) {
  * @property {string} name
  * @property {number} max  her whole health
  * @property {boolean} pv  her PvP is on (the room's word: a red name over her, a red dot on the map)
+ * @property {boolean} bot  the stream's bot
  * @property {{hero:import('../shared/hero.js').Hero, archer:import('../shared/protocol.js').Shots, events:any[], told:number, monsters:{hits:any[], struck:number}}} view
  * @property {{x:number, y:number, z:number, yaw:number}} at  where she is drawn
  */
@@ -128,6 +129,7 @@ export class Link {
     this.id = 0; // her number in the room; 0: not in yet
     this.name = '';
     this.kept = ''; // what her progress is kept by on the server ('wallet', 'browser'; '': nowhere): protocol.js 'hi'
+    this.bot = false; // she is the stream's bot ('hi')
     /** Her tasks as the server last said them (null: not yet): each snapshot's word is put back before her keys are played again. @type {import('../shared/protocol.js').QuestWire | null} */
     this.quest = null;
     /** Her side tasks as the server last said them (null: not yet). @type {import('../shared/protocol.js').SideWire | null} */
@@ -172,7 +174,7 @@ export class Link {
   take(msg) {
     const m = typeof msg === 'string' ? ((this.stats.inB += msg.length), JSON.parse(msg)) : msg;
     if (m.t === 's') this.snap(m);
-    else if (m.t === 'hi') m.v === PROTOCOL ? ((this.id = m.id), (this.name = m.name), (this.kept = m.kept || ''), (this.sim.garage.color = RIDE.colors[(m.id - 1) % RIDE.colors.length]), this.hidden && this.say({ t: 'h', h: 1 })) : (this.why = 'protocol');
+    else if (m.t === 'hi') m.v === PROTOCOL ? ((this.id = m.id), (this.name = m.name), (this.kept = m.kept || ''), (this.bot = m.bot === 1), (this.sim.garage.color = RIDE.colors[(m.id - 1) % RIDE.colors.length]), this.hidden && this.say({ t: 'h', h: 1 })) : (this.why = 'protocol');
     else if (m.t === 'p') this.pong(m.c);
     else if (m.t === 'no') this.why = m.why;
   }
@@ -252,8 +254,8 @@ export class Link {
     if (s.me.ride) B.ride = s.me.ride;
     if (s.me.pv) B.pv = s.me.pv;
     const them = s.them.map(w => {
-      const o = T.get(w.id) || { id: w.id, name: '', max: 1, hero: {}, archer: {}, car: null, pv: 0 };
-      const e = { id: w.id, name: w.name ?? o.name, max: w.max ?? o.max, hero: { ...o.hero, ...w.hero }, archer: { ...o.archer, ...w.archer }, car: 'car' in w ? w.car : o.car, pv: w.pv ?? o.pv, ev: w.ev || [] };
+      const o = T.get(w.id) || { id: w.id, name: '', max: 1, hero: {}, archer: {}, car: null, pv: 0, bot: 0 };
+      const e = { id: w.id, name: w.name ?? o.name, max: w.max ?? o.max, hero: { ...o.hero, ...w.hero }, archer: { ...o.archer, ...w.archer }, car: 'car' in w ? w.car : o.car, pv: w.pv ?? o.pv, bot: w.bot ?? o.bot, ev: w.ev || [] };
       if (w.archer.arrows) e.archer.arrows = w.archer.arrows.map(readArrow);
       T.set(w.id, e);
       return e;
@@ -370,9 +372,10 @@ export class Link {
       const ta = A.get(o.id) || B.get(o.id), tb = B.get(o.id) || ta;
       if (!ta) continue; // (she has just come: drawn once her moment is reached)
       let v = this.others.get(o.id);
-      if (!v) this.others.set(o.id, (v = { id: o.id, name: o.name, max: o.max, pv: false, view: { hero: null, archer: null, events: [], told: 0, monsters: { hits: [], struck: 0 } }, at: { x: 0, y: 0, z: 0, yaw: 0 } }));
+      if (!v) this.others.set(o.id, (v = { id: o.id, name: o.name, max: o.max, pv: false, bot: false, view: { hero: null, archer: null, events: [], told: 0, monsters: { hits: [], struck: 0 } }, at: { x: 0, y: 0, z: 0, yaw: 0 } }));
       v.max = o.max;
       v.pv = o.pv === 1;
+      v.bot = o.bot === 1;
       v.view.hero = blendHero(ta.hero, tb.hero, f);
       const shots = later(ta.archer, s), V = v.view.archer;
       v.view.archer = V ? { arrows: keep(V.arrows, shots.arrows, sameShot), traps: keep(V.traps, shots.traps, samePlace), rains: keep(V.rains, shots.rains, samePlace) } : shots;

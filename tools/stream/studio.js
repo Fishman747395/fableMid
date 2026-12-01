@@ -8,11 +8,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STUDIO } from './config.js';
-import { emptyState, readState, chat, act, overlayOf, promptOf, parseIrc, cleanChannel, budgetOf } from './studio-core.js';
+import { emptyState, readState, chat, act, overlayOf, promptOf, parseIrc, cleanChannel, budgetOf, suspicious, dailyOf, topIdeas, dailyAt, clockOf } from './studio-core.js';
 
+// (for the tests and pictures only: STUDIO_PORT another port, STUDIO_DATA another folder than the real state,
+// STUDIO_CLOCK an ISO time the studio's clock starts from, to see the stream at 19:55 at any hour)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DATA = path.join(HERE, 'data'), FILE = path.join(DATA, 'state.json');
-const now = () => Date.now() / 1000;
+const DATA = process.env.STUDIO_DATA ? path.resolve(process.env.STUDIO_DATA) : path.join(HERE, 'data'), FILE = path.join(DATA, 'state.json');
+const PORT = +process.env.STUDIO_PORT || STUDIO.port;
+const SHIFT = process.env.STUDIO_CLOCK ? Date.parse(process.env.STUDIO_CLOCK) - Date.now() : 0;
+const now = () => (Date.now() + (SHIFT || 0)) / 1000;
 // every line also goes to data/studio.log, so that what went wrong can be read later (no secrets are ever logged here)
 const log = (...a) => {
   const line = [new Date().toISOString().slice(0, 19), ...a].join(' ');
@@ -110,7 +114,16 @@ const server = http.createServer((req, res) => {
     if (url.pathname === '/overlay-qr.png') return send(res, 200, page('overlay-qr.png'), TYPES['.png']);
     // (the game's page reads it too, for F6's clip: client/clip.js; a page of another address is let read it, nothing else)
     if (url.pathname === '/overlay.json') return res.setHeader('Access-Control-Allow-Origin', '*'), send(res, 200, JSON.stringify(overlayOf(state, now())));
-    if (url.pathname === '/state.json') return send(res, 200, JSON.stringify({ ...state, prompts: Object.fromEntries(state.ideas.filter(i => i.status === 'approved').map(i => [i.n, promptOf(i)])), weights: STUDIO.weights, budgetNow: budgetOf(state, now()), problem, node: process.version, line: ws && ws.readyState === 1 ? joined : '' }));
+    if (url.pathname === '/state.json') {
+      const t = now(), day = dailyOf(state, t);
+      return send(res, 200, JSON.stringify({
+        ...state,
+        prompts: Object.fromEntries(state.ideas.filter(i => i.status === 'approved').map(i => [i.n, promptOf(i)])),
+        weights: STUDIO.weights, budgetNow: budgetOf(state, t), problem, node: process.version, line: ws && ws.readyState === 1 ? joined : '',
+        why: Object.fromEntries(state.ideas.map(i => [i.n, suspicious(i.text)]).filter(w => w[1])), // (the ideas the overlay never shows)
+        daily: { at: dailyAt(), on: day, top: day ? day.top.map(i => i.n) : topIdeas(state, t - STUDIO.daily.days * 86400).slice(0, STUDIO.daily.top).map(i => i.n), picked: state.ideas.find(i => i.day === clockOf(t).day)?.n ?? null },
+      }));
+    }
     return send(res, 404, '"no"');
   }
   // (a page of the public address asking this computer: Chrome asks first whether it may, Private Network Access)
@@ -127,7 +140,7 @@ const server = http.createServer((req, res) => {
         a = JSON.parse(body);
       } catch {}
       if (!a || typeof a.act !== 'string') return send(res, 400, '"no"');
-      if (a.act === 'budget') a.t = now(); // (the time is the studio's, not the page's)
+      a.t = now(); // (the time is the studio's, not the page's)
       const before = state.channel, r = act(state, a);
       if (r.ok) save();
       if (state.channel !== before) rejoin();
@@ -138,7 +151,7 @@ const server = http.createServer((req, res) => {
   }
   send(res, 405, '"no"');
 });
-server.listen(STUDIO.port, STUDIO.host, () => {
-  log(`the studio: http://${STUDIO.host}:${STUDIO.port}/studio  ·  Streamlabs: http://${STUDIO.host}:${STUDIO.port}/overlay`);
+server.listen(PORT, STUDIO.host, () => {
+  log(`the studio: http://${STUDIO.host}:${PORT}/studio  ·  Streamlabs: http://${STUDIO.host}:${PORT}/overlay`);
   connect();
 });

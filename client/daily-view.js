@@ -8,6 +8,7 @@ import { DAILY } from '../shared/config/daily.js';
 import { gearOf } from '../shared/daily.js';
 import { SPECIES } from '../shared/config/bestiary.js';
 import { BANDS } from '../shared/config/progress.js';
+import { isTouch } from './phone.js';
 
 const fmt = v => v.toFixed(1);
 // a boss barred to her, by why (shared/daily.js barOf): each line whole, so that it is said in English as a whole
@@ -56,7 +57,7 @@ export class DailyView {
       { who: 'stone', name, text: `Раз в день здесь бросают вызов одному боссу. Победа — очки, поражение — попытка сгорит до завтра. Твоё снаряжение: ${fmt(gear)}, очков: ${D.rec.points}.` },
       { who: 'stone', name, text: list.join(' · ') },
     ];
-    const nums = open.map((_, i) => i + 1).join(', '), hint = open.length ? `${nums} — выбрать · Esc — не сегодня` : 'Esc — уйти';
+    const nums = open.map((_, i) => i + 1).join(', '), hint = isTouch() ? (open.length ? `${nums} — выбрать · ☰ — не сегодня` : '☰ — уйти') : open.length ? `${nums} — выбрать · Esc — не сегодня` : 'Esc — уйти'; // (a phone: client/touch.js)
     this.talk.play(lines, { key: 'stone', x: s.x, y: s.y, z: s.z }, { hint, keys: open.map((_, i) => `Digit${i + 1}`), pick: i => (this.want = open[i]) });
     window.REC?.note('босс дня', `доска: ${open.join(', ') || 'никого'}`);
   }

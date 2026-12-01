@@ -10,6 +10,101 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## Played on a phone (1 Dec): the owner's decisions, built by agents
+
+The owner: iPhone and Android, held sideways only; on the screen «Удар» and four spells (ПКМ, E, R, 1), the rest behind
+«Ещё»; «пусть машина призывается рядом с респауном человека с телефона и надо ему тоже дать возможность призвать
+машину». Built: `client/phone.js` (is this a phone; at the page's start: `body.phone`), `client/touch.js` (fetched only
+on a phone: the stick, the camera's finger, the buttons as the very keys of the keyboard, the pause ☰, the ✕ of the
+map, the bag and the journal, her car called as she first plays and as she rises, the camera coming round to her way),
+`client/touch-aim.js` (a blow or a spell with the stick let go is aimed at the nearest creature before her: only the aim
+her keys carry), the map zoomed with two fingers, the hints of the keys in the phone's words, the PWA manifest. Nothing of
+the Sim, the server or `PROTOCOL` changed. Found on the way: a tab that had chosen before a load (a new hero, the
+language) had no lines in its pause's menu, on the computer too (fixed: `menu.js choose`). **Not yet tried on a real
+iPhone or Android** (headless Chrome with real touches only: `tools/headless/touch-shots.mjs`).
+
+## The stream's bot: the game plays itself (30 Nov, night): the owner's 24/7 stream, decided with him
+
+A Twitch stream from his home PC, day and night, in which the game plays itself on the public server, like a player,
+and is worth watching (an arcade's attract mode, not the quickest climb). Built by an agent overnight.
+- **The page that plays** (`?bot`: `client/autopilot.js`, fetched only then; the island's start does not carry it):
+  the menu answered (a guest: the browser's own key, the same player after every load), no mouse captured
+  (`Input.auto`), no pause menu, the HUD as a player's; a camera director that moves the follow camera as a mouse would
+  (behind her going, nearer and lower towards whom she strikes, further back at the wheel: `FollowCam.zoom`); her
+  shield on screen; loaded again every 6 h and when the line is lost or quiet; `?bot&id` once, off stream: her id.
+- **The autopilot** (`shared/autopilot.js`): a player that gives keys, nothing more (they go on the wire as anyone's:
+  the Sim and the room know nothing of it). A director loops activities with time budgets: a hunt at a pack's place of
+  her level near her (the map's `W.packs`: what a player sees, the same alone and online), her loot (drops, a chest),
+  a second hunt, then her car called (C) and driven **along the roads** to another place (`W.sites`, the old town, the
+  stops), a stroll through a town she came to, the elder when her task sends her. How she runs and fights is the
+  pace-bot's, moved into `shared/bot-player.js` and `shared/bot-ways.js` (`config/bot.js`): one code for both (the
+  pace-bot's run is the same to the step). At the wheel: Dijkstra over the junctions of `roadsOf` and the street
+  drivers' own `driverPedals`, given a view of the game with a junctions' map and a luck of its own (no number of the
+  Sim's luck is taken, no junction of the game reserved: `shared/autopilot-drive.js`); its pedals pressed as keys
+  (-1/0/1, the mean kept over steps: the wire carries no fraction).
+- **The watchdog**: no progress (moved past her last marks, struck, felled, earned, healed resting) for 12 s: her way
+  out by a finer search (squares of 0.5 m: a door her 2 m squares do not see, a wall's square a blow put her in), her
+  car backed up; 24 s: what she is at given up (the creatures she cannot reach let be) and a sweep (each of the eight
+  ways round her in turn, then the one that took her furthest: a prop's boxes the searches do not see); 40 s: her car
+  called where she stands and a drive away; 90 s: counted as not got out of, and it all begins again. Counted: stalls
+  by level, the longest, those never got out of (the soaks found two traps, each fixed and kept in the tests).
+- **The server** (`server/bot-guard.js`): the bot is known by its record (`players.js recordOf`: the hash of its key,
+  worked out from the key the page sent, never from a word of the page), listed in `BOT_IDS` (the owner's
+  `deploy/gtamidfable.env` → `/etc/gtamidfable/bots.env`, as `ADMIN_WALLET`). Its name `AUTOPILOT.name`, «бот» over its
+  head for the others, its PvP always on, and at most `BOT_GUARD.deaths` (3) falls in `window` (3600 s): then no blow
+  lands on it, a player's or a creature's (`hero.aegis`, s left, the room's word, checked in `life.js hurtHero`) until the
+  oldest fall is an hour old. Its falls are kept in the room's memory (a restart forgets them), not in the Sim, not on
+  the disk: the players' records keep their shape. `PROTOCOL` 22: `bot` in 'hi' and `them`, `aegis` with a hero.
+- **Online her class is the archer** (`NET.classes`): the blade's chain does not know players yet. Alone the class is
+  `AUTOPILOT.cls` (the blade) where it is open.
+- Proof: `tools/autopilot-test.js` (in test:quick and test:fast): an hour of the blade (level 15, 233 kills, 23 km
+  driven in 12 drives to 12 places, 3 stalls all got out of, the longest 25 s; activities: hunt 53 %, drive 44 %, the
+  rest the quest, the loot, the strolls), twenty minutes of the archer, the same play twice, a heroine walled into a
+  house gets out, and four minutes online (a page's `Link` against the island's room: 24 kills, level 5, the room knows
+  her as the bot). `--soak 8`: eight hours in ~3 minutes of the machine, no stall unresolved, the heap steady
+  (120–155 MB): the blade level 26, 1451 kills, 201 km driven in 71 drives to 23 places, 6 stalls (the longest 25 s);
+  the archer level 24, 873 kills, 198 km in 86 drives to 35 places, 7 stalls (the longest 25 s). Activities over the 8
+  hours: hunt ~47 %, drive ~50 % (with the walk to the car and the call), loot and strolls ~1–2 %, fights 3–12 %. `tools/online-test.js`: the bot by its record, its PvP, three falls then the shield (the fourth
+  lethal arrow deals nothing; the window frees after the hour), a page that sends the bot's id as its key, or a wallet,
+  is no bot. Pictures: `tools/headless/autopilot-shots.mjs` (alone, in jumps to its moments; online, a second page that
+  fells it until it is shielded).
+- **Not done / the owner's**: the line `BOT_IDS=` of `deploy/gtamidfable.env.example` (the file is not in the agent's
+  copy); half her time is on the road (a cleared place gives no more packs for minutes, and the next is a drive off:
+  more hunts before a drive, `AUTOPILOT.plan`, or teleports between villages, an open decision of VISION.md); the
+  class online (opening the blade online is `NET.classes` and `Rivals.cut`); she does not fight back at a player.
+- Found on the way: a short sound's `stop()` was set before its `start()` (`client/sound.js`): Chrome throws, and the
+  jump, swing, dash, leap and bolt sounds were lost; fixed.
+
+## The 24/7 stream: the studio's overlay round the clock (30 Nov, night; `tools/stream/`, no game code)
+
+The owner's goal: a Twitch stream from the home PC around the clock, the game playing itself (`?bot`, another agent's)
+under the studio's overlay. Built (`tools/stream/config.js` holds every number and text; the owner's clock is
+`STUDIO.tz`, Europe/Warsaw, whatever the PC's):
+- **«Как помочь разработке»**: a big panel top left (over the sky, clear of her and of the game's bars) at every
+  `help.every` s of the clock (600: 12:00, 12:10 …) for `help.show` s (15), never in the prompt of the day's minutes;
+  the game's address (`fable.mid.now`; the QR made anew for it), `!идея`, `!за`, «в 20:00 промт дня»; Telegram /
+  Discord / GitHub links wait off in `help.links`.
+- **The prompt of the day** (`daily`: 20:00, from 10 min before to 30 after): the overlay counts down and shows the
+  day's top 5 by votes (ties: the older first) in the place of the ideas; at the time «выбираем»; then «Выбран: №…».
+  In the studio one click («Выбрать», «Сделать промтом дня») only marks the idea (`act pick`: `idea.day`, to the poll)
+  and opens it for her words: approving is still only her `approve` (a test walks every other word, the votes and the
+  clock through 20:00 and finds nothing approved).
+- **Suspicious ideas** (`suspicious`: rules for orders to an AI, secrets, wallets, the economy, players' data, the
+  server, links) are flagged in the studio and never reach the overlay (its ideas, the day's top, the taken list).
+- **«Последние взятые промты»** top left: the last 5 approved or built, 3 at a time, turning every 8 s; «строим» /
+  «построено» / «в игре с DD.MM» (`act ship`; an idea keeps `taken`, `builtAt`, `shipped`: a record without them is
+  read as before and says no date).
+- The cancelled daily AI share (30 Nov) is gone from the overlay and the studio; what is left of the week stays.
+- **`start-autostream.bat`**: the studio minimized, waits for it and the internet, the game in a Chrome of its own
+  profile (`--app` 1920×1080 or `--kiosk`, no background throttling, autoplay, the GPU), then OBS
+  `--startstreaming --minimize-to-tray` (its OBS 32 crash mark taken away first, or it waits on «safe mode?») or
+  Streamlabs (one click). Windows, BIOS, Twitch's 48 h (a nightly restart by `schtasks`), Parsec, the daily check and a
+  friend's setup with the Claude app: `README-STREAM.md`, «Автострим на домашнем ПК».
+- Proof: `tools/stream-studio-test.js` (14 tests, now in `test:quick` too); pictures at 1920×1080 and 720p over a game
+  shot, with a seeded state and the clock set (`STUDIO_CLOCK`, `STUDIO_DATA`, `STUDIO_PORT`):
+  `tools/headless/overlay-shots.mjs`. **Not done:** the .bat never ran on Windows; the live Twitch chat never read
+  from the cloud.
+
 ## The half-abandoned town and the road's happenings (29 Nov, night): road map 2.3 and the rest of 2.2 (pillar 2)
 
 **The town, as a grey box** (`shared/town.js`, its houses `shared/town-parts.js`, numbers `shared/config/town.js`; the

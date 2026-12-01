@@ -15,6 +15,7 @@ import { TICK, NET } from '../shared/config/core.js';
 import { Room } from './room.js';
 import { PROTOCOL } from '../shared/protocol.js';
 import { Players, recordOf } from './players.js';
+import { BotGuard } from './bot-guard.js';
 
 // who connects: behind the Cloudflare tunnel every connection comes from this computer, and then (only then) its header names the visitor
 const visitor = req => {
@@ -28,14 +29,16 @@ const visitor = req => {
  * player's progress at once (the server is being stopped).
  * @param {import('node:http').Server} server @param {Record<string, any>} maps  the maps by name (island.js MAPS,
  *   loadMap), each built: the first is the one a page that names none comes to
- * @param {{gate?:import('../dev-gate.js').DevGate, dev?:(sid:unknown) => boolean, data?:string}} [o]  gate: the
+ * @param {{gate?:import('../dev-gate.js').DevGate, dev?:(sid:unknown) => boolean, data?:string, bots?:string[]}} [o]  gate: the
  *   wallets' sessions (a player who signed in is kept by her wallet); dev: is a session the developer's; data: the
- *   folder the players' progress is kept in (none: nowhere)
+ *   folder the players' progress is kept in (none: nowhere); bots: the records of the bots of the stream
+ *   (server/bot-guard.js: one guard for every room, its falls counted whichever room it is in)
  */
 export function goOnline(server, maps, o = {}) {
   const store = o.data ? new Players(o.data) : null, wss = new WebSocketServer({ noServer: true, maxPayload: NET.size, perMessageDeflate: { threshold: 256 } });
   const rooms = new Map(Object.entries(maps).map(([name, W]) => [name, new Room(W, store)])), first = [...rooms.values()][0];
-  for (const room of rooms.values()) room.dev = o.dev || (() => false);
+  const guard = new BotGuard(o.bots || []);
+  for (const room of rooms.values()) (room.dev = o.dev || (() => false)), (room.guard = guard);
   const everyone = () => [...rooms.values()].reduce((n, r) => n + r.players.size, 0);
   const from = new Map(); // a visitor → her pages open now
 

@@ -51,6 +51,7 @@ import { CHESTS } from '../shared/config/chests.js';
 import { copyItem } from '../shared/save.js';
 import { dayOf, noDaily } from '../shared/daily.js';
 import { DAILY } from '../shared/config/daily.js';
+import { BotGuard } from './bot-guard.js';
 
 /**
  * A player in the room.
@@ -91,9 +92,11 @@ import { DAILY } from '../shared/config/daily.js';
  * @property {boolean} drain  her line is let empty (nothing more is sent her until she has had all): the next shows how quick it is
  * @property {number[]} carried  the room's steps at which she said she had had one more snapshot, of the last NET.span
  * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string, daily:string}} mine  her own game as her page was last sent it (protocol.js fresh)
- * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1}>} theirs  each of the others as her page was last sent her
+ * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1, bot?:1}>} theirs  each of the others as her page was last sent her
  * @property {{hits:object[], ev:{id:number, ev:object}[]}} owe  the blows near her and what the others did, of the snapshots she was not sent (behind, not hidden)
  * @property {Map<number, string | null>} peds  the people of the street in her sight as she was last sent each (protocol.js packPed: what must change for her to be sent again)
+ * @property {boolean} bot  she is the bot of the stream (server/bot-guard.js: by her record, listed in the server's own environment)
+ * @property {boolean} down  she lay fallen after the room's last step (the bot's falls are counted as they begin)
  */
 
 const APART = 1e-3; // m: two players nearer than this are one place (walk)
@@ -130,6 +133,8 @@ export class Room {
     /** The server's clock, ms (the day of the daily boss is by it: shared/daily.js dayOf; a test gives its own). */
     this.now = () => Date.now();
     this.chests = new Pool(world); // the chests: which lie where, who has opened which
+    /** The bot of the stream: who it is, its PvP, its falls and its shield (server/net.js gives the server's; a room of its own: nobody). */
+    this.guard = new BotGuard();
   }
 
   /**
@@ -147,7 +152,7 @@ export class Room {
     const twin = record && [...this.players.values()].find(o => o.record === record);
     if (twin) twin.send({ t: 'no', why: 'elsewhere' }), this.leave(twin.id), twin.close();
     if (this.players.size >= NET.players) return send({ t: 'no', why: 'full' }), null;
-    const id = this.nextId++, sim = arena(new Sim(this.world));
+    const id = this.nextId++, sim = arena(new Sim(this.world)), bot = this.guard.is(record);
     sim.hero.safe = FIGHT.safe; // (she has just come into the world: nothing hurts her for a while, as after rising)
     const h = Object.assign(sim.hero, this.entry());
     const kept = (record && this.store && (this.store.read(record) || (o.from && this.store.read(o.from)))) || { lvl: 1, xp: 0, quest: { i: 0, got: 0 }, side: noSide() };
@@ -175,13 +180,15 @@ export class Room {
     const came = arrivalOf(this.world, o.at);
     if (came) Object.assign(h, this.entry(came), { yaw: came.yaw });
     /** @type {Player} */
-    const p = { id, name: `Игрок ${id}`, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who: record ? parseInt(record.slice(0, 12), 16) : id, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
+    const p = { id, name: this.guard.name(bot, id), bot, down: false, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who: record ? parseInt(record.slice(0, 12), 16) : id, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
       busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare, daily: '' }, theirs: new Map(), owe: { hits: [], ev: [] } };
     D.spawn = (kind, x, z, o) => Object.assign(this.herd.add(kind, x, z, o), { foe: id });
     D.bossBy = n => this.herd.loose.find(m => m.id === n) || null;
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
     this.players.set(id, p);
-    send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '' });
+    this.guard.before(p); // (the bot: its PvP on from its first snapshot)
+    this.guard.after(p); // (and its shield, come in again after it fell too often of late)
+    send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '', ...(bot && { bot: 1 }) });
     return p;
   }
 
@@ -350,6 +357,7 @@ export class Room {
     this.afterHerd(list);
     this.peds.stepRoom(list, blows, this.tick + 1);
     this.sealed(list);
+    for (const p of list) this.guard.after(p); // (the bot: a fall counted, its shield)
     for (const p of list) this.gather(p);
     this.tick++;
     if (this.store && this.tick % Math.round(KEEP.every / TICK) === 0) for (const p of list) this.keep(p);
@@ -451,6 +459,7 @@ export class Room {
   // goes to the others.
   walk(p, inp, list, from, now) {
     stepPvp(p.sim, inp); // (P: her PvP on, or off after a wait; the others' bodies are put as she has it now)
+    this.guard.before(p); // (the bot's is always on)
     p.sim.trams.at = now; // (the trams where the room's step her keys are stepped at has them: trams.js)
     const rides = new Map(), mine = pvpOf(p.sim).on;
     for (const o of list) {
@@ -532,8 +541,10 @@ export class Room {
       }
       let t = p.theirs.get(o.id);
       if (!t) p.theirs.set(o.id, (t = { hero: new Map(), archer: new Map(), name: '', max: 0, car: '', pv: 0 }));
+      /** @type {import('../shared/protocol.js').Theirs} */
       const e = { id: o.id, hero: fresh(w.hero, t.hero), archer: fresh(w.archer, t.archer) };
       if (t.name !== o.name) e.name = t.name = o.name;
+      if (o.bot && !t.bot) e.bot = t.bot = 1; // (the bot of the stream: once, with its name)
       if (t.max !== w.max) e.max = t.max = w.max;
       if (t.car !== w.cs) (t.car = w.cs), (e.car = w.car);
       const pv = pvpOf(o.sim).on ? 1 : 0;

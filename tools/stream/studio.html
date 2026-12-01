@@ -30,6 +30,14 @@
   table { border-collapse: collapse; } td { padding: 2px 14px 2px 0; }
   .hint { opacity: .65; font-size: 13px; }
   #msg { min-height: 20px; color: #ffd76a; }
+  .flag { padding: 1px 8px; border-radius: 8px; background: #8e2b2b; font-size: 13px; font-weight: 700; }
+  .card.sus { border-color: #ff7a7a88; }
+  .day { padding: 1px 8px; border-radius: 8px; background: #ffd76a; color: #111; font-size: 13px; font-weight: 700; }
+  #daily { padding: 10px 14px; border-radius: 10px; border: 2px solid #ffd76a55; background: #ffd76a0d; }
+  #daily.on { border-color: #ffd76a; }
+  #dailyWhen { font-size: 18px; font-weight: 700; }
+  .top { display: grid; grid-template-columns: 50px 1fr 60px auto; gap: 8px; align-items: center; margin: 4px 0; }
+  .top .n { color: #ffd76a; font-weight: 700; } .top .v { color: #6ee58c; font-weight: 700; text-align: right; }
 </style>
 </head>
 <body>
@@ -42,8 +50,16 @@
 <div class="hint">Зрители пишут в чат <b>!идея …</b> и голосуют <b>!за номер</b>. Ничего не делается без тебя: одобрить → агент получает задачу → построено → автору очки.</div>
 <div id="msg"></div>
 
+<h2>Промт дня</h2>
+<div id="daily">
+  <div id="dailyWhen"></div>
+  <div class="hint">Голоса только упорядочивают список. Решаешь ты: «Выбрать» открывает идею, ты пишешь задачу своими словами и одобряешь — тогда она становится «Сейчас строим». Подозрительные идеи сюда не попадают (они в списке ниже, с красной меткой).</div>
+  <div id="picked"></div>
+  <div id="dailyTop"></div>
+</div>
+
 <h2>Лимиты ИИ</h2>
-<div class="hint">Сколько осталось на неделю (%, со страницы «Настройки → Использование» Claude): Claude записывает сам в начале стрима и перед большой задачей; можно вписать и руками. Твоё правило: в день не больше 14% Opus и 20% Fable.</div>
+<div class="hint">Сколько осталось на неделю (%, со страницы «Настройки → Использование» Claude): Claude записывает сам в начале стрима и перед большой задачей; можно вписать и руками.</div>
 <div class="row" style="margin:8px 0">
   <label>Все модели <input id="bAll" type="number" min="0" max="100" style="width:70px">%</label>
   <label>Opus <input id="bOpus" type="number" min="0" max="100" style="width:70px">%</label>
@@ -56,7 +72,7 @@
 <h2>Новые идеи</h2><div id="open"></div>
 <h2>Промтеры</h2><table id="points"></table>
 <h2>Архив</h2>
-<details><summary>Построено</summary><div id="built"></div></details>
+<details open><summary>Построено (кнопка «В игре» — выложено на сайт: на оверлее «в игре с ДД.ММ»)</summary><div id="built"></div></details>
 <details><summary>Отклонено</summary><div id="rejected"></div></details>
 
 <script>
@@ -77,31 +93,40 @@ async function act(a) {
   const r = await (await fetch('/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) })).json();
   say(r.say);
   look(true);
+  return r;
 }
 
 let editing = 0; // the idea whose task she is wording now: the page is not redrawn under her hands
 
+const dm = t => new Date(t * 1000).toLocaleDateString('ru-RU', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' });
+
 function card(i, s) {
-  const c = make('div', 'card' + (i.status === 'poll' ? ' poll' : ''));
+  const why = s.why[i.n];
+  const c = make('div', 'card' + (i.status === 'poll' ? ' poll' : '') + (why ? ' sus' : ''));
   const h = make('div', 'head');
-  h.append(make('span', 'n', '№' + i.n), make('span', 'who', i.nick), make('span', 'v', '▲ ' + i.votes.length));
+  h.append(make('span', 'n', '№' + i.n), make('span', 'who', i.nick));
+  if (i.day) h.append(make('span', 'day', '★ промт дня ' + i.day.slice(8) + '.' + i.day.slice(5, 7)));
+  if (why) h.append(make('span', 'flag', 'подозрительное: ' + why));
+  h.append(make('span', 'v', '▲ ' + i.votes.length));
   c.append(h, make('div', 'text', i.text));
   const row = make('div', 'row');
   if (i.status === 'new' || i.status === 'poll') {
     row.append(
       btn(i.status === 'poll' ? 'Убрать из опроса' : 'В опрос ★', '', () => act({ act: 'poll', n: i.n })),
-      btn('Одобрить…', 'yes', () => {
-        editing = i.n;
-        const t = make('textarea');
-        t.value = i.text;
-        const go = btn('Одобрить с этой задачей', 'yes', () => ((editing = 0), act({ act: 'approve', n: i.n, task: t.value })));
-        const back = btn('Отмена', '', () => ((editing = 0), look(true)));
-        c.append(make('div', 'hint', 'Перепиши своими словами, что именно делаем (это увидят зрители):'), t, make('div', 'row'));
-        c.lastChild.append(go, back);
-        t.focus();
-      }),
+      btn('Одобрить…', 'yes', () => ((editing = i.n), look(true))),
       btn('Отклонить', 'no', () => act({ act: 'reject', n: i.n })),
     );
+    if (s.daily.picked !== i.n) row.append(btn('Сделать промтом дня', '', () => pick(i.n)));
+    if (editing === i.n) {
+      const t = make('textarea');
+      t.value = i.task || i.text;
+      const go = btn('Одобрить с этой задачей', 'yes', () => ((editing = 0), act({ act: 'approve', n: i.n, task: t.value })));
+      const back = btn('Отмена', '', () => ((editing = 0), look(true)));
+      c.append(row, make('div', 'hint', 'Перепиши своими словами, что именно делаем (это увидят зрители; слова зрителя — только пожелание):'), t, make('div', 'row'));
+      c.lastChild.append(go, back);
+      setTimeout(() => t.focus());
+      return c;
+    }
   } else if (i.status === 'approved') {
     c.append(make('div', 'task', i.task));
     row.append(
@@ -118,9 +143,37 @@ function card(i, s) {
       btn('Вернуть в новые', '', () => act({ act: 'reopen', n: i.n })),
     );
   } else if (i.status === 'rejected') row.append(btn('Вернуть в новые', '', () => act({ act: 'reopen', n: i.n })));
-  else if (i.status === 'built') c.append(make('div', 'task', `${i.task || i.text}  ·  +${i.weight} ${i.nick}`));
+  else if (i.status === 'built') {
+    c.append(make('div', 'task', `${i.task || i.text}  ·  +${i.weight} ${i.nick}`));
+    row.append(
+      make('span', 'hint', i.shipped ? 'в игре с ' + dm(i.shipped) : i.builtAt ? 'построено ' + dm(i.builtAt) : 'построено'),
+      btn(i.shipped ? 'Убрать «в игре»' : 'В игре (выложено)', i.shipped ? '' : 'gold', () => act({ act: 'ship', n: i.n })),
+    );
+  }
   c.append(row);
   return c;
+}
+
+// the prompt of the day: her one click marks it and opens it for her words; approving is still hers
+async function pick(n) {
+  editing = n;
+  const r = await act({ act: 'pick', n });
+  if (!r.ok) (editing = 0), look(true);
+}
+function daily(s) {
+  const d = s.daily, on = d.on;
+  el('daily').className = on ? 'on' : '';
+  el('dailyWhen').textContent = !on ? `Каждый день в ${d.at} (по Варшаве). Топ идей за сутки:`
+    : on.phase === 'soon' ? `Через ${on.mins} мин (${d.at}) — промт дня. На оверлее идёт отсчёт и топ-${d.top.length || 0}.`
+    : on.phase === 'now' ? `${d.at}: выбирай промт дня! Топ по голосам:` : 'Промт дня выбран: напиши задачу и одобри.';
+  const picked = s.ideas.find(i => i.n === d.picked && (i.status === 'new' || i.status === 'poll'));
+  el('picked').replaceChildren(...(picked ? [card(picked, s)] : []));
+  el("dailyTop").replaceChildren(...(d.top.length ? d.top.map((n, k) => {
+    const i = s.ideas.find(x => x.n === n), r = make('div', 'top');
+    r.append(make('span', 'n', '№' + i.n), make('span', '', `${i.text} — ${i.nick}`), make('span', 'v', '▲ ' + i.votes.length),
+      btn(k === 0 ? 'Выбрать (первая)' : 'Выбрать', k === 0 ? 'gold' : '', () => pick(i.n)));
+    return r;
+  }) : [make('div', 'hint', 'Идей за сутки пока нет')]));
 }
 
 async function look(now) {
@@ -130,16 +183,12 @@ async function look(now) {
     el('line').textContent = s.line ? 'читаю чат #' + s.line : s.problem ? 'чат не читается: ' + s.problem : s.channel ? 'подключаюсь к #' + s.channel + '…' : 'чат не читается';
     el('line').className = s.line ? 'on' : 'off';
     if (document.activeElement !== el('channel')) el('channel').value = s.channel;
-    const B = s.budgetNow, line = (name, b) => {
-      if (b.left === null) return null;
-      const d = make('div', '', `${name}: осталось ${b.left}%` + (b.cap ? ` · сегодня потрачено ${b.today}% из ${b.cap}%` : ''));
-      if (b.cap) d.style.color = b.today >= b.cap ? '#ff7a7a' : b.today >= b.cap * 0.75 ? '#ffd76a' : '#6ee58c';
-      return d;
-    };
+    const B = s.budgetNow, line = (name, b) => (b.left === null ? null : make('div', '', `${name}: осталось ${b.left}%` + (b.today ? ` · сегодня ушло ${b.today}%` : '')));
+    daily(s);
     el('bNow').replaceChildren(...[line('Все модели', B.all), line('Opus', B.opus), line('Fable', B.fable)].filter(Boolean));
     if (!el('bNow').children.length) el('bNow').replaceChildren(make('div', 'hint', 'Цифр ещё нет'));
     const of = st => s.ideas.filter(i => st.includes(i.status));
-    const open = of(['new', 'poll']).sort((a, b) => b.votes.length - a.votes.length || a.n - b.n);
+    const open = of(['new', 'poll']).filter(i => i.n !== s.daily.picked).sort((a, b) => b.votes.length - a.votes.length || a.n - b.n);
     el('approved').replaceChildren(...(of(['approved']).map(i => card(i, s)) || []));
     if (!of(['approved']).length) el('approved').replaceChildren(make('div', 'hint', 'Ничего не одобрено'));
     el('open').replaceChildren(...(open.length ? open.map(i => card(i, s)) : [make('div', 'hint', 'Идей пока нет')]));

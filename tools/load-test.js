@@ -24,7 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = f => path.relative(ROOT, f).replaceAll('\\', '/');
 // the island's start: at most this many bytes of code (three.js is 1.27 MB of it); before the old world was split
 // off it was 11.5 MB (Warsaw's and Minsk's maps 7.6, the old world's code 0.3)
-const START = { most: 4.77e6 }; // (a guard against a big file pulled in by an import, not against a feature's few KB: the town's builder and the road's happenings were 49 KB of it, 29 Nov)
+const START = { most: 4.78e6 }; // (a guard against a big file pulled in by an import, not against a feature's few KB: the town's builder and the road's happenings were 49 KB of it, the stream's bot's words on the wire and in the dictionary 3 KB (its autopilot is fetched only for ?bot))
 // what the old world's two doors import that the island's start needs too (the reason, for the next reader)
 const BOTH = {
   'shared/forest.js': 'the forest: grown on both maps',

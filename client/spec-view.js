@@ -6,6 +6,7 @@
 import { SPECS } from '../shared/config/classes.js';
 import { npcAt } from '../shared/quests.js';
 import { PEOPLE } from './side-words.js';
+import { isTouch } from './phone.js';
 
 const NAMES = { her: 'Героиня', ...PEOPLE };
 // what the elder says of each class's ways, and how he asks (in the order of SPECS[cls]: the first is the key 1)
@@ -18,7 +19,7 @@ const OFFER = {
   ],
 };
 // the question's line of keys under the last line
-const ASK = { archer: '1 — Следопыт · 2 — Снайпер · Esc — подумать' };
+const ASK = { archer: isTouch() ? '1 — Следопыт · 2 — Снайпер · ☰ — подумать' : '1 — Следопыт · 2 — Снайпер · Esc — подумать' }; // (a phone: client/touch.js)
 
 export class SpecView {
   /** @param {import('../shared/sim.js').Sim} sim @param {import('./talk-scene.js').TalkScene} talk */

@@ -66,6 +66,7 @@ import { ProgressHud } from './progress-hud.js';
 import { FollowCam } from './camera.js';
 import { tiltOf } from './aim.js';
 import { Input } from './input.js';
+import { isTouch } from './phone.js';
 import { WorldMap } from './world-map.js';
 import { QuestView } from './quest-view.js';
 import { SpecView } from './spec-view.js';
@@ -82,7 +83,7 @@ import { loadModel } from './hero-model.js';
 import { askKitPics } from './zone-kit.js';
 import { lateModels, filesOf } from './late-models.js';
 import { CityLifeView } from './city-life-view.js';
-import { Online, isOnline, onlineOnly } from './online.js';
+import { Online, isOnline, onlineOnly, isBot } from './online.js';
 import { MapWay, arrive, wayAddress, inFlight } from './map-way.js';
 import { splashStep, splashDone } from './splash.js';
 import { buildDrillNames } from './drill-names.js';
@@ -107,7 +108,7 @@ const BUDGET = { land: 5, city: 4 };
 // builds the tiles by her at once and a further one every sixth time it is asked (a tile is a long frame); asked this
 // many times, it has built every tile in sight (36 of them on the highest graphics) before the first picture
 const CITY_ASKS = 300;
-const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: 'Пауза', online: 'Меню · онлайн игра идёт дальше', menu: 'Как будешь играть?', again: 'Кликни в окно игры, чтобы снова управлять' };
+const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: isTouch() ? 'Нажми на мир, чтобы играть' : 'Пауза', online: 'Меню · онлайн игра идёт дальше', menu: 'Как будешь играть?', again: isTouch() ? 'Нажми на экран, чтобы снова управлять' : 'Кликни в окно игры, чтобы снова управлять' };
 
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
 const QUIET = { update() {}, setQuality() {} }; // (a drawer of the old map's on the island: nothing to draw)
@@ -130,6 +131,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // room only once she has chosen (who she is goes with her first word)
   const clips = new Clips(canvas, hud); // F6: a vertical clip for TikTok, X, Telegram (the developer's: client/clip.js)
   const menu = new Menu(document.getElementById('menu'), document.getElementById('settings'), ['gfx', 'look', 'jolt'].map(id => document.getElementById(id)), { online: isOnline() });
+  const pilotComing = isBot() ? (menu.done || menu.choose(isOnline() ? 'guest' : ''), import('./autopilot.js')) : null; // (?bot: the game plays itself)
+  const touchComing = !pilotComing && isTouch() ? import('./touch.js') : null; // (a phone: its stick and buttons, fetched only there)
   const day = new DayClock(!!atmo.look.cycle); // the hour (client/day-clock.js): the room's online, the Sim's alone; `low`'s stands
   // What the game does not begin without (her low-poly model, the cars') is fetched while the map is built: the
   // network works while the processor builds; awaited where it is needed. Everything else is a detail: fetched after
@@ -291,8 +294,10 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // the sounds of what happens in the Sim; a browser lets them be heard only after her first click or key. N: off and on (M is the map)
   const sound = new Sound(sim);
   menu.sound = sound; // (the settings' sound line)
+  const pilot = pilotComing ? new (await pilotComing).Pilot({ sim, net, input, cam, talk, sound, hud: /** @type {HTMLElement} */ (document.getElementById('hud')) }) : null;
   const worldMap = new WorldMap(document.getElementById('map'), W); // the map of the world, M
-  for (const first of ['pointerdown', 'keydown']) addEventListener(first, () => sound.wake());
+  const touch = touchComing ? new (await touchComing).Touch({ sim, input, cam, talk, journal, worldMap }) : null; // (a phone: fingers give the keys)
+  for (const first of ['pointerdown', 'keydown', 'touchend']) addEventListener(first, () => sound.wake()); // (a finger lets the sound be heard only as it is lifted)
   addEventListener('keydown', e => e.code === 'KeyN' && !e.repeat && !e.ctrlKey && input.locked && hud.note(sound.toggle() ? 'Звук включён' : 'Звук выключен'));
   // the step the day's hour is of: the room's online (as her page draws the others, and on to now), the Sim's alone
   const dayStep = () => (net ? Math.max(0, net.link.at) + NET.behind : sim.tick);
@@ -340,7 +345,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
       const tilt = bow && playing ? tiltOf(W, sim.hero, sim.monsters.near, ray()) : 0;
       for (; owed >= TICK; owed -= TICK) {
         before = now;
-        const inp = playing && !talk.on ? input.take(cam.yaw, ray, spellsOf(sim.hero), tilt) : { ...NO_INPUT, aim: cam.yaw };
+        const inp = playing && !talk.on ? (pilot ? pilot.take() : input.take(cam.yaw, ray, spellsOf(sim.hero), tilt)) : { ...NO_INPUT, aim: cam.yaw };
         inp.spec = specView.take(); // (her answer to the elder: a key of hers, sent online as the rest)
         inp.daily = dailyView ? dailyView.take() : null; // (the boss of the day she chose at the stone: the same)
         if (net) net.step(inp);
@@ -374,7 +379,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     hopeVillage.update(moved, (net ? dayStep() : sim.tick + part) * TICK, hero); // (the people's step is the game's: the room's online)
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
     const feet = mine ? { x: mine.at.x, y: carViews.of(mine.c).y, z: mine.at.z } : { x: hero.x, y: heroView.y, z: hero.z };
-    const yawWas = cam.yaw, distWas = cam.dist, look = input.look();
+    const yawWas = cam.yaw, distWas = cam.dist, look = pilot ? pilot.look(dt) : touch ? touch.look(dt) : input.look();
     if (!talk.on) cam.update(dt, look, feet, mine ? { yaw: mine.at.yaw, speed: mine.speed } : null); // (a talk holds the camera)
     // (a jerk of the camera goes into the F8 log with what it was: a turn, with the mouse's own move of that frame —
     // a hand's flick goes on the same way over several frames, a false move stands alone — or its distance)
@@ -428,6 +433,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (view) view.cityUniforms.uNight.value = sky.night;
 
     hud.update(sim, dt);
+    if (touch) touch.update(playing);
+    if (pilot) pilot.update(dt);
     mapWay.update();
     inventory.update(sim, input.bag && playing);
     if (things) things.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, t, inventory, camera.position);
@@ -475,7 +482,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, things: /** @type {any} */ (null), details: stream };
+  const game = { menu, pilot, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, things: /** @type {any} */ (null), details: stream };
   Object.assign(window, { game });
   return game;
 }

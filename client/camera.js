@@ -71,6 +71,7 @@ export class FollowCam {
     this.fresh = true; // nothing to glide from yet
     this.shift = { x: 0, y: 0, z: 0 }; // what is left of the jump from her to the car (it fades, so the view glides)
     this.at = { x: 0, y: 0, z: 0 }; // the point it looks at
+    this.zoom = 1; // its distance's share of what it wants (the stream's camera director: client/autopilot.js)
   }
 
   /**
@@ -106,7 +107,7 @@ export class FollowCam {
     // back from that point along the look, but no further than the first wall: in at once, out slowly (no popping)
     const cp = Math.cos(this.pitch);
     const back = { x: -Math.sin(this.yaw) * cp, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * cp };
-    const want = m.dist + v * (m.perSpeed || 0);
+    const want = (m.dist + v * (m.perSpeed || 0)) * this.zoom;
     const free = standBack(this.W, this.at, back, want);
     this.dist = free < this.dist ? free : this.dist + (free - this.dist) * ease(CAM.ease.out, dt);
 

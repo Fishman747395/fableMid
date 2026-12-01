@@ -18,6 +18,7 @@
 // until she answers with one of its keys (1, 2: the answer is given to `ask.pick`) or ends the talk with Esc.
 import * as THREE from 'three';
 import { CAM, freeBehind } from './camera.js';
+import { isTouch } from './phone.js';
 
 // The film's numbers (the picture's: the Sim knows nothing of them; the bars' height is index.html's, .bar)
 export const FILM = {
@@ -36,7 +37,7 @@ export const FILM = {
   // nearer on the one who speaks: `dist` m in front of him (no nearer than `keep` m to the one who listens), `side` m out
   close: { dist: 1.7, keep: 0.6, side: 0.55, fov: 32, push: 0.25 },
 };
-const HINT = 'Enter — дальше · Esc — закончить разговор';
+const HINT = isTouch() ? 'Нажми на экран — дальше · ☰ — закончить разговор' : 'Enter — дальше · Esc — закончить разговор'; // (a phone: client/touch.js)
 /** @typedef {{x:number, y:number, z:number}} P @typedef {{from:P, to:P, at:P, fov:number}} Shot  a film's shot: the camera drifts from `from` to `to`, looking at `at` */
 
 const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeveloper, isOnline, dataDir, mapName } from '../serve.js';
+import { isDeveloper, isOnline, dataDir, mapName, botIds } from '../serve.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const text = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -61,9 +61,13 @@ assert.ok(isOnline({}) && !isOnline({ PUBLIC: '1' }) && isOnline({ PUBLIC: '1', 
 // is never printed on the way (we stream)
 assert.ok(sh.includes('EnvironmentFile=-$ETC/admin.env') && sh.includes('install -m 600 "$ADMIN_FROM" "$ETC/admin.env"') && sh.includes('rm -f "$ADMIN_FROM"'), 'the developer\'s wallet is not kept for the service, root\'s alone');
 assert.ok(dsh.includes('OWN_ENV="$HERE/deploy/gtamidfable.env"') && !/(echo|say|printf)[^\n]*\$ADM\b(?![^\n]*> "\$ADM_FILE")/.test(dsh) && !/echo[^\n]*ADMIN/.test(sh), 'the deploy may print the developer\'s wallet');
+// the bots of the stream (BOT_IDS: server/bot-guard.js) ride the same way, to a file of their own, never printed
+assert.ok(sh.includes('EnvironmentFile=-$ETC/bots.env') && sh.includes('install -m 600 "$BOTS_FROM" "$ETC/bots.env"') && sh.includes('rm -f "$BOTS_FROM"'), 'the bots of the stream are not kept for the service, root\'s alone');
+assert.ok(dsh.includes("grep -E -m1 '^[[:space:]]*BOT_IDS") && !/(echo|say|printf)[^\n]*\$BOTS\b(?![^\n]*> "\$BOTS_FILE")/.test(dsh) && !/echo[^\n]*BOT_IDS/.test(sh), 'the deploy may print the bots of the stream');
+assert.ok(botIds({ BOT_IDS: `${'a'.repeat(64)}, x ${'b'.repeat(64)}` }).length === 2 && !botIds({}).length && !botIds({ BOT_IDS: 'k:not-a-record' }).length, 'serve.js reads BOT_IDS wrong');
 // (the env file's example is in git and holds names only, no value; the env file itself never goes to git)
 const example = text('deploy/gtamidfable.env.example').split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#'));
-assert.ok(example.includes('ADMIN_WALLET=') && example.every(l => /^[A-Z_]+=$/.test(l)), 'deploy/gtamidfable.env.example holds a value');
+assert.ok(example.includes('ADMIN_WALLET=') && example.includes('BOT_IDS=') && example.every(l => /^[A-Z_]+=$/.test(l)), 'deploy/gtamidfable.env.example holds a value');
 assert.ok(/^\*\.env$/m.test(text('.gitignore')) && /^!\*\.env\.example$/m.test(text('.gitignore')), 'git would take the env file, or leave out its example');
 
 // the players' progress online (server/players.js) is theirs: copied to the Mac before a deploy changes anything (a
@@ -77,5 +81,5 @@ assert.ok(dataDir({ DATA: '/srv/x' }) === '/srv/x' && dataDir({}) === path.join(
 // the move to a new server: never over a progress already there, a copy kept on the Mac, nothing removed but its own pack
 assert.ok(move.includes('переносить поверх него не буду') && move.indexOf('wc -l') < move.indexOf('fable-data-move.tgz') && move.includes('fable-backups') && !/rm -rf|\brm\s+(-\w+\s+)*\S*gtamidfable\/data/.test(move), 'the move of the players\' progress may write over or lose it');
 
-console.log('  ok  the deploy: the right files (and the game online with its ws), fit for the Mac, the server and a stream; the game\'s own server, Node.js brought and checked; no developer on the public server, the game online on; the developer\'s wallet from this game\'s own env file');
+console.log('  ok  the deploy: the right files (and the game online with its ws), fit for the Mac, the server and a stream; the game\'s own server, Node.js brought and checked; no developer on the public server, the game online on; the developer\'s wallet and the bots of the stream from this game\'s own env file');
 console.log('  ok  the players\' progress online: copied to the Mac before a deploy, kept in a folder of the service\'s own that no deploy packs, writes over or removes; moved to a new server never over a newer one');

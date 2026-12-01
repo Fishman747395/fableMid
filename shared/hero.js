@@ -33,6 +33,7 @@ import { stepPark, touchDown } from './parkour.js';
  * @property {number} hp  her health (life.js)
  * @property {number} dead  s she still lies, fallen (0: she is up)
  * @property {number} safe  s nothing hurts her and nobody goes for her (she has just risen)
+ * @property {number} aegis  s nothing hurts her: the stream's bot fallen too often of late (server/bot-guard.js)
  * @property {number} calm  s since the last blow she took
  * @property {number} hurt  s she still shows a blow
  * @property {number} fast  her speed, times this (her boots: loot.js)
@@ -65,7 +66,7 @@ import { stepPark, touchDown } from './parkour.js';
 /** @param {{x:number, z:number, y:number, yaw:number}} at @returns {Hero} */
 export const newHero = at => ({
   x: at.x, z: at.z, yaw: at.yaw, tilt: 0, y: at.y, vy: 0, air: false, vx: 0, vz: 0, moving: false, run: false, slide: false,
-  swing: -1, swingCd: 0, jumpCd: 0, again: 1, inCar: false, r: HERO.r, hp: FIGHT.hp, dead: 0, safe: 0, calm: 0, hurt: 0, fast: 1, quick: 1, mend: 0, mendT: 0,
+  swing: -1, swingCd: 0, jumpCd: 0, again: 1, inCar: false, r: HERO.r, hp: FIGHT.hp, dead: 0, safe: 0, aegis: 0, calm: 0, hurt: 0, fast: 1, quick: 1, mend: 0, mendT: 0,
   combo: 0, chainT: 99, cast: SLASH.cast, mp: MANA.max, rush: null, dashCd: 0, rollCd: 0, dodge: 0, spell: null, cds: cdsOf('blade'), cls: 'blade', hold: 1, quiver: 0, unseen: 0, venom: 0, lvl: 1, xp: 0, spec: '', rally: 0, plunge: false, park: null,
 });
 

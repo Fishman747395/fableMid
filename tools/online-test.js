@@ -18,6 +18,9 @@ import { Room } from '../server/room.js';
 import { Players } from '../server/players.js';
 import { Link } from '../client/link.js';
 import { pvpOf } from '../shared/rivals.js';
+import { BotGuard } from '../server/bot-guard.js';
+import { recordOf } from '../server/players.js';
+import { AUTOPILOT, BOT_GUARD } from '../shared/config/autopilot.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -840,6 +843,91 @@ test('PvP on the wire: hers in her snapshot (`me.pv`), another\'s (`pv` of her i
   assert.equal(other.theirs.get(a.id).pv, 1, 'the other\'s page does not have her PvP on');
   sent.slice(15).forEach(m => other.take(m));
   assert.equal(other.theirs.get(a.id).pv, 0, 'the other\'s page does not have her PvP off');
+});
+
+// ---- the bot of the stream (server/bot-guard.js) ----
+const BOT_KEY = 'the-bot-of-the-stream-key-0123', BOT_ID = recordOf({ key: BOT_KEY }); // (its browser's key, and its record: what BOT_IDS lists)
+/** A room with the bot (by its key's record) and a player, the guard on a clock of the test's own. */
+function botRoom(clock = { ms: 0 }) {
+  const room = bare(), got = [[], []];
+  room.guard = new BotGuard([BOT_ID], () => clock.ms);
+  const bot = room.join(m => got[0].push(JSON.parse(JSON.stringify(m))), () => {}, BOT_ID);
+  const pl = room.join(m => got[1].push(JSON.parse(JSON.stringify(m))), () => {}, recordOf({ key: 'a-player-of-the-room-key-0456' }));
+  put(bot.sim.hero, X0, Z0);
+  put(pl.sim.hero, X0 + 10, Z0, -EAST);
+  return { room, ps: [bot, pl], got, bot, pl, B: bot.sim.hero, A: pl.sim.hero, clock };
+}
+// (the player's arrow at the bot, a step of the room after another until it has flown)
+const shootBot = (room, ps, A, B) => steps(room, ps, 40, (j, i) => (j === 1 && i === 0 ? shoot(A, B) : NO_INPUT));
+
+test('the bot of the stream is known by its record (its key\'s, listed in BOT_IDS): its name, «бот» to the others once, its PvP on from its first snapshot whatever it presses', () => {
+  const { room, ps, got, bot, pl } = botRoom();
+  assert.ok(bot.bot && !pl.bot && bot.name === AUTOPILOT.name && /^Игрок \d+$/.test(pl.name), 'the bot is not known, or the player is taken for it');
+  assert.equal(got[0][0].bot, 1, 'its page is not told it is the bot');
+  assert.ok(!('bot' in got[1][0]), 'a player is told she is the bot');
+  steps(room, ps, 9, (j, i) => (j === 0 && i === 3 ? input({ pvp: true }) : NO_INPUT)); // (its P would begin the wait to turn it off)
+  assert.ok(pvpOf(bot.sim).on && !pvpOf(bot.sim).off && !pvpOf(pl.sim).on, 'the bot\'s PvP is not on, or the player\'s is');
+  const first = got[0].find(m => m.t === 's');
+  assert.deepEqual(first.me.pv, [1, 0], 'its first snapshot does not have its PvP on');
+  const marks = got[1].filter(m => m.t === 's').flatMap(m => m.them).filter(o => 'bot' in o);
+  assert.ok(marks.length === 1 && marks[0].bot === 1 && marks[0].name === AUTOPILOT.name && marks[0].pv === 1, `the others are not told once it is the bot: ${JSON.stringify(marks)}`);
+});
+
+test('players may fell the bot, but at most BOT_GUARD.deaths times an hour: then no blow lands on it (its shield, with the time it lasts, on the wire to it and to the others) until the oldest fall is an hour old', () => {
+  const { room, ps, got, B, A, clock } = botRoom();
+  pvpOf(ps[1].sim).on = true;
+  const fell = () => {
+    B.hp = 5;
+    shootBot(room, ps, A, B);
+    const down = B.dead > 0;
+    steps(room, ps, Math.ceil((FIGHT.down + FIGHT.safe) / TICK) + 5); // (it rises, its peace after rising runs out)
+    put(B, X0, Z0);
+    put(A, X0 + 10, Z0, -EAST);
+    return down;
+  };
+  for (let k = 0; k < BOT_GUARD.deaths; k++) {
+    assert.ok(!(B.aegis > 0), `a shield before its fall ${k + 1}`);
+    assert.ok(fell(), `fall ${k + 1} did not happen`);
+    clock.ms += 10 * 60e3; // (ten minutes between two falls)
+  }
+  room.step();
+  const left = BOT_GUARD.window - clock.ms / 1000; // (the first fell at the clock's 0: it lasts until its hour is out)
+  assert.ok(B.aegis > 0 && Math.abs(B.aegis - left) <= 2, `its shield: ${B.aegis} s, not ${left}`);
+  // (the fourth lethal blow deals nothing; the striker is told no blow landed)
+  B.hp = 5;
+  const hits = ps[1].sim.monsters.hits.length;
+  shootBot(room, ps, A, B);
+  assert.ok(B.hp >= 5 && !B.dead && ps[1].sim.monsters.hits.length === hits, `a blow landed on the shielded bot: hp ${B.hp}, dead ${B.dead}, hits ${hits} → ${ps[1].sim.monsters.hits.length}, aegis ${B.aegis}`);
+  // (on the wire: its own hero, and the others' snapshot of it)
+  const mine = got[0].filter(m => m.t === 's').map(m => m.me.hero.aegis).filter(v => v !== undefined), theirs = got[1].filter(m => m.t === 's').flatMap(m => m.them).map(o => o.hero.aegis).filter(v => v !== undefined);
+  assert.ok(mine.at(-1) > 0 && theirs.at(-1) > 0, 'its shield is not on the wire');
+  assert.ok(mine.length < 120, `its shield went ${mine.length} times: a second's change, not every snapshot`);
+  // (an hour after the first fall: a fall again)
+  clock.ms += (B.aegis + 1) * 1000;
+  room.step();
+  assert.equal(B.aegis, 0, 'the shield outlived its hour');
+  assert.ok(fell(), 'the window freed, and still it does not fall');
+  room.step();
+  assert.ok(B.aegis > 0, 'a fourth fall within the hour, and no shield');
+});
+
+test('a player who says she is the bot is not: her page sends the bot\'s record as her key (its hash is another record), or a wallet; a player not listed falls as often as she falls', () => {
+  const room = bare(), clock = { ms: 0 };
+  room.guard = new BotGuard([BOT_ID], () => clock.ms);
+  const fake = room.join(() => {}, () => {}, recordOf({ key: BOT_ID })), wallet = room.join(() => {}, () => {}, recordOf({ wallet: BOT_ID, key: BOT_KEY }));
+  assert.ok(!fake.bot && !wallet.bot && fake.name !== AUTOPILOT.name && wallet.name !== AUTOPILOT.name, 'a claim made her the bot');
+  const ps = [fake, wallet], [A, B] = ps.map(p => p.sim.hero);
+  pvpOn(ps);
+  put(A, X0, Z0);
+  put(B, X0 + 10, Z0, -EAST);
+  for (let k = 0; k <= BOT_GUARD.deaths; k++) {
+    B.hp = 5;
+    steps(room, ps, 40, (j, i) => (j === 0 && i === 0 ? shoot(A, B) : NO_INPUT));
+    assert.ok(B.dead > 0 && !(B.aegis > 0), `fall ${k + 1} of a player did not happen, or she has a shield`);
+    steps(room, ps, Math.ceil((FIGHT.down + FIGHT.safe) / TICK) + 5);
+    put(B, X0 + 10, Z0, -EAST);
+    clock.ms += 60e3;
+  }
 });
 
 run();

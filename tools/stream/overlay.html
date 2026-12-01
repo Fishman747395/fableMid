@@ -3,47 +3,84 @@
 <head>
 <meta charset="utf-8">
 <title>Grapelz — оверлей</title>
-<!-- Streamlabs: a browser source, 1920×1080, http://127.0.0.1:8093/overlay (tools/stream/studio.js). Its ground is
-     see-through: the game's picture under it shows. It only reads /overlay.json; it decides nothing. -->
+<!-- Streamlabs / OBS: a browser source, 1920×1080, http://127.0.0.1:8093/overlay (tools/stream/studio.js). Its ground is
+     see-through: the game's picture under it shows. It only reads /overlay.json; it decides nothing. Its letters are
+     sized for a viewer at 720p (two thirds of these pixels): nothing under 18 px here. -->
 <style>
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; }
-  #side { position: absolute; top: 20px; right: 20px; width: 520px; max-height: 1040px; overflow: hidden; display: grid; gap: 10px; } /* (never past the screen's foot) */
-  .box { padding: 12px 18px; border-radius: 16px; background: #0b1622d9; border: 2px solid #ffffff22; box-shadow: 0 6px 24px #0008; }
-  h1 { margin: 0; font-size: 28px; letter-spacing: 1px; color: #ffd76a; }
-  h1 span { display: block; color: #fff; font-weight: 400; font-size: 17px; letter-spacing: 0; }
-  h2 { margin: 0 0 8px; font-size: 18px; text-transform: uppercase; letter-spacing: 2px; color: #ffd76a; }
-  #call { display: grid; grid-template-columns: 1fr 140px; gap: 14px; align-items: center; border-color: #ffd76a88; }
-  #call b { display: block; font-size: 22px; line-height: 1.25; }
-  #call .cmd { margin-top: 10px; font-size: 19px; }
-  #call code { padding: 1px 8px; border-radius: 6px; background: #ffd76a; color: #111; font-weight: 700; font-family: inherit; }
-  #call img { width: 140px; height: 140px; border-radius: 8px; background: #fff; }
-  #call .url { grid-column: 1 / 3; font-size: 20px; color: #9fd3ff; }
+  #side { position: absolute; top: 18px; right: 18px; width: 560px; max-height: 1044px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; } /* (never past the screen's foot: the last box is cut first) */
+  .box { flex: none; padding: 12px 18px; border-radius: 16px; background: #0b1622e0; border: 2px solid #ffffff22; box-shadow: 0 6px 24px #0008; }
+  h2 { margin: 0 0 8px; font-size: 20px; text-transform: uppercase; letter-spacing: 2px; color: #ffd76a; }
+  code { padding: 1px 8px; border-radius: 6px; background: #ffd76a; color: #111; font-weight: 700; font-family: inherit; white-space: nowrap; }
+  #call { display: grid; grid-template-columns: 1fr 132px; gap: 6px 14px; align-items: center; border-color: #ffd76a88; }
+  #call .brand { grid-column: 1 / 3; font-size: 26px; font-weight: 800; letter-spacing: 1px; color: #ffd76a; }
+  #call .brand span { color: #fff; font-weight: 400; font-size: 19px; letter-spacing: 0; margin-left: 8px; }
+  #call b { display: block; font-size: 23px; line-height: 1.25; }
+  #call .cmd { margin-top: 8px; font-size: 21px; }
+  #call img { width: 132px; height: 132px; border-radius: 8px; background: #fff; image-rendering: pixelated; }
+  #call .url { grid-column: 1 / 3; font-size: 24px; font-weight: 700; color: #9fd3ff; }
   #now { border-color: #6ee58c99; }
-  #now .task { font-size: 20px; line-height: 1.3; }
-  #now .by { margin-top: 6px; font-size: 16px; opacity: .8; }
+  #now .task { font-size: 22px; line-height: 1.3; }
+  #now .by { margin-top: 6px; font-size: 18px; opacity: .85; }
   ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-  #ideas li { display: grid; grid-template-columns: 48px 1fr 50px; gap: 8px; align-items: start; font-size: 17px; line-height: 1.25; }
-  #ideas .n { color: #ffd76a; font-weight: 700; }
-  #ideas .who { display: block; font-size: 14px; opacity: .7; }
-  #ideas .v { text-align: right; font-weight: 700; color: #6ee58c; }
+  .list li { display: grid; grid-template-columns: 56px 1fr 54px; gap: 8px; align-items: start; font-size: 20px; line-height: 1.25; }
+  .list .n { color: #ffd76a; font-weight: 700; }
+  .list .t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } /* (two lines at most: the column is the screen's height) */
+  .list .who { margin-left: 8px; font-size: 18px; opacity: .7; }
+  .list .v { text-align: right; font-weight: 700; color: #6ee58c; }
   #ideas li.poll .n::after { content: ' ★'; }
-  #prompters li { display: flex; justify-content: space-between; font-size: 17px; }
-  #prompters li b { color: #ffd76a; }
+  /* the prompt of the day: from `before` minutes ahead, in the place of the viewers' ideas */
+  #daily { border-color: #ffd76a; background: #1d1606eb; animation: glow 2.4s ease-in-out infinite; }
+  #daily .when { font-size: 30px; font-weight: 800; line-height: 1.2; margin-bottom: 4px; }
+  #daily .when em { font-style: normal; color: #ffd76a; }
+  #daily .sub { font-size: 19px; opacity: .85; margin-bottom: 10px; }
+  #daily .sub code { font-size: 18px; }
+  #daily li:first-child { color: #ffe9a8; }
+  #daily li.picked { color: #ffd76a; font-weight: 700; }
+  @keyframes glow { 50% { box-shadow: 0 0 26px #ffd76a66, 0 6px 24px #0008; } }
+  /* the last ideas taken: high on the left, over the sky (the big help panel covers it for its few seconds) */
+  #taken { position: absolute; left: 24px; top: 24px; width: 640px; box-sizing: border-box; transition: opacity .4s; }
+  body.help #taken { opacity: 0; }
+  #taken li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 19px; line-height: 1.25; animation: rise .5s ease-out; }
+  #taken .t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #taken .who { grid-column: 1; font-size: 18px; opacity: .75; }
+  #taken .st { grid-row: 1; grid-column: 2; align-self: start; padding: 1px 9px; border-radius: 8px; font-size: 18px; font-weight: 700; white-space: nowrap; color: #111; }
+  #taken .st.building { background: #6ee58c; } #taken .st.built { background: #9fd3ff; } #taken .st.shipped { background: #ffd76a; }
+  #taken .page { font-size: 18px; opacity: .7; text-align: right; margin-top: 4px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  #prompters { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  #prompters li { font-size: 20px; }
+  #prompters li b { color: #ffd76a; margin-left: 6px; }
   #ai { padding: 10px 18px; }
-  #ai .row { display: grid; grid-template-columns: 86px 1fr 150px; gap: 10px; align-items: center; font-size: 16px; margin: 4px 0; }
-  #ai .bar { height: 12px; border-radius: 6px; background: #ffffff1f; overflow: hidden; }
+  #ai h2 { margin-bottom: 4px; }
+  #aiRows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  #ai .row { font-size: 19px; }
+  #ai .bar { margin-top: 4px; height: 10px; border-radius: 5px; background: #ffffff1f; overflow: hidden; }
   #ai .bar i { display: block; height: 100%; background: #9fd3ff; }
   #ai .row.fable .bar i { background: #c792ff; }
-  #ai .day { text-align: right; font-size: 14px; opacity: .85; }
-  #ai .day.over { color: #ff7a7a; opacity: 1; font-weight: 700; }
-  .empty { opacity: .6; font-size: 16px; }
-  .note { margin-top: 8px; font-size: 13px; opacity: .65; }
+  .empty { opacity: .7; font-size: 19px; }
+  .note { margin-top: 6px; font-size: 18px; opacity: .7; }
+  /* «Как помочь разработке»: a big panel high on the left (over the sky, clear of her at the middle and of the game's
+     bars at the foot), a few seconds every few minutes, in and out by itself */
+  #help { position: absolute; left: 24px; top: 24px; width: 1280px; box-sizing: border-box; display: grid; grid-template-columns: 1fr 300px; gap: 0 36px; align-items: center;
+    padding: 28px 36px; border-radius: 26px; background: #0b1622f2; border: 3px solid #ffd76a; box-shadow: 0 10px 50px #000b;
+    opacity: 0; transform: translateX(-60px); transition: opacity .5s ease, transform .5s ease; }
+  #help.on { opacity: 1; transform: none; }
+  #help h1 { margin: 0 0 6px; font-size: 32px; text-transform: uppercase; letter-spacing: 3px; color: #ffd76a; }
+  #help .play { font-size: 54px; font-weight: 800; line-height: 1.15; margin-bottom: 16px; }
+  #help .play span { color: #9fd3ff; }
+  #help ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  #help li { font-size: 36px; line-height: 1.25; }
+  #help li code { font-size: 34px; padding: 0 12px; border-radius: 8px; }
+  #help .links { margin-top: 14px; font-size: 26px; color: #9fd3ff; display: flex; flex-wrap: wrap; gap: 6px 28px; }
+  #help .links:empty { display: none; }
+  #help img { width: 300px; height: 300px; border-radius: 14px; background: #fff; image-rendering: pixelated; }
 </style>
 </head>
 <body>
 <div id="side">
-  <div class="box"><h1>GRAPELZ <span>строим игру вместе со зрителями</span></h1></div>
   <div class="box" id="call">
+    <div class="brand">GRAPELZ<span>строим игру вместе со зрителями</span></div>
     <div>
       <b>Зайди в игру → поиграй сам → напиши промт</b>
       <div class="cmd">идея в чат: <code>!идея …</code></div>
@@ -52,66 +89,126 @@
     <img src="/overlay-qr.png" alt="">
     <div class="url" id="url"></div>
   </div>
-  <div class="box" id="ai" hidden><h2>Лимиты ИИ на неделю</h2><div id="aiRows"></div></div>
+  <div class="box" id="ai" hidden><h2>ИИ: осталось на неделю</h2><div id="aiRows"></div></div>
   <div class="box" id="now" hidden><h2>Сейчас строим</h2><div class="task"></div><div class="by"></div></div>
-  <div class="box"><h2>Идеи зрителей</h2><ol id="ideas"></ol></div>
-  <div class="box"><h2>Промтеры</h2><ol id="prompters"></ol><div class="note">Очки за построенные идеи обменяются на токены при запуске — по правилам, объявленным заранее</div></div>
+  <div class="box" id="daily" hidden><h2>Промт дня</h2><div class="when"></div><div class="sub"></div><ol class="list" id="top"></ol></div>
+  <div class="box" id="ideasBox"><h2>Идеи зрителей</h2><ol class="list" id="ideas"></ol></div>
+  <div class="box"><h2>Промтеры</h2><ol id="prompters"></ol><div class="note">Очки за построенные идеи → токены при запуске, по правилам, объявленным заранее</div></div>
+</div>
+<div class="box" id="taken" hidden><h2>Последние взятые промты</h2><ol id="takenList"></ol><div class="page"></div></div>
+<div id="help">
+  <div>
+    <h1></h1>
+    <div class="play"></div>
+    <ul></ul>
+    <div class="links"></div>
+  </div>
+  <img src="/overlay-qr.png" alt="">
 </div>
 <script>
 const el = id => document.getElementById(id);
+const make = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text; // (a viewer's words are text, never markup)
+  return e;
+};
 const li = (cls, parts) => {
-  const l = document.createElement('li');
-  if (cls) l.className = cls;
-  for (const [tag, cl, text] of parts) {
-    const e = document.createElement(tag);
-    if (cl) e.className = cl;
-    e.textContent = text; // (a viewer's words are text, never markup)
-    l.appendChild(e);
-  }
+  const l = make('li', cls);
+  for (const [tag, cl, text] of parts) l.appendChild(make(tag, cl, text));
   return l;
 };
 const empty = text => li('empty', [['span', '', text]]);
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-let every = 2;
+const site = o => o.game.replace(/^https?:\/\//, '');
+const idea = (i, cls) => {
+  const l = li(cls, [['span', 'n', '№' + i.n], ['span', 't', cut(i.text, 110)], ['span', 'v', '▲' + i.votes]]);
+  l.children[1].appendChild(make('span', 'who', i.nick));
+  return l;
+};
+const STATUS = { building: () => 'строим', built: () => 'построено', shipped: t => 'в игре с ' + t.since };
+
+let every = 2, page = 0, turned = 0, takenKey = '', helpText = '';
+function help(o) {
+  const h = el('help'), H = o.help;
+  if (H) {
+    const key = JSON.stringify([H.title, H.play, H.lines, H.links, o.game]);
+    if (key !== helpText) {
+      helpText = key;
+      h.querySelector('h1').textContent = H.title;
+      const play = h.querySelector('.play');
+      play.replaceChildren(H.play + ': ', make('span', '', site(o)));
+      h.querySelector('ul').replaceChildren(...H.lines.map(l => {
+        const e = make('li', '', l.text + (l.cmd ? ' ' : ''));
+        if (l.cmd) e.appendChild(make('code', '', l.cmd));
+        return e;
+      }));
+      h.querySelector('.links').replaceChildren(...H.links.map(l => make('span', '', `${l.name}: ${l.url.replace(/^https?:\/\//, '')}`)));
+    }
+  }
+  h.classList.toggle('on', !!H);
+  document.body.classList.toggle('help', !!H);
+}
+function daily(o) {
+  const d = o.daily, box = el('daily');
+  box.hidden = !d;
+  el('ideasBox').hidden = !!d; // (the day's top is the same list, louder)
+  if (!d) return;
+  const when = box.querySelector('.when'), sub = box.querySelector('.sub');
+  if (d.phase === 'soon') when.replaceChildren('через ', make('em', '', d.mins + ' мин'), ' выбираем промт дня');
+  else if (d.phase === 'now') when.replaceChildren(make('em', '', 'Выбираем прямо сейчас!'));
+  else when.replaceChildren('Выбран: ', make('em', '', '№' + d.picked.n), ' от ' + d.picked.nick);
+  sub.replaceChildren(...(d.phase === 'picked'
+    ? [d.picked.text ? cut(d.picked.text, 120) : 'автор игры формулирует задачу']
+    : [`в ${d.at} · топ идей за день · голосуй `, make('code', '', '!за номер')]));
+  el('top').replaceChildren(...(d.top.length ? d.top.map(i => idea(i, d.picked && d.picked.n === i.n ? 'picked' : '')) : [empty('Идей за день пока нет — напиши: !идея …')]));
+}
+function taken(o, now) {
+  const box = el('taken'), list = o.taken || [], show = o.show || 3;
+  box.hidden = !list.length;
+  const key = JSON.stringify(list), pages = Math.max(1, Math.ceil(list.length / show));
+  if (key !== takenKey) takenKey = key;
+  else if (now - turned < (o.rotate || 8) * 1000) return;
+  else page = (page + 1) % pages;
+  if (page >= pages) page = 0;
+  turned = now;
+  el('takenList').replaceChildren(...list.slice(page * show, page * show + show).map(t => {
+    const l = make('li');
+    l.append(make('span', 't', (t.day ? '★ ' : '') + `№${t.n} ` + cut(t.task || '', 110)), make('span', 'st ' + t.status, STATUS[t.status](t)), make('span', 'who', 'идея от ' + t.nick));
+    return l;
+  }));
+  box.querySelector('.page').textContent = pages > 1 ? `${page + 1} / ${pages}` : '';
+}
 async function look() {
   try {
     const o = await (await fetch('/overlay.json', { cache: 'no-store' })).json();
     every = o.every || 2;
-    el('url').textContent = o.game.replace(/^https?:\/\//, '');
+    el('url').textContent = site(o);
     const ai = el('ai');
-    ai.hidden = !o.budget;
-    if (o.budget) {
-      const rows = [['Fable', 'fable', o.budget.fable], ['Всего', 'all', o.budget.all], ['Opus', 'opus', o.budget.opus]].filter(r => r[2].left !== null);
-      el('aiRows').replaceChildren(...rows.map(([name, k, b]) => {
-        const r = document.createElement('div'), bar = document.createElement('div'), fill = document.createElement('i'), day = document.createElement('span');
-        r.className = 'row ' + k;
-        const label = document.createElement('span');
-        label.textContent = `${name} ${Math.round(b.left)}%`;
-        bar.className = 'bar';
-        fill.style.width = b.left + '%';
-        bar.appendChild(fill);
-        day.className = 'day' + (b.cap && b.today >= b.cap ? ' over' : '');
-        day.textContent = b.cap ? `сегодня ${b.today} из ${b.cap}%` : '';
-        r.append(label, bar, day);
-        return r;
-      }));
-    }
+    const rows = o.budget ? [['Fable', 'fable', o.budget.fable], ['Все модели', 'all', o.budget.all], ['Opus', 'opus', o.budget.opus]].filter(r => r[2].left !== null) : [];
+    ai.hidden = !rows.length;
+    el('aiRows').replaceChildren(...rows.map(([name, k, b]) => {
+      const r = make('div', 'row ' + k), bar = make('div', 'bar'), fill = make('i');
+      fill.style.width = b.left + '%';
+      bar.appendChild(fill);
+      r.append(make('div', '', `${name} ${Math.round(b.left)}%`), bar);
+      return r;
+    }));
     const now = el('now');
     now.hidden = !o.current;
     if (o.current) {
       now.querySelector('.task').textContent = cut(o.current.task, 160);
       now.querySelector('.by').textContent = `идея №${o.current.n} от ${o.current.nick}`;
     }
-    el('ideas').replaceChildren(...(o.ideas.length ? o.ideas.map(i => {
-      const l = li(i.poll ? 'poll' : '', [['span', 'n', '№' + i.n], ['span', '', cut(i.text, 90)], ['span', 'v', '▲' + i.votes]]);
-      const who = document.createElement('span');
-      who.className = 'who';
-      who.textContent = i.nick;
-      l.children[1].appendChild(who);
-      return l;
-    }) : [empty('Пока пусто — напиши первую: !идея …')]));
-    el('prompters').replaceChildren(...(o.prompters.length ? o.prompters.map((p, k) => li('', [['span', '', `${k + 1}. ${p.nick}`], ['b', '', p.points + ' очк.']])) : [empty('Первая построенная идея — первое место')]));
-  } catch {} // (the studio is not running: the last picture stays)
+    el('ideas').replaceChildren(...(o.ideas.length ? o.ideas.map(i => idea(i, i.poll ? 'poll' : '')) : [empty('Пока пусто — напиши первую: !идея …')]));
+    daily(o);
+    taken(o, Date.now());
+    el('prompters').replaceChildren(...(o.prompters.length ? o.prompters.map((p, k) => li('', [['span', '', `${k + 1}. ${p.nick}`], ['b', '', String(p.points)]])) : [empty('Первая построенная идея — первое место')]));
+    help(o);
+  } catch {
+    el('help').classList.remove('on'); // (the studio is not running: the last picture stays, but for the big panel)
+    document.body.classList.remove('help');
+  }
   setTimeout(look, every * 1000);
 }
 look();

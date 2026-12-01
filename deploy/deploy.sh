@@ -74,6 +74,22 @@ else
   say 33 "Нет deploy/gtamidfable.env со строкой ADMIN_WALLET: на сервере остаётся кошелёк, отправленный раньше (на новом — никакого)."
 fi
 
+# The bot of the stream: the BOT_IDS line of the same file (the records its page shows once, ?bot&id: README «Автострим»),
+# put on the server for this game's service only (setup.sh: /etc/gtamidfable/bots.env, root's alone), the same way.
+# Without the line the bots sent before stay on the server. We stream: read and sent, never printed.
+BOTS="$( [ -f "$OWN_ENV" ] && grep -E -m1 '^[[:space:]]*BOT_IDS[[:space:]]*=[[:space:]]*[^[:space:]]' "$OWN_ENV" )"
+if [ -n "$BOTS" ]; then
+  BOTS_FILE="${TMPDIR:-/tmp}/gtamidfable-bots.env"
+  printf '%s\n' "$(echo "$BOTS" | tr -d '\r')" > "$BOTS_FILE"
+  scp "${OPTS[@]}" "$BOTS_FILE" "root@$IP:/root/gtamidfable-bots.env" 2>&1 | hide
+  SENT_BOTS=$?
+  rm -f "$BOTS_FILE"
+  [ $SENT_BOTS -eq 0 ] || fail "Не удалось отправить бота стрима."
+  echo "Бот стрима отправлен (не показываю: идёт стрим)"
+else
+  say 33 "Нет строки BOT_IDS в deploy/gtamidfable.env: на сервере остаётся бот, отправленный раньше (на новом — никакого)."
+fi
+
 echo "Настраиваю и запускаю..."
 # the old files go first (a renamed module must not stay); the players' progress, /opt/gtamidfable/data (server/players.js),
 # is neither in this list nor in the pack: a deploy never writes or removes it (tools/deploy-test.js checks it)

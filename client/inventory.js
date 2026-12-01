@@ -15,6 +15,7 @@ import { SLOT_NAMES, word, thingLines } from './thing-words.js';
 import { cardTier } from '../shared/drops.js';
 import { sees } from '../shared/progress.js';
 import { tryOf } from '../shared/enchant.js';
+import { isTouch } from './phone.js';
 
 export const TABS = /** @type {const} */ (['bag', 'cards', 'book', 'forge']);
 const TAB_NAMES = { bag: 'Сумка', cards: 'Карты питомцев', book: 'Бестиарий', forge: 'Кузница' };
@@ -42,7 +43,7 @@ function cell(it, ref, sel, slot = -1) {
 /** The card of the thing in a cell: what it is, what it gives, how it differs from what she wears, its buttons. @param {import('../shared/sim.js').Sim} sim @param {Ref | null} r */
 export function thingCard(sim, r) {
   const it = thingAt(sim, r);
-  if (!it || !r) return '<div>Наведи на вещь, чтобы увидеть её</div><div>Двойной щелчок — надеть или снять</div>';
+  if (!it || !r) return isTouch() ? '<div>Нажми на вещь, чтобы увидеть её</div><div>На её карточке — надеть, снять, выбросить</div>' : '<div>Наведи на вещь, чтобы увидеть её</div><div>Двойной щелчок — надеть или снять</div>'; // (a phone: no pointer to hover, no double click)
   const out = ['<div class="model"></div>', thingLines(it, sim.loot.worn[it.slot], r.at === 'worn')]; // (.model: where the thing's turning model is put, item-card.js)
   out.push(r.at === 'bag' ? '<button data-do="wear">Надеть</button><button class="away" data-do="drop">Выбросить</button>' : '<button data-do="off">Снять</button><button class="away" data-do="dropWorn">Выбросить</button>');
   return out.join('');
@@ -181,7 +182,7 @@ export class Inventory {
     const key = JSON.stringify([this.tab, smith, this.hover, this.sel, this.tab === 'bag' ? [L.worn, L.bag] : this.tab === 'forge' ? [L.worn, L.bag, L.enchant.cubes] : this.tab === 'cards' ? [L.cards, p && [p.kind, p.lvl], L.bonus.tame] : [sim.book.kinds, sim.hero.lvl]]);
     if (key === this.key) return;
     this.key = key;
-    const tabs = TABS.filter(t => t !== 'forge' || smith).map(t => `<button data-tab="${t}"${t === this.tab ? ' class="on"' : ''}>${TAB_NAMES[t]}</button>`).join('') + '<i>I или Esc — закрыть</i>';
+    const tabs = TABS.filter(t => t !== 'forge' || smith).map(t => `<button data-tab="${t}"${t === this.tab ? ' class="on"' : ''}>${TAB_NAMES[t]}</button>`).join('') + (isTouch() ? '<i>✕ — закрыть</i>' : '<i>I или Esc — закрыть</i>'); // (a phone: client/touch.js)
     const page = this.tab === 'bag' ? bagPage(sim, this.hover || this.sel, this.sel) : this.tab === 'forge' ? forgePage(sim, this.hover, this.sel) : this.tab === 'cards' ? cardsPage(sim, this.hud.petLines(sim)) : bookPage(sim);
     this.html = `<div class="tabs">${tabs}</div><div class="page">${page}</div>`;
     this.el.innerHTML = this.html;

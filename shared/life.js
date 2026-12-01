@@ -12,7 +12,7 @@ import { fallCost } from './progress.js';
  */
 export function hurtHero(sim, dmg, pvp = false) {
   const h = sim.hero;
-  if (h.dead || h.safe > 0 || h.dodge > 0) return 0; // (fallen; just risen; in a dash or a spell that carries her)
+  if (h.dead || h.safe > 0 || h.dodge > 0 || h.aegis > 0) return 0; // (fallen; just risen; in a dash or a spell that carries her; the bot's shield)
   const miss = sim.loot.bonus.dodge;
   if (miss > 0 && sim.pet.luck() < miss / 100) return 0; // (her pet's gift: now and then a blow misses her)
   // (what her armour lets through meets the healer's shield first: a blow it takes whole is no blow to her)
