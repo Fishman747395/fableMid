@@ -115,9 +115,9 @@ const SAY = {
   shopIn: e => `${e.name}: добро пожаловать!`,
   stationIn: e => `${e.name}: добро пожаловать на вокзал!`, platforms: () => 'Переходы к поездам',
   metroCome: e => `Станция «${e.to}» (${e.line})`,
-  sealShut: () => 'Путь к хозяину подземелья запечатан: сначала одолей стражей',
-  sealOpen: e => `Стражи пали: путь к хозяину открыт («${e.name}»)`,
-  sealBack: e => `Страж снова на посту: путь к хозяину закрыт («${e.name}»)`,
+  sealShut: e => (e.vault ? 'Хранилище заперто: сначала одолей хозяина' : 'Путь к хозяину подземелья запечатан: сначала одолей стражей'),
+  sealOpen: e => (e.vault ? `Хозяин пал: хранилище открыто («${e.name}»)` : `Стражи пали: путь к хозяину открыт («${e.name}»)`),
+  sealBack: e => (e.vault ? `Хозяин снова здесь: хранилище заперто («${e.name}»)` : `Страж снова на посту: путь к хозяину закрыт («${e.name}»)`),
   // her car (shared/garage.js)
   ride: () => 'Машина рядом: F — сесть за руль',
   rideWait: e => `Машину можно призвать снова через ${e.s} с`,
@@ -315,7 +315,7 @@ export class Hud {
     const station = !side && !drop && !chest && !way && !shop && sim.station && sim.station.near();
     const under = !side && !drop && !chest && !way && !shop && !station && sim.underWays && sim.underWays.near();
     const train = !side && !drop && !chest && !way && !shop && !station && !under && sim.metro && sim.metro.near();
-    this.show(el.hint, this.tameHint(sim) || (sim.noob && noobHint(sim)) || (drop ? pickHint(drop) : way ? `F — войти: ${way.name}` : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : station ? (station.to === 'out' ? 'F — выйти на улицу' : station.to === 'trains' ? 'F — к поездам' : `F — войти: ${sim.world.stationHall.name}`) : under ? (under.down ? 'F — спуститься под землю' : 'F — подняться на улицу') : train ? `F — поезд ${train.line} до «${train.to}»` : HINTS[side || (chest ? 'chest' : sim.daily && !sim.daily.fight && sim.daily.atStone() ? 'daily' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
+    this.show(el.hint, this.tameHint(sim) || (sim.noob && noobHint(sim)) || (drop ? pickHint(drop) : way ? (way.exit ? 'F — выйти наверх' : `F — войти: ${way.name}`) : shop ? (shop.out ? 'F — выйти на улицу' : `F — войти: ${sim.world.shopDoors[shop.door].name}`) : station ? (station.to === 'out' ? 'F — выйти на улицу' : station.to === 'trains' ? 'F — к поездам' : `F — войти: ${sim.world.stationHall.name}`) : under ? (under.down ? 'F — спуститься под землю' : 'F — подняться на улицу') : train ? `F — поезд ${train.line} до «${train.to}»` : HINTS[side || (chest ? 'chest' : sim.daily && !sim.daily.fight && sim.daily.atStone() ? 'daily' : sim.canUse())]) || ''); // (F: a person, a task's thing, a thing on the ground, a chest, a portal to the other map, then a car: sim.js step)
     // (its speed over the ground, not along its nose: sliding sideways it is still fast)
     // her ride in the metro: the dark of the tunnel over the picture, where to, how far (shared/metro-ride.js)
     const ride = sim.metro && sim.metro.ride;

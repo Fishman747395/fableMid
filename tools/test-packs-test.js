@@ -20,6 +20,8 @@ test('every kind and sort has its pack in the field, by where the game begins, o
     assert.ok(far < 250, `${name(p)} stands ${far.toFixed(0)} m from where the game begins`);
     assert.ok(W.roadClear(p.x, p.z, TEST_PACKS.room) && !(W.waterAt(p.x, p.z) > g - 0.3), `${name(p)} stands on a road or in water`);
     assert.ok(p.tier === TEST_PACKS.tier && p.lv === TEST_PACKS.lv && p.size === TEST_PACKS.size, `${name(p)}: tier ${p.tier}, level ${p.lv}, ${p.size} of them`);
+    // (never on the place by the port's road where she rises and her car waits: a pack there held her in its midst)
+    for (const q of [W.start, W.carStart]) assert.ok(flat(p, q) > TEST_PACKS.start, `${name(p)} stands ${flat(p, q).toFixed(0)} m from where she rises`);
     for (const q of field) assert.ok(q === p || flat(p, q) > TEST_PACKS.gap * 0.6, `${name(p)} and ${name(q)} stand ${flat(p, q).toFixed(0)} m apart`);
   }
 });

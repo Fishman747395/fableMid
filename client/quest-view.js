@@ -5,14 +5,13 @@
 // Her side tasks too (shared/side-quests.js): a line each under her main task's, the news of them, and the talks with
 // the people who give them as she presses F by them (their words: client/side-words.js).
 import { QUESTS } from '../shared/config/quests.js';
-import { npcAt } from '../shared/quests.js';
 import { handTo, isReady } from '../shared/side-quests.js';
 import { PEOPLE, TO, CHAT, EARLY, FULL, SIDE_TEXT } from './side-words.js';
 
 // what each task says: its title, and its line (got: how many felled; far: m to the place); the map's cards name a task by its title (client/map-cards.js)
 export const TEXT = {
-  hope: { title: 'Дорога в Надежду', line: ({ far }) => `Добеги до деревни Надежды и поговори со старостой${far ? ` · ${far} м` : ''}` },
-  wolves: { title: 'Первая охота', line: ({ got, of }) => `Убей волков вокруг деревни: ${got} из ${of}` },
+  hope: { title: 'Дорога в Надежду', line: ({ far }) => `Добеги до города Надежды и поговори со старостой${far ? ` · ${far} м` : ''}` },
+  wolves: { title: 'Первая охота', line: ({ got, of }) => `Убей волков вокруг города: ${got} из ${of}` },
   orcs: { title: 'Орки Южных лугов', line: ({ got, of }) => `Убей орков на Южных лугах: ${got} из ${of}` },
 };
 // the talks: after a task is done, who says what (LORE.md): 'her', or a person of the place (config/quests.js NPCS)
@@ -24,7 +23,7 @@ const TALKS = {
     ['elder', 'Слушай. В городах полезли монстры: в Варшаве, в Минске, в МИДе. Отовсюду их выгнали — кроме МИДа.'],
     ['elder', 'В МИДе засел их главарь, Бейн — Ночной кошмар. С ним шесть всадников огня.'],
     ['elder', 'Все, кого ты видишь вокруг, хотят одного: стать сильнее, освободить МИД и стать легендой. Объединяйся с ними — так быстрее и веселее.'],
-    ['elder', 'Но ты пока новичок. Вокруг деревни бродят волки — убей пятнадцать, и поговорим дальше.'],
+    ['elder', 'Но ты пока новичок. Вокруг города бродят волки — убей пятнадцать, и поговорим дальше.'],
     ['her', 'Пятнадцать волков. Поняла.'],
   ],
 };
@@ -44,7 +43,7 @@ export class QuestView {
   }
   // a side task's news, and its talk with the one she has pressed F by (a scene: talk-scene.js)
   side(e) {
-    const st = SIDE_TEXT[e.q], npc = e.by && npcAt(this.sim.world, e.by), q = e.q && this.sim.quests.side.task(e.q);
+    const st = SIDE_TEXT[e.q], npc = e.by && this.sim.quests.who(e.by), q = e.q && this.sim.quests.side.task(e.q);
     if (e.kind === 'sideNew' && st) this.hud.note(`Новое задание: ${st.title}`);
     if (e.kind === 'sideDone' && st) this.hud.note(`Задание выполнено: ${st.title}`);
     if (e.kind === 'sideGot' && st && st.thing && q && q.bring) this.hud.note(`Найдено: ${st.thing}`);
@@ -65,7 +64,7 @@ export class QuestView {
       if (e.kind === 'questDone' && t) {
         this.hud.note(`Задание выполнено: ${t.title}`);
         // (the one she has come to: a talk with him; a task of no person has none)
-        const q = QUESTS.find(x => x.id === e.q), npc = q && q.who && npcAt(this.sim.world, q.who);
+        const q = QUESTS.find(x => x.id === e.q), npc = q && q.who && this.sim.quests.who(q.who);
         if (TALKS[e.q] && npc) this.talk.play(TALKS[e.q].map(([who, text]) => ({ who, name: NAMES[who], text })), npc);
       }
       if (e.kind.startsWith('side')) this.side(e);

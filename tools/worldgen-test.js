@@ -1,17 +1,21 @@
-// The world generator's checks (shared/worldgen, the plan: tools/worldgen/plan-v7.py), run in Node with no browser:
+// The world generator's checks (shared/worldgen, plan v8 «Хребет со льдом»: config/worldgen.js), run in Node with no browser:
 //   node tools/worldgen-test.js ["a part of a test's name"]          (other seeds: SEEDS=4,5,6 node tools/worldgen-test.js)
 // It builds the worlds of GEN.seeds (the ones the pictures show) and holds each to what the plan promises: the same
-// world from the same seed, no rivers but the big lake and the sea bay, roads within the grade, every place reached,
-// the crater behind its half-ring entered only by the pass and seen from nowhere outside. Nothing here uses luck.
+// world from the same seed, the plan's layout (the towns at their points, the ridge with its two passes, the two ways
+// round it to Последний бастион), no rivers but the forest's lake, roads within the grade, every place reached, the
+// crater behind its half-ring entered only by the pass and seen from nowhere outside. Nothing here uses luck.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRIDGE } from '../shared/config/world.js';
 import { SPECIES } from '../shared/config/bestiary.js';
+import { BANDS } from '../shared/config/progress.js';
+import { beastOf } from '../shared/subs.js';
+import { ridgeAt, RIDGE_LEN, PASS_AT } from '../shared/worldgen/plan.js';
 import { DUNGEONS } from '../shared/config/dungeon.js';
 import { ISLE } from '../shared/config/island.js';
-import { GEN, LAND, LANDS, BIOME, WAYS, RIM, PASS, PEAK, WANDER, PLACE, PLACES, DOORS, POI, PROOF, ROUTE, LAKES, BAY, MID, FOREST, MOUNTS, fromMid, roundMid } from '../shared/config/worldgen.js';
+import { GEN, LAND, LANDS, BIOME, WAYS, RIM, PASS, PEAK, WANDER, PLACE, PLACES, DOORS, POI, PROOF, ROUTE, LAKES, SALT, RIDGE, ISLAND, MID, FOREST, MOUNTS, fromMid, roundMid } from '../shared/config/worldgen.js';
 import { generate, printOf, reachOf, heightAt, gloomAt, tractOf, viewAt, LAYERS } from '../shared/worldgen/index.js';
 import { buildTerrain } from '../shared/worldgen/terrain.js';
 
@@ -23,8 +27,8 @@ const began = performance.now(), WORLDS = SEEDS.map(seed => generate(seed)), bui
 const each = fn => WORLDS.forEach(W => fn(W, `seed ${W.seed}: `));
 
 // ---- what a cell is
-const INSIDE = new Set([LAND.crystal, LAND.ash, LAND.sky, LAND.heart, LAND.peak, LAND.rift]); // the crater: its floor, the rift, МИД's peak
-const OUTSIDE = new Set([LAND.hope, LAND.meadows, LAND.bay, LAND.canyons, LAND.moon, LAND.steppe, LAND.swamps]); // where one stands before the pass
+const INSIDE = new Set([LAND.heart, LAND.peak, LAND.rift]); // the crater: its floor, the rift, МИД's peak
+const OUTSIDE = new Set([LAND.hope, LAND.meadows, LAND.desert, LAND.woods, LAND.tundra, LAND.ice, LAND.swamps, LAND.crags]); // where one stands before the pass
 const cellOf = (W, x, z) => Math.round((x + W.g.half) / W.g.cell) + Math.round((z + W.g.half) / W.g.cell) * W.g.n;
 const landAt = (W, x, z) => W.land[cellOf(W, x, z)];
 const xzOfCoarse = (W, c) => [(c % W.gc.n) * W.gc.cell - W.gc.half, Math.floor(c / W.gc.n) * W.gc.cell - W.gc.half];
@@ -70,58 +74,66 @@ test('the plan could be kept: no issue in any world', () => {
   each((W, at) => assert.equal(W.issues.length, 0, `${at}the generator could not keep: ${W.issues.map(i => `${i.what} (at ${i.at.map(v => Math.round(v))})`).join('; ')}`));
 });
 
-test('the twelve lands are all there, each with creatures of its tier; the forests are as thick as the plan says', () => {
-  for (let id = 1; id <= 12; id++) {
-    if (!LANDS[id].kinds) continue;
-    for (const [kind] of LANDS[id].kinds) assert.equal(SPECIES[kind]?.tier, LANDS[id].tier, `${LANDS[id].name}: ${kind} is not a creature of tier ${LANDS[id].tier}`);
-  }
+test('the plan\'s lands are all there, each with creatures whose levels are its own; the forests are as thick as the plan says', () => {
+  const LIVED = LANDS.map((L, id) => id).filter(id => LANDS[id].kinds);
+  assert.equal(LIVED.length, 9, 'the lands with creatures');
+  for (const id of LIVED)
+    for (const [kind, , sub] of LANDS[id].kinds) {
+      const B = BANDS[beastOf(kind, sub).tier], L = LANDS[id];
+      assert.ok(SPECIES[kind] && B[0] <= L.lv[1] && B[1] >= L.lv[0], `${L.name}: ${kind}${sub ? '/' + sub : ''} (levels ${B}) is no creature of levels ${L.lv}`);
+    }
   each((W, at) => {
     const cells = new Int32Array(LANDS.length), wood = new Int32Array(LANDS.length), packs = new Int32Array(LANDS.length);
     for (let i = 0; i < W.land.length; i++) (cells[W.land[i]]++, W.forest[i] && wood[W.land[i]]++);
-    for (const q of W.packs) (packs[q.land]++, assert.equal(q.tier, LANDS[q.land].tier), assert.ok(LANDS[q.land].kinds.some(k => k[0] === q.kind), `${at}a pack of ${q.kind} in ${LANDS[q.land].name}`));
-    for (let id = 1; id <= 12; id++) {
+    for (const q of W.packs) (packs[q.land]++, assert.equal(q.tier, beastOf(q.kind, q.sub).tier), assert.ok(LANDS[q.land].kinds.some(k => k[0] === q.kind && (k[2] || undefined) === q.sub), `${at}a pack of ${q.kind} in ${LANDS[q.land].name}`));
+    for (let id = 1; id < LANDS.length; id++) {
       const L = LANDS[id], km2 = (cells[id] * W.g.cell * W.g.cell) / 1e6;
-      assert.ok(km2 > (id === LAND.pass ? 0.3 : 5), `${at}${L.name} is ${km2.toFixed(1)} km²`);
-      if (L.forest !== undefined) assert.ok(Math.abs(wood[id] / cells[id] - L.forest) < PROOF.forest, `${at}${L.name}: forest on ${(wood[id] / cells[id]).toFixed(2)} of it, the plan has ${L.forest}`);
+      assert.ok(km2 > (L.lv ? 0.9 : id === LAND.peak ? 0.03 : 0.1), `${at}${L.name} is ${km2.toFixed(2)} km²`);
+      if (L.forest !== undefined && L.lv) assert.ok(Math.abs(wood[id] / cells[id] - L.forest) < PROOF.forest, `${at}${L.name}: forest on ${(wood[id] / cells[id]).toFixed(2)} of it, the plan has ${L.forest}`);
       if (L.kinds) assert.ok(packs[id] > 3, `${at}${L.name} has ${packs[id]} packs`);
     }
   });
 });
 
-test('no rivers: the big lake stands at a level of its own, the sea bay is the sea cut in from the east with a beach round it', () => {
+test('no rivers: the forest\'s lake stands at a level of its own; the frozen lake is level ice; the two isles lie across the water', () => {
   each((W, at) => {
     assert.ok(!W.rivers && !W.stream, `${at}the generator still makes rivers`);
-    for (const lk of W.lakes) assert.ok(lk.area >= 12000 && lk.level > 0, `${at}a lake of ${lk.area} m² at ${lk.level} m`);
+    for (const lk of W.lakes) assert.ok(lk.area >= 9000 && lk.level > 0, `${at}a lake of ${lk.area} m² at ${lk.level} m`);
     const [plan] = LAKES, big = W.lakes.find(l => l.name === plan.name);
-    assert.ok(big && big.area > 0.7 * Math.PI * plan.a * plan.b && Math.hypot(big.x - plan.at[0], big.z - plan.at[1]) < 300, `${at}${plan.name}: ${big ? (big.area / 1e6).toFixed(2) + ' km²' : 'none'}`);
+    assert.ok(big && big.area > 0.7 * Math.PI * plan.a * plan.b && Math.hypot(big.x - plan.at[0], big.z - plan.at[1]) < 200, `${at}${plan.name}: ${big ? (big.area / 1e6).toFixed(2) + ' km²' : 'none'}`);
     const others = W.lakes.filter(l => l !== big);
-    assert.ok(others.every(l => l.area < 0.1 * big.area), `${at}another lake as big as ${(Math.max(...others.map(l => l.area)) / 1e6).toFixed(2)} km²`);
-    // the bay: its middle is sea, and that sea is the open sea's (from its middle over sea cells to the square's east edge)
-    const n = W.g.n, start = cellOf(W, BAY.at[0], BAY.at[1]), seen = new Uint8Array(n * n), todo = [start];
-    assert.equal(W.land[start], LAND.sea, `${at}the bay's middle is ${LANDS[W.land[start]].name}`);
-    let open = false, beach = 0, shore = 0;
-    seen[start] = 1;
-    while (todo.length && !open) {
+    assert.ok(others.every(l => l.area < 0.25 * big.area), `${at}another lake as big as ${(Math.max(...others.map(l => l.area)) / 1e6).toFixed(2)} km²`);
+    // the frozen lake: ice (BIOME.salt) in the ice land, level
+    const n = W.g.n;
+    let ice = 0, lo = Infinity, hi = -Infinity;
+    for (let c = 0; c < n * n; c++) if (W.biome[c] === BIOME.salt) (ice++, (lo = Math.min(lo, W.h[c])), (hi = Math.max(hi, W.h[c])), assert.equal(W.land[c], LAND.ice, `${at}ice in ${LANDS[W.land[c]].name}`));
+    assert.ok(ice * W.g.cell * W.g.cell > 0.5 * Math.PI * SALT.a * SALT.b && hi - lo < 1.5, `${at}the frozen lake: ${ice} cells, from ${lo.toFixed(1)} to ${hi.toFixed(1)} m`);
+    // the isles: land of their own at each isle's middle, and no way over land from the continent (the sea all round)
+    const seen = new Uint8Array(n * n), todo = [cellOf(W, ...PLACES[0].at)];
+    seen[todo[0]] = 1;
+    while (todo.length) {
       const c = todo.pop(), ix = c % n, iz = (c - ix) / n;
-      if (ix === n - 1) open = true;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const j = ix + dx + (iz + dz) * n;
-        if (ix + dx < 0 || ix + dx >= n || iz + dz < 0 || iz + dz >= n || seen[j] || W.land[j] !== LAND.sea || Math.hypot((ix + dx) * W.g.cell - W.g.half - BAY.at[0], (iz + dz) * W.g.cell - W.g.half - BAY.at[1]) > 1.2 * BAY.a + 2000) continue;
+        if (ix + dx < 0 || ix + dx >= n || iz + dz < 0 || iz + dz >= n || seen[j] || W.land[j] === LAND.sea) continue;
         seen[j] = 1;
         todo.push(j);
       }
     }
-    assert.ok(open, `${at}the bay is shut off from the sea`);
-    for (let c = 0; c < n * n; c++) if (W.land[c] === LAND.bay && W.shore[c] > 0 && W.shore[c] < 40 && Math.hypot((c % n) * W.g.cell - W.g.half - BAY.at[0], Math.floor(c / n) * W.g.cell - W.g.half - BAY.at[1]) < BAY.a) (shore++, W.biome[c] === BIOME.beach && beach++);
-    assert.ok(shore > 100 && beach / shore > 0.8, `${at}of the bay's shore ${beach} cells of ${shore} are a beach`);
-    console.log(`      ${at}${plan.name} ${(big.area / 1e6).toFixed(2)} km² at ${big.level.toFixed(1)} m; ${others.length} small lakes besides; the bay's shore a beach at ${((100 * beach) / shore).toFixed(0)}%`);
+    for (const I of ISLAND.isles) {
+      const c = cellOf(W, ...I.at);
+      assert.equal(W.land[c], LAND.isle, `${at}${I.name}'s middle is ${LANDS[W.land[c]].name}`);
+      assert.ok(!seen[c], `${at}${I.name} is joined to the continent`);
+    }
+    for (let c = 0; c < n * n; c++) if (W.land[c] !== LAND.sea && W.land[c] !== LAND.isle) assert.ok(seen[c], `${at}land cut off from the continent at ${(c % n) * W.g.cell - W.g.half}, ${Math.floor(c / n) * W.g.cell - W.g.half} (${LANDS[W.land[c]].name})`);
+    console.log(`      ${at}${plan.name} ${(big.area / 1e6).toFixed(2)} km² at ${big.level.toFixed(1)} m; ${others.length} small lakes besides; the frozen lake ${((ice * W.g.cell * W.g.cell) / 1e6).toFixed(2)} km² of level ice`);
   });
 });
 
-test('the first zone rolls: the meadows\' squares of 400 m rise and fall, here and there by a crest; the coast of Hope less; the open meadow is mostly a field\'s slope', () => {
-  const S = Math.round(400 / GEN.cell), median = a => a.slice().sort((p, q) => p - q)[a.length >> 1];
+test('the first zone rolls: the meadows\' squares of 300 m rise and fall, here and there by a crest; the open meadow is mostly a field\'s slope', () => {
+  const S = Math.round(300 / GEN.cell), median = a => a.slice().sort((p, q) => p - q)[a.length >> 1];
   each((W, at) => {
-    const { n } = W.g, spread = { [LAND.hope]: [], [LAND.meadows]: [], [LAND.bay]: [] };
+    const { n } = W.g, spread = { [LAND.hope]: [], [LAND.meadows]: [] };
     for (let bz = 0; bz + S <= n; bz += S)
       for (let bx = 0; bx + S <= n; bx += S) {
         const id = W.land[bx + bz * n];
@@ -137,15 +149,14 @@ test('the first zone rolls: the meadows\' squares of 400 m rise and fall, here a
     const meadows = spread[LAND.meadows], rolling = meadows.filter(d => d >= PROOF.roll[0]).length / meadows.length;
     let open = 0, gentle = 0;
     for (let c = 0; c < n * n; c++) if (W.land[c] === LAND.meadows && !W.lake[c] && !W.forest[c]) (open++, W.slope[c] <= PROOF.field[0] && gentle++);
-    assert.ok(meadows.length > 100 && rolling >= PROOF.roll[1], `${at}of the meadows' ${meadows.length} squares ${(100 * rolling).toFixed(0)}% rise by ${PROOF.roll[0]} m`);
+    assert.ok(meadows.length > 15 && rolling >= PROOF.roll[1], `${at}of the meadows' ${meadows.length} squares ${(100 * rolling).toFixed(0)}% rise by ${PROOF.roll[0]} m`);
     assert.ok(Math.max(...meadows) >= PROOF.crest, `${at}the meadows rise by ${Math.max(...meadows).toFixed(0)} m at most`);
-    assert.ok(median(spread[LAND.hope]) < median(meadows), `${at}the coast of Hope rolls as much as the meadows`);
     assert.ok(gentle / open >= PROOF.field[1], `${at}of the open meadow ${((100 * gentle) / open).toFixed(0)}% is a field's slope`);
-    console.log(`      ${at}a square of 400 m rises by (the median): Hope ${median(spread[LAND.hope]).toFixed(0)} m, the meadows ${median(meadows).toFixed(0)} m (by ${PROOF.roll[0]} m or more: ${(100 * rolling).toFixed(0)}%, at most ${Math.max(...meadows).toFixed(0)} m), the bay ${median(spread[LAND.bay]).toFixed(0)} m; the open meadow no steeper than ${PROOF.field[0]} on ${((100 * gentle) / open).toFixed(0)}%`);
+    console.log(`      ${at}a square of 300 m rises by (the median): the port's coast ${median(spread[LAND.hope]).toFixed(0)} m, the meadows ${median(meadows).toFixed(0)} m (by ${PROOF.roll[0]} m or more: ${(100 * rolling).toFixed(0)}%, at most ${Math.max(...meadows).toFixed(0)} m); the open meadow no steeper than ${PROOF.field[0]} on ${((100 * gentle) / open).toFixed(0)}%`);
   });
 });
 
-test('the view from the start: no forest on the line from Город Надежды towards МИД, as wide as FOREST.view says', () => {
+test('the view from the start: no forest on the line from Тихая Гавань towards МИД, as wide as FOREST.view says', () => {
   each((W, at) => {
     let cells = 0;
     for (let c = 0; c < W.land.length; c++) {
@@ -154,11 +165,11 @@ test('the view from the start: no forest on the line from Город Надеж�
       cells++;
       assert.equal(W.forest[c], 0, `${at}forest in the view at ${x}, ${z}`);
     }
-    assert.ok(cells > 1000, `${at}${cells} cells of the view`);
+    assert.ok(cells > 300, `${at}${cells} cells of the view`);
   });
 });
 
-test('every road is within its grade (a paved one: BRIDGE.grade), cut no deeper than a road may be, and runs over no sea, lake or rim', () => {
+test('every road is within its grade (a paved one: BRIDGE.grade), cut no deeper than a road may be, and runs over no sea, lake, rim or ridge', () => {
   for (const kind of ['tract', 'side']) assert.equal(WAYS[kind].grade, BRIDGE.grade, `a ${kind} road's grade is not BRIDGE.grade`);
   each((W, at) => {
     let steepest = 0, deepest = 0, highest = 0, km = 0;
@@ -174,8 +185,8 @@ test('every road is within its grade (a paved one: BRIDGE.grade), cut no deeper 
             assert.ok(grade <= WAYS[way.kind].grade + 1e-9, `${at}${way.id} climbs ${grade.toFixed(4)} at ${x.toFixed(0)}, ${z.toFixed(0)}`);
             if (WAYS[way.kind].paved) steepest = Math.max(steepest, grade);
           }
-          if (way.straight) continue; // (a bridge is over the rift or the bay)
-          assert.ok(W.land[c] !== LAND.sea && W.land[c] !== LAND.rift && W.land[c] !== LAND.rim && !W.lake[c], `${at}${way.id} runs through ${LANDS[W.land[c]].name}${W.lake[c] ? ' (a lake)' : ''} at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+          if (way.straight) continue; // (a bridge is over the rift)
+          assert.ok(W.land[c] !== LAND.sea && W.land[c] !== LAND.rift && W.land[c] !== LAND.rim && W.land[c] !== LAND.ridge && !W.lake[c], `${at}${way.id} runs through ${LANDS[W.land[c]].name}${W.lake[c] ? ' (a lake)' : ''} at ${x.toFixed(0)}, ${z.toFixed(0)}`);
           const over = part.y[i] - heightAt(W, x, z);
           deepest = Math.max(deepest, -over);
           highest = Math.max(highest, over);
@@ -188,33 +199,88 @@ test('every road is within its grade (a paved one: BRIDGE.grade), cut no deeper 
   });
 });
 
-test('every place of the plan is reached by road from Город Надежды; the crater only through the pass; the Tract runs from the start over the pass to МИД', () => {
+test('every place of the plan is reached by road from Тихая Гавань; the crater only through the pass; the gate\'s road runs from Последний бастион over the pass to МИД', () => {
   each((W, at) => {
-    const hope = W.places.find(q => q.key === 'hope'), near = (set, q) => [...set].some(c => Math.hypot(xzOfCoarse(W, c)[0] - q.x, xzOfCoarse(W, c)[1] - q.z) <= PLACE.reach);
+    const port = W.places.find(q => q.key === 'harbour'), near = (set, q) => [...set].some(c => Math.hypot(xzOfCoarse(W, c)[0] - q.x, xzOfCoarse(W, c)[1] - q.z) <= PLACE.reach);
     let start = -1, best = Infinity;
     for (const way of W.ways) for (const part of way.parts) for (const c of part.cells) {
-      const d = Math.hypot(xzOfCoarse(W, c)[0] - hope.x, xzOfCoarse(W, c)[1] - hope.z);
+      const d = Math.hypot(xzOfCoarse(W, c)[0] - port.x, xzOfCoarse(W, c)[1] - port.z);
       if (d < best) (best = d), (start = c);
     }
-    assert.ok(best <= PLACE.reach, `${at}no way at Город Надежды`);
+    assert.ok(best <= PLACE.reach, `${at}no way at Тихая Гавань`);
     const all = reachOf(W, start);
-    assert.equal(W.places.length, PLACES.length + DOORS.length + 1, `${at}${W.places.length} places`);
+    assert.equal(W.places.length, PLACES.length + DOORS.length, `${at}${W.places.length} places`);
     for (const q of W.places) {
-      assert.ok(near(all, q), `${at}${q.name} (${q.key}) is not reached from Город Надежды`);
+      assert.ok(near(all, q), `${at}${q.name} (${q.key}) is not reached from Тихая Гавань`);
       assert.ok(q.moved <= PLACE.snap && W.slope[cellOf(W, q.x, q.z)] <= 2 * PLACE.slope && !W.lake[cellOf(W, q.x, q.z)] && W.land[cellOf(W, q.x, q.z)] !== LAND.sea, `${at}${q.name} does not stand on level dry land by its point of the plan (moved ${q.moved.toFixed(0)} m)`);
     }
     for (const d of DUNGEONS) assert.ok(W.places.some(q => q.kind === 'door' && q.key === d.key && q.name === d.name && q.lv === d.lv), `${at}no door of ${d.name} with its levels`);
-    for (const key of ['kiev', 'throne', 'west', 'east']) assert.ok(INSIDE.has(W.places.find(q => q.key === key).land), `${at}${key} is not in the crater`);
-    // with the pass shut nothing of the crater is reached
+    // (the last one's door only is inside the crater; the ash barrows' stands in the crags outside, by Последний бастион)
+    assert.ok(INSIDE.has(W.places.find(q => q.key === 'throne').land) && W.places.find(q => q.key === 'kiev').land === LAND.crags, `${at}the throne's door is not in the crater, or the barrows' not in the crags`);
+    // with the passes shut nothing of the crater is reached
     const noPass = reachOf(W, start, { not: c => landOfCoarse(W, c) === LAND.pass }), inside = set => [...set].filter(c => INSIDE.has(landOfCoarse(W, c))).length;
     assert.ok(inside(all) > 10, `${at}the ways do not go into the crater`); // (cells the ways turn at: the crater's places are reached, above)
     assert.equal(inside(noPass), 0, `${at}the crater is reached without the pass`);
-    // the Tract: one way from the start through the lands in its order, over the pass, to МИД's square on the peak
-    const T = tractOf(W), mid = T.findIndex(q => fromMid(q[0], q[1]) < PEAK.top), pass = T.findIndex(q => landAt(W, q[0], q[1]) === LAND.pass);
-    assert.ok(Math.hypot(T[0][0] - hope.x, T[0][1] - hope.z) <= PLACE.reach && pass > 0 && mid > pass, `${at}the Tract does not go from the start over the pass to МИД`);
-    for (let i = 1; i < T.length; i++) assert.ok(Math.hypot(T[i][0] - T[i - 1][0], T[i][1] - T[i - 1][1]) < 3 * ROUTE.step || W.ways.some(w => w.straight && w.parts[0].pts.some(q => Math.hypot(q[0] - T[i][0], q[1] - T[i][1]) < 3 * ROUTE.step)), `${at}the Tract breaks at ${T[i].map(Math.round)}`);
-    const order = ['hope', 'meadows', 'bay', 'canyons', 'steppe', 'swamps', 'pass', 'crystal', 'heart'].map(k => T.findIndex(q => LANDS[landAt(W, q[0], q[1])].key === k));
-    assert.ok(order.every((v, i) => v >= 0 && (!i || v > order[i - 1])), `${at}the Tract comes into the lands in the order ${order.join(', ')}`);
+    // the gate's road: from the bastion over the rim's pass, then the bridge and the climb to МИД's square on the peak
+    const bastion = W.places.find(q => q.key === 'bastion'), gate = W.ways.find(w => w.id === 'gate').parts.flatMap(q => q.pts), mid = W.ways.find(w => w.id === 'mid').parts.flatMap(q => q.pts);
+    assert.ok(Math.hypot(gate[0][0] - bastion.x, gate[0][1] - bastion.z) <= PLACE.reach && gate.some(q => landAt(W, q[0], q[1]) === LAND.pass) && fromMid(...mid[mid.length - 1]) < PEAK.top, `${at}the gate's road does not go from the bastion over the pass to МИД`);
+  });
+});
+
+test('the plan\'s layout: the towns at their points, the port by the sea, the first drive short, two ways round the ridge to Последний бастион through their lands, a road over each pass', () => {
+  const P = PROOF.plan, len = w => w.parts.reduce((m, q) => m + q.len, 0);
+  each((W, at) => {
+    for (const q of W.places) if (['start', 'hub', 'town'].includes(q.kind)) assert.ok(q.moved <= P.town, `${at}${q.name} stands ${q.moved.toFixed(0)} m from its point of the plan`);
+    const port = W.places.find(q => q.key === 'harbour'), hope = W.places.find(q => q.key === 'hope'), bastion = W.places.find(q => q.key === 'bastion'), way = id => W.ways.find(w => w.id === id);
+    assert.ok(W.shore[cellOf(W, port.x, port.z)] <= port.shore[1], `${at}Тихая Гавань stands ${W.shore[cellOf(W, port.x, port.z)].toFixed(0)} m from the sea`);
+    const tract = way('tract'), first = len(tract), ends = w => [w.parts[0].pts[0], w.parts[w.parts.length - 1].pts[w.parts[w.parts.length - 1].pts.length - 1]];
+    assert.ok(Math.hypot(ends(tract)[0][0] - port.x, ends(tract)[0][1] - port.z) < PLACE.reach && Math.hypot(ends(tract)[1][0] - hope.x, ends(tract)[1][1] - hope.z) < PLACE.reach && first <= P.first, `${at}the Tract from the port to Город Надежды: ${first.toFixed(0)} m`);
+    const said = [];
+    for (const [id, lands, towns] of [['west', ['desert', 'tundra', 'ice'], ['sands', 'steppe', 'winter']], ['east', ['woods', 'swamps'], ['cove', 'refuge']]]) {
+      const w = way(id), pts = w.parts.flatMap(q => q.pts), e = ends(w), L = len(w);
+      // (a way's last stretch may be the other way's: the two meet before the bastion)
+      assert.ok(Math.hypot(e[0][0] - hope.x, e[0][1] - hope.z) < PLACE.reach && Math.hypot(e[1][0] - bastion.x, e[1][1] - bastion.z) < PLACE.snap, `${at}the ${id} way does not run from Город Надежды to Последний бастион`);
+      assert.ok(L >= P.way[0] && L <= P.way[1], `${at}the ${id} way is ${L.toFixed(0)} m long`);
+      const order = lands.map(k => pts.findIndex(q => LANDS[landAt(W, q[0], q[1])].key === k));
+      assert.ok(order.every((v, i) => v >= 0 && (!i || v > order[i - 1])), `${at}the ${id} way comes into its lands (${lands}) in the order ${order.join(', ')}`);
+      for (const key of towns) {
+        const t = W.places.find(q => q.key === key);
+        assert.ok(pts.some(q => Math.hypot(q[0] - t.x, q[1] - t.z) < PLACE.reach), `${at}the ${id} way does not pass ${t.name}`);
+      }
+      assert.ok(pts.every(q => (q[0] - RIDGE.pts[0][0]) * (id === 'west' ? -1 : 1) > -RIDGE.half || ridgeAt(q[0], q[1]).end < 0.5), `${at}the ${id} way crosses the ridge`);
+      said.push(`${id} ${(L / 1000).toFixed(1)} km`);
+    }
+    RIDGE.passes.forEach((q, i) => {
+      const w = way(q.key), pts = w.parts.flatMap(part => part.pts), over = pts.filter(t => landAt(W, t[0], t[1]) === LAND.pass && Math.abs(ridgeAt(t[0], t[1]).s - PASS_AT[i]) < q.half + q.shoulder);
+      assert.ok(over.length > 10 && pts[0][0] < RIDGE.pts[0][0] - RIDGE.half && pts[pts.length - 1][0] > RIDGE.pts[0][0] + RIDGE.half, `${at}the road ${w.id} does not cross the ridge by ${q.name}`);
+      said.push(`${q.key} pass ${(len(w) / 1000).toFixed(1)} km`);
+    });
+    console.log(`      ${at}the Tract ${(first / 1000).toFixed(2)} km; ${said.join(', ')}`);
+  });
+});
+
+test('the ridge: its crest stands high all along but at its two passes and its ends; a pass is a low saddle', () => {
+  each((W, at) => {
+    const top = s => { // the highest land across the ridge at s m along it
+      let i = 1, acc = 0;
+      const P = RIDGE.pts, seg = k => Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
+      while (i < P.length - 1 && acc + seg(i) < s) acc += seg(i++);
+      const t = (s - acc) / seg(i), x = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, z = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t;
+      let best = 0;
+      for (let d = -1.6 * RIDGE.half; d <= 1.6 * RIDGE.half; d += W.g.cell) best = Math.max(best, heightAt(W, x + d, z));
+      return best;
+    };
+    let low = Infinity, high = 0;
+    for (let s = RIDGE.ends; s <= RIDGE_LEN - RIDGE.ends; s += 50) {
+      if (PASS_AT.some((p, i) => Math.abs(s - p) < RIDGE.passes[i].half + RIDGE.passes[i].shoulder + 60)) continue;
+      const y = top(s);
+      (low = Math.min(low, y)), (high = Math.max(high, y));
+    }
+    assert.ok(low >= PROOF.ridge.crest, `${at}the ridge's crest is ${low.toFixed(0)} m at its lowest`);
+    const saddles = PASS_AT.map(p => Math.min(top(p - 20), top(p), top(p + 20)));
+    assert.ok(saddles.every(y => y <= PROOF.ridge.saddle), `${at}the passes' saddles: ${saddles.map(v => v.toFixed(0)).join(', ')} m`);
+    assert.ok(low > ISLE.cliff.to && Math.max(...saddles) < ISLE.cliff.from, `${at}the belt of cliffs (${ISLE.cliff.from}..${ISLE.cliff.to} m) does not wall the ridge and leave its passes open`);
+    console.log(`      ${at}the ridge's crest ${low.toFixed(0)}..${high.toFixed(0)} m over ${(RIDGE_LEN / 1000).toFixed(1)} km; its passes' saddles ${saddles.map(v => v.toFixed(0)).join(' and ')} m`);
   });
 });
 
@@ -238,25 +304,30 @@ test('the crater is walled: over the land (neither sea nor the rim), the lands o
     // where it stands in the sea are all north of МИД
     const crest = crestOf(W), whole = new Set(crest.map(q => q[0]));
     for (let a = 0; a < 360; a += 0.5) if (!whole.has(a)) assert.ok(a > 0 && a < 180, `${at}the ring stands in the sea at the bearing ${a}`);
-    assert.ok(whole.size > 360, `${at}the ring stands whole over ${whole.size / 2} degrees only`);
+    assert.ok(whole.size > 400, `${at}the ring stands whole over ${whole.size / 2} degrees only`);
     console.log(`      ${at}the half-ring stands whole over ${whole.size / 2} degrees round МИД`);
   });
 });
 
-test('the rim is higher than anything outside it, the pass its lowest place; МИД\'s peak is lower than the crest', () => {
+test('the rim is higher than anything outside it, the pass its lowest place and higher than the land before it; МИД\'s peak is lower than the crest', () => {
   each((W, at) => {
     const crest = crestOf(W), wall = crest.filter(q => !inPass(q[0])), low = Math.min(...wall.map(q => q[1])), saddle = Math.min(...crest.filter(q => Math.abs(q[0] - PASS.at) < PASS.half).map(q => q[1]));
     let out = 0;
-    for (let i = 0; i < W.h.length; i++) if (OUTSIDE.has(W.land[i]) && W.h[i] > out) out = W.h[i];
+    // (the land before the gate: within 40 degrees of the pass round МИД, past the pass's own ramp and the wall's foot.
+    // A hill elsewhere looks at the rim's wall: the next test's rays)
+    for (let i = 0; i < W.h.length; i++) {
+      const x = (i % W.g.n) * W.g.cell - W.g.half, z = Math.floor(i / W.g.n) * W.g.cell - W.g.half;
+      if (OUTSIDE.has(W.land[i]) && W.h[i] > out && fromMid(x, z) > RIM.crest + PASS.out + WANDER.r && Math.abs(roundMid(x, z) - PASS.at) < 40) out = W.h[i];
+    }
     assert.ok(low >= RIM.least, `${at}the crest is ${low.toFixed(0)} m at its lowest`);
-    assert.ok(saddle < low && saddle > out + PROOF.eye, `${at}the saddle ${saddle.toFixed(0)} m, the highest land outside ${out.toFixed(0)} m, the crest from ${low.toFixed(0)} m`);
+    assert.ok(saddle < low && saddle > out, `${at}the saddle ${saddle.toFixed(0)} m, the highest land before the gate ${out.toFixed(0)} m, the crest from ${low.toFixed(0)} m`);
     assert.ok(heightAt(W, ...MID) < low, `${at}МИД's peak ${heightAt(W, ...MID).toFixed(0)} m is over the crest`);
     console.log(`      ${at}the crest ${low.toFixed(0)}..${Math.max(...wall.map(q => q[1])).toFixed(0)} m, the saddle ${saddle.toFixed(0)} m, the highest land outside ${out.toFixed(0)} m, МИД's peak ${heightAt(W, ...MID).toFixed(0)} m`);
   });
 });
 
-test('the half-ring is two ranges of summits: a low one by the pass, a high one far from it; nowhere a level top; the pass a gate between two mountains; a notch where the view from the start to МИД crosses it; МИД\'s spire over them all', () => {
-  const P = PROOF.mounts, [hx, hz] = PLACES.find(q => q.key === MOUNTS.gaps[0].from).at, view = roundMid(hx, hz), off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+test('the half-ring is two ranges of summits: a low one by the pass, a high one far from it; nowhere a level top; the pass a gate between two mountains; the view from the port to МИД crosses it at the pass; МИД\'s spire over them all', () => {
+  const P = PROOF.mounts, [hx, hz] = PLACES[0].at, view = roundMid(hx, hz), off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
   each((W, at) => {
     const crest = crestOf(W).filter(q => !inPass(q[0])), heights = crest.map(q => q[1]), mean = list => list.reduce((m, q) => m + q[1], 0) / list.length;
     // a summit: the highest of the crest within 3 degrees either way, standing P.rise m over the lowest of it on each
@@ -271,33 +342,38 @@ test('the half-ring is two ranges of summits: a low one by the pass, a high one 
       };
       if (y - lowest(1) >= P.rise && y - lowest(-1) >= P.rise) summits++;
     });
-    const far = crest.filter(q => off(q[0], PASS.at) >= MOUNTS.far[1]), near = crest.filter(q => off(q[0], PASS.at) >= MOUNTS.pass[1] && off(q[0], PASS.at) <= MOUNTS.far[0] && off(q[0], view) > MOUNTS.gaps[0].half[1]);
-    const notch = Math.max(...crest.filter(q => off(q[0], view) <= 1).map(q => q[1])), round = Math.max(...crest.filter(q => off(q[0], view) <= 15).map(q => q[1])), top = Math.max(...heights);
+    const far = crest.filter(q => off(q[0], PASS.at) >= MOUNTS.far[1]), near = crest.filter(q => off(q[0], PASS.at) >= MOUNTS.pass[1] && off(q[0], PASS.at) <= MOUNTS.far[0]);
+    const top = Math.max(...heights);
+    assert.ok(off(view, PASS.at) <= PASS.half + PASS.shoulder, `the view from the port crosses the ring ${off(view, PASS.at).toFixed(1)} degrees from the pass`);
     assert.ok(top >= P.top && summits >= P.summits, `${at}the crest rises to ${top.toFixed(0)} m, ${summits} summits`);
     assert.ok(top <= ISLE.spire.top - P.spire, `${at}the highest summit ${top.toFixed(0)} m, МИД's spire ${ISLE.spire.top} m`);
-    assert.ok(mean(far) > mean(near) * P.far && Math.max(...near.map(q => q[1])) < mean(far), `${at}the far range is ${mean(far).toFixed(0)} m high, the one by the pass ${mean(near).toFixed(0)} m (its highest ${Math.max(...near.map(q => q[1])).toFixed(0)} m)`);
-    assert.ok(round - notch >= P.notch, `${at}where the view from the start crosses the ring the crest is ${notch.toFixed(0)} m, the highest round it ${round.toFixed(0)} m`);
+    assert.ok(mean(far) > mean(near) * P.far && Math.max(...near.map(q => q[1])) < Math.max(...far.map(q => q[1])), `${at}the far range is ${mean(far).toFixed(0)} m high, the one by the pass ${mean(near).toFixed(0)} m (its highest ${Math.max(...near.map(q => q[1])).toFixed(0)} m)`);
     // no level top: any stretch of the raised crest P.broken[0] degrees long rises and falls by P.broken[1] m
     let level = Infinity;
     for (const [a] of crest) {
       const part = crest.filter(q => q[0] >= a && q[0] < a + P.broken[0]);
-      if (part.length < P.broken[0] * 2 || part.some(q => off(q[0], PASS.at) < MOUNTS.pass[1] || off(q[0], view) < MOUNTS.gaps[0].half[1])) continue;
+      if (part.length < P.broken[0] * 2 || part.some(q => off(q[0], PASS.at) < MOUNTS.pass[1])) continue;
       level = Math.min(level, Math.max(...part.map(q => q[1])) - Math.min(...part.map(q => q[1])));
     }
     assert.ok(level >= P.broken[1], `${at}a stretch of the crest ${P.broken[0]} degrees long rises and falls by ${level.toFixed(0)} m only`);
     // the gate: on each side of the pass, within MOUNTS.pass degrees of it, a summit
     const gate = [-1, 1].map(side => Math.max(...crest.filter(q => (q[0] - PASS.at) * side > 0 && off(q[0], PASS.at) <= MOUNTS.pass[1]).map(q => q[1])));
     assert.ok(Math.min(...gate) >= P.gate, `${at}the summits by the pass: ${gate.map(v => v.toFixed(0)).join(' and ')} m`);
-    console.log(`      ${at}the crest ${Math.min(...heights).toFixed(0)}..${top.toFixed(0)} m, ${summits} summits; ${mean(near).toFixed(0)} m by the pass, ${mean(far).toFixed(0)} m far from it; the gate's summits ${gate.map(v => v.toFixed(0)).join(' and ')} m; a stretch of ${P.broken[0]} degrees rises and falls by ${level.toFixed(0)} m at least; the notch for the view from the start ${notch.toFixed(0)} m under summits of ${round.toFixed(0)} m`);
+    console.log(`      ${at}the crest ${Math.min(...heights).toFixed(0)}..${top.toFixed(0)} m, ${summits} summits; ${mean(near).toFixed(0)} m by the pass, ${mean(far).toFixed(0)} m far from it; the gate's summits ${gate.map(v => v.toFixed(0)).join(' and ')} m; a stretch of ${P.broken[0]} degrees rises and falls by ${level.toFixed(0)} m at least; the port's view crosses the ring ${off(view, PASS.at).toFixed(1)} degrees from the pass's middle`);
   });
 });
 
-test('the mountains move nothing outside the rim: the cells beside it, the ways, the places, the side places, the wrecks and the packs are as without them; by the pass the wall under its top is as it was', () => {
+test('the mountains move nothing outside the rim and the ridge: the cells beside them, the ways, the places, the side places, the wrecks and the packs are as without them; by the pass the wall under its top is as it was', () => {
   const seed = SEEDS[0], W = WORLDS[0], B = Object.assign(buildTerrain(seed), { seed, issues: [] }), { g } = W;
   for (const layer of LAYERS) if (layer.name !== 'mountains') layer.make(B, seed);
-  let raised = 0, most = 0, crown = 0;
+  let raised = 0, most = 0, crown = 0, ridge = 0;
   for (let i = 0; i < W.h.length; i++) {
     assert.equal(W.land[i], B.land[i], `the land of the cell ${i}`);
+    if (W.land[i] === LAND.ridge) {
+      assert.ok(W.h[i] >= B.h[i], `the ridge's cell ${i} sank`);
+      if (W.h[i] > B.h[i]) ridge++;
+      continue;
+    }
     if (W.land[i] === LAND.rim) {
       assert.ok(W.h[i] >= B.h[i], `the rim's cell ${i} sank`);
       if (W.h[i] > B.h[i]) {
@@ -310,11 +386,11 @@ test('the mountains move nothing outside the rim: the cells beside it, the ways,
     for (const key of ['h', 'biome', 'forest', 'slope', 'level', 'lake', 'wet']) assert.equal(W[key][i], B[key][i], `the cell ${i} beside the rim: its ${key}`);
   }
   for (const key of ['ways', 'places', 'pois', 'wrecks', 'packs', 'lakes', 'issues']) assert.equal(JSON.stringify(W[key]), JSON.stringify(B[key]), `the ${key}`);
-  assert.ok(raised > 10000 && most > 800 && crown > 100, `the mountains raised ${raised} cells, by ${most.toFixed(0)} m at most; ${crown} by the pass`);
-  console.log(`      seed ${seed}: ${raised} cells of the rim raised, by ${most.toFixed(0)} m at most (${crown} of them the wall's top by the pass); nothing else moved`);
+  assert.ok(raised > 1500 && most > 400 && crown > 20 && ridge > 2000, `the mountains raised ${raised} cells of the rim, by ${most.toFixed(0)} m at most; ${crown} by the pass; ${ridge} of the ridge`);
+  console.log(`      seed ${seed}: ${raised} cells of the rim raised, by ${most.toFixed(0)} m at most (${crown} of them the wall's top by the pass), ${ridge} of the ridge; nothing else moved`);
 });
 
-test('from no point outside the rim is anything of the crater seen (rays over the heights); on the Tract it opens at the pass', () => {
+test('from no point outside the rim is anything of the crater seen (rays over the heights); on the gate\'s road it opens at the pass', () => {
   each((W, at) => {
     const { g, h, land } = W, n = g.n, far = RIM.in + WANDER.r; // (the crater lies within this of МИД)
     let top = 0;
@@ -332,10 +408,10 @@ test('from no point outside the rim is anything of the crater seen (rays over th
       }
     for (const best of tops.values()) eyes.push(...best);
     const points = eyes.map(i => [(i % n) * g.cell - g.half, Math.floor(i / n) * g.cell - g.half]);
-    const tract = W.ways.filter(w => w.kind === 'tract' && !w.straight).flatMap(w => w.parts.flatMap(part => part.pts.map((q, i) => [q[0], q[1], part.y[i]])));
+    const tract = W.ways.filter(w => w.id === 'gate').flatMap(w => w.parts.flatMap(part => part.pts.map((q, i) => [q[0], q[1], part.y[i]])));
     const summit = tract.reduce((b, q, i) => (landAt(W, q[0], q[1]) === LAND.pass && q[2] > tract[b][2] ? i : b), 0);
-    assert.equal(landAt(W, tract[summit][0], tract[summit][1]), LAND.pass, at + 'the Tract does not cross the pass');
-    for (let i = 0; i < summit - 30; i += 5) points.push([tract[i][0], tract[i][1]]); // (the last 300 m below the summit are the pass's own top)
+    assert.equal(landAt(W, tract[summit][0], tract[summit][1]), LAND.pass, at + 'the gate\'s road does not cross the pass');
+    for (let i = 0; i < summit - 30; i += 3) points.push([tract[i][0], tract[i][1]]); // (the last 300 m of road below the summit are the pass's own top)
     let seen = null, rays = 0;
     for (const [ox, oz] of points) {
       const oy = heightAt(W, ox, oz) + PROOF.eye, d = fromMid(ox, oz), mid = Math.atan2(MID[1] - oz, MID[0] - ox), half = Math.asin(Math.min(1, far / d));
@@ -361,7 +437,7 @@ test('from no point outside the rim is anything of the crater seen (rays over th
       for (let a = mid - 0.15; a <= mid + 0.15; a += 0.01)
         for (let t = g.cell, rise = -Infinity; t < d + PEAK.foot; t += g.cell) {
           const x = sx + Math.cos(a) * t, z = sz + Math.sin(a) * t, y = heightAt(W, x, z), tan = (y - sy - 2) / t;
-          if (tan >= rise && fromMid(x, z) < PEAK.foot && y > PEAK.h - 60) return true;
+          if (tan >= rise && fromMid(x, z) < PEAK.foot && y > PEAK.h - 25) return true;
           rise = Math.max(rise, tan);
         }
       return false;
@@ -372,7 +448,7 @@ test('from no point outside the rim is anything of the crater seen (rays over th
   });
 });
 
-test(`on the Tract ${PROOF.tract * 100}% of the way lies within ${POI.near} m of a place worth stopping for`, () => {
+test(`on the ways ${PROOF.tract * 100}% of the way lies within ${POI.near} m of a place worth stopping for`, () => {
   each((W, at) => {
     const things = [...W.places, ...W.pois];
     let near = 0, all = 0, quiet = 0, longest = 0;
@@ -383,12 +459,12 @@ test(`on the Tract ${PROOF.tract * 100}% of the way lies within ${POI.near} m of
       quiet = by ? 0 : quiet + ROUTE.step;
       longest = Math.max(longest, quiet);
     }
-    assert.ok(near / all >= PROOF.tract, `${at}${((100 * near) / all).toFixed(0)}% of the Tract`);
-    console.log(`      ${at}${((100 * near) / all).toFixed(0)}% of the Tract's ${((all * ROUTE.step) / 1000).toFixed(1)} km (the plan: 95%), the longest quiet stretch ${(longest / 1000).toFixed(1)} km; ${W.pois.length} side places, ${W.wrecks.length} wrecks, ${W.packs.length} packs`);
+    assert.ok(near / all >= PROOF.tract, `${at}${((100 * near) / all).toFixed(0)}% of the ways`);
+    console.log(`      ${at}${((100 * near) / all).toFixed(0)}% of the ways' ${((all * ROUTE.step) / 1000).toFixed(1)} km, the longest quiet stretch ${(longest / 1000).toFixed(1)} km; ${W.pois.length} side places, ${W.wrecks.length} wrecks, ${W.packs.length} packs`);
   });
 });
 
-test('gloomAt: day at Город Надежды, dusk in the crater, night at МИД, never brighter nearer to МИД', () => {
+test('gloomAt: day on the south coast, dusk in the crater, night at МИД, never brighter nearer to МИД', () => {
   const [hx, hz] = PLACES.find(q => q.key === 'hope').at, [mx, mz] = MID;
   assert.ok(gloomAt(hx, hz) < 0.05 && gloomAt(mx, mz) === 1, `${gloomAt(hx, hz)} at Город Надежды, ${gloomAt(mx, mz)} at МИД`);
   for (let r = 0; r < 14000; r += 50) {

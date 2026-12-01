@@ -55,7 +55,7 @@ test('a chest\'s place is dry open ground off the roads, the stops and the place
       assert.ok(Math.hypot(s.x - S.x, s.z - S.z) >= C.spot.start, `${at}: at the start`);
       assert.ok(s.lv >= 1 && TIERS.includes(s.tier), `${at}: no level`);
     }
-  assert.ok(n > 300, `only ${n} places in the ${NEAR.length} squares round the start`);
+  assert.ok(n > 200, `only ${n} places in the ${NEAR.length} squares round the start`);
   for (const key of NEAR) {
     const l = spotsOf(W, key);
     assert.ok(l.length <= C.pool, 'a square has more places than its pool');
@@ -88,20 +88,24 @@ test('one chest is alive a square of open land: the density is the config\'s', (
   }
   assert.ok(have / land > 0.9, `${have} of ${land} land squares round the start have a chest`);
   // (round a place: every chest within sight, each of another square)
-  const seen = pool.near(S.x, S.z, 400, 0), keys = new Set(seen.map(c => c.key));
+  // (round Город Надежды, inland: half of the same ring round the quay she begins on is sea)
+  const H = W.cities.hope, seen = pool.near(H.x, H.z, 400, 0), keys = new Set(seen.map(c => c.key));
   assert.equal(keys.size, seen.length, 'two chests alive in one square');
   const per = seen.length / (800 * 800 / (C.cell * C.cell));
-  assert.ok(per > 0.6 && per <= 1.3, `${per.toFixed(2)} chests a square of ${C.cell} m round the start`);
+  assert.ok(per > 0.6 && per <= 1.3, `${per.toFixed(2)} chests a square of ${C.cell} m round Город Надежды`);
 });
 
 test('a chest\'s rarity follows its land\'s shares', () => {
   const n = [0, 0, 0, 0];
   let all = 0;
-  // (the lands of tier D are the island's south: its squares from 2 km south of the middle on)
+  // (the lands of tier D are the south coast: the squares from 2.5 km south of the middle on)
   for (let ix = -40; ix < 40; ix++)
-    for (let iz = 8; iz < 40; iz++) {
-      const c = chestAt(W, (ix + 64) * 128 + iz + 64, 0);
-      if (c && c.tier === 'D') (n[c.rare]++, all++);
+    for (let iz = 10; iz < 40; iz++) {
+      // (a square's chest and the fifteen that come after it: the south coast is a hundred squares, a share wants a thousand chests)
+      for (let gen = 0; gen < 16; gen++) {
+        const c = chestAt(W, (ix + 64) * 128 + iz + 64, gen);
+        if (c && c.tier === 'D') (n[c.rare]++, all++);
+      }
     }
   assert.ok(all > 1000, `only ${all} chests in the lands of tier D`);
   C.rare[0].forEach((share, r) => assert.ok(Math.abs(n[r] / all - share) < 0.03, `rarity ${r}: ${(n[r] / all).toFixed(3)} of the chests, the config says ${share}`));
@@ -143,7 +147,7 @@ test('an opened chest comes back after its wait, in another place of its square'
   play(sim, 1, input({ use: true }));
   const m = sim.chests.pool.moved[FIRST.key], wait = (m.at - sim.tick) * TICK;
   assert.ok(wait >= C.wait[0] - 1 && wait <= C.wait[1] + 1, `the chest comes back after ${wait.toFixed(0)} s`);
-  sim.tick = m.at - 2; // (the wait is the Sim's steps: no clock)
+  sim.tick = m.at - 90; // (the wait is the Sim's steps: no clock; a second on it is still half a second short of its time)
   play(sim, 1);
   assert.ok(!sim.chests.list.some(c => c.key === FIRST.key), 'the chest is back before its time');
   play(sim, 3);

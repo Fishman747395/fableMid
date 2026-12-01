@@ -34,13 +34,13 @@ const runTo = (sim, to, pad = 40) => {
 
 test('the town stands by the start\'s village, on level dry ground, clear of the roads, the portals, the drill line, the test field, the stops and the start', () => {
   assert.ok(T, 'no room was found for the town');
-  const home = W.sites.find(s => s.key === ISLE.start.place), d = flat(T, home);
+  const home = W.sites.find(s => s.key === ISLE.home), d = flat(T, home);
   assert.ok(d >= TOWN.find.from && d <= TOWN.find.to, `the town is ${Math.round(d)} m from the village`);
   console.log(`      the town: ${Math.round(T.x)}, ${Math.round(T.z)}, ${Math.round(d)} m from the village (${Math.round(flat(T, startOf(W)))} m from where the game begins), its level ${T.y} m; ${T.blocks.length} blocks, ${T.houses.length} houses, ${T.parts.length} boxes`);
   // (every thing of the start: its own round, the town's round and a few metres between them)
   const keep = [[startOf(W), 2], [carStartOf(W), 3], [W.start, 2], ...W.portals.map(p => [p, 6]), ...W.drill.list.map(q => [q, SPECIES[q.kind].r * q.k + 2]), ...W.packs.filter(p => p.layer === 'test').map(p => [p, 8]), ...W.stops.map(s => [s, s.r]), [W.dailyStone, 4]];
   for (const [p, r] of keep) assert.ok(flat(p, T) > T.r + r + 5, `something of the start stands in the town: ${JSON.stringify([Math.round(p.x), Math.round(p.z)])}, ${Math.round(flat(p, T))} m from its middle`);
-  for (const s of W.sites) if (s.key !== ISLE.start.place) assert.ok(flat(s, T) > s.r + T.r, `the town is on ${s.name}`);
+  for (const s of W.sites) if (s.key !== ISLE.home) assert.ok(flat(s, T) > s.r + T.r, `the town is on ${s.name}`);
   // (its ground: level at its own height out to its paving's edge, dry, no road on it)
   for (let a = -T.r; a <= T.r; a += 6)
     for (let b = -T.r; b <= T.r; b += 6) {
@@ -82,13 +82,13 @@ test('the same seed builds the same town: its place, its plan, every box', () =>
   assert.deepEqual(partsOf(T.houses[0]), partsOf(T.houses[0])); // (a house's own luck is its seed's)
 });
 
-test('a bot runs by her keys from where the game begins into the town\'s plaza: no spot she is stuck at', () => {
-  const sim = alone(), S = startOf(W);
+test('a bot runs by her keys from Город Надежды\'s square into the town\'s plaza: no spot she is stuck at', () => {
+  const sim = alone(), S = W.sites.find(s => s.key === ISLE.home).rise;
   stand(sim, S.x, S.z, S.yaw);
   const r = runTo(sim, { x: mid.x + 6, z: mid.z + 6 }, 60);
   assert.ok(r.ok, r.none ? 'no way from the start to the plaza' : `stuck at ${r.at.x.toFixed(1)}, ${r.at.z.toFixed(1)} on her way to the plaza`);
   console.log(`      from the start to the plaza: ${Math.round(r.secs)} s on foot`);
-  assert.ok(r.secs < 60, `${Math.round(r.secs)} s from the start to the plaza: not by the village`);
+  assert.ok(r.secs < 120, `${Math.round(r.secs)} s from the village's square to the plaza: not by the village`);
 });
 
 test('a bot runs through every outer block from the plaza and back: into its yard or its street, by her keys, no spot she is stuck at', () => {
@@ -185,6 +185,9 @@ let i0 = 0;
 tract.pts.forEach((p, i) => flat({ x: p[0], z: p[1] }, S0) < flat({ x: tract.pts[i0][0], z: tract.pts[i0][1] }, S0) && (i0 = i));
 const along = [];
 for (let i = i0; i < tract.pts.length && tract.len[i] - tract.len[i0] < 2500; i += 4) along.push({ x: tract.pts[i][0], z: tract.pts[i][1] });
+// (the Tract is 1.8 km long: the trip goes on up the west way, to 2.5 km in all)
+const west = W.roads.find(r => r.id === 'west');
+for (let i = 4; i < west.pts.length && west.len[i] < 2500 - (tract.len.at(-1) - tract.len[i0]); i += 4) along.push({ x: west.pts[i][0], z: west.pts[i][1] });
 /** A game with the happenings on (or not), her level counting; she runs along the Tract until `stop` says so. */
 function trip(on = true, stop = () => false) {
   const sim = alone();

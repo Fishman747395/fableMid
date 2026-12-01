@@ -19,7 +19,7 @@ export const HOPE = {
   // at each by its kind `stay` s (least, most); a door's: in the house. Their ways keep `r` m from every wall (found
   // on squares of `cell` m: once for a map), over the village's lot and `pad` m round it.
   folk: {
-    n: 7,
+    n: 0, // (none now: Город Надежды is a town of its own people, few of them, who give her tasks: hope-folk.js)
     classes: ['archer', 'blade', 'healer', 'warlock'],
     walk: [2.3, 2.9],
     stops: 5,

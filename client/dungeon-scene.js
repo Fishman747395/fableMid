@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { rng } from '../shared/noise.js';
 import { t as tr } from './i18n.js';
 import { LIGHT } from './daynight.js';
+import { mineDoor } from './mine-door.js';
+import { deepDoor } from './deep-door.js';
 
 const ROCK = new THREE.Color(0x6a5a4c), ROCK_TOP = new THREE.Color(0x4a4036), FLOOR = new THREE.Color(0x6c6152), WATER = 0x1d6f7a;
 const TORCH = new THREE.Color(1.0, 0.62, 0.3), SHROOM = new THREE.Color(0.25, 1.0, 0.55), CRYSTAL = new THREE.Color(0.3, 0.75, 1.0);
@@ -15,8 +17,11 @@ const TORCH = new THREE.Color(1.0, 0.62, 0.3), SHROOM = new THREE.Color(0.25, 1.
 /** @param scene @param W  the map @param {() => number} [shut]  the seals shut now (shared/dungeons.js sealBit): the Sim's word */
 export function buildDungeons(scene, W, shut = () => 0) {
   const parts = [];
-  for (const d of W.dungeons || []) parts.push(dungeon(scene, d, shut));
-  const portals = (W.portals || []).map(p => portal(scene, p));
+  // (a dungeon drawn by a view of its own, the mine's and the deep ones' (`own`: client/mine-view.js, deep-view.js), is
+  // not drawn here, nor the mine's ways out (`exit`: its view's); the deep ones' ways back and the Labyrinth's pads are
+  // portals here; the big island's doors to them are doors of their own: client/mine-door.js, deep-door.js)
+  for (const d of W.dungeons || []) if (!d.own) parts.push(dungeon(scene, d, shut));
+  const portals = (W.portals || []).filter(p => !p.exit || !W.shaft).map(p => (p.door === 'deep' ? deepDoor(scene, p) : p.door ? mineDoor(scene, p) : portal(scene, p)));
   let inside = null, warmed = false;
   const fogWas = { near: 0, far: 0 };
   return {
@@ -32,7 +37,7 @@ export function buildDungeons(scene, W, shut = () => 0) {
     update(t, cam, sky) {
       for (const p of portals) p.update(t, cam);
       for (const P of parts) P.update(t, cam);
-      const d = W.dunAt ? W.dunAt(cam.x, cam.z) : null;
+      const at = W.dunAt ? W.dunAt(cam.x, cam.z) : null, d = at && !at.own ? at : null; // (the mine sets its own air: client/mine-view.js)
       if (d && !inside) Object.assign(fogWas, { near: scene.fog.near, far: scene.fog.far });
       inside = d;
       if (d && sky) {
@@ -344,7 +349,8 @@ function portal(scene, p) {
 }
 
 let glow = null;
-function glowTex() {
+/** A soft round spot of light, white: the halo of a flame, a lamp (drawn by adding). */
+export function glowTex() {
   if (glow) return glow;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -382,7 +388,7 @@ export function nameSprite(text, lv = null) {
 
 // a seal's iron grate: thick bars and two crossbars, rivets, the gaps cut out (alphaTest: no sorting of see-through things)
 let grate = null;
-function grateTex() {
+export function grateTex() {
   if (grate) return grate;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -400,7 +406,7 @@ function grateTex() {
 
 // the rock and the floor: a grey-brown stone drawn once on a canvas (blotches, layers, cracks; the floor: worn flags), repeated
 const stones = {};
-function stoneTex(floor) {
+export function stoneTex(floor) {
   if (stones[floor]) return stones[floor];
   const N = 256, c = document.createElement('canvas');
   c.width = c.height = N;

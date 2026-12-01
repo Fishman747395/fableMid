@@ -63,8 +63,9 @@ export function settleHope(W) {
   if (!s) return;
   const things = thingsOf(W, s), elder = npcAt(W, 'elder');
   // ---- the board: on the square, looking at its middle, off her way to the road and clear of all that stands there
-  let board = null, best = Infinity;
-  for (let i = 0; i < 48; i++)
+  // (in the town of Hope (hope-town.js) the board stands on its square, where the town put it)
+  let board = W.hopeTown ? W.hopeTown.board : null, best = Infinity;
+  for (let i = 0; i < 48 && !(W.hopeTown && W.hopeTown.board); i++)
     for (let r = B.r[0]; r <= B.r[1]; r += 0.5) {
       const a = (i * Math.PI * 2) / 48, x = s.x + Math.sin(a) * r, z = s.z + Math.cos(a) * r, g = W.groundAt(x, z);
       if (toSeg(x, z, s.x, s.z, s.qx, s.qz) < B.way + B.w / 2 || !isFree(W, x, z, B.w / 2 + B.room, g) || W.waterAt(x, z) > g) continue;

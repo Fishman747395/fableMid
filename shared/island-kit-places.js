@@ -24,9 +24,9 @@ import { dressHope } from './hope-dress.js';
 
 const D = KITS.dress, C = KITS.clear;
 /** A land's own trees (TREES.kinds). */
-export const TREES = { hope: ['oak', 'birch', 'birch'], meadows: ['oak', 'oak', 'birch'], bay: ['pine', 'birch', 'pine'] };
+export const TREES = { hope: ['oak', 'birch', 'birch'], meadows: ['oak', 'oak', 'birch'], woods: ['pine', 'birch', 'pine'] };
 /** A land's trees of the open meadow (a copse, a hedgerow, a lone tree): round-crowned oaks the most, as the concept's meadows. */
-export const OPEN_TREES = { hope: ['oak', 'birch', 'oak'], meadows: ['oak', 'oak', 'birch'], bay: ['pine', 'birch', 'pine'] };
+export const OPEN_TREES = { hope: ['oak', 'birch', 'oak'], meadows: ['oak', 'oak', 'birch'], woods: ['pine', 'birch', 'pine'] };
 export const landKey = (env, x, z) => LANDS[env.landAt(x, z)].key;
 /** A tree of the land a kit stands in: one of its three, by the kit's luck. */
 export const treeOf = (k, env, i = 0) => (TREES[landKey(env, k.x, k.z)] || TREES.hope)[(i + Math.floor(k.R() * 3)) % 3];

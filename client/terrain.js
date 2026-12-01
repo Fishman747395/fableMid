@@ -294,7 +294,7 @@ export class Terrain {
     for (let t = 0; t < n; t++) {
       const x = x0 + rnd() * CH, z = z0 + rnd() * CH, r1 = rnd(), r2 = rnd(), r3 = rnd();
       const land = W.biomeAt(x, z), isle = this.isle;
-      if (land === 'sea' || r1 < (isle ? isle.thin(x, z) : SKIP[land] || 0)) continue;
+      if (land === 'sea' || r1 < (isle ? isle.thin(x, z) : SKIP[land] || 0) || (W.dunAt && W.dunAt(x, z))) continue; // (a dungeon's floor, the mine's: stone)
       if ((W.cityR && Math.abs(x) < W.cityR + 10 && Math.abs(z) < W.cityR + 10 && W.inCity(x, z, 4)) || !W.roadClear(x, z, 1.5)) continue;
       if (W.cities && W.cities.slice(1).some(C => C.inside(x, z, 6))) continue;
       if (A && Math.abs(x - A.x) < A.len / 2 + 1.5 && Math.abs(z - A.z) < A.w / 2 + 1.5) continue; // (the runway's tarmac: no tuft grows through it)

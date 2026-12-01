@@ -6,7 +6,7 @@
 export const NOOB = {
   name: 'Росток', // the island's name (the UI's: Russian)
   seed: 7,
-  done: 5, // the level the lessons end at: from it on she begins in Город Надежды, and the ship sails
+  done: 5, // the level the lessons end at: from it on she begins on the big island, at Тихая Гавань's quay, and the ship sails
   // ---- the land (noob-island.js): a square of `size` m of sea, cells of `cell` m, the island round its middle
   size: 2400, cell: 20,
   r: 700, // m from the middle to the shore before it wanders
@@ -50,7 +50,7 @@ export const NOOB = {
   },
   boss: 'Старый Гром', // the boss's own name
   // ---- the ship (client/noob-ship.js draws it; its deck is no floor: she boards with F from the pier)
-  ship: { name: 'Корабль в Город Надежды', off: 13, use: 9, sail: 6 }, // name: over the pier, and the words of the way; off: m from the pier's seaward end to the ship's middle; use: m from the pier's middle F boards from; sail: s the sailing scene lasts
+  ship: { name: 'Корабль в Тихую Гавань', off: 13, use: 9, sail: 6 }, // name: over the pier, and the words of the way; off: m from the pier's seaward end to the ship's middle; use: m from the pier's middle F boards from; sail: s the sailing scene lasts
   // ---- the car's lesson: at the wheel to where the ring road passes the stronger ones' camp (within r m of that point)
   drive: { r: 40 },
   // ---- the chest of the lessons: F opens it from `use` m; in it a blade of this tier (1..5) and level, laid into her bag

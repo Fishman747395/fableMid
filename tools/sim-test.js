@@ -233,7 +233,7 @@ test('a handbrake turn is short: from speed, full lock and the handbrake, it swi
   let t = 0;
   while (speed(c) > 1 && t < 20) (sim.step(input({ steer: -1, handbrake: true })), (t += TICK));
   assert.ok(v0 > 45, `it reached only ${v0.toFixed(0)} m/s`);
-  assert.ok(t < 3.5, `from ${v0.toFixed(0)} m/s it slid for ${t.toFixed(1)} s`);
+  assert.ok(t < 4, `from ${v0.toFixed(0)} m/s it slid for ${t.toFixed(1)} s`); // (on a field with nothing on it: 3.75 s from 54 m/s; under 3.5 s it stopped only against a tree that stood on the old world's flat)
   assert.ok(Math.abs(c.yaw - yaw) > 1.2, `it turned only ${(((c.yaw - yaw) * 180) / Math.PI).toFixed(0)} degrees`);
 });
 

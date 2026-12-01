@@ -1,0 +1,53 @@
+// The words of the auto-battle (client/autobattle.js shows them): the line of what it is at, a task's title, why it
+// leaves a task, what it tells among the news. Fetched with its play, the first time it is turned on (the island's
+// start carries only what it says before that). The Sim says only what and which (shared/autobattle.js status, notes).
+import { TEXT as MAIN } from './quest-view.js';
+import { SIDE_TEXT } from './side-words.js';
+import { LESSON_TEXT } from './noob-words.js';
+
+const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`; // (as online.js clockOf: that module brings three.js)
+// what it tells (shared/autobattle.js say: its notes' kinds)
+const SAY = {
+  fell: 'Автобой: героиня пала — охотится в другом месте',
+  away: 'Автобой: рядом босс — ухожу, его только сама',
+  focusOff: 'Автобой: задание отпущено, дальше обычный автобой',
+  dungeon: 'В подземелье автобой не ходит: только сама',
+};
+// why a task is left (shared/autobattle-tasks.js giveUp; the lessons by hand: shared/autobattle.js BY_HAND)
+const WHY = {
+  way: 'не нашла туда дороги', land: 'эта земля ещё закрыта', ring: 'это у портала', window: 'это делается в окне — сама',
+  boss: 'это босс — только сама', map: 'это путь на другую карту — сама', none: 'нужных тварей рядом нет', sort: 'такое автобой не умеет', gone: 'этого задания уже нет',
+};
+
+/** A task's title, by its key ('main:wolves', 'side:goat', 'lesson:wear', 'spec:way'). */
+export function titleOf(key) {
+  const [kind, id] = key.split(':');
+  const t = kind === 'main' ? MAIN[id] : kind === 'side' ? SIDE_TEXT[id] : kind === 'lesson' ? LESSON_TEXT[id] : null;
+  return t ? t.title : kind === 'spec' ? 'Смена класса' : id;
+}
+
+/**
+ * The line of what it is at, from its state (shared/autobattle.js status).
+ * @param {ReturnType<import('../shared/autobattle.js').AutoBattle['status']>} s
+ */
+export function lineOf(s) {
+  if (s.mode === 'dead') return 'Автобой: ждёт, пока героиня поднимется';
+  if (s.act === 'lesson') return `Автобой: урок «${titleOf('lesson:' + s.lesson)}»`;
+  if (s.step) return s.step.offer ? `Автобой: беру задание «${titleOf(s.step.key)}»` : s.step.hand ? `Автобой: сдаю задание «${titleOf(s.step.key)}»` : `Автобой: задание «${titleOf(s.step.key)}»`;
+  if (s.act === 'drive') return s.to ? `Автобой: еду к месту «${s.to}»` : 'Автобой: выбираю, куда ехать';
+  if (s.act === 'walk') return `Автобой: иду к месту «${s.to}»`;
+  if (s.act === 'idle') return 'Автобой: тут пусто, жду';
+  if (s.mode === 'flee') return 'Автобой: отступаю';
+  return `Автобой: охота · ${mmss(s.left)} до переезда`;
+}
+
+/** A note of its (shared/autobattle.js notes) in words for the news; '': none. @param {{kind:string, task?:string, why?:string}} o */
+export function noteOf(o) {
+  const t = o.task ? titleOf(o.task) : '';
+  if (o.kind === 'cant') return `Автобой: «${t}» — ${WHY[o.why] || o.why}`;
+  if (o.kind === 'focus') return `Автобой: делаю задание «${t}»`;
+  if (o.kind === 'focusDone') return `Автобой: задание «${t}» выполнено, дальше обычный автобой`;
+  if (o.kind === 'focusDied') return `Автобой: героиня пала на задании «${t}» — оно снято, дальше обычный автобой`;
+  if (o.kind === 'focusGone') return `Автобой: задания «${t}» больше нет`;
+  return SAY[o.kind] || '';
+}

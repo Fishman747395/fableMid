@@ -100,4 +100,13 @@ export const DEN = {
   spread: 1.6, // m round its spot a pack's creatures stand
   every: 4, // a patrol's way: every this many of MID's cells
   deep: 0.7, // a warden's level: at least this share of the way up the dungeon's levels
+  // What a dungeon pays (the owner's rule: «в подземельях должно быть выгоднее, но тяжелее качаться», dungeons pay
+  // more than the open field, and are harder). Harder: its creatures twice as strong as the field's of their level
+  // (GRADES), in packs (DEN.pack; the mine's and the deep dungeons' 3–4), its wardens and boss more. Its experience
+  // follows their strength (GRADES xp) and they stand thick: the same bot gets three to four times the field's
+  // experience a minute there at the dungeon's first level, and falls where it never falls in the field
+  // (tools/dungeon-pay.js), so no more is laid on it. Its things: a creature of a den (the mine's, the deep dungeons',
+  // the old world's; not a villa's rooms') drops a thing `drop` × as often as one of the field of its tier, its colour
+  // as from the tier `up` over its own (as a leader's, loot.js), besides the chests by the bosses.
+  pay: { drop: 2, up: 1 },
 };

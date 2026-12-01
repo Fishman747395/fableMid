@@ -9,7 +9,7 @@
 //                   W.sites under the same key (a quest's `go`, an NPC's `at`), the taken one a place of W.questPlaces
 //       name        its Russian name, as on its board and on the map (M)
 //       face        what it is: a key of FACES (its word on the map: FACES[face].word)
-//       land        'hope' | 'meadows' | 'bay'; lv: the level of the creatures about it (its nearest pack's)
+//       land        a key of LANDS ('hope', 'meadows', 'desert', 'woods'); lv: the level of the creatures about it (its nearest pack's)
 //       x, z, y     its middle (a lived one's: its lot's, where she rises) and its ground's height; r: m it takes
 //       site        the key of its place in W.sites, or null (the taken village)
 //       taken       true: held by a pack of orcs (a quest frees it), its pack: the index in W.packs (else -1)
@@ -42,30 +42,30 @@ export const FACES = {
   smithy: { word: 'Кузнечная слобода' }, taken: { word: 'Захвачена орками' },
 };
 /**
- * The settlements of the zone (the generator's plan of them): key, Russian name, face, land, its plan point (p(x, y): km
- * of the plan), want: what ground it looks for near it — 'edge': open ground by the forest's edge; 'hill': the
+ * The settlements of the zone (the generator's plan of them): key, Russian name, face, land, its plan point (p(u, v): the
+ * plan's units), want: what ground it looks for near it — 'edge': open ground by the forest's edge; 'hill': the
  * highest level ground; 'rocks': level ground under steep slopes; 'border': its land's ground by the next land;
  * 'shore': ground by the sea; 'open': open meadow, no forest near; 'road': by the Tract; cross: the island lays its
  * lot by the meeting of roads nearest it (a crossroads).
  */
 export const SETTLEMENTS = [
-  { key: 'inn', name: 'Трактир «Три дороги»', face: 'inn', land: 'hope', at: p(5.3, 17.2), want: 'road', cross: true },
-  { key: 'woodcut', name: 'Тесовая заимка', face: 'woodcut', land: 'hope', at: p(4.2, 18.2), want: 'edge' },
-  { key: 'outpost', name: 'Застава следопытов', face: 'outpost', land: 'hope', at: p(6.6, 14.6), want: 'border' },
-  { key: 'herb', name: 'Хутор травницы', face: 'herb', land: 'hope', at: p(5.9, 19.0), want: 'open' },
-  { key: 'abbey', name: 'Обитель на холме', face: 'abbey', land: 'meadows', at: p(9.0, 14.6), want: 'hill' },
-  { key: 'mine', name: 'Медные копи', face: 'mine', land: 'meadows', at: p(11.6, 14.2), want: 'rocks' },
-  { key: 'taken', name: 'Горелая слобода', face: 'taken', land: 'meadows', at: p(11.8, 18.7), want: 'open', taken: true },
-  { key: 'ferry', name: 'Паромная пристань', face: 'ferry', land: 'bay', at: p(13.6, 14.8), want: 'shore' },
-  { key: 'shepherds', name: 'Овечий лог', face: 'shepherds', land: 'bay', at: p(18.0, 18.4), want: 'open' },
-  { key: 'smithy', name: 'Кузнечная слобода', face: 'smithy', land: 'bay', at: p(14.6, 17.6), want: 'road' },
+  { key: 'inn', name: 'Трактир «Три дороги»', face: 'inn', land: 'meadows', at: p(545, 765), want: 'road', cross: true },
+  { key: 'woodcut', name: 'Тесовая заимка', face: 'woodcut', land: 'hope', at: p(690, 790), want: 'edge' },
+  { key: 'outpost', name: 'Застава следопытов', face: 'outpost', land: 'hope', at: p(640, 765), want: 'border' },
+  { key: 'herb', name: 'Хутор травницы', face: 'herb', land: 'hope', at: p(702, 858), want: 'open' },
+  { key: 'abbey', name: 'Обитель на холме', face: 'abbey', land: 'meadows', at: p(425, 900), want: 'hill' },
+  { key: 'mine', name: 'Медные копи', face: 'mine', land: 'desert', at: p(462, 700), want: 'rocks' },
+  { key: 'taken', name: 'Горелая слобода', face: 'taken', land: 'meadows', at: p(388, 792), want: 'open', taken: true },
+  { key: 'ferry', name: 'Паромная пристань', face: 'ferry', land: 'desert', at: p(238, 566), want: 'shore' },
+  { key: 'shepherds', name: 'Овечий лог', face: 'shepherds', land: 'meadows', at: p(470, 858), want: 'open' },
+  { key: 'smithy', name: 'Кузнечная слобода', face: 'smithy', land: 'woods', at: p(650, 655), want: 'road' },
 ];
 // The generator's numbers for them. snap: m from the plan point the ground is looked for; apart: m from every place of
 // the plan and from another hamlet; ring: m at which a want looks round a cell; slope: the steepest ground it stands
 // on; pack: m a pack's home of the plan keeps from a hamlet (a pack's luck is drawn whether it stands or not: one
 // kept off shifts no other); cross: m from its plan point a
 // crossroads is looked for on the island (none: by the Tract where it is); lots: m between its lot's edge and another place's
-export const HAMLET = { snap: 900, apart: 1100, ring: [140, 320, 520], slope: 0.15, pack: 380, cross: 1600, lots: 120 };
+export const HAMLET = { snap: 380, apart: 360, ring: [100, 220, 340], slope: 0.15, pack: 170, cross: 600, lots: 80 };
 
 // The settlements' lots (island-places.js): by face, as ISLE.sites.kinds (r: m, houses: at most, car: what waits by
 // the road) and KITS.sites (how the houses stand: their ring, rows, arc, the hall and the kinds of the rest).
@@ -105,31 +105,31 @@ export const QUEST_KINDS = {
  * sea; 'way': by a road, a few metres off its shoulder).
  */
 export const QUEST_PLACES = [
-  { key: 'wolf-cave', name: 'Волчья пещера', kind: 'cave', land: 'hope', at: p(2.4, 16.0), want: 'steep' },
-  { key: 'old-well', name: 'Старый колодец', kind: 'well', land: 'hope', at: p(4.0, 17.9), want: 'open' },
-  { key: 'barrow', name: 'Курган вождя', kind: 'barrow', land: 'hope', at: p(1.8, 18.4), want: 'hill' },
-  { key: 'burnt-convoy', name: 'Сгоревший обоз', kind: 'convoy', land: 'hope', at: p(6.3, 17.4), want: 'way' },
-  { key: 'spring-shrine', name: 'Святилище у родника', kind: 'shrine', land: 'hope', at: p(3.6, 15.4), want: 'wood' },
-  { key: 'burnt-watch', name: 'Сгоревшая вышка', kind: 'watch', land: 'hope', at: p(5.8, 14.2), want: 'hill' },
-  { key: 'bandit-lair', name: 'Логово атамана Сыча', kind: 'lair', land: 'hope', at: p(6.2, 19.0), want: 'wood' },
-  { key: 'hero-grave', name: 'Могила витязя Ратибора', kind: 'grave', land: 'meadows', at: p(8.6, 15.6), want: 'hill' },
-  { key: 'damp-cave', name: 'Сырая пещера', kind: 'cave', land: 'meadows', at: p(10.6, 14.0), want: 'steep' },
-  { key: 'convoy', name: 'Разбитый обоз', kind: 'convoy', land: 'meadows', at: p(9.0, 17.6), want: 'way' },
-  { key: 'witch-hut', name: 'Изба ведьмы Ягини', kind: 'witch', land: 'meadows', at: p(8.0, 19.2), want: 'wood' },
-  { key: 'battlefield', name: 'Старое поле битвы', kind: 'battle', land: 'meadows', at: p(11.0, 16.0), want: 'open' },
-  { key: 'mage-tower', name: 'Башня мага Велемира', kind: 'tower', land: 'meadows', at: p(12.2, 17.0), want: 'hill' },
-  { key: 'old-adit', name: 'Заброшенная штольня', kind: 'adit', land: 'bay', at: p(16.4, 18.6), want: 'steep' },
-  { key: 'smugglers-cove', name: 'Бухта контрабандистов', kind: 'cove', land: 'bay', at: p(17.0, 15.2), want: 'beach' },
-  { key: 'thunder-shrine', name: 'Капище Громовержца', kind: 'shrine', land: 'bay', at: p(15.0, 19.0), want: 'hill' },
-  { key: 'ruined-chapel', name: 'Разрушенная часовня', kind: 'chapel', land: 'bay', at: p(19.0, 17.2), want: 'open' },
-  { key: 'hermit-cell', name: 'Келья отшельника', kind: 'hermit', land: 'bay', at: p(13.4, 19.2), want: 'wood' },
+  { key: 'wolf-cave', name: 'Волчья пещера', kind: 'cave', land: 'hope', at: p(735, 775), want: 'steep' },
+  { key: 'old-well', name: 'Старый колодец', kind: 'well', land: 'hope', at: p(625, 830), want: 'open' },
+  { key: 'barrow', name: 'Курган вождя', kind: 'barrow', land: 'hope', at: p(600, 790), want: 'hill' },
+  { key: 'burnt-convoy', name: 'Сгоревший обоз', kind: 'convoy', land: 'hope', at: p(615, 865), want: 'way' },
+  { key: 'spring-shrine', name: 'Святилище у родника', kind: 'shrine', land: 'hope', at: p(665, 810), want: 'wood' },
+  { key: 'burnt-watch', name: 'Сгоревшая вышка', kind: 'watch', land: 'hope', at: p(690, 770), want: 'hill' },
+  { key: 'bandit-lair', name: 'Логово атамана Сыча', kind: 'lair', land: 'hope', at: p(720, 845), want: 'wood' },
+  { key: 'hero-grave', name: 'Могила витязя Ратибора', kind: 'grave', land: 'meadows', at: p(540, 860), want: 'hill' },
+  { key: 'damp-cave', name: 'Сырая пещера', kind: 'cave', land: 'meadows', at: p(482, 742), want: 'steep' },
+  { key: 'convoy', name: 'Разбитый обоз', kind: 'convoy', land: 'meadows', at: p(540, 820), want: 'way' },
+  { key: 'witch-hut', name: 'Изба ведьмы Ягини', kind: 'witch', land: 'meadows', at: p(410, 860), want: 'wood' },
+  { key: 'battlefield', name: 'Старое поле битвы', kind: 'battle', land: 'meadows', at: p(450, 810), want: 'open' },
+  { key: 'mage-tower', name: 'Башня мага Велемира', kind: 'tower', land: 'meadows', at: p(355, 812), want: 'hill' },
+  { key: 'old-adit', name: 'Заброшенная штольня', kind: 'adit', land: 'desert', at: p(440, 690), want: 'steep' },
+  { key: 'smugglers-cove', name: 'Бухта контрабандистов', kind: 'cove', land: 'meadows', at: p(470, 930), want: 'beach' },
+  { key: 'thunder-shrine', name: 'Капище Громовержца', kind: 'shrine', land: 'desert', at: p(360, 760), want: 'hill' },
+  { key: 'ruined-chapel', name: 'Разрушенная часовня', kind: 'chapel', land: 'woods', at: p(590, 690), want: 'open' },
+  { key: 'hermit-cell', name: 'Келья отшельника', kind: 'hermit', land: 'woods', at: p(660, 700), want: 'wood' },
 ];
 // The island's numbers for them (shared/settle-places.js). look: m round its plan point it is looked for; grid: m
 // between the points tried; apart: m from another quest place, place: m past a place's lot's edge, road: m from a
 // carriageway (a 'way' place: [least, most]); steep: the slope a 'steep' want stands under; wood: the forest's depth
 // (forest.js) a 'wood' want stands in; beach: m over the sea at most; tries: kits tried, the best points first;
 // lane: m: a place this near a road gets a trodden lane to it
-export const QUEST = { look: 1500, grid: 30, apart: 650, place: 160, road: 22, way: [12, 26], steep: 0.3, wood: 0.25, beach: [0.3, 1.8], tries: 14, lane: 420 };
+export const QUEST = { look: 520, grid: 30, apart: 300, place: 120, road: 22, way: [12, 26], steep: 0.3, wood: 0.25, beach: [0.3, 1.8], tries: 14, lane: 420 };
 
 // The things of the settlements and the quest places that no kit had (their shapes: client/zone-shapes-settle.js; as
 // KITS.things says: w: [half width, half depth] m of its wall; top: m its wall's height; small: no wall to a creature;

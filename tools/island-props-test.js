@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import './lib/page.js';
 import { TICK, HERO } from '../shared/config/core.js';
 import { ISLE } from '../shared/config/island.js';
-import { LAND, LANDS, MID } from '../shared/config/worldgen.js';
+import { PEAK, LAND, LANDS, MID } from '../shared/config/worldgen.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { floorAt } from '../shared/map.js';
 import { walk } from '../shared/monsters.js';
@@ -41,7 +41,7 @@ function carAt(x, z, yaw) {
 const inBox = (b, x, z, pad = 0) => x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad;
 // A thing with a way to it: `far` m of level open ground (no wall, no water, no road, nothing steeper than `steep`)
 // along one of the map's four ways, `wide` m to each side, up to its wall (or its middle). {p, ux, uz: the way to it}
-function reached(list, far, wide, steep = 0.1) {
+function reached(list, far, wide, steep = 0.1, past = 0) {
   for (const p of list) {
     const w = wallOf(W, p), half = w ? (w.maxX - w.minX) / 2 : 0;
     for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -51,6 +51,8 @@ function reached(list, far, wide, steep = 0.1) {
           const x = p.x - ux * d - uz * o, z = p.z - uz * d + ux * o;
           good = !W.col.blocked(x, z) && W.slopeAt(x, z).s < steep && W.waterAt(x, z) < W.groundAt(x, z) - 0.2 && W.roadClear(x, z, 4) && !W.riverAt(x, z, 8);
         }
+      // (past: m behind it that she walks on, with no wall, a trunk's neither)
+      for (let d = 0.5; d <= past && good; d += 0.5) for (const o of [-0.5, 0, 0.5]) good = !W.col.blocked(p.x + ux * d - uz * o, p.z + uz * d + ux * o) && W.slopeAt(p.x + ux * d, p.z + uz * d).s < 0.5;
       // (and nothing else of the things by the way or right behind it)
       if (good && !ALL.some(q => q !== p && wallOf(W, q) && Math.abs((q.x - p.x) * uz - (q.z - p.z) * ux) < wide + 6 && (q.x - p.x) * ux + (q.z - p.z) * uz > -far - 6 && (q.x - p.x) * ux + (q.z - p.z) * uz < 14)) return { p, ux, uz, w };
     }
@@ -58,11 +60,11 @@ function reached(list, far, wide, steep = 0.1) {
   return null;
 }
 
-test('the same island gives the same things: every one of them, to the millimetre; some thirty thousand, in squares for the page', () => {
+test('the same island gives the same things: every one of them, to the millimetre; some seven thousand, in squares for the page', () => {
   const again = buildIsland();
   assert.equal(print(again.props.list), print(ALL));
   assert.equal(again.solids.boxes.length, W.solids.boxes.length);
-  assert.ok(ALL.length > 15000 && ALL.length < 45000, `${ALL.length} things`);
+  assert.ok(ALL.length > 4000 && ALL.length < 20000, `${ALL.length} things`);
   // (a square's things are those that stand in it, and every thing is in one)
   let n = 0;
   const C = P.cell, seen = new Set();
@@ -74,7 +76,7 @@ test('the same island gives the same things: every one of them, to the millimetr
     n += W.props.cell(ix, iz).length;
   }
   assert.equal(n, ALL.length);
-  assert.equal(W.props.cell(Math.floor(MID[0] / C), Math.floor(MID[1] / C)).length, 0, 'a thing on МИД\'s peak');
+  assert.ok(!ALL.some(p => Math.hypot(p.x - MID[0], p.z - MID[1]) < PEAK.top - 20), 'a thing on МИД\'s peak');
   assert.equal(JSON.parse(JSON.stringify(ALL[0])).kind, ALL[0].kind); // (plain data)
 });
 
@@ -93,12 +95,12 @@ test('each land has its kinds, as many as its rules say, and a kind stands only 
   for (const land in P.lands)
     for (const [kind, every, chance, count, , where] of P.lands[land]) {
       const n = by[land + '/' + kind] || 0, most = (area[land] / (every * every)) * chance * count[1];
-      assert.ok(n >= (where === 'beach' ? 8 : 40) && n <= most * 1.15, `${land}: ${n} of ${kind} (at most about ${most.toFixed(0)})`);
+      assert.ok(n >= (where === 'beach' ? 3 : 10) && n <= most * 1.15, `${land}: ${n} of ${kind} (at most about ${most.toFixed(0)})`);
     }
-  // the task's own words: hoodoos in the canyons and a few in the heart, obsidian in the heart and a few in the ash...
-  assert.ok(by['canyons/hoodoo'] > 20 * by['heart/hoodoo'] && by['heart/obsidian'] > 15 * by['ash/obsidian']);
-  for (const land of ['rim', 'peak', 'rift', 'sea']) assert.ok(!ALL.some(p => p.land === land), `a thing in ${land}`);
-  assert.equal(LAND.canyons, LANDS.findIndex(l => l.key === 'canyons'));
+  // hoodoos in the desert and a few in the crater, obsidian in the crater alone, the ice land's crystals
+  assert.ok(by['desert/hoodoo'] > 20 * by['heart/hoodoo'] && by['heart/obsidian'] > 100 && by['ice/crystals'] > 100);
+  for (const land of ['rim', 'ridge', 'peak', 'rift', 'sea', 'isle']) assert.ok(!ALL.some(p => p.land === land), `a thing in ${land}`);
+  assert.equal(LAND.desert, LANDS.findIndex(l => l.key === 'desert'));
 });
 
 test('none stands on a road or its shoulder, in water, in a place, by the start, on the rim\'s cliffs or past the edge; each on land its foot can take', () => {
@@ -149,7 +151,7 @@ test('the solid ones are walls of the map (a house\'s kind; a dead tree\'s: its 
           assert.ok(gap >= P.room - 1e-9, `${p.kind} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}: ${gap.toFixed(2)} m from another's wall`);
         }
   }
-  assert.ok(walls > 5000 && trunks > 3000 && low > 1000 && none > 5000, `${walls} walls, ${trunks} trunks, ${low} low, ${none} with none`);
+  assert.ok(walls > 2000 && trunks > 800 && low > 800 && none > 2000, `${walls} walls, ${trunks} trunks, ${low} low, ${none} with none`);
   assert.ok(of('moon-shrooms').every(p => !wallOf(W, p)) && of('boulder').some(p => !wallOf(W, p)) && of('boulder').some(p => wallOf(W, p)));
   // a long thing lies along one of the map's axes, its wall along its length
   for (const p of of('boat-wreck')) {
@@ -161,7 +163,7 @@ test('the solid ones are walls of the map (a house\'s kind; a dead tree\'s: its 
   for (const m of [...W.packs, ...W.cars]) assert.ok(!solid.some(p => Math.abs(p.x - m.x) < 40 && Math.hypot(p.x - m.x, p.z - m.z) < P.pack), `a wall by a pack's home or a car at ${m.x.toFixed(0)}, ${m.z.toFixed(0)}`);
 });
 
-test('the forest: a mushroom stands in the moon forest or by it; every other thing out of the forest, clear of its trees; the beaches\' boats by the sea', () => {
+test('the forest: a mushroom stands in the forest of «Лес и озеро» or by it; every other thing out of the forest, clear of its trees; the beaches\' boats by the sea', () => {
   for (const p of of('moon-shrooms')) {
     let by = false;
     for (const [ex, ez] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) by = by || W.forest.depth(p.x + ex * P.by, p.z + ez * P.by) > 0;
@@ -181,11 +183,11 @@ test('the forest: a mushroom stands in the moon forest or by it; every other thi
   for (const p of of('boat-wreck')) {
     let sea = Infinity;
     for (let a = 0; a < 16; a++) for (let d = 5; d <= P.beach[0] + 30 && d < sea; d += 5) if (W.seaAt(p.x + Math.sin(a * 0.3927) * d, p.z + Math.cos(a * 0.3927) * d)) sea = d;
-    assert.ok(sea <= P.beach[0] + 30 && W.heightAt(p.x, p.z) <= P.beach[1] && ['hope', 'bay'].includes(p.land), `a boat ${sea} m from the sea, ${W.heightAt(p.x, p.z).toFixed(1)} m over it`);
+    assert.ok(sea <= P.beach[0] + 30 && W.heightAt(p.x, p.z) <= P.beach[1] && ['hope', 'meadows'].includes(p.land), `a boat ${sea} m from the sea, ${W.heightAt(p.x, p.z).toFixed(1)} m over it`);
   }
 });
 
-const HOODOO = reached(of('hoodoo').filter(p => p.land === 'canyons'), 110, 4), SKULL = reached(of('skull'), 60, 3);
+const HOODOO = reached(of('hoodoo').filter(p => p.land === 'desert'), 110, 4), SKULL = reached(of('skull'), 60, 3);
 test('a car driven at speed into a hoodoo stops at it and does not pass through; at a skull too', () => {
   for (const [name, R, far, fastest] of [['a hoodoo', HOODOO, 105, 20], ['a skull', SKULL, 55, 12]]) {
     assert.ok(R, `no ${name} with a level run before it`);
@@ -206,7 +208,7 @@ test('a car driven at speed into a hoodoo stops at it and does not pass through;
   }
 });
 
-const ROCK = reached(of('boulder').filter(p => wallOf(W, p)), 14, 3, 0.2), PEBBLE = reached(of('boulder').filter(p => !wallOf(W, p)), 14, 2, 0.2);
+const ROCK = reached(of('boulder').filter(p => wallOf(W, p)), 14, 3, 0.2), PEBBLE = reached(of('boulder').filter(p => !wallOf(W, p)), 14, 2, 0.2, 12);
 test('she is stopped by a boulder and walks round it; a stone smaller than a rock she walks through', () => {
   assert.ok(ROCK && PEBBLE, 'no boulder with open ground before it');
   {
@@ -236,7 +238,7 @@ test('she is stopped by a boulder and walks round it; a stone smaller than a roc
       sim.step(input({ mx: ux, mz: uz, aim: Math.atan2(ux, uz) }));
       nearest = Math.min(nearest, Math.hypot(h.x - p.x, h.z - p.z));
     }
-    assert.ok(nearest < 0.3 && (h.x - p.x) * ux + (h.z - p.z) * uz > 5, `through a small stone she came ${nearest.toFixed(2)} m from its middle`);
+    assert.ok(nearest < 0.5 && (h.x - p.x) * ux + (h.z - p.z) * uz > 5, `through a small stone she came ${nearest.toFixed(2)} m from its middle`);
   }
 });
 

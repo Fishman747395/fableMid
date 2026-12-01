@@ -2,17 +2,21 @@
 // a flat floor between walls of rock, a portal there and back, the places of their creatures. The last step of the world
 // but the real cities: it wraps the ground, the zones and the edge of the world so that every system (her, the creatures,
 // the cars, the camera, the browser's prediction) finds the dungeon's floor and walls where it is.
-//   W.dungeons      [{id, i, name, sub, lv, x0, z0, x1, z1, y, cell, w, h, floor, seal, ent, spots, chiefs, …}] (build below)
+//   W.dungeons      [{id, i, name, sub, lv, x0, z0, x1, z1, y, cell, w, h, floor, seal, ent, spots, chiefs, …}] (layDungeon below)
 //   W.dunAt(x, z)   the dungeon there, or null
 //   W.portals       + {id, dun, di, name, sub, lv, x, y, z, r, yaw, to: {x, z, yaw}, inner?, seal?}: the rings one walks
 //                   into (shared/dungeons.js): a dungeon's own in the row by МИД and its way back by the entrance; in the
 //                   Amber Labyrinth the pads between its sectors (`inner`), the last one into the final boss's hall (`seal`)
 // A place is found by what it is: the row of portals by the road out of МИД that its shop stands at, never typed in.
+// One plan is laid by layDungeon wherever a map wants it: the old world's six here, the deep map's (shared/deep-map.js)
+// in a row of their own; their rings are the map's (ringsOf here, the pads by padsOf).
 import { DUNGEON, DUNGEONS, DEN } from '../config/dungeon.js';
-import { SPECIES } from '../config/bestiary.js';
+import { SPECIES, SUBS } from '../config/bestiary.js';
 import { BANDS } from '../config/progress.js';
 import { DUNGEON_PLANS } from './dungeon-data.js';
 import { hyp } from './util.js';
+import { rects } from '../grid.js';
+import { beastOf } from '../subs.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -29,8 +33,8 @@ function decode(P) {
   return f;
 }
 
-// A plan as it is laid: MID's, or its mirror left to right (every x of it → w − 1 − x)
-function planOf(cfg) {
+/** A plan as it is laid: MID's, or its mirror left to right (every x of it → w − 1 − x), its floor decoded. @param {{plan:string, mirror?:boolean}} cfg */
+export function planOf(cfg) {
   const P = DUNGEON_PLANS[cfg.plan], f = decode(P);
   if (!cfg.mirror) return { ...P, floor: f };
   const w = P.w, fx = i => w - 1 - i, g = new Uint8Array(f.length);
@@ -55,8 +59,10 @@ export function dungeons(C, lay = null) {
   const row = lay ? lay.row : portalRow(W, DUNGEONS.length), west = lay ? lay.x0 : DUNGEON.x0;
   let x0 = west;
   DUNGEONS.forEach((cfg, i) => {
-    const P = planOf(cfg);
-    build(W, solids, cfg, P, i, x0, row[i]);
+    const P = planOf(cfg), at = row[i], d = layDungeon(solids, cfg, P, i, { x0, z0: DUNGEON.z0, y: DUNGEON.y, wall: DUNGEON.wall, roof: DUNGEON.roof });
+    W.portals.push(...ringsOf(W, d, P, at), ...padsOf(d, P));
+    if (W.clearVeg) W.clearVeg({ minX: at.x - 10, maxX: at.x + 10, minZ: at.z - 10, maxZ: at.z + 10 });
+    W.dungeons.push(d);
     x0 += P.w * DUNGEON.cell + DUNGEON.gap;
   });
   // (west of the first dungeon there is none: the open world asks this on every step, and is answered at once)
@@ -132,15 +138,24 @@ function portalRow(W, n) {
   return out;
 }
 
-function build(W, solids, cfg, P, i, x0, at) {
-  const cell = DUNGEON.cell, z0 = DUNGEON.z0, floor = P.floor, w = P.w, h = P.h;
-  const d = { id: cfg.key, i, name: cfg.name, lv: cfg.lv, sub: `ур. ${cfg.lv[0]}–${cfg.lv[1]}`, x0, z0, x1: x0 + w * cell, z1: z0 + h * cell, y: DUNGEON.y, wall: DUNGEON.wall, roof: DUNGEON.roof, cell, w, h, floor };
+/**
+ * One plan laid with its north-west corner at (x0, z0): its floor (flat, at y), its walls (the rock within two cells of
+ * the floor; with `solid`, all the rock of its box), its seals (MID's gates, each held by its wardens; with `cage`, one
+ * more round a chest by the final boss, held by the boss), how deep each cell lies, and the places of its creatures.
+ * Its rings are the map's: ringsOf (the old world's), padsOf (the Labyrinth's, wherever it lies).
+ * @param solids  the map's walls (grid.js SparseGrid) @param cfg  its line (config/dungeon.js DUNGEONS, config/deep.js DEEP)
+ * @param P  its plan (planOf) @param {number} i  its number in W.dungeons
+ * @param {{x0:number, z0:number, y:number, wall:number, roof:number, solid?:boolean, cage?:{r:number, from:number, to:number}}} o
+ */
+export function layDungeon(solids, cfg, P, i, o) {
+  const cell = DUNGEON.cell, x0 = o.x0, z0 = o.z0, floor = P.floor, w = P.w, h = P.h;
+  const d = /** @type {any} */ ({ id: cfg.key, i, name: cfg.name, lv: cfg.lv, sub: `ур. ${cfg.lv[0]}–${cfg.lv[1]}`, x0, z0, x1: x0 + w * cell, z1: z0 + h * cell, y: o.y, wall: o.wall, roof: o.roof, cell, w, h, floor });
   const cx = i => x0 + (i + 0.5) * cell, cz = j => z0 + (j + 0.5) * cell;
   const isFloor = (i, j) => i >= 0 && j >= 0 && i < w && j < h && floor[j * w + i] === 1;
   d.isFloor = (x, z) => isFloor(Math.floor((x - x0) / cell), Math.floor((z - z0) / cell));
   d.ent = { x: cx(P.ent[0]), z: cz(P.ent[1]) };
   // The walls: the rock within two cells of the floor (the rock further in nobody reaches), cut into rectangles (runs along a row,
-  // stacked while the same run goes on in the next rows)
+  // stacked while the same run goes on in the next rows); `solid`: the rest of the rock too, not drawn (d.walls are the drawn ones)
   const edge = new Uint8Array(w * h);
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
@@ -149,35 +164,10 @@ function build(W, solids, cfg, P, i, x0, at) {
       for (let b = -2; b <= 2 && !near; b++) for (let a = -2; a <= 2 && !near; a++) near = isFloor(i + a, j + b);
       if (near) edge[j * w + i] = 1;
     }
-  const open = new Map(); // "i0,i1" → the rectangle still growing down
+  const box = (i0, i1, j0, j1) => solids.add({ minX: x0 + i0 * cell, maxX: x0 + (i1 + 1) * cell, minZ: z0 + j0 * cell, maxZ: z0 + (j1 + 1) * cell, small: false });
   d.walls = [];
-  const close = r => {
-    d.walls.push(r);
-    solids.add({ minX: x0 + r.i0 * cell, maxX: x0 + (r.i1 + 1) * cell, minZ: z0 + r.j0 * cell, maxZ: z0 + (r.j1 + 1) * cell, small: false });
-  };
-  for (let j = 0; j <= h; j++) {
-    const runs = new Set();
-    if (j < h)
-      for (let i = 0; i < w; i++) {
-        if (!edge[j * w + i]) continue;
-        let k = i;
-        while (k + 1 < w && edge[j * w + k + 1]) k++;
-        runs.add(i + ',' + k);
-        i = k;
-      }
-    for (const [key, r] of open)
-      if (!runs.has(key)) {
-        close(r);
-        open.delete(key);
-      }
-    for (const key of runs) {
-      if (open.has(key)) open.get(key).j1 = j;
-      else {
-        const [i0, i1] = key.split(',').map(Number);
-        open.set(key, { i0, i1, j0: j, j1: j });
-      }
-    }
-  }
+  rects(w, h, (i, j) => edge[j * w + i] === 1, () => true, (i0, i1, j0, j1) => (d.walls.push({ i0, i1, j0, j1 }), box(i0, i1, j0, j1)));
+  if (o.solid) rects(w, h, (i, j) => !floor[j * w + i] && !edge[j * w + i], () => true, box);
   // The Labyrinth's pads: a pair for each of MID's portals between two sectors (a, the way on; b, the way back); the last pair
   // leads into the final boss's hall: it is the Labyrinth's seal
   const pads = P.portals.map((q, n) => ({ a: [q[0], q[1]], b: [q[2], q[3]], seal: n === P.portals.length - 1 }));
@@ -186,10 +176,18 @@ function build(W, solids, cfg, P, i, x0, at) {
   // The seals: MID's gates, each shut while a warden of its own lives (gmb: their places in the list of wardens), one behind
   // another (Kyiv's three rings); the Labyrinth's seal is its last pad. Each cell of the floor is marked how deep behind them
   // it lies: 2g for the room behind g seals (0: the dungeon's way from the entrance), 2g + 1 for the cells of seal g itself
-  d.gates = P.gmb.length;
-  d.gmb = P.gmb;
+  const gates = P.gates.slice(), gmb = P.gmb.slice();
+  // (the cage: the ring of cells round the chest, the last seal, held by the boss: its place among the wardens follows MID's)
+  const cage = o.cage ? cageOf(P, isFloor, o.cage) : null;
+  if (cage) {
+    while (gates.length < gmb.length) gates.push([]); // (a seal of MID's with no cells of its own: the Labyrinth's last pad)
+    gates.push(cage.ring);
+    gmb.push([P.minis.length]);
+  }
+  d.gates = gmb.length;
+  d.gmb = gmb;
   const gateOf = new Int8Array(w * h).fill(-1);
-  P.gates.forEach((cells, g) => {
+  gates.forEach((cells, g) => {
     for (let k = 0; k < cells.length; k += 2) if (isFloor(cells[k], cells[k + 1])) gateOf[cells[k + 1] * w + cells[k]] = g;
   });
   const last = pads.length ? pads[pads.length - 1] : null, cut = last ? new Set([last.a[1] * w + last.a[0], last.b[1] * w + last.b[0]]) : new Set();
@@ -225,52 +223,28 @@ function build(W, solids, cfg, P, i, x0, at) {
   for (let k = 0; k < w * h; k++) if (depth[k] > deepest) deepest = depth[k];
   const share = (i, j) => Math.max(0, depth[j * w + i]) / deepest;
 
-  // The portals: one in the row by МИД (it takes one to the entrance), one by the entrance (back beside the first)
-  const free = (i, j, r) => {
-    for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (!isFloor(i + a, j + b)) return false;
-    return true;
-  };
-  // a spot of open floor `m` m from a cell, the first of eight ways that has it: where one comes out of a portal (out of its ring)
-  const beside = (i, j, m) => {
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4, ii = Math.round(i + (Math.sin(a) * m) / cell), jj = Math.round(j + (Math.cos(a) * m) / cell);
-      if (free(ii, jj, 1)) return { x: cx(ii), z: cz(jj), yaw: a };
-    }
-    return { x: cx(i), z: cz(j), yaw: 0 };
-  };
-  const ring = { dun: d.id, di: i, r: DUNGEON.r, lv: cfg.lv };
-  const back = beside(P.ent[0], P.ent[1], 5 * cell);
-  // (in: by the entrance, the portal back behind her; out: beside the portal she went in by, towards the road)
-  const pIn = { ...ring, id: d.id + '_in', name: d.name, sub: d.sub, x: at.x, z: at.z, y: W.groundAt(at.x, at.z), yaw: at.yaw, to: { x: d.ent.x, z: d.ent.z, yaw: back.yaw + Math.PI } };
-  const pOut = { ...ring, id: d.id + '_out', name: 'Наверх', sub: '', x: back.x, z: back.z, y: d.y, yaw: back.yaw + Math.PI, to: { x: at.x + Math.sin(at.yaw) * DUNGEON.out, z: at.z + Math.cos(at.yaw) * DUNGEON.out, yaw: at.yaw } };
-  W.portals.push(pIn, pOut);
-  pads.forEach((p, n) => {
-    const A = { ...ring, id: `${d.id}_pad${n}a`, inner: true, name: p.seal ? 'К последнему залу' : 'Дальше', sub: '', x: cx(p.a[0]), z: cz(p.a[1]), y: d.y, yaw: 0, to: beside(p.b[0], p.b[1], 4.5), ...(p.seal ? { seal: 0 } : {}) };
-    const B = { ...ring, id: `${d.id}_pad${n}b`, inner: true, name: 'Назад', sub: '', x: cx(p.b[0]), z: cz(p.b[1]), y: d.y, yaw: 0, to: beside(p.a[0], p.a[1], 4.5) };
-    W.portals.push(A, B);
-  });
-  if (W.clearVeg) W.clearVeg({ minX: at.x - 10, maxX: at.x + 10, minZ: at.z - 10, maxZ: at.z + 10 });
-
   // The places of its creatures (shared/dungeons.js stands them there): MID's single creatures (a share of them: DUNGEON.keep),
   // its patrols, its wardens and its final boss. A creature's level: by how deep it stands, in the dungeon's levels, as far as its
-  // tier's band allows; a warden at least DEN.deep of the way up, the boss at the top
-  const kindOf = f => {
-    const kind = cfg.fams[P.fams[f]];
-    if (!SPECIES[kind]) throw new Error(`${d.id}: no kind for MID's family ${P.fams[f]}`);
-    return kind;
+  // tier's band allows; a warden at least DEN.deep of the way up, the boss at the top. A kind may be a kind's sort ('wolf/ice')
+  const kindOf = v => {
+    const k = pickKind(v);
+    if (!k) throw new Error(`${d.id}: no kind of this game for ${v}`);
+    return k;
   };
-  const lvOf = (kind, f) => {
-    const B = BANDS[SPECIES[kind].tier];
-    if (B[0] > cfg.lv[0] || B[1] < cfg.lv[0]) throw new Error(`${d.id}: a ${kind} is not of a tier a hero of level ${cfg.lv[0]} has opened`);
+  const famOf = f => kindOf(cfg.fams[P.fams[f]]);
+  const lvOf = (k, f) => {
+    const B = BANDS[beastOf(k.kind, k.sub).tier];
+    if (B[0] > cfg.lv[0] || B[1] < cfg.lv[0]) throw new Error(`${d.id}: a ${k.kind} is not of a tier a hero of level ${cfg.lv[0]} has opened`);
     return clamp(Math.round(cfg.lv[0] + (cfg.lv[1] - cfg.lv[0]) * clamp(f, 0, 1)), B[0], B[1]);
   };
-  const spot = (i, j, kind, f, grade, more = {}) => ({ x: cx(i), z: cz(j), kind, lv: lvOf(kind, f), grade, ...more });
+  const spot = (i, j, k, f, grade, more = {}) => ({ x: cx(i), z: cz(j), kind: k.kind, ...(k.sub ? { sub: k.sub } : {}), lv: lvOf(k, f), grade, ...more });
   d.spots = [];
   for (let k = 0, s = 0; k < P.mobs.length; k += 5, s++) {
     const [mi, mj, f, , flags] = P.mobs.slice(k, k + 5);
     if ((s * DUNGEON.keep) % 1 >= DUNGEON.keep - 1e-9 && DUNGEON.keep < 1) continue; // (every other one by a fixed rule: the same on every machine)
     if (!isFloor(mi, mj) || hyp(cx(mi) - d.ent.x, cz(mj) - d.ent.z) < DUNGEON.gate + 6 || d.seal[mj * w + mi] % 2) continue; // (nobody at the door, nobody in the gate)
-    const kind = kindOf(f);
+    if (cage && d.seal[mj * w + mi] === 2 * d.gates) continue; // (nobody in the cage with the chest)
+    const kind = famOf(f);
     // (a pack stands where MID had one creature: PACK.size of them, in turn; MID's seasoned one is its pack's leader)
     d.spots.push(spot(mi, mj, kind, share(mi, mj), 1, { n: DEN.pack[0] + (d.spots.length % (DEN.pack[1] - DEN.pack[0] + 1)), ...(flags & 1 ? { lead: true } : {}), ...(flags & 4 ? { still: true } : {}) }));
   }
@@ -279,12 +253,86 @@ function build(W, solids, cfg, P, i, x0, at) {
     for (let k = 4; k + 1 < p.length; k += 2) if (isFloor(p[k], p[k + 1])) cells.push([p[k], p[k + 1]]);
     const way = cells.filter((q, k) => k % DEN.every === 0 || k === cells.length - 1).map(([a, b]) => [cx(a), cz(b)]);
     if (way.length < 2) continue;
-    const kind = kindOf(f);
+    const kind = famOf(f);
     d.spots.push(spot(cells[0][0], cells[0][1], kind, share(cells[0][0], cells[0][1]), 1, { n: Math.max(1, Math.min(count, DEN.most)), way, loop: !!loop }));
   }
   if (P.minis.length !== cfg.minis.length) throw new Error(`${d.id}: MID has ${P.minis.length} wardens, the config ${cfg.minis.length}`);
-  P.minis.forEach((m, k) => d.spots.push(spot(m[1], m[2], cfg.minis[k][0], Math.max(DEN.deep, share(m[1], m[2])), 3, { warden: true, name: cfg.minis[k][1] })));
-  d.spots.push(spot(P.fin[0], P.fin[1], cfg.boss[0], 1, 4, { boss: true, name: cfg.boss[1] }));
+  P.minis.forEach((m, k) => d.spots.push(spot(m[1], m[2], kindOf(cfg.minis[k][0]), Math.max(DEN.deep, share(m[1], m[2])), 3, { warden: true, name: cfg.minis[k][1] })));
+  d.spots.push(spot(P.fin[0], P.fin[1], kindOf(cfg.boss[0]), 1, 4, { boss: true, name: cfg.boss[1], ...(cage ? { warden: true } : {}) }));
   d.chiefs = d.spots.filter(s => s.warden || s.boss); // (the named ones: their names for the page, shared/dungeons.js titleOf)
-  W.dungeons.push(d);
+  if (cage) Object.assign(d, { vault: d.gates - 1, chest: { x: cx(cage.at[0]), z: cz(cage.at[1]), yaw: Math.atan2(cx(P.fin[0]) - cx(cage.at[0]), cz(P.fin[1]) - cz(cage.at[1])) } }); // (it looks at the boss)
+  return d;
+}
+
+/**
+ * The cage of the chest by the final boss: the free square of floor of side 2r + 3 cells whose middle is nearest to the
+ * boss's cell but `from` cells from it at least (`to` at most), out of every gate of MID's; its ring of cells (r from the
+ * middle) the seal, the cells inside it behind it. Searched in a fixed order: the same on every machine.
+ */
+function cageOf(P, isFloor, C) {
+  const [fx, fz] = P.fin, inGate = new Set();
+  for (const cells of P.gates) for (let k = 0; k < cells.length; k += 2) inGate.add(cells[k + 1] * P.w + cells[k]);
+  let best = null, bd = Infinity;
+  for (let j = fz - C.to; j <= fz + C.to; j++)
+    for (let i = fx - C.to; i <= fx + C.to; i++) {
+      const dd = Math.hypot(i - fx, j - fz);
+      if (dd < C.from || dd > C.to || dd >= bd) continue;
+      let ok = true;
+      for (let b = -C.r - 1; b <= C.r + 1 && ok; b++) for (let a = -C.r - 1; a <= C.r + 1 && ok; a++) ok = isFloor(i + a, j + b) && !inGate.has((j + b) * P.w + i + a);
+      if (ok) (best = [i, j]), (bd = dd);
+    }
+  if (!best) throw new Error('no room for the chest\'s cage by the boss of a plan');
+  const ring = [];
+  for (let b = -C.r; b <= C.r; b++) for (let a = -C.r; a <= C.r; a++) if (Math.max(Math.abs(a), Math.abs(b)) === C.r) ring.push(best[0] + a, best[1] + b);
+  return { at: best, ring };
+}
+
+/**
+ * A kind of this game for a family of MID's, as the config names it: a kind ('wolf'), a kind's sort ('wolf/ice'), or a
+ * list of them, the first this game has (a sort another part of the game brings: config/deep.js). Null: none.
+ * @param {string | string[]} v @returns {{kind:string, sub?:string} | null}
+ */
+export function pickKind(v) {
+  for (const name of [v].flat()) {
+    const [kind, sub] = name.split('/');
+    if (SPECIES[kind] && (!sub || (SUBS[kind] && SUBS[kind][sub]))) return sub ? { kind, sub } : { kind };
+  }
+  return null;
+}
+
+/** A spot of open floor `m` m from a cell of a dungeon, the first of eight ways that has it (a 3 × 3 of floor round it): where one comes out of a ring. */
+export function besideOf(d, i, j, m) {
+  const isFloor = (a, b) => a >= 0 && b >= 0 && a < d.w && b < d.h && d.floor[b * d.w + a] === 1;
+  const free = (a, b, r) => {
+    for (let q = -r; q <= r; q++) for (let p = -r; p <= r; p++) if (!isFloor(a + p, b + q)) return false;
+    return true;
+  };
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4, ii = Math.round(i + (Math.sin(a) * m) / d.cell), jj = Math.round(j + (Math.cos(a) * m) / d.cell);
+    if (free(ii, jj, 1)) return { x: d.x0 + (ii + 0.5) * d.cell, z: d.z0 + (jj + 0.5) * d.cell, yaw: a };
+  }
+  return { x: d.x0 + (i + 0.5) * d.cell, z: d.z0 + (j + 0.5) * d.cell, yaw: 0 };
+}
+
+// The old world's (and the island's) two rings of a dungeon: one in the row by МИД (it takes one to the entrance), one by
+// the entrance (back beside the first)
+function ringsOf(W, d, P, at) {
+  const ring = { dun: d.id, di: d.i, r: DUNGEON.r, lv: d.lv };
+  const back = besideOf(d, P.ent[0], P.ent[1], 5 * d.cell);
+  // (in: by the entrance, the portal back behind her; out: beside the portal she went in by, towards the road)
+  const pIn = { ...ring, id: d.id + '_in', name: d.name, sub: d.sub, x: at.x, z: at.z, y: W.groundAt(at.x, at.z), yaw: at.yaw, to: { x: d.ent.x, z: d.ent.z, yaw: back.yaw + Math.PI } };
+  const pOut = { ...ring, id: d.id + '_out', name: 'Наверх', sub: '', x: back.x, z: back.z, y: d.y, yaw: back.yaw + Math.PI, to: { x: at.x + Math.sin(at.yaw) * DUNGEON.out, z: at.z + Math.cos(at.yaw) * DUNGEON.out, yaw: at.yaw } };
+  return [pIn, pOut];
+}
+
+/** The Labyrinth's pads (none in another plan): a pair a portal of MID's between two of its sectors, the last into the final boss's hall (its seal). */
+export function padsOf(d, P) {
+  const ring = { dun: d.id, di: d.i, r: DUNGEON.r, lv: d.lv }, cx = i => d.x0 + (i + 0.5) * d.cell, cz = j => d.z0 + (j + 0.5) * d.cell, out = [];
+  P.portals.forEach((q, n) => {
+    const seal = n === P.portals.length - 1, a = [q[0], q[1]], b = [q[2], q[3]];
+    const A = { ...ring, id: `${d.id}_pad${n}a`, inner: true, name: seal ? 'К последнему залу' : 'Дальше', sub: '', x: cx(a[0]), z: cz(a[1]), y: d.y, yaw: 0, to: besideOf(d, b[0], b[1], 4.5), ...(seal ? { seal: 0 } : {}) };
+    const B = { ...ring, id: `${d.id}_pad${n}b`, inner: true, name: 'Назад', sub: '', x: cx(b[0]), z: cz(b[1]), y: d.y, yaw: 0, to: besideOf(d, a[0], a[1], 4.5) };
+    out.push(A, B);
+  });
+  return out;
 }

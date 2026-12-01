@@ -22,18 +22,29 @@ export function testPacks(W) {
   if (!T.on || !W.begin) return;
   const at = W.begin, fx = sin(at.yaw), fz = cos(at.yaw), rx = -cos(at.yaw), rz = sin(at.yaw); // (her look; her right)
   const list = testKinds();
-  list.forEach((d, i) => {
-    const col = i % T.cols, row = Math.floor(i / T.cols), across = (col - (T.cols - 1) / 2) * T.gap, along = DRILL.ahead + T.ahead + row * T.gap;
+  // (room as a pack of the land has: no wall that stops a creature within its spread and stroll, island-packs.js)
+  // (and none on the place by the road where a risen heroine and her car stand, W.start: a pack there held her in its midst)
+  const ok = (x, z) => [W.start, W.carStart].every(q => !q || (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) > T.start * T.start) && isFree(W, x, z, T.room, W.groundAt(x, z)) && W.roadClear(x, z, T.room) && !(W.waterAt(x, z) > W.groundAt(x, z) - 0.3) && !W.col.resolve({ x, z }, WILDS.clear + 0.5);
+  // the field's packs with its grid moved `shift` m to her right: each at the free place nearest its own (null: no room there)
+  const fieldAt = shift => list.map((d, i) => {
+    const col = i % T.cols, row = Math.floor(i / T.cols), across = (col - (T.cols - 1) / 2) * T.gap + shift, along = DRILL.ahead + T.ahead + row * T.gap;
     const x0 = at.x + fx * along + rx * across, z0 = at.z + fz * along + rz * across;
-    // (room as a pack of the land has: no wall that stops a creature within its spread and stroll, island-packs.js)
-    const ok = (x, z) => isFree(W, x, z, T.room, W.groundAt(x, z)) && W.roadClear(x, z, T.room) && !(W.waterAt(x, z) > W.groundAt(x, z) - 0.3) && !W.col.resolve({ x, z }, WILDS.clear + 0.5);
-    let p = null;
-    for (let r = 0; r <= T.gap / 3 && !p; r += 2)
-      for (let a = 0, n = Math.max(1, Math.round(r * 3)); a < n && !p; a++) {
+    for (let r = 0; r <= T.gap / 3; r += 2)
+      for (let a = 0, n = Math.max(1, Math.round(r * 3)); a < n; a++) {
         const x = x0 + r * cos((a / n) * 2 * Math.PI), z = z0 + r * sin((a / n) * 2 * Math.PI);
-        if (ok(x, z)) p = { x, z };
+        if (ok(x, z)) return { x, z };
       }
-    if (!p) return; // (no room there: that kind is left out of the field rather than stood by a wall or in the sea)
-    W.packs.push({ x: p.x, z: p.z, out: 0, city: 'test', layer: 'test', tier: T.tier, kind: d.kind, ...(d.sub ? { sub: d.sub } : {}), size: T.size, members: [], wait: 0, lv: T.lv, respawn: T.respawn, test: true });
+    return null; // (that kind is left out of the field rather than stood by a wall or in the sea)
+  });
+  // (straight before her if every pack has room there; else beside it, as near as all have room: by the quay stand the port's houses and its road)
+  let best = /** @type {({x: number, z: number} | null)[]} */ ([]), most = -1;
+  for (const shift of T.shift) {
+    const field = fieldAt(shift), n = field.filter(Boolean).length;
+    if (n > most) (best = field), (most = n);
+    if (n === list.length) break;
+  }
+  list.forEach((d, i) => {
+    const p = best[i];
+    if (p) W.packs.push({ x: p.x, z: p.z, out: 0, city: 'test', layer: 'test', tier: T.tier, kind: d.kind, ...(d.sub ? { sub: d.sub } : {}), size: T.size, members: [], wait: 0, lv: T.lv, respawn: T.respawn, test: true });
   });
 }

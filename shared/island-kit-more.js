@@ -475,7 +475,7 @@ export function layMore(env, kit) {
     const by = W.placeBy(p.x, p.z) > H.place && W.roadNear(p.x, p.z, H.road);
     if (by && !by.road.rail) beaches.push({ ...p, road: by.d });
   }
-  beaches.sort((p, q) => (p.land === LAND.bay ? 0 : 1) - (q.land === LAND.bay ? 0 : 1) || p.road - q.road || p.c - q.c);
+  beaches.sort((p, q) => (p.land === LAND.meadows ? 0 : 1) - (q.land === LAND.meadows ? 0 : 1) || p.road - q.road || p.c - q.c);
   const hamlets = [];
   for (const p of beaches) {
     if (hamlets.length >= H.count) break;
@@ -485,7 +485,7 @@ export function layMore(env, kit) {
   }
   // reeds along the bay's still water, where the beach is low
   const RB = S.reeds;
-  const bay = coast.filter(p => p.land === LAND.bay && W.heightAt(p.x, p.z) < W.sea + RB.low);
+  const bay = coast.filter(p => p.land === LAND.meadows && W.heightAt(p.x, p.z) < W.sea + RB.low);
   const done = new Set();
   bay.forEach((p, i) => {
     const key = Math.floor(p.x / RB.every) * 4096 + Math.floor(p.z / RB.every);

@@ -317,7 +317,8 @@ export class Pet {
       p.hp = Math.min(p.max, p.hp + p.max * 0.05 * dt); // (out of a fight it mends)
       tick(sim, p, null, 0, 0, false); // (and heals her, if it can and she needs it)
       const to = p.post || h, near = p.post ? 0.5 : PET.heel;
-      if (flat(p, to) > near) goTo(sim.world, p, to.x, to.z, Math.min(speed, (flat(p, to) - near) / dt), dt);
+      // (a hair's breadth is at her heel: far from the map's middle the sum of its steps ends 1e-13 m short, and it would walk on the spot for good)
+      if (flat(p, to) > near + 1e-6) goTo(sim.world, p, to.x, to.z, Math.min(speed, (flat(p, to) - near) / dt), dt);
       return;
     }
     const dx = foe.x - p.x, dz = foe.z - p.z, d = Math.hypot(dx, dz) || 1e-6, reach = S.range + (S.shot ? 0 : foe.r);

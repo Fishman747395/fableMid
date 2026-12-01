@@ -51,9 +51,8 @@ export const levelIn = (tier, lvl) => clamp(lvl || 1, BANDS[tier][0], BANDS[tier
 
 /**
  * The experience a kill gives a hero of level `lvl`; a dungeon's creature gives as many times more as it is stronger
- @param {number} lvl
  * (config/dungeon.js GRADES); one of a crowd (a villa's grounds: `worth`) its share of that.
- * @param {{lv:number, tier:string, grade?:number, worth?:number}} m  the creature
+ * @param {number} lvl @param {{lv:number, tier:string, grade?:number, worth?:number}} m  the creature
  */
 export function killXp(lvl, m) {
   const d = (m.lv || BANDS[m.tier][0]) - lvl;

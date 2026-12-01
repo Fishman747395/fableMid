@@ -4,41 +4,45 @@ import { MID, GROUND } from './worldgen.js';
 
 export const ISLE = {
   seed: 1, // the island the game is played on: a seed of the generator (GEN.seeds: the three its pictures are of)
-  edge: 9900, // m from the world's middle each way: the world's edge (the generator's square ends at 10 000; past the island all is sea)
+  edge: 4900, // m from the world's middle each way: the world's edge (the generator's square ends at 5 000; past the continent and its isles all is sea)
   shore: 60, // m inland of the shore the sea's level is still the water's (ground lower than the sea there is under it)
   wade: 1.1, // m: water deeper than this is the world's edge to feet and to wheels (the sea, a lake)
   keep: 1500, // squares of the mesh's heights kept at once (256 m a side, 16 kB each): past that they are forgotten and made again, the same
-  // The rim's belt of cliffs: the one thing that makes the ring of mountains a wall. By the game's rules (SLOPE) wheels
+  // The belt of cliffs of the rim and of the ridge: the one thing that makes the mountains a wall. By the game's rules (SLOPE) wheels
   // climb 63 degrees and the rim's sides stand at 20 to 65, so its slope alone stops no car; and a face of any
   // steepness is driven up aslant (a wall of the land is a rise along a car's own way). Between the heights `from`
-  // and `to` (only the rim has ground there: the pass's saddle and МИД's peak lie lower, the crest higher) the ground
+  // and `to` (only the rim and the ridge have ground there: the passes' saddles and МИД's peak lie lower, the crests higher) the ground
   // is two ledges, each rising `ledge` times as fast as it did, and a sheer face between them where the old ground was
-  // at `at`: 70 m of rock, and that rock is a wall as a house is one (W.col), to her, to a car and to a creature.
+  // at `at`: 56 m of rock, and that rock is a wall as a house is one (W.col), to her, to a car and to a creature.
   // near: m of height: only where the generator's ground is this near the belt is a face looked for
-  cliff: { from: 280, to: 380, at: 330, ledge: 0.3, near: 60 },
+  cliff: { from: 170, to: 250, at: 210, ledge: 0.3, near: 50 },
   // The half-ring's ends stand in the north sea as capes (config/worldgen.js ISLAND.cape): their rock falls sheer into
   // the water. Nobody walks or wades round a cape into the crater: by such a shore (within `near` m of the rim's
   // shore) every cell of the mesh steeper than `steep` is rock, a wall (W.col); and the sea's bottom at the rim's
   // shore lies `deep` m lower (all of it from where the sea is `lip` m deep), less and less out to `near` m from it.
-  ends: { steep: 2.2, near: 320, deep: 8, lip: 0.3 },
+  ends: { steep: 2.2, near: 200, deep: 8, lip: 0.3 },
   // where the game begins (island.js): by the generator's place, within `along` m of it along the Tract, from `side` m
   // past its carriageway (to `far` m from its middle), where she, her car (`car` m to her right) and the dummies stand
   // `clear` m off every road; she looks along the Tract to its point `look` m on; room: m round a body there
-  start: { place: 'hope', look: 150, along: 200, side: 8, far: 60, car: 5, clear: 3, room: 2 },
+  start: { place: 'harbour', look: 150, along: 200, side: 8, far: 60, car: 5, clear: 3, room: 2 },
+  home: 'hope', // the elder's town, Город Надежды: the first tasks are given there, its young packs stand round it, the old town lies by it
+  // The plan's two cities as the map names them (island.js W.cities): r: m: the town's round of level ground free of
+  // all that is laid by rule (packs, stops, kits, the forest): config/worldgen.js PLACES `flat`
+  cities: ['harbour', 'hope'],
   // МИД's spire: the fallen city's tower on the middle of the peak (config/worldgen.js MID), the seat of the game's
   // last boss (the picture: client/island-spire.js; its foot is a wall: island.js). The peak's top (260 m) lies under
   // the rim's crest on purpose, so nothing of the crater is seen from outside; the spire alone stands over the rim.
   // top: m above the sea: from Город Надежды, 15.7 km off, its upper part stands over the half-ring, over the summits
   // either side of the notch it is seen through (config/worldgen.js MOUNTS; island-test.js measures how much of it each
   // place sees). r: m: its foot's radius, a round wall; walls: so many boxes make that round
-  spire: { x: MID[0], z: MID[1], r: 200, top: 3400, walls: 12 },
+  spire: { x: MID[0], z: MID[1], r: 40, top: 1250, walls: 12 },
   // The forest (forest.js grows it where W.biomeW's share of forest is over a half): edge: the generator's forest
   // map (0..1: how thick) is half forest at this much; its thinnest forest cell is 0.35: a few trees
   forest: { edge: 0.3 },
   // The plan's places (the generator's G.places), until they are built: clear: m round a place of each kind where
   // no forest grows and no creature is put (island.js W.zoneAt)
   // fade: m outside a place over which the forest's share comes back (its edge thins out to the clearing)
-  places: { clear: { start: 150, hub: 150, town: 110, village: 90, camp: 45, door: 30, portal: 30 }, fade: 40 },
+  places: { clear: { start: 150, hub: 130, town: 100, village: 80, camp: 80, door: 30, pit: 30 }, fade: 40 },
   // The places as they are built (island-places.js): a town, a village, a camp by one template each. By a place's
   // kind: r: m: its lot, a round of level ground by its road (at the road's height there); houses: so many stand
   // round its square at most, open to the road (which buildings, and how: config/kits.js KITS.sites); car: the type
@@ -67,27 +71,30 @@ export const ISLE = {
     zone: 12,
     colors: [0x2f6fb0, 0xb8862e, 0x4c8c4a, 0x8a8f98, 0x7a3b2e, 0xd9d4c7], // the waiting cars' paint, taken in turn
   },
-  // The six dungeons (shared/world/dungeon.js lays MID's plans; config/dungeon.js): on the island they lie past ITS
-  // east edge, out at sea: the first one's west edge at x0 m (the generator's square ends at 10 000). Their doors
-  // stand at the plan's places (the generator's G.places of kind 'door').
-  dens: { x0: 10600 },
+  // The six dungeons' doors (the dungeons are the deep map's: config/deep.js; their doors stand at the plan's places,
+  // the generator's G.places of kind 'door'). A door's own ground (W.dunDoors): she faces up the hillside where the
+  // land over `feel` m each way rises steeper than `face` (a rock's face), else away from the road; `room` m behind
+  // the door are kept free of plants.
+  dens: { feel: 12, face: 0.05, room: 9 },
   // The packs (island-packs.js): the generator laid them by its rule, a land's kinds and tier each; as the game's
   // they keep `clear` m from a road's carriageway, stand on land no steeper than `steep`, and one whose place is
   // taken is moved to the free place nearest to it within `move` m (rings of `ring` m), or left out
   packs: {
     clear: 10, steep: 0.5, move: 160, ring: 20,
-    // The first zone's own packs over the generator's (island-packs.js zonePacks; the pace measured by tools/pace-bot.js).
-    // zone: in each land of `lands`, a square of its own m is tried at `tries` points for a pack's home `apart` m from
+    // The lands' own packs over the generator's (island-packs.js zonePacks; the pace measured by tools/pace-bot.js).
+    // zone: in each land of `lands` (every land with creatures: the hunt is everywhere, pillar 2), a square of its own m is tried at `tries` points for a pack's home `apart` m from
     //   every other pack at least (two leashes and more: a fight never wakes the next pack) and `site` m past a place's
     //   creatures' leash; its kind one of its land's as the generator chooses (the coast's by the sea, the foothills' on
     //   their upland), its level by the same rule
-    // first: the young packs round the village the game begins in (the first task: 15 wolves): `n` homes on rings
+    // first: the young packs round the elder's town, Город Надежды (the first task: 15 wolves; of levels `lv` in turn:
+    //   hers as she comes from the trainee island): `n` homes on rings
     //   `step` m apart between `ring` m from its middle, each the furthest from those taken (all round it), of `kinds`
     //   in turn, `size` creatures in turn; `apart` m between two; none within `way` m of her way from where she
     //   arrives to the elder (the first run is to the village), but the first: a lone one nearest to it, under `seen` m
     //   off it (in sight on the way: the next task's promise)
-    zone: { lands: { hope: 190, meadows: 220 }, apart: 160, site: 40, tries: 12 }, // (190, 220: on 90 % of the zone's land a pack within 15 s' run, chests left out: tools/density-bot.js)
-    first: { n: 8, ring: [150, 450], step: 25, size: [1, 2], kinds: ['wolf', 'wolf', 'wolf', 'wispBlue', 'wolf', 'wolf', 'wispRed', 'wolf'], way: 45, seen: 120, apart: 110 },
+    zone: { lands: { hope: 190, meadows: 220, desert: 220, woods: 220, tundra: 220, ice: 220, swamps: 220, crags: 220, heart: 200 }, apart: 160, site: 40, tries: 12 }, // (on 90 % of the land a pack within 15 s' run, chests left out: tools/density-bot.js)
+    near: ['hope', 'meadows'], // the lands of the south coast: a pack's level there grows with the way from where the game begins (elsewhere: towards МИД)
+    first: { n: 12, ring: [150, 450], step: 25, size: [1, 2], lv: [5, 6], kinds: ['wolf', 'wolf', 'wolf', 'wispBlue', 'wolf', 'wolf', 'wispRed', 'wolf'], way: 45, seen: 120, apart: 110 },
     // fields: the fields along the ways (as in Rappelz: the road itself is the hunt): along every road that is driven
     //   (no railway, no tunnel's mouth) through the zone's lands, a home every `every` m of road, on its two sides in
     //   turn, between `off` m [least, most] off its carriageway's edge (tried `tries` times); `size` creatures in turn;
@@ -144,19 +151,17 @@ export const ISLE = {
     },
     lands: {
       hope: [['boulder', 110, 0.55, [1, 4], 9], ['boat-wreck', 320, 0.75, [1, 1], 0, 'beach']],
-      meadows: [['boulder', 110, 0.55, [1, 4], 9]],
-      bay: [['boulder', 120, 0.5, [1, 3], 9], ['boat-wreck', 320, 0.75, [1, 1], 0, 'beach']],
+      meadows: [['boulder', 110, 0.55, [1, 4], 9], ['boat-wreck', 320, 0.75, [1, 1], 0, 'beach']],
       pass: [['boulder', 60, 0.7, [1, 4], 9]],
-      canyons: [['hoodoo', 150, 0.6, [2, 6], 24]],
-      moon: [['moon-shrooms', 80, 0.55, [3, 6], 9, 'wood']],
-      steppe: [['skull', 260, 0.5, [1, 2], 9]],
+      desert: [['hoodoo', 150, 0.6, [2, 6], 24], ['skull', 260, 0.5, [1, 2], 9]],
+      woods: [['moon-shrooms', 80, 0.55, [3, 6], 9, 'wood']],
+      tundra: [['boulder', 120, 0.5, [1, 3], 9], ['skull', 300, 0.4, [1, 1], 9]],
+      ice: [['crystals', 120, 0.65, [2, 5], 13], ['boulder', 140, 0.5, [1, 3], 9]],
       swamps: [['swamp-tree', 90, 0.6, [2, 4], 16]],
-      crystal: [['crystals', 120, 0.65, [2, 5], 13]],
-      ash: [['charred-tree', 75, 0.65, [2, 5], 18], ['obsidian', 350, 0.5, [1, 2], 10]],
-      sky: [['column', 170, 0.55, [3, 6], 10, 'ring']],
-      heart: [['obsidian', 110, 0.7, [2, 5], 14], ['hoodoo', 330, 0.5, [1, 3], 18]],
+      crags: [['column', 170, 0.55, [3, 6], 10, 'ring'], ['boulder', 130, 0.5, [1, 3], 9]],
+      heart: [['obsidian', 110, 0.7, [2, 5], 14], ['hoodoo', 330, 0.5, [1, 3], 18], ['charred-tree', 75, 0.65, [2, 5], 18]],
     },
-    steep: [['hope', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['meadows', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['bay', 'boulder', 130, 0.75, [2, 5], 11, 'steep']],
+    steep: [['hope', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['meadows', 'boulder', 130, 0.75, [2, 5], 11, 'steep'], ['tundra', 'boulder', 130, 0.75, [2, 5], 11, 'steep']],
     slope: 0.12,
   },
   snow: GROUND.snow, // m: snow lies above this (the generator's, for the ground's colours)
@@ -189,6 +194,6 @@ export const ISLE = {
     // the zone, cobbles: whole up to setts[0] m past its lot's edge, none from setts[1] m on (in between they come in
     // patches: no seam); a bridge stays as it is (asphalt). meet: m: a road's end this near another's carriageway
     // meets it (its ruts and its crown are worn away there)
-    look: { lands: ['hope', 'meadows', 'bay'], blend: 80, least: 600, setts: [110, 190], meet: 2 },
+    look: { lands: ['hope', 'meadows', 'woods'], blend: 80, least: 600, setts: [110, 190], meet: 2 },
   },
 };

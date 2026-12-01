@@ -94,6 +94,7 @@ import { beastOf, mixOf } from './subs.js';
  * @property {number} markT  s the marks still hold
  * @property {true} [seen]  the bestiary has counted it as seen (book.js)
  * @property {number} [worth]  one of a crowd (a villa's): the share of a kill's experience it gives
+ * @property {boolean} [dun]  one of a den (a dungeon's: the mine's, the deep dungeons'): its things drop oftener, rarer (config/dungeon.js DEN.pay)
  * @property {boolean} [dummy]  a dummy of the drill line (island-drill.js): it stands, strikes nobody, gives nothing, is seen by every level
  * @property {true} [shared]  online only: it is the room's creature, in her game as a body (herd.js Beast)
  * @property {number} grade  how strong it is for its kind and level (config/dungeon.js GRADES): 0 the open world's, 1-2 a
@@ -323,7 +324,9 @@ export class Monsters {
         // (a pack that stands: round its spot, DEN.spread m from it, each its own place; its leader, if it has one, is seasoned)
         const i = s.way ? Math.min(k, s.way.length - 1) : 0, a = (k / p.size) * Math.PI * 2, off = s.way || p.size < 2 ? 0 : DEN.spread;
         const x = (s.way ? s.way[i][0] : p.x) + Math.cos(a) * off, z = (s.way ? s.way[i][1] : p.z) + Math.sin(a) * off;
-        p.members.push(this.make(p.kind, x, z, { home: { x, z }, lv: p.lv, grade: p.lead && k === 0 ? GRADE_LEAD : p.grade, den: denHome(s, i) }));
+        // (a spot may say its own health and blow ×, the share of a kill's experience it gives, and that it is a leader: the mine's
+        // boss, config/mine.js; and its kind's sort: a deep dungeon's, config/deep.js)
+        p.members.push(this.make(p.kind, x, z, { sub: s.sub, home: { x, z }, lv: p.lv, grade: p.lead && k === 0 ? GRADE_LEAD : p.grade, den: denHome(s, i), hp: s.hp, dmg: s.dmg, boss: s.leader, worth: s.worth, dun: true }));
       }
       return;
     }
@@ -342,7 +345,7 @@ export class Monsters {
   /**
    * A new creature at a place (or the free place nearest to it).
    * @param {string} kind
-   * @param {{sub?:string, home?:{x:number, z:number}, raid?:boolean, boss?:boolean, moves?:string[], k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number, dummy?:boolean, tier?:'D'|'C'|'B'|'A'|'S'}} [o]  tier: the tier it counts as (the test field's: island-test-packs.js; else its kind's); k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
+   * @param {{sub?:string, home?:{x:number, z:number}, raid?:boolean, boss?:boolean, moves?:string[], k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number, dummy?:boolean, dun?:boolean, tier?:'D'|'C'|'B'|'A'|'S'}} [o]  tier: the tier it counts as (the test field's: island-test-packs.js; else its kind's); k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
    * @returns {Mon}
    */
   make(kind, x, z, o = {}) {
@@ -359,6 +362,7 @@ export class Monsters {
       side: show || this.random() < 0.5 ? 1 : -1, boss: !!o.boss, guard: o.boss ? RAID.guard.max : 0, open: 0, stage: 0, raid: !!o.raid, tried: false, ranOver: 0, moving: false,
       ail: { stun: 0, fear: 0, blind: 0, soft: 0, weak: 0, burn: 0, seed: 0, slow: 0, sleep: 0 }, burn: 0, burnBy: 'pet', bite: 0, marks: 0, markT: 0,
       ...(o.worth === undefined ? {} : { worth: o.worth }), // (one of a crowd: the share of a kill's experience it gives, progress.js killXp)
+      ...(o.dun ? { dun: true } : {}), // (one of a den: a dungeon's things drop oftener, rarer, config/dungeon.js DEN.pay)
       ...(o.sub ? { sub: o.sub } : {}),
       ...(o.moves ? { moves: o.moves } : {}), // (a daily boss's own moves: boss-moves.js)
       ...(o.dummy ? { dummy: true } : {}), // (of the drill line, island-drill.js: it stands, strikes nobody, gives nothing, is seen by every level)

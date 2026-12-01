@@ -12,7 +12,7 @@ export function gloomAt(x, z) {
   return GLOOM[GLOOM.length - 1][1];
 }
 
-const BARE = new Set([LAND.rim, LAND.pass, LAND.rift]); // rock whatever grows elsewhere
+const BARE = new Set([LAND.rim, LAND.pass, LAND.rift, LAND.ridge]); // rock whatever grows elsewhere
 
 // the view from the start (FOREST.view): its line from the place towards МИД
 const V = FOREST.view, [VX, VZ] = PLACES.find(q => q.key === V.from).at, VL = hypot(MID[0] - VX, MID[1] - VZ), VU = [(MID[0] - VX) / VL, (MID[1] - VZ) / VL];
@@ -54,10 +54,11 @@ export function cover(W, seed) {
       else if (h[i] >= GROUND.snow) b = BIOME.snow;
       else if (BARE.has(l) || slope[i] >= GROUND.rock) b = BIOME.rock;
       else if (shore[i] < ISLAND.beach.w && h[i] < ISLAND.beach.h) b = BIOME.beach;
+      else if (L.snow) b = BIOME.snow; // (a land under snow: its firs grow in it)
       else if (wet[i] >= GROUND.wet) b = BIOME.wet;
       else if (h[i] >= L.high) b = BIOME.high;
       biome[i] = b;
-      if (!L.forest || W.lake[i] || slope[i] > FOREST.none || (b !== BIOME.plain && b !== BIOME.wet && b !== BIOME.high)) continue;
+      if (!L.forest || W.lake[i] || slope[i] > FOREST.none || (b !== BIOME.plain && b !== BIOME.wet && b !== BIOME.high && !(L.snow && b === BIOME.snow))) continue;
       liking[i] = sample(coarse, nc, ix / GEN.coarse, iz / GEN.coarse) + FOREST.wet * wet[i] - FOREST.steep * slope[i] + 2; // (above 0: it may grow here)
       counts[l][clamp(Math.floor((liking[i] - 2 - LOW) / WIDTH), 0, BINS - 1)]++;
     }
@@ -77,6 +78,6 @@ export function cover(W, seed) {
       if (past < 0 || liking[i] - 2 - least[land[i]] < clamp(1 - past / V.soft, 0, 1) * FOREST.edge * 2) continue;
     }
     forest[i] = Math.round(255 * (0.35 + 0.65 * clamp((liking[i] - 2 - least[land[i]]) / FOREST.edge, 0, 1)));
-    biome[i] = BIOME.forest;
+    if (!LANDS[land[i]].snow) biome[i] = BIOME.forest; // (under a snow land's firs the ground is snow still)
   }
 }

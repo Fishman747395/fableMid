@@ -38,8 +38,8 @@ test('the course is by where the game begins, on free dry level ground off every
     for (let iz = Math.floor(C.z / 64); iz <= Math.floor((C.z + C.wide) / 64); iz++)
       for (const t of W.trees.cell(ix, iz).trees) assert.ok(t.x < C.x || t.x > C.x + C.len || t.z < C.z || t.z > C.z + C.wide, 'a tree grows through the course');
   assert.equal(C.parts.length, COURSE.parts.length + 1);
-  assert.ok(high(part.vault1) === 1 && part.vault1.maxX - part.vault1.minX <= P.vault.deep, 'vault1 is not a thin box of 1 m');
-  assert.ok(high(part.block) === 2 && high(part.tall) === 4 && Math.abs(high(part.ledge1) - 2.6) < 1e-9 && part.ledge1.base > C.y + 2, 'the wall of 2 m, the wall of 4 m, the plank at 2.6 m');
+  assert.ok(Math.abs(high(part.vault1) - 1) < 1e-9 && part.vault1.maxX - part.vault1.minX <= P.vault.deep, 'vault1 is not a thin box of 1 m');
+  assert.ok(Math.abs(high(part.block) - 2) < 1e-9 && Math.abs(high(part.tall) - 4) < 1e-9 && Math.abs(high(part.ledge1) - 2.6) < 1e-9 && part.ledge1.base > C.y + 2, 'the wall of 2 m, the wall of 4 m, the plank at 2.6 m');
   assert.ok(part.far.minX - part.step.maxX === 5 && part.far.top === part.step.top, 'the gap is not 5 m between two tops of one height');
   // (every box is in the map's walls: she stands on the floor, and a part is a wall to her feet)
   assert.equal(W.col.floor(C.x + 3, lane, Infinity, -Infinity), C.y);

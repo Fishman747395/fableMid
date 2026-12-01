@@ -24,7 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = f => path.relative(ROOT, f).replaceAll('\\', '/');
 // the island's start: at most this many bytes of code (three.js is 1.27 MB of it); before the old world was split
 // off it was 11.5 MB (Warsaw's and Minsk's maps 7.6, the old world's code 0.3)
-const START = { most: 4.82e6, noob: 60e3 }; // (a guard against a big file pulled in by an import, not against a feature's few KB: the town's builder and the road's happenings were 49 KB of it, the stream's bot's words on the wire and in the dictionary 3 KB (its autopilot is fetched only for ?bot), the trainee island's lessons, their words and the page's choice of its map 30 KB (its builder and its view are fetched only for it: `noob`, the most they may weigh), the phone's 8 KB (client/phone.js, its words, the pages' phone lines; its stick and buttons, client/touch.js, are fetched only on a phone))
+const START = { most: 4.84e6, noob: 60e3, mine: 70e3, deep: 240e3 }; // (a guard against a big file pulled in by an import, not against a feature's few KB: the town's builder and the road's happenings were 49 KB of it, Город Надежды's plan, its townsfolk's rounds and their words in Russian and English 63 KB (its drawing, client/hope-town-view.js, is fetched after the game has begun), the stream's bot's words on the wire and in the dictionary 3 KB (its autopilot is fetched only for ?bot), the trainee island's lessons, their words and the page's choice of its map 30 KB (its builder and its view are fetched only for it: `noob`, the most they may weigh), the phone's 8 KB (client/phone.js, its words, the pages' phone lines; its stick and buttons, client/touch.js, are fetched only on a phone), the world of plan v8 27 KB (the plan's shapes as numbers and the questions about them: config/worldgen.js, worldgen/plan.js; the ridge; the ice sorts; its names in English), the mine's door on the big island and its plan's numbers 20 KB (its builder and view are fetched only for it: `mine`); the deep dungeons' builder, MID's plans (132 KB) and their view are fetched only for their map: `deep`, the auto-battle's switch, journal button and words 15 KB (its play, 117 KB with the autopilot it is made of, and its words, are fetched only when it is first turned on))
 // what the old world's two doors import that the island's start needs too (the reason, for the next reader)
 const BOTH = {
   'shared/forest.js': 'the forest: grown on both maps',
@@ -108,6 +108,33 @@ test('the trainee island\'s builder and view are fetched only for it, and are li
   const more = [...closure(own)].filter(f => !start.has(f));
   assert.ok(bytes(more) < START.noob, `the trainee island's own code is ${bytes(more)} B: ${more.map(rel).join(', ')}`);
   for (const [file, word] of [['shared/island.js', "import('./noob-island.js')"], ['client/game.js', "import('./noob-view.js')"]]) assert.ok(fs.readFileSync(path.join(ROOT, file), 'utf8').includes(word), `${file} does not fetch it where it is asked for`);
+});
+
+test('the mine\'s builder and view are fetched only for it, and are light: a page that came through its door starts with the island\'s code and a little more', () => {
+  const own = ['shared/mine-map.js', 'client/mine-view.js', 'client/mine-props.js', 'client/mine-look.js'].map(f => path.join(ROOT, f));
+  for (const f of own) assert.ok(!start.has(f), `${rel(f)} is fetched by every page as it starts`);
+  const more = [...closure(own)].filter(f => !start.has(f));
+  assert.ok(bytes(more) < START.mine, `the mine's own code is ${bytes(more)} B: ${more.map(rel).join(', ')}`);
+  for (const [file, word] of [['shared/island.js', "import('./mine-map.js')"], ['client/game.js', "import('./mine-view.js')"]]) assert.ok(fs.readFileSync(path.join(ROOT, file), 'utf8').includes(word), `${file} does not fetch it where it is asked for`);
+  console.log(`      the mine's own code: ${more.length} modules, ${bytes(more)} B, fetched only on its map`);
+});
+
+test('the deep dungeons\' builder, MID\'s plans and their view are fetched only for them, and are light: a page that came through a door starts with the island\'s code and a little more', () => {
+  const own = ['shared/deep-map.js', 'shared/world/dungeon-data.js', 'client/deep-view.js', 'client/deep-props.js'].map(f => path.join(ROOT, f)); // (their look, deep-look.js, is the doors' too: on the island)
+  for (const f of own) assert.ok(!start.has(f), `${rel(f)} is fetched by every page as it starts`);
+  const more = [...closure(own)].filter(f => !start.has(f));
+  assert.ok(bytes(more) < START.deep, `the deep dungeons' own code is ${bytes(more)} B: ${more.map(rel).join(', ')}`);
+  for (const [file, word] of [['shared/island.js', "import('./deep-map.js')"], ['client/game.js', "import('./deep-view.js')"]]) assert.ok(fs.readFileSync(path.join(ROOT, file), 'utf8').includes(word), `${file} does not fetch it where it is asked for`);
+  console.log(`      the deep dungeons' own code: ${more.length} modules, ${bytes(more)} B, fetched only on their map`);
+});
+
+test('the auto-battle\'s play is fetched only when it is first turned on: every page starts with its switch and its line only', () => {
+  const page = path.join(ROOT, 'client/autobattle.js'), play = path.join(ROOT, 'shared/autobattle.js');
+  for (const f of ['shared/autobattle.js', 'shared/autopilot.js', 'shared/noob-player.js', 'shared/bot-player.js'].map(f => path.join(ROOT, f))) assert.ok(!start.has(f), `${rel(f)} is fetched by every page as it starts`);
+  assert.ok(start.has(page) && importsOf(page).later.includes(play) && importsOf(page).later.includes(path.join(ROOT, 'client/autobattle-words.js')), 'client/autobattle.js does not fetch its play and its words when it is turned on');
+  assert.ok(!start.has(path.join(ROOT, 'client/autobattle-words.js')), 'the auto-battle\'s words are fetched by every page as it starts');
+  const more = [...closure([play, path.join(ROOT, 'client/autobattle-words.js')])].filter(f => !start.has(f));
+  console.log(`      the auto-battle's play: ${more.length} modules, ${bytes(more)} B, fetched the first time it is turned on`);
 });
 
 // ---- the server: the code's name, and what the browser may keep

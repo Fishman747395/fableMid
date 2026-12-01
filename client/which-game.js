@@ -19,7 +19,7 @@ export const isOnline = () => (onlineOnly() && !asked('solo')) || asked('online'
 /** ?bot: the page plays by itself (client/autopilot.js) */
 export const isBot = () => asked('bot');
 
-const MAPS = ['island', 'world', 'noob'], HEARD = 'gtamidfable.online-lvl';
+const MAPS = ['island', 'world', 'noob', 'mine', 'deep'], HEARD = 'gtamidfable.online-lvl';
 const store = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 /** The level the server last said hers is, as this browser noted it; 0: never. */
 function heardLevel() {
@@ -44,8 +44,8 @@ const named = () => (typeof document !== 'undefined' && document.body?.dataset?.
 
 let chosen = '', key = '';
 /**
- * The map this page plays on: 'island', 'world' or 'noob'. Online the server has a room on each, and the page says
- * which it is on (client/online.js).
+ * The map this page plays on: 'island', 'world', 'noob', 'mine' or 'deep'. Online the server has a room on each, and
+ * the page says which it is on (client/online.js).
  */
 export const mapName = () => {
   const now = `${named()}|${typeof location !== 'undefined' ? location.search : ''}`; // (one answer a page: a test's next page asks anew)
@@ -59,12 +59,12 @@ export const mapName = () => {
 };
 /**
  * Online, the server's first word of her level: if the page guessed her map wrong (a new browser of an old heroine,
- * or a new heroine made on a page of the big island), the address of the right one; else null. The old world, asked
- * for by name (a portal's way), is never left. @param {number} lvl
+ * or a new heroine made on a page of the big island), the address of the right one; else null. The old world, the
+ * mine and the deep dungeons, asked for by name (a portal's way, a door's), are never left. @param {number} lvl
  */
 export function rightMap(lvl) {
   hearLevel(lvl);
-  if (askedMap() === 'world' || named() !== 'island' || isBot()) return null;
+  if (['world', 'mine', 'deep'].includes(askedMap()) || named() !== 'island' || isBot()) return null;
   const right = beginsOnNoob(lvl) ? 'noob' : 'island';
   return right === mapName() ? null : `${freshAddress()}${freshAddress().includes('?') ? '&' : '?'}map=${right}`;
 }

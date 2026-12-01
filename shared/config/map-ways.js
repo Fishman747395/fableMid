@@ -10,9 +10,8 @@ export const MAP_WAYS = {
   ],
   home: 'Портал в Город Надежды', // the name over the old world's ones
   r: 2.2, // m: the round one steps into (as the dungeons' portals: config/dungeon.js DUNGEON.r)
-  ahead: [16, 70], // m ahead of where she starts, along her look, where the pair is looked for (nearest first)
-  side: [-11, -14, -17, -20, 11, 14], // m to her right of the pair's middle (less than 0: her left; her car and the dummies are on her right), tried in turn
-  path: 5, // m either side of the line she looks along from the start kept clear: she runs straight ahead as the game begins, and a portal there would take her to the other map by chance
+  ahead: [0, 70], // m ahead of the plan's place of them, along its look at the town, where the pair is looked for (nearest first)
+  side: [0, -11, 11, -20, 20, -32, 32], // m to the right of that line the pair's middle lies, tried in turn
   apart: 9, // m between the two rings' middles
   room: 4, // m round a ring kept clear of walls, of a road's edge, of the things of the village
   keep: 7, // m from where she starts, her car, the dummies, the village's board and signpost

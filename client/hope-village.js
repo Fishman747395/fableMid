@@ -16,6 +16,7 @@ import { HERO } from '../shared/config/core.js';
 import { HOPE } from '../shared/config/village.js';
 import { hopefulsOf, hopefulAt } from '../shared/hope-village.js';
 import { t as tr } from './i18n.js';
+import { stream } from './stream-loader.js';
 
 // The picture's numbers. far: m from the village's middle past which nobody of it is drawn (but in the first `warm`
 // frames of the game: so their pictures and shaders go to the video card as the game begins); turn: a second, how fast
@@ -140,6 +141,17 @@ export class HopeVillage {
     /** @type {({root:any, mixer:any, clips:Record<string, any>, now:string, yaw:number, ax:number, az:number} | null)[]} */
     this.people = [];
     this.warm = LOOK.warm; // frames left in which all of it is drawn, wherever she is
+    this.scene = scene;
+    /** The town of Hope's houses, streets and things (client/hope-town-view.js: fetched after the game has begun, in the scene once their shaders are built). @type {{meshes:any[], update:(night:number, sky:any) => void} | null} */
+    this.town = null;
+    if (W.hopeTown)
+      import('./hope-town-view.js').then(m => {
+        const v = m.hopeTownView(W);
+        return stream.built(v.meshes).then(() => {
+          for (const o of v.meshes) scene.add(o);
+          this.town = v;
+        });
+      }).catch(e => console.warn('a part did not load: hope-town-view.js', e && e.message));
     if (!this.H) return;
     this.root = new THREE.Group();
     scene.add(this.root);
@@ -243,9 +255,10 @@ export class HopeVillage {
 
   /**
    * @param dt  s of the picture (0: the game stands) @param t  s of the game: the step's (alone the Sim's, online the room's)
-   * @param {{x:number, z:number}} her  where she is drawn
+   * @param {{x:number, z:number}} her  where she is drawn @param [night]  0 day … 1 night (the sky's)
    */
-  update(dt, t, her) {
+  update(dt, t, her, night = 0) {
+    if (this.town) this.town.update(night, this.scene.background); // (the town's lamps and lit windows by the hour)
     if (!this.H) return;
     const s = this.site, near = Math.hypot(her.x - s.x, her.z - s.z) < LOOK.far || this.warm-- > 0;
     this.root.visible = near;

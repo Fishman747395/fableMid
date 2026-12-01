@@ -9,7 +9,7 @@ export const AUTOPILOT = {
   // what she does, in turn: `hunts` hunts (each followed by her loot) and then a drive to another place; a place she
   // has come to by car: a stroll if it is a town or a village, else a hunt. wheel: the share of her time of late (over
   // `over` s) at the wheel above which a hunt looks for its packs further on foot (`hunt.roam`) before she drives on
-  plan: { hunts: 2, wheel: 0.35, over: 900 },
+  plan: { hunts: 5, wheel: 0.35, over: 900 },
   // a hunt: `secs` at most, or `kills` creatures; the packs' places within `far` m of her (further: she drives, or runs
   // up to `roam` m when she has driven much of late);
   // `near` m round a place: its creatures are hers to fight; `empty` s at a place with nobody to fight and she gives it
@@ -26,7 +26,7 @@ export const AUTOPILOT = {
   // drive lasts `secs` s and `perKm` s a km of the way at most; `calls` calls of her car that bring none: she gives up.
   // A place's worth: its packs of her level (6 at most), a town now and then (every `town`th drive), less a point for
   // each `km` m off; `packs`: m round a place its packs are counted in
-  drive: { min: 600, max: 5000, km: 400, recent: 3, road: 300, speed: 20, arrive: 30, secs: 60, perKm: 110, calls: 5, packs: 400, town: 3 },
+  drive: { min: 400, max: 2200, km: 400, recent: 3, road: 300, speed: 20, arrive: 30, secs: 60, perKm: 110, calls: 5, packs: 400, town: 3 },
   // the watchdog: she has got nowhere (moved `moved` m, felled, struck, earned, healed) for `after` s: her way out by a
   // finer search, or her car backed up; for `abandon` s: what she is at is given up (the creatures she fights are let
   // be) and she sweeps; for `away` s: she calls her car and drives off; `most` s and it is counted as a stall she could

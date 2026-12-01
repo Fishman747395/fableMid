@@ -1,33 +1,35 @@
-// The places: the plan's towns, villages, camps, dungeon doors and the portal to Warsaw, each set on level dry ground
-// by its point of the plan; then, by rule, what is worth stopping for (side quests, world bosses, races, ruins and
+// The places: the plan's towns, villages, posts, the mine's door and the dungeons' doors, each set on level dry ground
+// by its point of the plan (a town's footprint levelled round it); then, by rule, what is worth stopping for (side quests, world bosses, races, ruins and
 // landmarks, farms, abandoned villages, the rift's oddities, springs), the wrecked cars on the roads and the packs of
 // creatures by their lands' tiers.
 import { rng } from '../noise.js';
 import { DUNGEONS } from '../config/dungeon.js';
-import { GEN, STREAM, LAND, LANDS, BIOME, RIM, WAYS, ROUTE, PLACES, DOORS, PORTAL, PLACE, POI, WRECKS, PACKS, WAY_LIST, STOPS, fromMid } from '../config/worldgen.js';
+import { GEN, STREAM, LAND, LANDS, BIOME, RIM, WAYS, ROUTE, PLACES, DOORS, PLACE, POI, WRECKS, PACKS, WAY_LIST, STOPS, fromMid } from '../config/worldgen.js';
 import { SETTLEMENTS, HAMLET } from '../config/settlements.js';
+import { beastOf } from '../subs.js';
 import { hypot, sin, cos, TAU } from './det.js';
 import { at, cellAt, sample } from './grid.js';
 
-const DRY = new Set([LAND.sea, LAND.rift, LAND.rim]); // nothing stands in these
+const DRY = new Set([LAND.sea, LAND.rift, LAND.rim, LAND.ridge]); // nothing stands in these
 const dry = (W, c) => !DRY.has(W.land[c]) && !W.lake[c];
 
 /** W.places: the plan's places on the land. at: the plan's point; x, z, y: where it stands; moved: m from the plan's point. */
 export function settle(W) {
   const { g } = W, n = g.n, reach = Math.ceil(PLACE.snap / g.cell);
+  /** @type {any[]} */
   const list = [
     ...PLACES,
     ...DOORS.map((d, i) => ({ ...d, kind: 'door', n: i + 1, name: DUNGEONS.find(q => q.key === d.key).name, lv: DUNGEONS.find(q => q.key === d.key).lv })),
-    { ...PORTAL, kind: 'portal' },
   ];
   W.places = list.map(pl => {
-    const cx = Math.round((pl.at[0] + g.half) / g.cell), cz = Math.round((pl.at[1] + g.half) / g.cell), steep = pl.kind === 'door' ? PLACE.slope * 2 : PLACE.slope; // (a door may stand in a hillside)
+    const cx = Math.round((pl.at[0] + g.half) / g.cell), cz = Math.round((pl.at[1] + g.half) / g.cell), steep = pl.kind === 'door' || pl.kind === 'pit' ? PLACE.slope * 2 : PLACE.slope; // (a door may stand in a hillside)
     let best = -1, bestD = Infinity;
     for (let dz = -reach; dz <= reach; dz++)
       for (let dx = -reach; dx <= reach; dx++) {
         const ix = cx + dx, iz = cz + dz, d = dx * dx + dz * dz;
         if (ix < 1 || iz < 1 || ix > n - 2 || iz > n - 2 || d >= bestD) continue;
         const c = ix + iz * n;
+        if (pl.shore && (W.shore[c] < pl.shore[0] || W.shore[c] > pl.shore[1])) continue; // (a port: by the sea)
         if (W.slope[c] <= steep && dry(W, c) && dry(W, c - 1) && dry(W, c + 1) && dry(W, c - n) && dry(W, c + n)) (best = c), (bestD = d);
       }
     if (best < 0) {
@@ -35,9 +37,36 @@ export function settle(W) {
       best = cx + cz * n;
     }
     const x = (best % n) * g.cell - g.half, z = Math.floor(best / n) * g.cell - g.half;
+    if (pl.flat) levelLot(W, best, pl.flat);
     return { ...pl, x, z, y: W.h[best], land: W.land[best], moved: hypot(x - pl.at[0], z - pl.at[1]) };
   });
   settleHamlets(W);
+}
+
+/**
+ * A town's footprint: the dry land within `r` m of the cell `c` brought to one height (the mean of what lay there),
+ * meeting the land over PLACE.fade m past it; the slopes there are measured anew. The sea and a lake are left as they are.
+ */
+function levelLot(W, c, r) {
+  const { g, h } = W, n = g.n, cx = c % n, cz = (c - cx) / n, reach = Math.ceil((r + PLACE.fade) / g.cell) + 1, cells = [];
+  let sum = 0, count = 0;
+  for (let iz = Math.max(1, cz - reach); iz <= Math.min(n - 2, cz + reach); iz++)
+    for (let ix = Math.max(1, cx - reach); ix <= Math.min(n - 2, cx + reach); ix++) {
+      const i = ix + iz * n, d = hypot(ix - cx, iz - cz) * g.cell;
+      if (d >= r + PLACE.fade || !dry(W, i)) continue;
+      cells.push(i, d);
+      if (d < r) (sum += h[i]), count++;
+    }
+  const y = sum / count;
+  for (let k = 0; k < cells.length; k += 2) {
+    const i = cells[k], t = Math.max(0, (cells[k + 1] - r) / PLACE.fade), share = 1 - t * t * (3 - 2 * t);
+    W.level[i] = h[i] = h[i] + (y - h[i]) * share;
+  }
+  for (let iz = Math.max(1, cz - reach - 1); iz <= Math.min(n - 2, cz + reach + 1); iz++)
+    for (let ix = Math.max(1, cx - reach - 1); ix <= Math.min(n - 2, cx + reach + 1); ix++) {
+      const i = ix + iz * n;
+      W.slope[i] = hypot((h[i + 1] - h[i - 1]) / (2 * g.cell), (h[i + n] - h[i - n]) / (2 * g.cell));
+    }
 }
 
 /**
@@ -137,8 +166,21 @@ export function scatter(W, seed) {
     }
   };
   for (const id of lands) {
-    const [boss, race, quest, mark] = LANDS[id].poi;
-    put('boss', id, boss, id === LAND.heart ? POI.road.bossHeart : POI.road.boss, POI.gap);
+    const [boss, race, quest, mark] = LANDS[id].poi, B = LANDS[id].boss;
+    // (a land's field boss stands at the plan's place: the dry, gentle ground of its land nearest to it; a land the plan gives no place, by the rule)
+    let lair = null;
+    if (boss && B) {
+      const c0 = cellAt(g, B[0], B[1]), n = g.n, reach = Math.ceil(PLACE.snap / g.cell);
+      let bd = Infinity;
+      for (let dz = -reach; dz <= reach; dz++)
+        for (let dx = -reach; dx <= reach; dx++) {
+          const ix = (c0 % n) + dx, iz = Math.floor(c0 / n) + dz, c = ix + iz * n, d = dx * dx + dz * dz;
+          if (ix < 1 || iz < 1 || ix > n - 2 || iz > n - 2 || d >= bd || W.land[c] !== id || !dry(W, c) || W.slope[c] > POI.steep || at(W.wayFar, gc, ix * g.cell - g.half, iz * g.cell - g.half) < POI.road.boss[0] / 2) continue;
+          (bd = d), (lair = { kind: 'boss', x: ix * g.cell - g.half, z: iz * g.cell - g.half, land: id });
+        }
+    }
+    if (lair) pois.push(lair);
+    else put('boss', id, boss, id === LAND.heart ? POI.road.bossHeart : POI.road.boss, POI.gap);
     put('race', id, race, [0, 1e9], POI.gap);
     put('quest', id, quest, POI.road.quest, POI.gap);
     put('mark', id, mark, POI.road.mark, POI.gap);
@@ -194,7 +236,7 @@ export function scatter(W, seed) {
     if (packs.some(q => hypot(q.x - x, q.z - z) < PACKS.gap) || pois.some(q => hypot(q.x - x, q.z - z) < PACKS.poi) || hamlets.some(q => hypot(q.x - x, q.z - z) < HAMLET.pack) || (W.stops || []).some(q => hypot(q.x - x, q.z - z) < STOPS.pack)) continue;
     const kinds = L.kinds.filter(([, where]) => !where || (where === 'coast' ? W.shore[c] < PACKS.coast : W.biome[c] === BIOME.high));
     const [kind, , sub] = kinds[Math.floor(pick * kinds.length)];
-    packs.push({ x, z, land: W.land[c], tier: L.tier, kind, ...(sub ? { sub } : {}) });
+    packs.push({ x, z, land: W.land[c], tier: beastOf(kind, sub).tier, kind, ...(sub ? { sub } : {}) });
   }
 }
 /** The Tract's points from the start to its end, every ROUTE.step m: its pieces on the land, in their order (not its bridges). */

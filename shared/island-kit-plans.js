@@ -635,7 +635,7 @@ const OPEN = { farm: 58, windmill: 34, watch: 20 }; // m: these want open land t
 const BY_ROAD = {
   hope: [['wayside', 2], ['cart', 1.5], ['shrine', 1.5], ['well', 1], ['grove', 2], ['homestead', 3], ['fields', 3], ['stones', 1], ['woodcut', 1.5], ['rocks', 2], ['resting', 2], ['pasture', 1.6]],
   meadows: [['wayside', 2], ['cart', 1.5], ['shrine', 1.5], ['well', 1], ['grove', 1.5], ['homestead', 2.5], ['fields', 5], ['stones', 1], ['woodcut', 1.2], ['rocks', 2], ['resting', 2], ['pasture', 2.2]],
-  bay: [['wayside', 2], ['cart', 1.5], ['shrine', 1], ['well', 0.7], ['grove', 1.5], ['homestead', 2], ['fields', 2], ['stones', 2], ['woodcut', 1], ['rocks', 2.5], ['resting', 1.5], ['pasture', 1.2]],
+  woods: [['wayside', 2], ['cart', 1.5], ['shrine', 1.5], ['well', 0.7], ['grove', 1], ['homestead', 1.5], ['fields', 1], ['stones', 2], ['woodcut', 2.5], ['rocks', 2.5], ['resting', 1.5], ['pasture', 0.8]],
   wood: [['wayside', 2], ['cart', 2], ['shrine', 2], ['stones', 2], ['well', 1], ['homestead', 1.5], ['woodcut', 3], ['rocks', 2]], // (under the forest, whatever the land)
 };
 const ROADSIDE = {
@@ -689,6 +689,7 @@ export function layKits(env, kit) {
   townGates(env, kit);
   // ---- 1. the places' dress, all over the island
   W.sites.forEach((s, i) => {
+    if (s.town) return; // (a lot Город Надежды has taken: the town's own dress, hope-town.js)
     const k = kit('place', s.x, s.z, quarterTo(s.nx, s.nz), 1000 + i, { place: s });
     dressPlace(env, k, s);
     k.commit();

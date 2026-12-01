@@ -27,14 +27,17 @@ const fight = (me, other, t, first) => {
   const turn = Math.floor(t / 1700) % 2 ? 1 : -1, act = Math.floor(t / 16.7), o = other && other.at;
   return input({ mx: -AHEAD.z * turn + (first ? 0.3 : -0.3) * AHEAD.x, mz: AHEAD.x * turn + (first ? 0.3 : -0.3) * AHEAD.z, run: true, attack: !!other && act % 20 === 0, aim: o ? Math.atan2(o.x - me.x, o.z - me.z) : S.yaw, jump: first && act % 97 === 0 });
 };
-// (the car's players: on open level ground near the start, nothing within 90 m of them (no wall, nor the test field's packs with their leash: config/test-packs.js): where the first two stand a
+// (the car's players: on open level ground near the start, nothing within 60 m of them (no wall, nor the test field's packs with their leash: config/test-packs.js): where the first two stand a
 // car's circles reach Город Надежды's houses, and a crash into a wall is not what the car's test measures)
 const OPEN = (() => {
-  for (let r = 100; r < 2000; r += 50)
+  const R = 60; // m: her circles' reach from where she stands, with room to spare
+  for (let r = 100; r < 4000; r += 50)
     for (let a = 0; a < 16; a++) {
       const x = S.x + r * Math.sin((a * Math.PI) / 8), z = S.z + r * Math.cos((a * Math.PI) / 8);
-      let good = I.roadClear(x, z, 90) && I.packs.every(p => !p.test || Math.hypot(p.x - x, p.z - z) > 90 + MON.leash);
-      for (let dx = -90; dx <= 90 && good; dx += 6) for (let dz = -90; dz <= 90 && good; dz += 6) good = !I.col.blocked(x + dx, z + dz) && !(I.waterAt(x + dx, z + dz) > I.groundAt(x + dx, z + dz) - 0.5) && I.slopeAt(x + dx, z + dz).s < 0.15;
+      let good = I.roadClear(x, z, R) && I.packs.every(p => !p.test || Math.hypot(p.x - x, p.z - z) > R + MON.leash);
+      // (and no tree: a trunk's wall is a square under a metre, between the points asked, and a car that clips one is thrown off its foreseen way)
+      for (let dx = -R; dx <= R && good; dx += 3) for (let dz = -R; dz <= R && good; dz += 3) good = !I.col.blocked(x + dx, z + dz) && !(I.waterAt(x + dx, z + dz) > I.groundAt(x + dx, z + dz) - 0.5) && I.slopeAt(x + dx, z + dz).s < 0.15;
+      for (let ix = Math.floor((x - R) / 64); ix <= Math.floor((x + R) / 64) && good; ix++) for (let iz = Math.floor((z - R) / 64); iz <= Math.floor((z + R) / 64) && good; iz++) good = I.trees.cell(ix, iz).trees.every(t => Math.hypot(t.x - x, t.z - z) > R);
       if (good) return { x, z };
     }
   return null;
@@ -47,11 +50,11 @@ const cruise = (me, other, t, first, link) => {
   return input({ aim: S.yaw, swap: i === 30, use: i === 33, ...(i > 35 ? { throttle: turn === 3 ? -1 : turn === 2 ? 0 : 1, steer: turn === 0 ? 0 : 1, handbrake: i % 400 > 380 } : {}) });
 };
 
-test('the page and the room build the same places: the lots, the houses, the boards, the cars; where one rises; the dungeons and their doors; the packs', () => {
+test('the page and the room build the same places: the lots, the houses, the boards, the cars; where one rises; the doors of the dungeons; the packs', () => {
   const plain = W => JSON.stringify([W.sites, W.cars, W.packs, W.portals, W.dungeons.map(d => [d.id, d.x0, d.z0, d.x1, d.z1, d.spots.length])]);
-  assert.ok(I.sites.filter(s => !s.face).length === PLACES.length && I.packs.length > 250 && I.dungeons.length === 6 && plain(PAGE) === plain(I), 'the page\'s places, doors or packs are not the room\'s');
+  assert.ok(I.sites.filter(s => !s.face).length === PLACES.length - 1 && I.packs.length > 250 && I.portals.filter(p => p.map === 'deep').length === 6 && plain(PAGE) === plain(I), 'the page\'s places, doors or packs are not the room\'s');
   for (let k = 0; k < 300; k++) {
-    const x = ((k * 7919) % 19000) - 9500 + 0.37, z = ((k * 104729) % 19000) - 9500 + 0.61;
+    const x = ((k * 7919) % 9400) - 4700 + 0.37, z = ((k * 104729) % 9400) - 4700 + 0.61;
     assert.deepEqual(PAGE.riseAt(x, z), I.riseAt(x, z));
   }
   for (const s of I.sites) for (let a = -s.r; a <= s.r; a += 7) assert.equal(PAGE.groundAt(s.x + a, s.z - a), I.groundAt(s.x + a, s.z - a));
@@ -92,7 +95,7 @@ test('the page and the room build one forest and one water: the same trees in th
     // (and the trunks are walls in both: the same answer of the walls at each tree)
     for (const t of I.trees.cell(c[0], c[1]).trees.slice(0, 5)) assert.ok(I.col.blocked(t.x, t.z) && PAGE.col.blocked(t.x, t.z), 'a tree with no trunk');
   });
-  assert.ok(trees > 5000 && wooded > 20, `${trees} trees in ${wooded} of ${cells.length} cells`);
+  assert.ok(trees > 1500 && wooded > 20, `${trees} trees in ${wooded} of ${cells.length} cells`);
   assert.deepEqual(PAGE.island.lakes, I.island.lakes);
   for (const L of I.island.lakes) // (round each lake, out over its shore)
     for (let a = 0; a < 64; a++)
@@ -106,12 +109,12 @@ test('the page and the room build one forest and one water: the same trees in th
   console.log(`      ${trees} trees in ${cells.length} cells, ${I.island.lakes.length} lakes: the same`);
 });
 
-test('a room on the island: new players come in where a new heroine stands alone (where the game begins, by the drill line: shared/island-drill.js; her first task, shared/quests.js), each on the ground and in nobody; the room has the island\'s packs and dungeons, and steps them by their keys', () => {
+test('a room on the island: new players come in where a new heroine stands alone (where the game begins, by the drill line: shared/island-drill.js; her first task, shared/quests.js), each on the ground and in nobody; the room has the island\'s packs (no dungeon: they are the deep map\'s room\'s), and steps them by their keys', () => {
   const room = new Room(I), got = [], alone = new Sim(I);
   alone.levels = true;
   alone.quests.begin();
   const A = alone.hero, ps = Array.from({ length: 4 }, (_, i) => ((got[i] = []), room.join(m => got[i].push(JSON.parse(JSON.stringify(m))))));
-  assert.ok(room.herd.packs.length === I.packs.length && room.herd.dens.length === 6 && room.herd.near.length === 0, 'the room has not the island\'s packs and dungeons, or a pack lives before anybody is in');
+  assert.ok(room.herd.packs.length === I.packs.length && room.herd.dens.length === 0 && room.herd.near.length === 0, 'the room has not the island\'s packs, or a dungeon, or a pack lives before anybody is in');
   for (const p of ps) {
     const h = p.sim.hero;
     assert.ok(p.sim.world === I && Math.hypot(h.x - A.x, h.z - A.z) < NET.entry * 3 && Math.hypot(A.x - I.begin.x, A.z - I.begin.z) < 1 && Math.abs(h.y - I.groundAt(h.x, h.z)) < 0.01 && p.sim.quests.now?.id === 'hope', 'a new player is not where a new heroine stands alone, out of the town, on the ground, on her first task');

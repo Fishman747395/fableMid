@@ -13,6 +13,7 @@
 import { rng } from './noise.js';
 import { SLASH, MANA } from './config/core.js';
 import { FIGHT, LOOT, SLOTS, AFFIX, TIER, TIERS, SPECIES, CARDS, DROPS } from './config/bestiary.js';
+import { DEN } from './config/dungeon.js';
 import { tierIndex, kindsOf } from './monsters.js';
 import { grow, sees } from './progress.js';
 import { Enchant, enchantK } from './enchant.js';
@@ -107,8 +108,10 @@ export class Loot {
     }
     this.enchant.drop(m); // (a cube now and then: alone only)
     let it = null;
+    // (one of a den, a dungeon's: oftener, and its colour as from the tier over its own, as an elite's: DEN.pay)
+    const elite = (m.grade || 0) >= LOOT.elite, up = Math.max(elite ? 1 : 0, m.dun ? DEN.pay.up : 0);
     if (m.boss) it = this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1))), TIER[m.tier].lv);
-    else if (this.random() < LOOT.item[ti] || (m.grade || 0) >= LOOT.elite) it = this.roll(this.tier((m.grade || 0) >= LOOT.elite ? Math.min(4, ti + 1) : ti), TIER[m.tier].lv);
+    else if (this.random() < LOOT.item[ti] * (m.dun ? DEN.pay.drop : 1) || elite) it = this.roll(this.tier(Math.min(4, ti + up)), TIER[m.tier].lv);
     if (it) D ? D.item(it, m) : this.take(it);
   }
 

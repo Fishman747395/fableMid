@@ -11,7 +11,7 @@
 //   names    the stops' names by kind, in turn along the roads
 export const STOP = {
   d: { inn: 21, keep: 22, tower: 15, shrine: 18, mill: 19 },
-  camp: { kinds: { hope: 'wolf', meadows: 'orc' }, kind: 'orc', kill: 3, off: 28 },
+  camp: { kinds: { hope: 'wolf', meadows: 'orc', desert: 'predator', woods: 'nightmare' }, kind: 'orc', kill: 3, off: 28 },
   link: 9000, hosts: 3,
   kit: { inn: 'stop-inn', ruin: 'stop-keep', tower: 'stop-tower', shrine: 'stop-shrine', mill: 'stop-mill' },
   as: { inn: 'inn', camp: 'camp', ruin: 'keep', tower: 'tower', shrine: 'shrine', mill: 'mill' }, // a generator's kind → the word in a stop's key ('inn-1', 'keep-2')

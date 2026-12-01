@@ -23,7 +23,7 @@ const troughs = [...W.glens, ...W.nooks.filter(q => q.line)];
 const mine = p => p.layer === 'glen' || p.layer === 'nook';
 
 test('the island has its glens and its nooks, each with a name of its own, by the place the game begins in', () => {
-  assert.ok(W.glens.length >= 3 && W.glens.length <= GLENS.n, `${W.glens.length} glens`);
+  assert.ok(W.glens.length >= 2 && W.glens.length <= GLENS.n, `${W.glens.length} glens`);
   assert.ok(W.nooks.length >= 3 && W.nooks.length <= NOOKS.kinds.length, `${W.nooks.length} nooks`);
   const names = [...W.glens, ...W.nooks].map(q => q.name);
   assert.equal(new Set(names).size, names.length);

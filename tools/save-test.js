@@ -3,7 +3,7 @@
 // The page's keeper (client/save.js), on a store of the test's own in place of the browser's.
 import assert from 'node:assert/strict';
 import { SLOTS, PET } from '../shared/config/bestiary.js';
-import { NO_INPUT } from '../shared/sim.js';
+import { Sim, NO_INPUT } from '../shared/sim.js';
 import { SAVE_V, saveOf, readSave, loadSave } from '../shared/save.js';
 import { startOf } from '../shared/map.js';
 import { setClass } from '../shared/classes.js';
@@ -171,6 +171,26 @@ test('her level and experience come back, whole at her level; a record written b
     const d = alone();
     assert.ok(!loadSave(d, { ...record, ...bad }) && d.hero.lvl === 1, `a record with ${JSON.stringify(bad)} was taken`);
   }
+});
+
+test('the world was made anew (plan v8): a record of the old island keeps no place of hers, so it loads as it was, her level and her things kept, and she comes into the world on Тихая Гавань\'s quay, on dry land; a place put into a record is left out', () => {
+  // a record as the game wrote it on the old island: a heroine of level 23 with her things, her cards and her pet
+  const a = rich();
+  setLevel(a, 23);
+  a.hero.xp = 321;
+  Object.assign(a.hero, { x: 16000, z: 16400 }); // (where Порт Рассвет stood on the old island, 20 x 20 km: past this world's edge, in the sea)
+  const record = copy(saveOf(a));
+  for (const word of ['x', 'z', 'y', 'at', 'pos', 'place', 'map']) assert.ok(!(word in record), `the record keeps «${word}»: a place of hers`);
+  const b = new Sim(W);
+  b.levels = true;
+  assert.ok(loadSave(b, record), 'a record of the old island does not load');
+  assert.ok(b.hero.lvl === 23 && b.hero.xp === 321 && b.loot.worn.filter(Boolean).length >= 5 && b.loot.cards.wolf === 3 && b.pet.it && b.pet.it.kind === 'cerberus', 'her level, her things, her cards or her pet did not come back');
+  const S = startOf(W), h = b.hero;
+  assert.ok(S.name === 'Тихая Гавань' && flat(h, S) < 1 && !W.seaAt(h.x, h.z) && W.waterAt(h.x, h.z) < W.groundAt(h.x, h.z) && Math.abs(h.x) < W.edge && Math.abs(h.z) < W.edge, `she comes into the world ${flat(h, S).toFixed(0)} m from the quay, at ${h.x.toFixed(0)}, ${h.z.toFixed(0)}`);
+  // (somebody's hand put a place into the record, one that is sea now: an unknown word, left out: she is at the quay still)
+  const c = new Sim(W);
+  assert.ok(loadSave(c, { ...record, x: 16000, z: 16400, at: [9000, 9000] }) && flat(c.hero, S) < 1 && c.hero.lvl === 23, 'a place in a record moved her, or spoiled the record');
+  assert.deepEqual(copy(saveOf(c)), record, 'written again, the record is another');
 });
 
 test('a record kept when a card only made taming likelier loads as it was: each card of it is one try now; the last card of a kind spent, the record holds no 0', () => {

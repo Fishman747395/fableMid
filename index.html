@@ -109,6 +109,7 @@
   #thing .up { color: #7ee08f; } #thing .down { color: #ff7a7a; } #thing .note { margin-top: 6px; opacity: .75; }
   #thing .model, #inv .card .model { height: 132px; margin-bottom: 4px; text-align: center; background: radial-gradient(closest-side, #ffffff1f, #0000); }
   canvas.thingview { width: 132px; height: 132px; }
+  #auto { left: 50%; top: 8px; transform: translateX(-50%); padding: 3px 12px; border-radius: 9px; background: #0d2a12cc; color: #b9f5c3; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: 0 0 10px #2e7d3266; } /* (the auto-battle's line: client/autobattle.js) */
   #quest { right: 26px; top: 76px; max-width: 34%; padding: 6px 12px; border-radius: 8px; background: #0007; font-size: 15px; text-align: right; } /* (her task: client/quest-view.js) */
   #quest b { display: block; color: #ffd76a; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
   #quest .side { margin-top: 6px; font-size: 13px; opacity: 0.92; } /* (a side task: client/quest-view.js) */
@@ -140,6 +141,9 @@
   #journal .entry p { margin: 2px 0; }
   #journal .entry em { display: block; font-style: normal; color: #9fd3ff; font-size: 13px; }
   #journal .none { opacity: .6; }
+  #journal .entry button { margin-left: 10px; padding: 1px 8px; border-radius: 6px; border: 1px solid #7fd08f88; background: #12301888; color: #b9f5c3; font: 600 11px system-ui, sans-serif; cursor: pointer; vertical-align: 1px; } /* (a task sent to the auto-battle: client/autobattle.js) */
+  #journal .entry button.doing { background: #2e7d32cc; color: #fff; }
+  #journal .entry.pick { outline: 1px solid #ffd76a99; outline-offset: 3px; border-radius: 4px; } /* (chosen with ↑ ↓: Enter sends it) */
   #journal i { display: block; margin-top: 6px; font-size: 11px; font-style: normal; opacity: .55; text-align: right; }
   #aimDot { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.7); pointer-events: none; z-index: 5; } /* (client/aim.js: where the archer's arrows go) */
   #aimDot[hidden] { display: none; }
@@ -268,9 +272,10 @@
   #touch.open .moreBtn { background: #f0c419cc; color: #111; }
   #touch .use { right: calc(227px + var(--r)); bottom: 15px; width: 58px; height: 58px; }
   #touch .pauseBtn { left: calc(10px + var(--l)); top: 8px; width: 42px; height: 42px; font-size: 20px; }
-  /* «Ещё»: what is pressed seldom, in a panel left of the arcs; a button used, or a touch elsewhere, shuts it */
-  #touch .extra { display: none; position: absolute; right: calc(250px + var(--r)); bottom: 150px; max-width: 200px; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; padding: 8px; border-radius: 14px; background: #0b1118cc; }
+  /* «Ещё»: what is pressed seldom, in a panel left of the arcs, four a row (two rows hold them all but a pet's order online); a button used, or a touch elsewhere, shuts it */
+  #touch .extra { display: none; position: absolute; right: calc(250px + var(--r)); bottom: 150px; max-width: 262px; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; padding: 8px; border-radius: 14px; background: #0b1118cc; }
   #touch.open .extra { display: flex; }
+  #touch .extra .key.auto.on { background: #2e7d32cc; border-color: #7fd08f; } /* (the auto-battle's, a page's button: on while it plays) */
   #touch .extra .key { position: relative; }
   #touch.inCar .spell, #touch.inCar .dash, #touch.inCar .hit, #touch.inCar .moreBtn, #touch.inCar .extra { display: none; }
   #touch.inCar .jump { right: calc(24px + var(--r)); bottom: 24px; width: 84px; height: 84px; }
@@ -294,6 +299,7 @@
   body.phone #feed { bottom: 112px; max-width: 36%; font-size: 12px; line-height: 1.4; }
   body.phone #fps { right: calc(12px + env(safe-area-inset-right)); top: 6px; font-size: 12px; }
   body.phone #details { right: calc(64px + env(safe-area-inset-right)); top: 4px; font-size: 11px; }
+  body.phone #auto { top: 6px; left: auto; right: calc(50% + 8px); transform: none; max-width: 30%; padding: 2px 8px; font-size: 11px; white-space: normal; text-align: center; } /* (left of the middle: a thing's card is on the right of it) */
   body.phone #quest { right: calc(12px + env(safe-area-inset-right)); top: 28px; max-width: 32%; padding: 4px 10px; font-size: 12px; }
   body.phone #quest b { font-size: 10px; }
   body.phone #quest .side { margin-top: 3px; font-size: 11px; }
@@ -391,6 +397,7 @@
   <div id="stars" hidden></div>
   <div id="news" hidden></div>
   <div id="quest" hidden></div>
+  <div id="auto" hidden></div>
   <div id="barTop" class="bar" hidden></div>
   <div id="barBottom" class="bar" hidden></div>
   <div id="talk" hidden></div>
@@ -422,7 +429,8 @@
     В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук<br>
     C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон<br>
     P — PvP (только онлайн): включается сразу, выключается через 10 с; игроки ранят друг друга (удары, стрелы, машины), только когда PvP включён у обоих<br>
-    Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · I — сумка, карты, бестиарий; F — подобрать вещь (карты подбираются сами) · J — журнал
+    Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · I — сумка, карты, бестиарий; F — подобрать вещь (карты подбираются сами) · J — журнал<br>
+    B — автобой: охотится на месте 15 минут и переезжает, делает задания (задание в журнале — «▶ Автобой»); подземелья, боссы и события — только сама; любая клавиша или клик — управление обратно
   </div>
 </div>
 <div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p id="startText">Загрузка…</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p></div><div id="classes" hidden></div>

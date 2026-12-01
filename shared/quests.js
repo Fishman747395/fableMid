@@ -16,6 +16,7 @@ import { HERO } from './config/core.js';
 import { floorAt, freeSpot, outOfCircle } from './map.js';
 import { npcAt } from './quest-places.js';
 import { SideQuests } from './side-quests.js';
+import { HopeFolk } from './hope-folk.js';
 import { Journal } from './journal.js';
 import { offerWays } from './spec.js';
 
@@ -45,12 +46,22 @@ export class Quests {
     this.i = 0; // the task she is on (QUESTS.length: all done)
     this.got = 0; // how many of the task's creatures she has felled
     this.given = false; // the game has begun giving tasks: begin() (the page's game alone; online the server's), or the room's word (client/link.js)
+    this.folk = new HopeFolk(sim); // the people who walk the town of Hope (hope-folk.js): where each is, whom she may talk to
     this.side = new SideQuests(sim, this); // her side tasks, the people's (side-quests.js)
     this.journal = new Journal(sim, this); // her journal's notes of the world, opened by what she has done and where she has been (journal.js)
   }
   /** F, on foot by a person of a place or a thing of a task: he is talked to, it is picked up (side-quests.js). True: F did that. */
   use() {
     return offerWays(this.sim, this.side) || this.side.use(); // (the elder offers her the ways first, if she may choose: spec.js)
+  }
+  /**
+   * Where a person of NPCS is now: his spot of the map (quest-places.js npcAt), or where he walks in the town of Hope
+   * (hope-folk.js; `part`: a share of a step on, for the picture). Null: nowhere on this map.
+   * @param {string} key @param {number} [part] @returns {{key:string, x:number, y:number, z:number, yaw:number, r:number, act?:string, speed?:number} | null}
+   */
+  who(key, part = 0) {
+    const P = NPCS[key];
+    return P && P.walk ? this.folk.at(key, part) : npcAt(this.sim.world, key);
   }
   /** The task she is on, or null (none, or all done). */
   get now() {
@@ -65,7 +76,7 @@ export class Quests {
   target() {
     const q = this.now, W = this.sim.world, h = this.sim.hero;
     if (!q) return null;
-    if (q.go) return (q.who && npcAt(W, q.who)) || W.sites.find(s => s.key === q.go) || null;
+    if (q.go) return (q.who && this.who(q.who)) || W.sites.find(s => s.key === q.go) || null;
     let best = null, bd = Infinity;
     for (const p of W.packs || []) {
       const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2;
@@ -75,11 +86,12 @@ export class Quests {
   }
   /** Every step: she is kept out of the people of the places; a place reached (a person walked up to, on foot) ends its task. */
   step() {
+    this.folk.step(); // (the town's people walk whether tasks are given or not)
     if (!this.on()) return;
-    const h = this.sim.hero, W = this.sim.world;
+    const h = this.sim.hero;
     if (!h.inCar)
       for (const key in NPCS) {
-        const n = npcAt(W, key);
+        const n = this.who(key);
         if (n && Math.abs(n.y - h.y) < HERO.h) outOfCircle(h, HERO.r, n, n.r); // (his spot has room round him: no wall to be pushed into)
       }
     this.side.step();
@@ -102,7 +114,7 @@ export class Quests {
     else this.sim.tell('questGot', { q: q.id, got: this.got, of: q.n });
   }
   done() {
-    const q = QUESTS[this.i], h = this.sim.hero, n = q.who && npcAt(this.sim.world, q.who);
+    const q = QUESTS[this.i], h = this.sim.hero, n = q.who && this.who(q.who);
     if (n && !h.inCar) h.yaw = Math.atan2(n.x - h.x, n.z - h.z); // (she turns to the one she has come to: the talk begins, client/talk-scene.js)
     this.sim.tell('questDone', { q: q.id });
     this.i++;
@@ -120,9 +132,10 @@ export class Quests {
     const q = QUESTS[this.i];
     // (a map that says where the game begins, the island by its drill line (island-drill.js), begins her there: she is not put out of the town)
     if (this.i === 0 && this.got === 0 && q.go && !this.sim.world.begin) {
-      const W = this.sim.world, h = this.sim.hero, s = this.target(), S = W.start;
+      // (on the line from the one she is sent to towards the map's start, ARRIVE.far from him, or nearer where that is taken)
+      const W = this.sim.world, h = this.sim.hero, s = this.target(), S = W.start, d = Math.hypot(S.x - s.x, S.z - s.z) || 1;
       for (let far = ARRIVE.far; far > q.r; far -= ARRIVE.step) {
-        const x = S.x + Math.sin(S.yaw) * far, z = S.z + Math.cos(S.yaw) * far;
+        const x = s.x + ((S.x - s.x) / d) * far, z = s.z + ((S.z - s.z) / d) * far;
         const at = freeSpot(W, x, z, ARRIVE.room, W.groundAt(x, z), ARRIVE.step / 2);
         if (!at || W.waterAt(at.x, at.z) > W.groundAt(at.x, at.z)) continue;
         h.x = at.x;

@@ -1,9 +1,8 @@
 // A dungeon measured by the bot that plays (tools/lib/pace-bot.js): an archer of a level walks in at its door and
 // fights its packs as they come, for so many minutes; the report is the kills a minute, the experience an hour, the
 // deaths, how far in she got. (Not a clearing of the whole dungeon: it is 800 m across, hours of play.) Deterministic.
-//   node tools/dungeon-bot.js [--dungeon 0] [--lvl 8] [--min 15] [--class archer]
-import { buildIsland } from '../shared/island.js';
-import { ISLE } from '../shared/config/island.js';
+//   node tools/dungeon-bot.js [--dungeon 0] [--lvl its first] [--min 15] [--class archer]   (the field against a dungeon: tools/dungeon-pay.js)
+import { buildDeep } from '../shared/deep-map.js';
 import { Sim } from '../shared/sim.js';
 import { setClass } from '../shared/classes.js';
 import { setLevel, need } from '../shared/progress.js';
@@ -15,7 +14,7 @@ const arg = (name, dflt) => {
   const i = process.argv.indexOf(`--${name}`);
   return i < 0 ? dflt : process.argv[i + 1];
 };
-const W = buildIsland(ISLE.seed), d = W.dungeons[+arg('dungeon', 0)], lvl = +arg('lvl', 8), mins = +arg('min', 15);
+const W = buildDeep(), d = W.dungeons[+arg('dungeon', 0)], lvl = +arg('lvl', d.lv[0]), mins = +arg('min', 15); // (the deep dungeons' map: shared/deep-map.js)
 const sim = new Sim(W);
 sim.levels = true;
 setClass(sim, arg('class', 'archer'));

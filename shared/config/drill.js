@@ -1,12 +1,13 @@
-// The drill line on the island (shared/island-drill.js): every kind of creature as a dummy, in a row on the meadow
-// north of Город Надежды, where the game begins and she rises. A dummy stands, strikes nobody, falls under her blows
+// The drill line on the island (shared/island-drill.js): every kind of creature as a dummy, in a row on the shore by
+// Тихая Гавань's quay, where the game begins and she rises. A dummy stands, strikes nobody, falls under her blows
 // and stands again; it gives nothing (no experience, things, cards, tasks): a thing a bot could beat for ever must be
 // worth nothing (VISION.md, pillar 6). Seen by every level: it is a dummy, not a creature of a tier she has not opened.
 // Units: metres, seconds.
 export const DRILL = {
-  spawn: { x: -7020, z: 6911, yaw: Math.PI }, // where the game begins and she rises: the meadow north of the village, looking north at the line
+  quay: 12, // m inland of the landward end of Тихая Гавань's pier: where the game begins and she rises, looking inland at the line (no pier there: where the map's start is)
   car: 5, // m to her right of the spawn: her car waits there
   ahead: 22, // m from the spawn to the line, along her look
+  from: 48, way: 4, // m to her right of straight ahead the line begins (it runs to her left: the whole of it within a player's sight of her, NET.sight); m either side of straight ahead left clear of a dummy's round (her way inland)
   gap: 4, // m between two dummies' rounds
   back: 3, // s from a dummy's fall to its standing again, whole
   wake: 400, // m: a dummy lives (is drawn, takes blows) while somebody is this near (the big dragon is seen from afar)

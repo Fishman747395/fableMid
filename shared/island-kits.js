@@ -335,6 +335,15 @@ export function kits(W, G, lay = layKits) {
       }
     return false;
   };
+  // (a kit's tree laid before, within `pad` m of a wall's box)
+  const treeIn = (w, pad) => {
+    for (let i = Math.floor((w[0] - pad) / TREE); i <= Math.floor((w[2] + pad) / TREE); i++)
+      for (let j = Math.floor((w[1] - pad) / TREE); j <= Math.floor((w[3] + pad) / TREE); j++) {
+        const l = treeAt.get(i * 8192 + j);
+        if (l) for (const t of l) if (t.x > w[0] - pad && t.x < w[2] + pad && t.z > w[1] - pad && t.z < w[3] + pad) return true;
+      }
+    return false;
+  };
   const env = {
     W, G, sets, landAt, dressed,
     /** Dry land of the island, under the cliffs, inside the world (`over` m over the water at least). */
@@ -381,6 +390,8 @@ export function kits(W, G, lay = layKits) {
       if (!K.small && bs.some(inFieldBox)) return false;
       // no wall on a tree its own kit has planted
       for (const t of kit.trees) for (const w of bs) if (t.x > w[0] - 1.6 && t.x < w[2] + 1.6 && t.z > w[1] - 1.6 && t.z < w[3] + 1.6) return false;
+      // nor on one another kit has planted (a glen's next stretch lays its log where the stretch before stood a pine)
+      if (bs.some(w => treeIn(w, 1.6))) return false;
       // the walls: clear of the map's, and of its own kit's (which may stand close: they belong together)
       const room = o.room ?? C.room, own = Math.min(room, 0.12);
       const hit = (w, pad, q) => q.maxX > w[0] - pad && q.minX < w[2] + pad && q.maxZ > w[1] - pad && q.minZ < w[3] + pad;

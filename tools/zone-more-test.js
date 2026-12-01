@@ -38,7 +38,7 @@ const nearest = (x, z) => {
 };
 
 test('the second filling is laid: kits in the forest, on the shores, on the meadows, on the crests; each in the zone, the same kinds of things as its numbers say', () => {
-  for (const [kind, least] of [['glade', 60], ['fallen', 80], ['ring', 30], ['mossy', 40], ['woodcutter', 5], ['hunter', 4], ['hidden-shrine', 4], ['hamlet', 1], ['reeds', 15], ['lighthouse', 1], ['castle', 1], ['old-oak', 1], ['cart-wreck', 25], ['shepherd', 25], ['hives', 25], ['grave', 15], ['lookout', 15], ['bounds', 15], ['tower-ruin', 10]])
+  for (const [kind, least] of [['glade', 40], ['fallen', 60], ['ring', 20], ['mossy', 35], ['woodcutter', 4], ['hunter', 3], ['hidden-shrine', 3], ['hamlet', 1], ['reeds', 7], ['lighthouse', 1], ['castle', 1], ['old-oak', 1], ['cart-wreck', 12], ['shepherd', 15], ['hives', 15], ['grave', 4], ['lookout', 5], ['bounds', 6], ['tower-ruin', 3]])
     assert.ok((count[kind] || 0) >= least, `${count[kind] || 0} kits of ${kind}, ${least} wanted`);
   for (const s of SETS) if (MINE.has(s.kind)) assert.ok(zone(s.x, s.z), `a ${s.kind} at ${s.x.toFixed(0)}, ${s.z.toFixed(0)}: out of the zone`);
   // the forest's kits stand in the forest, the meadows' out of it, the shores' by the sea

@@ -87,7 +87,7 @@ async function phone(size, query = '', chosen = true, made = true) {
   };
   return P;
 }
-const KEYS = ['#touch .key', '#hp', '#mp', '#lvl', '#quest', '#fps', '#kills', '#pet', '#speed'];
+const KEYS = ['#touch .key', '#hp', '#mp', '#lvl', '#quest', '#fps', '#kills', '#pet', '#speed', '#auto'];
 const clean = (list, what) => check(!list.length, `${what}: nothing overlaps or leaves the screen${list.length ? ': ' + list.join(', ') : ''}`);
 
 // ---------------------------------------------------------------- a phone of 844×390, the game alone
@@ -186,6 +186,7 @@ if (!PART || PART === 'alone') {
   await frames(3);
   const opened = await page.evaluate(() => document.getElementById('touch').classList.contains('open'));
   clean(await P.clash(['#touch > .key', '#touch .extra', '#quest']), '«Ещё» open');
+  check(await page.evaluate(() => !!document.querySelector('#touch .extra .key.auto:not([hidden])')), '«Ещё» has «Автобой» (a page\'s button: the auto-battle, client/autobattle.js)');
   await shot('touch-more');
   await touch('touchStart', [[560, 200, 13]]);
   await touch('touchEnd', []);

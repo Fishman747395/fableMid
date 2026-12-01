@@ -12,6 +12,40 @@
 
 const HEAD = 1.3; // m over what a body steps onto (`over`: its feet and a step) to its head: a box whose foot is higher hangs over it
 
+/**
+ * Rectangles of a plan's cells that pass `on` (rock to wall in: a dungeon's, the mine's), as few as rows allow: a run
+ * along a row, grown down while the same run (its cells `same` as the first row's, by their places j * sw + i) goes on
+ * in the next rows; each given to `put(i0, i1, j0, j1)` (cells, both ends in), in the order they close.
+ * @param {number} w @param {number} h @param {(i:number, j:number) => boolean} on
+ * @param {(a:number, b:number) => boolean} same @param {(i0:number, i1:number, j0:number, j1:number) => void} put @param {number} [sw]
+ */
+export function rects(w, h, on, same, put, sw = w) {
+  const open = new Map(); // "i0,i1" → the rectangle still growing down
+  for (let j = 0; j <= h; j++) {
+    const now = new Set();
+    if (j < h)
+      for (let i = 0; i < w; i++) {
+        if (!on(i, j)) continue;
+        let k = i;
+        while (k + 1 < w && on(k + 1, j) && same(j * sw + i, j * sw + k + 1)) k++;
+        now.add(i + ',' + k);
+        i = k;
+      }
+    for (const [key, r] of open)
+      if (!now.has(key) || !same(r.j0 * sw + r.i0, j * sw + r.i0)) {
+        put(r.i0, r.i1, r.j0, r.j1);
+        open.delete(key);
+      }
+    for (const key of now) {
+      if (open.has(key)) open.get(key).j1 = j;
+      else {
+        const [i0, i1] = key.split(',').map(Number);
+        open.set(key, { i0, i1, j0: j, j1: j });
+      }
+    }
+  }
+}
+
 export class SparseGrid {
   constructor(cell = 16) {
     this.cell = cell;

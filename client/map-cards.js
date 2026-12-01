@@ -6,7 +6,6 @@
 // world and the Sim. Its words are the page's (Russian; their English: client/i18n-fable.js).
 import { SPECIES } from '../shared/config/bestiary.js';
 import { NPCS } from '../shared/config/quests.js';
-import { npcAt } from '../shared/quest-places.js';
 import { TEXT as TASKS } from './quest-view.js';
 import { PEOPLE as NAMES, SIDE_TEXT } from './side-words.js';
 import { STOP } from '../shared/config/stops.js';
@@ -34,7 +33,7 @@ export function sideMarks(sim) {
   const S = sim.quests && sim.quests.side, out = [];
   if (!S || !S.open()) return out;
   for (const key in NPCS) {
-    const sign = S.mark(key), n = sign && npcAt(sim.world, key);
+    const sign = S.mark(key), n = sign && sim.quests.who(key); // (a walking townsman where he is now: hope-folk.js)
     if (n) out.push({ k: 'giver', x: n.x, z: n.z, key, sign });
   }
   for (const t of S.targets()) out.push({ k: 'side', x: t.x, z: t.z, id: t.id });

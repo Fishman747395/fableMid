@@ -1,5 +1,6 @@
 // The drill line (numbers: config/drill.js): every kind of creature as a dummy, in a row before where the game begins,
-// and the place itself: where she comes into the world and rises after a fall, her car by her side.
+// and the place itself: Тихая Гавань's quay, where the ship from the trainee island lands her, where she comes into
+// the world and rises after a fall, her car by her side.
 //   drillLine(W)   once, as the island is built, last of all (it moves nothing the island laid before it):
 //                  W.drill   {list: [{kind, lv, k, x, z, yaw}]}: the dummies' places, for the page's names over them
 //                  W.packs   + a pack of one dummy at each place (monsters.js: `dummy`), a layer of its own ('drill')
@@ -7,6 +8,8 @@
 //                  place rises her there too (island-places.js W.riseAt)
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock.
 import { DRILL } from './config/drill.js';
+import { ISLE } from './config/island.js';
+import { KITS } from './config/kits.js';
 import { SPECIES, MON, TIERS } from './config/bestiary.js';
 import { BANDS } from './config/progress.js';
 import { freeSpot, isFree } from './map.js';
@@ -21,23 +24,28 @@ export function drillKinds() {
 
 /** The drill line and the spawn, on the island W (after everything else is laid). */
 export function drillLine(W) {
-  const S = DRILL.spawn, fx = sin(S.yaw), fz = cos(S.yaw), rx = -cos(S.yaw), rz = sin(S.yaw); // (her look; her right)
+  // the quay: the landward end of the pier the zone's dress laid by the port (island-kit-plans.js pier), she looks inland
+  const pier = W.kits && W.kits.sets.find(s => s.kind === 'pier' && s.at === ISLE.start.place), q = pier ? pier.q : 0, ox = [0, 1, 0, -1][q], oz = [1, 0, -1, 0][q]; // (the pier's way out to sea)
+  const back = KITS.things.pier.w[1] + DRILL.quay;
+  const S = pier ? { x: pier.x - ox * back, z: pier.z - oz * back, yaw: atan2(-ox, -oz) } : W.start;
+  const fx = sin(S.yaw), fz = cos(S.yaw), rx = -cos(S.yaw), rz = sin(S.yaw); // (her look; her right)
   const at = freeSpot(W, S.x, S.z, 1, W.groundAt(S.x, S.z), 30) || S;
-  W.begin = { x: at.x, z: at.z, yaw: S.yaw, name: W.start.name }; // (the start's place's name: Город Надежды)
+  W.begin = { x: at.x, z: at.z, yaw: S.yaw, name: W.start.name }; // (the start's place's name: Тихая Гавань)
   const car = freeSpot(W, at.x + rx * DRILL.car, at.z + rz * DRILL.car, 2.5, W.groundAt(at.x, at.z), 20) || at;
   W.beginCar = { x: car.x, z: car.z, yaw: S.yaw };
-  for (const s of W.sites || []) if (s.kind === 'start') s.rise = W.begin; // (she rises where the game begins)
+  for (const s of W.sites || []) if (s.key === ISLE.start.place) s.rise = W.begin; // (by the port she rises where the game begins)
 
-  // the line: from her right (the road's side) to her left, each dummy on free, dry ground off the road, facing her
+  // the line: from her right to her left, each dummy on free, dry ground off the road, facing her
   const list = [];
   let along = -DRILL.gap; // (m to her left of the line's first point, where the last dummy's round ends)
-  const x0 = at.x + fx * DRILL.ahead - rx * 6, z0 = at.z + fz * DRILL.ahead - rz * 6; // (its first point: 6 m to her left of straight ahead, clear of her way to the road)
+  const x0 = at.x + fx * DRILL.ahead + rx * DRILL.from, z0 = at.z + fz * DRILL.ahead + rz * DRILL.from; // (its first point: DRILL.from m to her right of straight ahead; the line runs across her look, her own way through it left clear)
   for (const d of drillKinds()) {
     const r = SPECIES[d.kind].r * d.k;
     let s = along + DRILL.gap + r, x = 0, z = 0;
     for (let tries = 0; tries < 60; tries++, s += 1) {
       (x = x0 - rx * s), (z = z0 - rz * s);
       const g = W.groundAt(x, z);
+      if (Math.abs(DRILL.from - s) < r + DRILL.way) continue; // (straight ahead of her: her way inland from the quay)
       if (isFree(W, x, z, r, g) && W.roadClear(x, z, r + 1) && !(W.waterAt(x, z) > g - 0.3)) break;
     }
     along = s + r;

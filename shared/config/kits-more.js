@@ -48,7 +48,7 @@ export const MORE = {
   // within `wood` m), `road` m off a carriageway, `apart` m from another kit's middle and `place` m from a place's edge,
   // on land no steeper than `slope`: one of `mix`
   meadow: {
-    every: 300, share: 0.6, wood: 30, road: 16, apart: 80, place: 70, slope: 0.25,
+    every: 180, share: 0.7, wood: 30, road: 16, apart: 60, place: 60, slope: 0.25,
     mix: [['cart-wreck', 1.1], ['shepherd', 1], ['hives', 1], ['grave', 0.6], ['lookout', 0.6], ['bounds', 0.8], ['tower-ruin', 0.45]],
   },
   // The shores. hamlet: a fishing hamlet on the beach (a jetty out over the shallows, huts on stilts, boats, nets, fish
@@ -67,5 +67,5 @@ export const MORE = {
   // `rise` m over the land `round` m about it, `road` m off a road): the ruin of a castle on the best `castles` of them,
   // an old oak with its ring of stones on the next `oaks`; `apart` m from another kit's middle, `far` m from each other.
   // Those with a road within `see` m first: she sees them as she passes (the kits are drawn out to some 900 m)
-  landmarks: { every: 300, round: 140, rise: 4, road: 45, apart: 60, far: 2200, castles: 2, oaks: 3, see: 650 },
+  landmarks: { every: 300, round: 140, rise: 4, road: 45, apart: 60, far: 1100, castles: 2, oaks: 3, see: 650 },
 };

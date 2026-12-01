@@ -144,7 +144,7 @@ export class NoobView {
     this.sailing = { t: 0, then, x: s.x, z: s.z, yaw: s.yaw, v: 0 };
     const veil = (this.veil = document.createElement('div'));
     veil.style.cssText = `position:fixed;inset:0;z-index:55;background:#06141c;opacity:0;pointer-events:none;transition:opacity ${SAIL.fade}s;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14vh;font-size:22px;letter-spacing:1px;color:#dff3fc`;
-    veil.textContent = 'Курс на Город Надежды…'; // (in the page's language as it is shown: client/i18n.js)
+    veil.textContent = 'Курс на Тихую Гавань…'; // (in the page's language as it is shown: client/i18n.js)
     document.body.append(veil);
     this.box.hidden = true;
     this.name.visible = this.mark.visible = false;

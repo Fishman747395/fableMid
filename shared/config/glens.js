@@ -6,14 +6,14 @@
 
 export const GLENS = {
   seed: 0x61e45, // their own stream of numbers (rng(the map's seed ^ this ^ a place's own number)): nothing else draws from it
-  lands: ['hope', 'meadows'], // the lands a glen or a nook may lie in
+  lands: ['hope', 'meadows', 'woods'], // the lands a glen or a nook may lie in (the dressed ones: config/kits.js KITS.lands)
   n: 4, // glens at most
   // Where a glen may lie. ring: m from the start's place [from, to]; step: m: the grid its head is looked for on;
   // apart: m between two glens' lines; road: its bed keeps this far from every carriageway, and one of its ends lies
   // no further from a road than `reach` (a trodden path leads from that end to the road); place, stop, villa, pack,
   // poi: m its line keeps from a place's lot's edge, a stop, a villa's middle, a generator's pack's home, a point of
   // the plan; coast: m from the sea; view: it lies this far outside the view from the start (in the view's own widths)
-  ring: [520, 2500], step: 70, apart: 420, road: 55, reach: 330, place: 130, stop: 150, villa: 170, pack: 75, poi: 110, coast: 110, view: 0.35,
+  ring: [420, 2500], step: 50, apart: 320, road: 55, reach: 330, place: 110, stop: 110, villa: 150, pack: 45, poi: 80, coast: 110, view: 0.35,
   // Its line: len: m [least, most] (it ends where the land along it lies lowest past the least); seg: m between two of its points; it goes down the land's slope (read `grade` m
   // about a point), keeping `keep` of the way it went, and winds by `wind` rad with a wave of `wave` m [least, most]
   len: [180, 330], seg: 6, grade: 30, keep: 0.55, wind: 0.62, wave: [70, 115],
@@ -33,6 +33,7 @@ export const GLENS = {
   // does not wake), stands within `spread` m of its place and strolls `roam` m; hp, worth: its health and the
   // experience a kill gives, times these (quick kills; the place is no experience farm: tools/glen-bot.js)
   packs: { every: [20, 30], first: 26, size: [1, 3], ends: 0.3, few: 2, respawn: 60, far: 42, leash: 26, aggro: 11, spread: 2.6, roam: 3, hp: 1, worth: 0.7 },
+  beside: [8, 9, 10, 11], // m to each side of a trough's line (past its bed and banks) where the land must not lie under its bed
   out: 24, // m: an older pack whose home lies in a glen's trough or on a nook is moved this far out of it
   names: ['Волчья лощина', 'Ручей Огоньков', 'Сырой лог', 'Каменный ручей', 'Ольховый ручей', 'Тёмная лощина'],
   word: 'Лощина', // what it is called on the map (M)

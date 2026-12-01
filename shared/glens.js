@@ -113,6 +113,12 @@ export function glenLots(W, G) {
       const s = i * S, y = nat[i] - o.depth * (o.blind ? 1 : step01(s / GLENS.head)) * step01((L - s) / o.mouth);
       bed.push(i ? Math.min(bed[i - 1] + GLENS.rise * S, y) : y);
       if (nat[i] - bed[i] > o.most) return null;
+      // (a trough lies IN the land: where the land beside it, past its banks, is under its bed, the hill falls away
+      // sideways and it would be a ledge with a wall on one side only: not taken)
+      if (i && i < pts.length - 1) {
+        const l = hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) || 1, nx = -(pts[i + 1][1] - pts[i][1]) / l, nz = (pts[i + 1][0] - pts[i][0]) / l;
+        for (const far of GLENS.beside) if (Math.min(H(pts[i][0] + nx * far, pts[i][1] + nz * far), H(pts[i][0] - nx * far, pts[i][1] - nz * far)) < bed[i]) return null;
+      }
     }
     if (nat[0] - nat[pts.length - 1] < (o.fall || 0) || nat[pts.length - 1] - bed[pts.length - 1] > GLENS.sill) return null;
     // its bed's width and its banks, a stretch at a time: a wall or a side she climbs, each side by its own luck

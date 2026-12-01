@@ -43,19 +43,17 @@ export class Ways {
   }
   /** Her way from a to b: points to run through (the first straight way that is free), or null. most: squares looked at. */
   find(a, b, most = 400000) {
-    const C = BOT.cell, si = Math.round(a.x / C), sk = Math.round(a.z / C);
-    let gi = Math.round(b.x / C), gk = Math.round(b.z / C);
-    // (the goal's square taken: the free one nearest it)
-    if (!this.free(gi, gk))
-      search: for (let r = 1; r < 12; r++)
+    const C = BOT.cell;
+    // (a square taken: the free one nearest it; she may stand where her square is not free, by a wall: the way begins
+    // at the free one nearest her)
+    const near = (i0, k0) => {
+      if (this.free(i0, k0)) return [i0, k0];
+      for (let r = 1; r < 12; r++)
         for (let di = -r; di <= r; di++)
-          for (const dk of [-r, r])
-            for (const [i, k] of [[gi + di, gk + dk], [gi + dk, gk + di]])
-              if (this.free(i, k)) {
-                gi = i;
-                gk = k;
-                break search;
-              }
+          for (const dk of [-r, r]) for (const [i, k] of [[i0 + di, k0 + dk], [i0 + dk, k0 + di]]) if (this.free(i, k)) return [i, k];
+      return [i0, k0];
+    };
+    const [si, sk] = near(Math.round(a.x / C), Math.round(a.z / C)), [gi, gk] = near(Math.round(b.x / C), Math.round(b.z / C));
     const key = (i, k) => (i + 6000) * 12000 + (k + 6000);
     const h = (i, k) => {
       const dx = Math.abs(i - gi), dz = Math.abs(k - gk);

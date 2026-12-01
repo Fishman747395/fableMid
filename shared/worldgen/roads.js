@@ -3,7 +3,7 @@
 // a price for slope and for turning. A finished way has a height of its own at every point (cuts, banks, decks),
 // never steeper than its kind's grade.
 import { BRIDGE } from '../config/world.js';
-import { GEN, LAND, WAYS, WAY_LIST, ROUTE, PLACE, VILLA_STOPS } from '../config/worldgen.js';
+import { GEN, LAND, WAYS, WAY_LIST, ROUTE, PLACE, VILLA_STOPS, PEAK, fromMid } from '../config/worldgen.js';
 import { RAD, atan2, hypot, clamp } from './det.js';
 import { Heap, gridOf, at, cellAt, rounded, walked, spread } from './grid.js';
 import { layStops } from './stops.js';
@@ -44,10 +44,10 @@ function groundOf(W) {
           const f = fx + fz * n, l = land[f];
           sum += h[f];
           cnt++;
-          if (l === LAND.sea || l === LAND.rift || l === LAND.rim || W.lake[f]) ban = 1;
+          if (l === LAND.sea || l === LAND.rift || l === LAND.rim || l === LAND.ridge || W.lake[f]) ban = 1;
         }
       R.dh[i] = sum / cnt;
-      R.ban[i] = ban;
+      R.ban[i] = ban || fromMid(ix * R.cell - R.half, iz * R.cell - R.half) < PEAK.spire ? 1 : 0; // (nor through МИД's spire)
     }
   for (let iz = 0; iz < nc; iz++)
     for (let ix = 0; ix < nc; ix++) {
@@ -298,7 +298,7 @@ export function buildRoads(W) {
   // a place no road of the plan reaches gets a side road to the nearest road (not to the railway)
   const road = c => laid(c) && R.used[c] !== rail;
   for (const pl of W.places) {
-    if (nearest(R, pl.x, pl.z, PLACE.reach, road) >= 0) continue;
+    if (nearest(R, pl.x, pl.z, pl.kind === 'door' ? PLACE.lane : PLACE.reach, road) >= 0) continue; // (a dungeon's door is come to by a lane up to its very ground)
     const a = nearest(R, pl.x, pl.z, PLACE.snap, free), b = a < 0 ? -1 : nearest(R, pl.x, pl.z, ROUTE.wide, road);
     if (b < 0) {
       W.issues.push({ what: 'no way to ' + pl.key, at: [pl.x, pl.z] });

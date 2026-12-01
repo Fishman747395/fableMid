@@ -36,7 +36,7 @@ export { mapName } from './which-game.js'; // (the map this page plays on: the i
 // left out when the camera looks away; sink: m it lies under the true land (where both are drawn, the true one is
 // seen); gap: m inside the loaded land's edge it is cut away from; drown: m under the sea a piece of it is not drawn at all;
 // order: when it is drawn among what is seen through: after the clouds (clouds.js: -1), before everything else (0: the water, the smoke)
-const FAR = { every: 2, tiles: 4, sink: 3, gap: 190, drown: 3, order: -0.5 };
+const FAR = { every: 2, tiles: 5, sink: 3, gap: 190, drown: 3, order: -0.5 }; // (tiles: the far land's points a side less one, 250, come out whole by it)
 // The snow on the far land is laid by its shader, a pixel at a time (its points are 40 m apart: a snow cap laid on
 // them is a blur from afar): near the camera by the ground's own rule (island-ground.js: the snow's line, higher on a
 // slope, its edge wandering), so that it is the snow the land round the camera wears where the two meet; further than
@@ -73,10 +73,10 @@ const FAR_SNOW = (W, f = v => v.toFixed(4), P = painted() && painted().far) => {
   diffuseColor.rgb *= 1.0 + farOff * vFarRelief * (vFarRelief > 0.0 ? ${f(RELIEF.ridge)} : ${f(RELIEF.gully)});
 }`;
 };
-// m: how far the camera sees on the island: the half-ring of mountains from its farthest shore (Город Надежды is 15.7
-// km from МИД, the ring's ends 20 km from it). The depth's precision is the camera's near plane's, not this: nothing
+// m: how far the camera sees on the island: the half-ring of mountains from its farthest shore (Тихая Гавань is 7.8
+// km from МИД, the world's far corner 12 km from it). The depth's precision is the camera's near plane's, not this: nothing
 // near is drawn coarser for it (game.js)
-export const SEEN = 21000;
+export const SEEN = 13000;
 // The water. sea: a square of the sea is laid where the shore is nearer than `shore` m inland, in squares of `every`
 // cells, and `skirt` m out past the generator's square; tile: m: the squares the lakes are drawn in
 const WATER = { every: 4, shore: 60, skirt: 14000, tile: 1000 };
@@ -211,11 +211,11 @@ export function buildIslandView(scene, W) {
   sea(group, W);
   scene.add(group);
   fresh(scene, W);
-  // (МИД's spire: a thing of the scene of its own; the trainee island lies out of its sight)
-  const spire = W.noob ? { halo: { position: new THREE.Vector3() }, update() {} } : buildSpire(scene, W);
+  // (МИД's spire: a thing of the scene of its own; the trainee island lies out of its sight, the mine and the deep dungeons under the rock)
+  const away = W.noob || W.shaft || W.deep, spire = away ? { halo: { position: new THREE.Vector3() }, update() {} } : buildSpire(scene, W);
   // (the painted looks' view: pale ranges beyond the sea, the spire's sign by day: client/vista.js; `low` has neither)
-  const P = painted(), beacon = P && P.beacon && !W.noob ? new Beacon(scene, P.beacon, spire.halo.position) : null;
-  if (P && P.beyond) new Beyond(scene, P.beyond);
+  const P = painted(), beacon = P && P.beacon && !away ? new Beacon(scene, P.beacon, spire.halo.position) : null;
+  if (P && P.beyond && !W.shaft && !W.deep) new Beyond(scene, P.beyond);
   const roads = buildIslandRoads(scene, W); // (the roads' surfaces, the bridges, the tunnels' mouths: in squares of the map)
   const places = buildIslandPlaces(scene, W); // (the towns, villages and camps: their houses, yards and boards)
   const props = new IslandProps(scene, W); // (the lands' own things, in squares round the camera; the graphics setting tells it how far: game.js)

@@ -4,11 +4,11 @@
 // the ways get their heights: the plan's ways are as they were. What stands at a stop is the island's to lay
 // (shared/island-stops.js); a stop is only {key, kind, want, x, z, land, way: its lane's id, by: [x, z] of the road, rise}.
 // Only + - * / and square roots: the page and its server set the same stops. No luck: a rule of the land alone.
-import { STOPS, LAND, DOORS, PORTAL, GEN, PLACES } from '../config/worldgen.js';
+import { STOPS, LAND, DOORS, BY_HOPE, GEN, PLACES } from '../config/worldgen.js';
 import { hypot } from './det.js';
 import { at, cellAt, spread, gridOf } from './grid.js';
 
-const START = PLACES.find(q => q.kind === 'start').at; // (where the game begins: the player's way leads from it)
+const START = PLACES[0].at; // (where the game begins, Тихая Гавань: the player's way leads from it)
 const EDGE = 0.3 * 255; // (the generator's forest map: half forest at this, as places.js)
 
 /**
@@ -19,7 +19,7 @@ export function layStops(W, R, T, S = STOPS) {
   // (S: the rule the stops are set by: the stops' own, or the villas' after them, VILLA_STOPS: the same walk along
   // the same roads with its own numbers; its stops are more of W.stops, the ones before them as they were)
   const { g } = W, n = g.n, nc = R.nc, zone = new Set(S.lands.map(k => LAND[k])), stops = W.stops || (W.stops = []), coarse = gridOf(GEN.coarse);
-  const keep = [...W.places, ...(W.hamlets || []), ...DOORS.map(d => ({ x: d.at[0], z: d.at[1] })), { x: PORTAL.at[0], z: PORTAL.at[1] }];
+  const keep = [...W.places, ...(W.hamlets || []), ...DOORS.map(d => ({ x: d.at[0], z: d.at[1] })), ...Object.values(BY_HOPE).map(q => ({ x: q[0], z: q[1] }))];
   const hAt = (x, z) => at(W.h, g, x, z), xy = c => [T.xOf(R, c), T.zOf(R, c)];
   // m to the nearest way, on the coarse grid: every cell a way passes (not only those it turns at), spread
   const far = new Float32Array(nc * nc);

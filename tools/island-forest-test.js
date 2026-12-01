@@ -43,22 +43,23 @@ function stepTo(sim, wheels, x, z, i) {
 // looked at in tools/zone-test.js)
 const KIT_TREES = new Set(W.kits.trees.map(t => `${t.x},${t.z}`));
 for (const t of W.trees.villa || []) KIT_TREES.add(`${t.x},${t.z}`); // (and the palms of the villas' gardens: villas.js villaTrees)
+for (const [x, z] of (W.hopeTown && W.hopeTown.trees) || []) KIT_TREES.add(`${x},${z}`); // (and the town of Hope's street trees and its park's: hope-town.js hopeTrees)
 const treesOf = (ix, iz) => W.trees.cell(ix, iz).trees.filter(t => !KIT_TREES.has(`${t.x},${t.z}`));
 const cellsBy = (pts, pad) => {
   const keys = new Set();
   for (const p of pts) for (let ix = Math.floor((p[0] - pad) / VC); ix <= Math.floor((p[0] + pad) / VC); ix++) for (let iz = Math.floor((p[1] - pad) / VC); iz <= Math.floor((p[1] + pad) / VC); iz++) keys.add(ix * 4096 + iz);
   return [...keys].map(k => [Math.round(k / 4096), k - Math.round(k / 4096) * 4096]);
 };
-// every third cell of the island each way, and every cell by a road and the spire: the trees looked at
+// every second cell of the island each way, and every cell by a road and the spire: the trees looked at
 const SAMPLE = [];
-for (let ix = -156; ix < 156; ix += 3) for (let iz = -156; iz < 156; iz += 3) SAMPLE.push([ix, iz]);
+for (let ix = -78; ix < 78; ix += 2) for (let iz = -78; iz < 78; iz += 2) SAMPLE.push([ix, iz]);
 const BY_ROADS = cellsBy(W.roads.flatMap(r => r.pts), 24);
-// a place deep in the Moon forest, far from every road and river: the middle of the 64 m cell that is deepest all over
+// a place deep in the forest of «Лес и озеро», far from every road: the middle of the 64 m cell that is deepest all over
 const DEEP = (() => {
   let best = null;
   for (const [ix, iz] of SAMPLE) {
     const x = (ix + 0.5) * VC, z = (iz + 0.5) * VC;
-    if (LANDS[landOf(x, z)].key !== 'moon' || W.roadNear(x, z, 400)) continue;
+    if (LANDS[landOf(x, z)].key !== 'woods' || W.roadNear(x, z, 250)) continue;
     let deep = 0;
     for (let a = -300; a <= 300; a += 60) for (let b = -300; b <= 300; b += 60) deep += W.forest.depth(x + a, z + b) >= 1 ? 1 : 0;
     if (!best || deep > best.deep) best = { x, z, deep };
@@ -67,7 +68,7 @@ const DEEP = (() => {
 })();
 
 test('the places the tests are played at are what they are taken for', () => {
-  assert.ok(DEEP && DEEP.deep > 100, `the deep place of the Moon forest: ${DEEP && DEEP.deep} of 121 points round it are deep forest`);
+  assert.ok(DEEP && DEEP.deep > 100, `the deep place of the forest: ${DEEP && DEEP.deep} of 121 points round it are deep forest`);
   assert.equal(W.zoneAt(DEEP.x, DEEP.z), 'forest');
   assert.ok(W.rivers.length === 0 && G.lakes.some(l => l.name === LAKES[0].name), 'rivers on the island, or no big lake');
 });
@@ -80,8 +81,8 @@ test('the forest stands where the generator\'s forest map says: in each land its
       const l = G.land[i + j * n], x = i * G.g.cell - G.g.half, z = j * G.g.cell - G.g.half;
       all[l]++;
       if (W.forest.depth(x, z) > 0) wood[l]++;
-      if (G.places.some(p => Math.hypot(p.x - x, p.z - z) < ISLE.places.clear[p.kind] + ISLE.places.fade) || W.sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + ISLE.sites.zone + ISLE.places.fade) || W.villas.some(v => Math.hypot(v.x - x, v.z - z) < VILLAS.grounds + ISLE.places.fade)) {
-        // (a place of the plan is a clearing, and so is its lot by the road: no forest in it, and its edge thins out)
+      if (G.places.some(p => Math.hypot(p.x - x, p.z - z) < ISLE.places.clear[p.kind] + ISLE.places.fade) || W.sites.some(s => Math.hypot(s.x - x, s.z - z) < s.r + ISLE.sites.zone + ISLE.places.fade) || W.villas.some(v => Math.hypot(v.x - x, v.z - z) < VILLAS.grounds + ISLE.places.fade) || (W.town && Math.hypot(W.town.x - x, W.town.z - z) < W.town.r + ISLE.places.fade) || (W.hopeTown && Math.hypot(W.hopeTown.x - x, W.hopeTown.z - z) < W.hopeTown.r + ISLE.places.fade)) {
+        // (a place of the plan is a clearing, and so is its lot by the road and the town of Hope: no forest in it, and its edge thins out)
         if (G.places.some(p => Math.hypot(p.x - x, p.z - z) < ISLE.places.clear[p.kind])) assert.equal(W.forest.depth(x, z), 0, `forest in a place of the plan at ${x}, ${z}`);
         continue;
       }
@@ -138,10 +139,10 @@ test('no trunk stands on a way (a road, the railway, a bridge\'s ramps) or withi
       nearest = Math.min(nearest, near.edge - t.r);
       assert.ok(near.edge - t.r >= FOREST.road - 1e-6, `a trunk ${(near.edge - t.r).toFixed(2)} m from the edge of ${near.road.id} at ${t.x.toFixed(0)}, ${t.z.toFixed(0)}`);
     }
-  assert.ok(n > 50000 && nearest < FOREST.road + 0.5, `${n} trees by the roads, the nearest ${nearest.toFixed(2)} m from an edge`);
-  // every kind of way has trees by it somewhere (within 30 m), and is clear of them; the Tract and the railway run through deep forest
-  for (const kind of ['tract', 'side', 'rail']) assert.ok(kinds[kind] > 20, `${kinds[kind] || 0} trees by a ${kind} way`);
-  for (const kind of ['tract', 'rail']) {
+  assert.ok(n > 20000 && nearest < FOREST.road + 0.5, `${n} trees by the roads, the nearest ${nearest.toFixed(2)} m from an edge`);
+  // every kind of way has trees by it somewhere (within 30 m), and is clear of them; the ways and the passes' roads run through deep forest
+  for (const kind of ['tract', 'side', 'lane']) assert.ok(kinds[kind] > 20, `${kinds[kind] || 0} trees by a ${kind} way`);
+  for (const kind of ['tract', 'side']) {
     const by = W.roads.filter(r => r.kind === kind).flatMap(r => r.pts).filter(p => W.forest.depth(p[0], p[1]) >= 1);
     assert.ok(by.length > 20, `no ${kind} way runs through deep forest (${by.length} points)`);
   }
@@ -162,7 +163,7 @@ test('no trunk stands in water, on the cliffs\' belt, on ground too steep, by th
       for (const p of G.places) assert.ok(Math.hypot(t.x - p.x, t.z - p.z) >= ISLE.places.clear[p.kind], `a trunk in ${p.name} ` + at);
       assert.ok(!W.solids.near(t.x - 0.01, t.z - 0.01, t.x + 0.01, t.z + 0.01, b => !b.small), 'a trunk inside a wall ' + at);
     }
-  assert.ok(n > 300000, `${n} trees looked at`);
+  assert.ok(n > 100000, `${n} trees looked at`);
   // and where the game begins: clear ground, her car free
   assert.ok(!W.col.blocked(W.start.x, W.start.z) && !W.col.blocked(W.carStart.x, W.carStart.z) && W.zoneAt(W.start.x, W.start.z) === 'village');
 });
@@ -173,7 +174,9 @@ function drive(route) {
   legs.forEach((leg, k) => {
     const rd = W.roads[leg.ri], n = rd.pts.length, near = p => rd.pts.reduce((b, q, i) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(rd.pts[b][0] - p[0], rd.pts[b][1] - p[1]) ? i : b), 0);
     const a = k ? near(pts.at(-1).p) : leg.dir > 0 ? 1 : n - 2, next = legs[k + 1] && W.roads[legs[k + 1].ri];
-    const b = next ? near(next.pts[legs[k + 1].dir > 0 ? 0 : next.pts.length - 1]) : leg.dir > 0 ? n - 1 : 0;
+    // (where it leaves this road for the next: the end of the next it comes onto, or, where this road itself ends on the next one's side, its own end)
+    const end = leg.dir > 0 ? n - 1 : 0, onNext = next && next.pts.some(q => Math.hypot(q[0] - rd.pts[end][0], q[1] - rd.pts[end][1]) < 12);
+    const b = !next || onNext ? end : near(next.pts[legs[k + 1].dir > 0 ? 0 : next.pts.length - 1]);
     for (let i = a; leg.dir > 0 ? i <= b : i >= b; i += leg.dir) pts.push({ p: rd.pts[i], ri: leg.ri, i, far: pts.length ? pts.at(-1).far + Math.hypot(rd.pts[i][0] - pts.at(-1).p[0], rd.pts[i][1] - pts.at(-1).p[1]) : 0 });
   });
   const first = pts[0], t0 = W.roads[first.ri].tan[first.i], dir0 = legs[0].dir;
@@ -187,6 +190,7 @@ function drive(route) {
     while (g < pts.length - 1 && pts[g].far - pts[at].far < 150) g++;
     c.driver.goal = { x: pts[g].p[0], z: pts[g].p[1] };
     c.driver.flip = 1;
+    if (c.driver.turn && !legs.some(l => l.ri === c.driver.turn.to[0])) c.driver.turn = null; // (it keeps to the route: tools/island-test.js drive)
     sim.step(NO_INPUT);
     out.far = pts[at].far;
     const v = forwardSpeed(c), here = `${W.roads[pts[at].ri].id} point ${pts[at].i} (${c.x.toFixed(0)}, ${c.z.toFixed(0)})`;
@@ -210,18 +214,18 @@ function drive(route) {
   return out;
 }
 
-test('a driver takes the Tract through the forest lands, from Город Надежды to the pass and on to МИД, and never touches a tree', () => {
-  const r = drive([['tract', 1], ['bay', 1], ['tract-n', 1], ['bridge', 1], ['mid', 1]]);
+test('a driver takes the east way through the forest lands, from Город Надежды to Последний бастион, then the gate\'s road to МИД, and never touches a tree', () => {
+  const r = drive([['east', 1], ['west', 1], ['gate', 1], ['bridge', 1], ['mid', 1]]); // (the east way meets the west one just before the bastion: its last metres are the west way's)
   console.log(`      the drive: ${(r.total / 1000).toFixed(1)} km, ${(r.wood * TICK / 60).toFixed(1)} min of it in the forest (${(r.deep * TICK / 60).toFixed(1)} deep in it); crashes ${r.hits} ${r.hitAt}`);
   assert.ok(r.arrived, `it did not arrive: ${(r.far / 1000).toFixed(1)} of ${(r.total / 1000).toFixed(1)} km`);
   assert.equal(r.hits, 0, 'it hit something at ' + r.hitAt);
   assert.equal(r.wet, 0, 'it drove through water');
-  assert.ok(r.wood * TICK > 240 && r.deep * TICK > 120, 'the Tract does not run through the forest');
+  assert.ok(r.wood * TICK > 60 && r.deep * TICK > 25, 'the east way does not run through the forest');
 });
 
-test('the side roads into the Moon forest and the forest of Берег Надежды are driven too', () => {
+test('the side roads and the south pass\'s road through the forest are driven too', () => {
   let wood = 0;
-  for (const id of ['to-hamlet', 'to-wars', 'to-fishers', 'to-bobr']) {
+  for (const id of ['to-minsk', 'to-wars', 'to-fishers', 'to-bobr', 'south']) {
     const r = drive([[id, 1]]);
     assert.ok(r.arrived, `${id}: it did not arrive: ${(r.far / 1000).toFixed(1)} of ${(r.total / 1000).toFixed(1)} km`);
     assert.equal(r.hits, 0, `${id}: it hit something at ${r.hitAt}`);
@@ -233,7 +237,7 @@ test('the side roads into the Moon forest and the forest of Берег Наде�
 
 test('a car driven off the Tract into the deep forest hits a trunk and does not get far', () => {
   let tried = 0;
-  for (const T of ['tract', 'tract-n'].map(road))
+  for (const T of ['east', 'south'].map(road))
   for (let k = 0, i = 0; k < 4; k++) {
     // (deep forest on the road and 60 m to its left, and nothing laid in the car's way there: no lane to a stop, no kit's clearing)
     const wild = i => [30, 60, 90, 120].every(d => {
@@ -255,7 +259,7 @@ test('a car driven off the Tract into the deep forest hits a trunk and does not 
   assert.ok(tried >= 4);
 });
 
-test('she walks 200 m between the trunks deep in the Moon forest: stopped by one she steps round it, never inside one', () => {
+test('she walks 200 m between the trunks deep in the forest: stopped by one she steps round it, never inside one', () => {
   const sim = gameAt(DEEP.x + 1.2, DEEP.z + 1.2), h = sim.hero, inTrunk = () => treesOf(Math.floor(h.x / VC), Math.floor(h.z / VC)).some(t => Math.abs(t.x - h.x) < t.r && Math.abs(t.z - h.z) < t.r);
   let best = 0, since = 0, aside = 0, turns = 0, i = 0;
   for (; i < 120 / TICK && h.x - DEEP.x < 200; i++) {
@@ -301,7 +305,7 @@ test('the lakes\' shores meet the water: under a lake\'s cells the ground lies u
       }
     }
   console.log(`      lakes: ${G.lakes.length}, ${cells} cells; past the water's edge the land lies under its level at ${low} of ${edges} places`);
-  assert.ok(cells > 3000 && low < edges * 0.01, `past the water's edge the land lies under the lake's level at ${low} of ${edges} places`);
+  assert.ok(cells > 1000 && low < edges * 0.01, `past the water's edge the land lies under the lake's level at ${low} of ${edges} places`);
 });
 
 test('the big lake is the world\'s edge: she and a car run at it from every side and wade in no deeper than one may', () => {

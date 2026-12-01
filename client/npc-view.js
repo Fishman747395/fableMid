@@ -12,6 +12,8 @@ import * as THREE from 'three';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { NPCS, SIDES } from '../shared/config/quests.js';
 import { STOP_LOOK } from './stop-words.js';
+import { HOPE_LOOK } from './hope-words.js';
+import { paintCopy } from './peds-view.js';
 import { npcAt, thingAt } from '../shared/quest-places.js';
 import { turnTo } from '../shared/hero.js';
 
@@ -42,7 +44,8 @@ export const LOOK = {
   // a task's thing on the ground: a sack `sack` m across, its spark `spark` m over the ground, `glint` m across
   thing: { sack: 0.42, cloth: 0x8a6a44, spark: 0.95, glint: 0.16 },
 };
-Object.assign(LOOK, STOP_LOOK); // (the hosts and the millers of the first zone's stops: client/stop-words.js)
+Object.assign(LOOK, STOP_LOOK, HOPE_LOOK); // (the hosts and the millers of the first zone's stops: client/stop-words.js; the people who walk the town of Hope: client/hope-words.js)
+const STRIDE = 1.4; // m/s at which the people's walk clip looks right (client/peds-view.js LOOK.stride): slower or faster, the clip is too
 const GONE = 1e-3; // (the scale of what is not shown: drawn, all but nothing)
 
 // «!» and «?»: a few simple shapes, standing (the «?»'s hook a bent tube), their foot at 0, `h` m tall
@@ -71,13 +74,16 @@ export class NpcViews {
    * @param scene @param W  the map
    * @param {Record<string, any>} [models]  a model's file → its loaded glTF, of those that have come (the rest: dress)
    */
-  constructor(scene, W, models = {}) {
+  constructor(scene, W, models = {}, quests = null) {
     this.scene = scene;
-    /** Each person the map has a spot for: his spot (the Sim's), and when his model has come (dress) its root, its clips, the clip it plays. @type {Record<string, {at:any, root:any, mixer:any, clips:Record<string, any>, now:string, marks:any}>} */
+    /** Her tasks' system: where a person who walks the town of Hope is now (quests.js who: hope-folk.js); none: only the map's spots. */
+    this.quests = quests;
+    const where = k => (quests ? quests.who(k) : npcAt(W, k));
+    /** Each person the map has a spot for: his spot (the Sim's; one who walks: where he is, put anew each frame), and when his model has come (dress) its root, its clips, the clip it plays. @type {Record<string, {at:any, walk:boolean, root:any, mixer:any, clips:Record<string, any>, now:string, marks:any}>} */
     this.people = {};
-    for (const key of Object.keys(NPCS).filter(k => npcAt(W, k) && LOOK[k] && LOOK[k].model)) {
-      const at = npcAt(W, key);
-      this.people[key] = { at, root: null, mixer: null, clips: {}, now: '', marks: this.marks(scene, at) };
+    for (const key of Object.keys(NPCS).filter(k => where(k) && LOOK[k] && LOOK[k].model)) {
+      const at = { ...where(key) };
+      this.people[key] = { at, walk: !!(NPCS[key].walk && quests), root: null, mixer: null, clips: {}, now: '', marks: this.marks(scene, at) };
       if (models[LOOK[key].model]) this.dress(key, models[LOOK[key].model]);
     }
     /** The things of the side tasks that send her to pick one up: each where it lies, its sack and its spark. @type {Record<string, {at:any, root:any, spark:any}>} */
@@ -114,6 +120,7 @@ export class NpcViews {
     const P = this.people[key];
     if (!P || P.root) return;
     const at = P.at, root = clone(g.scene), hide = LOOK[key].hide || [];
+    if (LOOK[key].paint !== undefined) paintCopy(root, LOOK[key].paint); // (a townsman in today's clothes, his own colours: peds-view.js)
     root.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = true;
@@ -155,8 +162,9 @@ export class NpcViews {
     return P ? P.at : null;
   }
 
-  play(P, name) {
+  play(P, name, pace = 1) {
     const clip = P.clips[name] ? name : 'idle', next = P.clips[clip];
+    if (next) next.timeScale = pace;
     if (!next || P.now === clip) return;
     if (P.now) (P.clips[P.now].fadeOut(LOOK.fade), next.reset().fadeIn(LOOK.fade).play());
     else next.play();
@@ -167,15 +175,17 @@ export class NpcViews {
    * @param dt  s of the picture (0: the game stands) @param {{x:number, z:number}} her  where she is drawn
    * @param {string | null} speaking  who speaks in a talk now (talk-scene.js)
    * @param {import('../shared/side-quests.js').SideQuests} [side]  her side tasks: the marks over the heads, the things to pick up
+   * @param {number} [part]  a share of a step past the Sim's last: where the people who walk are drawn
    */
-  update(dt, her, speaking, side) {
+  update(dt, her, speaking, side, part = 0) {
     const M = LOOK.mark, t = (this.t += dt), bob = Math.sin(t * M.beat * 2 * Math.PI) * M.bob;
     for (const key in this.people) {
       const P = this.people[key], mark = side && !speaking ? side.mark(key) : '';
+      if (P.walk) Object.assign(P.at, this.quests.who(key, part)); // (where he walks now: hope-folk.js)
       for (const kind in P.marks) {
         const g = P.marks[kind];
         g.scale.setScalar(kind === mark ? 1 : GONE);
-        g.position.y = P.at.y + M.up + bob;
+        g.position.set(P.at.x, P.at.y + M.up * (LOOK[key].s || 1) + bob, P.at.z);
         g.rotation.y = t * M.spin;
       }
     }
@@ -189,9 +199,12 @@ export class NpcViews {
     for (const key in this.people) {
       const P = this.people[key], near = Math.hypot(her.x - P.at.x, her.z - P.at.z) < LOOK.near || speaking === key;
       if (!P.root) continue; // (his model has not come yet)
-      const yaw = near ? Math.atan2(her.x - P.at.x, her.z - P.at.z) : P.at.yaw;
+      const going = P.walk && P.at.act === 'walk', yaw = near && !going ? Math.atan2(her.x - P.at.x, her.z - P.at.z) : P.at.yaw; // (one walking looks where he goes)
+      if (P.walk) P.root.position.set(P.at.x, P.at.y, P.at.z);
       P.root.rotation.y += turnTo(P.root.rotation.y, yaw) * ease(LOOK.turn, dt);
-      this.play(P, speaking === key ? 'talk' : 'idle');
+      if (speaking === key) this.play(P, LOOK[key].talk || 'talk');
+      else if (going) this.play(P, 'walk', P.at.speed / STRIDE);
+      else this.play(P, 'idle');
       P.mixer.update(dt);
     }
   }

@@ -123,6 +123,24 @@ const BUILD = {
     P(g, 'box', 0x5a3a22, [0.4, 0.08, 0.2], [0, 0.95, 0]); // the belt
     P(g.getObjectByName('arm1'), 'box', 0x2e2a28, [0.06, 0.09, 0.34], [0, -0.72, 0.14]); // the pistol
   },
+  // the ice band's sorts (config/bestiary.js SUBS): a wolf and a yeti of the snow
+  ice(g) {
+    quad(g, 0xcfe2f2, { len: 1.15, w: 0.42, h: 0.42, top: 0.86, legW: 0.11 });
+    P(g, 'box', 0xdcebf7, [0.38, 0.36, 0.42], [0, 0.9, 0.7]);
+    P(g, 'box', 0x9db8d2, [0.18, 0.16, 0.32], [0, 0.84, 1.0]);
+    [-1, 1].forEach(s => P(g, 'cone', 0x9db8d2, [0.12, 0.22, 0.12], [0.11 * s, 1.16, 0.62]));
+    P(g, 'cone', 0xbdd4e8, [0.18, 0.66, 0.18], [0, 0.76, -0.82], [-1.9, 0, 0]);
+    for (let i = 0; i < 4; i++) P(g, 'cone', 0xe9f6ff, [0.07, 0.3 - i * 0.04, 0.07], [0, 1.12, 0.36 - i * 0.26], [-0.5, 0, 0]); // a mane of ice along its back
+    eyes(g, 0x6ee6ff, 0.1, 0.96, 0.93);
+  },
+  snow(g) {
+    const sh = biped(g, 0xf4f8fb, { leg: 0.74, legW: 0.36, trunk: [1.25, 1.1, 0.86], arm: 1.32, armW: 0.32, head: 0.62 });
+    P(g, 'box', 0x5f89b4, [0.38, 0.3, 0.1], [0, sh + 0.28, 0.28]); // the face
+    [-1, 1].forEach(s => P(g, 'cone', 0xcfe9ff, [0.11, 0.36, 0.11], [0.24 * s, sh + 0.68, 0], [0, 0, -0.5 * s])); // horns of ice
+    P(g, 'ball', 0xffffff, [1.36, 0.66, 0.96], [0, sh - 0.1, -0.05]); // the shoulders' fur
+    for (const s of [-1, 1]) P(g, 'cone', 0xdff2ff, [0.09, 0.3, 0.09], [0.5 * s, sh + 0.18, -0.08], [0, 0, -0.3 * s]); // icicles on its shoulders
+    eyes(g, 0x7af0ff, 0.09, sh + 0.33, 0.34, 0.06);
+  },
   wispBlue: g => wisp(g, 0x4aa3ff, 0xa9d8ff),
   wispRed: g => wisp(g, 0xff4a3a, 0xffb08a),
   kraken(g) {

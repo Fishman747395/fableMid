@@ -20,7 +20,7 @@ export const HOUSES = {
 
 export const KITS = {
   seed: 0x6b175, // the kits' own stream of numbers (rng(seed ^ this ^ a kit's own number)): nothing else of the game draws from it
-  lands: ['hope', 'meadows', 'bay'], // the lands that are dressed (the first zone: levels 1 - 24)
+  lands: ['hope', 'meadows', 'woods'], // the lands that are dressed (the south coast and the forest by its lake: levels 5 - 30)
   cell: 192, // m: the squares the kits' things are kept in (the page draws a square's things together)
   // A place's houses (island-places.js): by the place's kind, what stands round its square. ring: m from the lot's
   // middle to the first houses' doors; rows: so many rings of houses, `row` m apart; arc: rad: the houses stand round
@@ -178,8 +178,8 @@ export const FLORA = {
       edge: [['tuft', 4], ['buttercup', 7], ['daisy', 5], ['poppy', 2], ['grass-tall', 5], ['grass-wispy', 1.5], ['flower-a', 2], ['flower-b', 2.5], ['violet', 1.5], ['clover', 3], ['bush', 1.2], ['pebble', 2.5], ['pebble-b', 1.5], ['stone', 0.8], ['plant', 1.5]],
       wood: [['fern', 6], ['mushroom', 2], ['bush-red', 1.2], ['plant', 2], ['rosette', 2], ['stone', 0.6]],
     },
-    bay: {
-      thick: [0.2, 0.75, 0.2],
+    woods: {
+      thick: [0.3, 0.75, 0.24],
       open: [['grass-wispy', 6], ['daisy', 3], ['pink', 2], ['pebble', 2], ['pebble-b', 1.5], ['stone', 0.8], ['plant', 1]],
       edge: [['grass-wispy', 7], ['grass-tall', 3], ['daisy', 3], ['pink', 3], ['poppy', 1.5], ['violet', 1], ['bush', 0.8], ['pebble', 3], ['pebble-b', 2], ['stone', 1], ['plant', 1.5]],
       wood: [['fern', 5], ['mushroom', 2], ['bush-red', 1], ['plant', 2], ['stone', 0.8]],

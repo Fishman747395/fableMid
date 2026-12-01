@@ -1,6 +1,6 @@
 // The island's ground, each land its own (shared/island-ground.js, client/island-ground.js):  node tools/island-ground-test.js
 // With no video card: what the ground IS at each land (the drawing's own question, which changes nothing of what the
-// Sim asks), that the twelve lands' colours are told apart, that the far land wears the near land's colours, that the
+// Sim asks), that the lands' colours are told apart, that the far land wears the near land's colours, that the
 // land's shader is worded once and keeps its pictures under a painted look's waves, and that the file of pictures,
 // if it is there, is the one the page will take. How it LOOKS is for the eyes: tools/headless/lands-shots.mjs.
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import './lib/page.js';
 import { buildIsland } from '../shared/island.js';
 import { islandGround, GROUNDS, VARIANTS } from '../shared/island-ground.js';
-import { LAND, LANDS, BIOME } from '../shared/config/worldgen.js';
+import { LAND, LANDS, BIOME, SALT } from '../shared/config/worldgen.js';
 
 const THREE = await import('three');
 const { groundOf, LOOK } = await import('../client/island-ground.js');
@@ -17,19 +17,20 @@ const { LOOKS } = await import('../client/look.js');
 
 const W = buildIsland(), I = W.island, { n, cell, half } = I.g;
 const tests = [], test = (name, fn) => tests.push({ name, fn });
-// the ground each of the twelve lands is on its plain (the plan's numbers 1..12)
-const OWN = { hope: 'turf', meadows: 'meadow', bay: 'dune', canyons: 'canyon', moon: 'moss', steppe: 'steppe', swamps: 'swamp', pass: 'granite', crystal: 'crust', ash: 'ash', sky: 'marble', heart: 'obsidian' };
-// a land's spot: the cell of its plain ground (the swamps': wet; the pass's: rock) nearest to the middle of them all
+// the ground each of the plan's lands is on its plain (the ice land: under snow, BIOME.snow)
+const OWN = { hope: 'turf', meadows: 'meadow', desert: 'dune', woods: 'moss', tundra: 'steppe', ice: 'snow', swamps: 'swamp', pass: 'granite', crags: 'marble', heart: 'obsidian' };
+// a land's spot: the cell of its plain ground (the swamps': wet; the pass's: rock; the ice land's: snow) nearest to the middle of them all
 const SPOT = {};
-for (let l = 1; l <= 12; l++) {
-  const cells = [], want = l === LAND.swamps ? BIOME.wet : l === LAND.pass ? BIOME.rock : BIOME.plain;
+for (let l = 1; l < LANDS.length; l++) {
+  if (!OWN[LANDS[l].key]) continue;
+  const cells = [], want = l === LAND.swamps ? BIOME.wet : l === LAND.pass ? BIOME.rock : l === LAND.ice ? BIOME.snow : BIOME.plain;
   let sx = 0, sz = 0;
   for (let j = 2; j < n - 2; j += 2) for (let i = 2; i < n - 2; i += 2) if (I.land[i + j * n] === l && I.biome[i + j * n] === want) cells.push([i * cell - half, j * cell - half]), (sx += i * cell - half), (sz += j * cell - half);
   const mx = sx / cells.length, mz = sz / cells.length;
   SPOT[LANDS[l].key] = cells.sort((a, b) => Math.hypot(a[0] - mx, a[1] - mz) - Math.hypot(b[0] - mx, b[1] - mz))[0];
 }
 
-test('every cell of the island has a ground of the list, on the level and on a steep side; each of the twelve lands its own', () => {
+test('every cell of the island has a ground of the list, on the level and on a steep side; each of the plan\'s lands its own', () => {
   const G = islandGround(W);
   assert.equal(GROUNDS.length, 14);
   assert.deepEqual(Object.keys(LOOK.grounds), GROUNDS, 'the page has not a colour for every ground, in the list\'s order');
@@ -38,21 +39,21 @@ test('every cell of the island has a ground of the list, on the level and on a s
   const seen = new Set();
   for (let c = 0; c < n * n; c++) {
     const key = LANDS[I.land[c]].key, b = I.biome[c];
-    if (!OWN[key] || b === BIOME.beach || b === BIOME.snow || b === BIOME.salt || b === BIOME.rock) continue;
+    if (!OWN[key] || b === BIOME.beach || (b === BIOME.snow && key !== 'ice') || b === BIOME.salt || b === BIOME.rock) continue;
     assert.equal(GROUNDS[G.flat[c]], OWN[key], `a cell of ${key} wears ${GROUNDS[G.flat[c]]}`);
     seen.add(key);
   }
-  assert.equal(seen.size + 1, 12, 'a land has no cell of its own ground'); // (the pass is rock all over: BARE in worldgen/cover.js)
-  assert.equal(new Set(Object.values(OWN)).size, 12, 'two lands share a ground');
+  assert.equal(seen.size + 1, Object.keys(OWN).length, 'a land has no cell of its own ground'); // (the pass is rock all over: BARE in worldgen/cover.js)
+  assert.equal(new Set(Object.values(OWN)).size, Object.keys(OWN).length, 'two lands share a ground');
   // a canyon's wall is the canyon's stone, the Heart's is its glass; elsewhere granite
-  for (let c = 0; c < n * n; c++) if (I.land[c] !== LAND.sea) assert.equal(GROUNDS[G.steep[c]], { canyons: 'canyon', heart: 'obsidian', rift: 'obsidian' }[LANDS[I.land[c]].key] || 'granite');
+  for (let c = 0; c < n * n; c++) if (I.land[c] !== LAND.sea) assert.equal(GROUNDS[G.steep[c]], { desert: 'canyon', heart: 'obsidian', rift: 'obsidian', peak: 'obsidian' }[LANDS[I.land[c]].key] || 'granite');
 });
 
 test('the shares of the grounds round a place add up to 1 and run into each other across a border; the Sim\'s own answers are not touched', () => {
-  const G = islandGround(W), before = JSON.stringify([W.biomeW(SPOT.hope[0], SPOT.hope[1]), W.biomeAt(SPOT.ash[0], SPOT.ash[1]), W.zoneAt(SPOT.moon[0], SPOT.moon[1])]);
+  const G = islandGround(W), before = JSON.stringify([W.biomeW(SPOT.hope[0], SPOT.hope[1]), W.biomeAt(SPOT.heart[0], SPOT.heart[1]), W.zoneAt(SPOT.woods[0], SPOT.woods[1])]);
   let borders = 0;
   for (let k = 0; k < 8000; k++) {
-    const x = ((k * 7919) % 18000) - 9000 + 0.37 * k % 20, z = ((k * 104729) % 18000) - 9000 + 0.61 * k % 20, a = G.at(x, z);
+    const x = ((k * 7919) % 9000) - 4500 + 0.37 * k % 20, z = ((k * 104729) % 9000) - 4500 + 0.61 * k % 20, a = G.at(x, z);
     let sum = 0;
     for (let i = 0; i < a.n; i++) {
       assert.ok(a.w[i] > 0 && a.id[i] < GROUNDS.length * VARIANTS);
@@ -65,24 +66,24 @@ test('the shares of the grounds round a place add up to 1 and run into each othe
   // along a line across a border the first ground's share falls evenly to nothing: no step in the colour
   const c = new THREE.Color(), d = new THREE.Color(), view = groundOf(W);
   let worst = 0;
-  for (const key of ['hope', 'steppe', 'crystal']) {
+  for (const key of ['meadows', 'tundra', 'ice']) {
     const [x0, z0] = SPOT[key];
     view.colour(c, x0, z0, 50, 0);
-    for (let s = 1; s < 12000; s++) {
-      view.colour(d, x0 + s * 0.5, z0, 50, 0); // (half a metre a step, eastwards over 6 km: several borders)
+    for (let s = 1; s < 6000; s++) {
+      view.colour(d, x0 + s * 0.5, z0, 50, 0); // (half a metre a step, eastwards over 3 km: several borders)
       worst = Math.max(worst, Math.abs(d.r - c.r) + Math.abs(d.g - c.g) + Math.abs(d.b - c.b));
       c.copy(d);
     }
   }
   assert.ok(worst < 0.07, `the ground's colour steps by ${worst.toFixed(3)} between two places half a metre apart`); // (black glass to pale sand over a cell of 20 m is 0.045 a step)
-  assert.equal(JSON.stringify([W.biomeW(SPOT.hope[0], SPOT.hope[1]), W.biomeAt(SPOT.ash[0], SPOT.ash[1]), W.zoneAt(SPOT.moon[0], SPOT.moon[1])]), before);
+  assert.equal(JSON.stringify([W.biomeW(SPOT.hope[0], SPOT.hope[1]), W.biomeAt(SPOT.heart[0], SPOT.heart[1]), W.zoneAt(SPOT.woods[0], SPOT.woods[1])]), before);
   // (the questions the Sim asks: the old ten kinds, as they were)
-  assert.equal(W.biomeAt(SPOT.crystal[0], SPOT.crystal[1]), 'desert');
-  assert.equal(W.biomeAt(SPOT.ash[0], SPOT.ash[1]), 'mountains');
+  assert.equal(W.biomeAt(SPOT.desert[0], SPOT.desert[1]), 'desert');
+  assert.equal(W.biomeAt(SPOT.heart[0], SPOT.heart[1]), 'canyon');
   return `the colour steps by ${worst.toFixed(3)} at most over half a metre`;
 });
 
-test('each of the twelve lands has a colour of its own, told from every other; the far land wears the near land\'s', () => {
+test('each of the plan\'s lands has a colour of its own, told from every other; the far land wears the near land\'s', () => {
   const view = groundOf(W), col = {};
   for (const key in SPOT) col[key] = view.colour(new THREE.Color(), SPOT[key][0], SPOT[key][1], 50, 0).clone();
   // how far apart two colours are to the eye: in the screen's numbers
@@ -99,7 +100,7 @@ test('each of the twelve lands has a colour of its own, told from every other; t
   assert.ok(far(side, col.hope) > 0.15 && Math.abs(side.r - side.g) < 0.05, 'a cliff in Берег Надежды is not rock');
   assert.ok(snow.r > 0.7 && snow.b > 0.7 && deep.r > deep.b && far(deep, col.hope) > 0.15);
   // the tufts: none on the crust, the glass; green on the turf
-  assert.equal(view.tuft(SPOT.crystal[0], SPOT.crystal[1]), null);
+  assert.equal(view.tuft(SALT.at[0], SALT.at[1]), null); // (the frozen lake's crust)
   assert.equal(view.thin(SPOT.heart[0], SPOT.heart[1]), 1);
   assert.ok(view.tuft(SPOT.hope[0], SPOT.hope[1])[1] > view.tuft(SPOT.hope[0], SPOT.hope[1])[0] && view.thin(SPOT.hope[0], SPOT.hope[1]) === 0);
   return `the nearest two: ${pair}, ${least.toFixed(2)} apart`;

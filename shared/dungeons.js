@@ -4,7 +4,9 @@
 //     server's game decides, the page only foresees it), the one by the entrance takes her back beside it; the pads of
 //     the Amber Labyrinth take her between its sectors. A ring fires as she steps into it, not while she stands in it.
 //     A ring of the map marked `closed` (a way not open yet) takes her nowhere: she is told so.
-//     A ring to the other map (`map`: shared/map-ways.js) keeps her here too and tells `mapWay`: the page loads that map.
+//     A ring to the other map (`map`: shared/map-ways.js) keeps her here too and tells `mapWay`: the page loads that map;
+//     one that says the level it lets in from (`need`: a deep dungeon's door) refuses her under it (`dunLocked`), and a
+//     deep dungeon (its `need`) does not keep her under it: she goes out by its way back (come by the address alone).
 //   - Their seals: while a warden of a seal lives, the way behind it is shut: she does not step from before a gate into it
 //     (nor past it), the Labyrinth's last pad does not take her. `shut` holds them: alone it is worked out from her own
 //     game's creatures every step; online it is the room's word (server/room.js; client/link.js), as the creatures are.
@@ -15,7 +17,7 @@
 import { MAP_WAYS } from './config/map-ways.js';
 import { DEN } from './config/dungeon.js';
 import { TICK } from './config/core.js';
-import { SPECIES } from './config/bestiary.js';
+import { beastOf } from './subs.js';
 import { rng } from './noise.js';
 
 const TOLD = 2; // s: a refusal she keeps pressing against is told again after a pause this long
@@ -25,6 +27,8 @@ export const inDungeon = inside;
 
 /** A seal's bit in `shut`: dungeon i, seal g (four a dungeon). */
 export const sealBit = (i, g) => 1 << (i * 4 + g);
+/** What a seal's news says of it: its dungeon's name, and whether it is the vault its boss holds (the mine's: `vault`). */
+export const sealWords = (d, g) => (d.vault === g ? { name: d.name, vault: true } : { name: d.name });
 
 /**
  * A dungeon's creatures as a game keeps them (monsters.js `dens`): its number in W.dungeons, its packs (null until somebody
@@ -45,8 +49,8 @@ export function openDen(M, den) {
   let ward = 0;
   den.packs = d.spots.map((s, k) => {
     /** @type {import('./monsters.js').Pack} */
-    const p = { x: s.x, z: s.z, out: 0, city: d.id, tier: SPECIES[s.kind].tier, kind: s.kind, size: s.n || 1, members: [], wait: 0, lv: s.lv, den: d.i, spot: k, grade: s.grade, band: true, ...(s.lead ? { lead: true } : {}),
-      respawn: s.boss ? DEN.respawn.boss : s.warden ? DEN.respawn.warden : DEN.respawn.mob };
+    const p = { x: s.x, z: s.z, out: 0, city: d.id, tier: beastOf(s.kind, s.sub).tier, kind: s.kind, ...(s.sub ? { sub: s.sub } : {}), size: s.n || 1, members: [], wait: 0, lv: s.lv, den: d.i, spot: k, grade: s.grade, band: true, ...(s.lead ? { lead: true } : {}),
+      respawn: s.back || (s.boss ? DEN.respawn.boss : s.warden ? DEN.respawn.warden : DEN.respawn.mob) }; // (a spot may say its own: the mine's, config/mine.js)
     if (s.warden) p.ward = ward++;
     M.fill(p);
     return p;
@@ -129,20 +133,22 @@ export class Dungeons {
       const was = this.shut;
       this.shut = sealsOf(sim.monsters);
       if (d && this.known && was !== this.shut)
-        for (let g = 0; g < d.gates; g++) if ((was & sealBit(d.i, g)) !== (this.shut & sealBit(d.i, g))) sim.tell(this.isShut(d.i, g) ? 'sealBack' : 'sealOpen', { name: d.name });
+        for (let g = 0; g < d.gates; g++) if ((was & sealBit(d.i, g)) !== (this.shut & sealBit(d.i, g))) sim.tell(this.isShut(d.i, g) ? 'sealBack' : 'sealOpen', sealWords(d, g));
       this.known = true;
     }
+    // (in a dungeon under the level it lets in from: she was let in by nobody's door; she stays, and goes out by its way back)
+    if (d && d.need && d.out && sim.levels && (h.lvl || 1) < d.need) return this.back(was, 'mapWay', { name: d.out.name, map: d.out.map, key: d.out.key });
     if (h.inCar || h.dead) return;
     if (d && d.gates) {
       // (deeper behind the seals than she was: every seal between the two must be open; she goes no further)
       const now = d.sealAt(h.x, h.z), then = d.sealAt(was.x, was.z);
-      if (now > then && then >= 0) for (let g = 0; 2 * g + 1 <= now; g++) if (2 * g + 1 > then && this.isShut(d.i, g)) return this.back(was, 'sealShut', { name: d.name });
+      if (now > then && then >= 0) for (let g = 0; 2 * g + 1 <= now; g++) if (2 * g + 1 > then && this.isShut(d.i, g)) return this.back(was, 'sealShut', sealWords(d, g));
     }
     const p = this.rings.length ? this.ringAt(h.x, h.z, h.y) : null;
     if (!p || this.ringAt(was.x, was.z, was.y) === p) return;
     if (p.closed) return this.back(was, 'wayShut', { name: p.name }); // (a way that is not open yet: she is told so)
     // (a way to the other map: she stays, and is told where it leads: the page goes there, client/map-way.js)
-    if (p.map) return this.back(was, 'mapWay', { name: p.name, map: p.map, key: p.key });
+    if (p.map) return this.back(was, ...this.wayOf(p));
     if (p.seal !== undefined && this.isShut(p.di, p.seal)) return this.back(was, 'sealShut', { name: W.dungeons[p.di].name });
     if (!p.inner && p.id.endsWith('_in') && sim.levels && (h.lvl || 1) < p.lv[0]) return this.back(was, 'dunLocked', { name: p.name, lv: p.lv[0] });
     this.through(p);
@@ -160,8 +166,15 @@ export class Dungeons {
   use() {
     const p = this.wayNear();
     if (!p) return false;
-    this.sim.tell('mapWay', { name: p.name, map: p.map, key: p.key });
+    this.sim.tell(...this.wayOf(p));
     return true;
+  }
+
+  /** What a ring to the other map tells her: where it leads, or, from a level she has not, that it does not let her in yet. */
+  wayOf(p) {
+    const sim = this.sim;
+    if (p.need && sim.levels && (sim.hero.lvl || 1) < p.need) return /** @type {[string, object]} */ (['dunLocked', { name: p.name, lv: p.need }]);
+    return /** @type {[string, object]} */ (['mapWay', { name: p.name, map: p.map, key: p.key }]);
   }
 
   // she stays where she was; why is told (now and then: she may press on against it)

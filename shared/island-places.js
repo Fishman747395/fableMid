@@ -20,7 +20,8 @@
 // roots (and the generator's own sin, cos) go into a place: the page and its server build the same places.
 import { ISLE } from './config/island.js';
 import { KITS, HOUSES } from './config/kits.js';
-import { RIM, fromMid } from './config/worldgen.js';
+import { RIM, RIDGE, fromMid } from './config/worldgen.js';
+import { ridgeAt } from './worldgen/plan.js';
 import { SETTLEMENTS, HAMLET } from './config/settlements.js';
 import { rng } from './noise.js';
 import { sin, cos, atan2, hypot, PI } from './worldgen/det.js';
@@ -253,20 +254,23 @@ export function settleSites(W) {
     for (let k = 1; k <= 8 && !clear(c); k++) c = beside(P.past * (k % 2 ? -1 : 1) * Math.ceil((k + 1) / 2), s.half + P.off);
     s.car = T.car ? { type: T.car, color: S.colors[k % S.colors.length], x: c.x, z: c.z, yaw: atan2(c.tx, c.tz) } : null;
     if (s.car) W.cars.push(s.car);
-    // she rises in the lot's middle, looking at the road (at the start: where the game begins)
-    s.rise = s.kind === 'start' ? W.start : { x: s.x, z: s.z, yaw: atan2(-s.nx, -s.nz), name: s.name };
+    // she rises in the lot's middle, looking at the road (by the port: where the game begins, island-drill.js)
+    s.rise = s.key === ISLE.start.place ? W.start : { x: s.x, z: s.z, yaw: atan2(-s.nx, -s.nz), name: s.name };
   });
   // Where one who fell rises: the place nearest to where she fell, on her side of the ring of mountains (a fall in
-  // the crater does not throw her out of it). Fallen in a dungeon, she fell at its door.
+  // the crater does not throw her out of it) and of the ridge (a fall at its west foot does not carry her to the east
+  // way: by the ridge's whole length a place on its other side is not hers; a pass's post, in the ridge's own width,
+  // is of both sides). Fallen in a dungeon, she fell at its door.
   const inner = (x, z) => fromMid(x, z) < RIM.crest;
+  const flank = (x, z) => { const R = ridgeAt(x, z); return R.end < 1 || Math.abs(R.d) < RIDGE.half ? 0 : R.d > 0 ? 1 : -1; }; // (1 east of the ridge, -1 west, 0: by neither face)
   W.riseAt = (x, z) => {
     const d = W.dunAt(x, z), door = d && W.portals.find(q => q.di === d.i && q.id === d.id + '_in');
     if (door) (x = door.x), (z = door.z);
-    const side = inner(x, z);
+    const side = inner(x, z), f = flank(x, z);
     let best = null, bd = Infinity;
     for (const s of W.sites) {
       const far = (s.x - x) * (s.x - x) + (s.z - z) * (s.z - z);
-      if (inner(s.x, s.z) === side && far < bd) (bd = far), (best = s);
+      if (inner(s.x, s.z) === side && f * flank(s.x, s.z) >= 0 && far < bd) (bd = far), (best = s);
     }
     return best ? best.rise : W.start;
   };

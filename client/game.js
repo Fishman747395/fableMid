@@ -74,6 +74,7 @@ import { dayOf } from '../shared/daily.js';
 import { TalkScene } from './talk-scene.js';
 import { Intro } from './intro.js';
 import { JournalView } from './journal.js';
+import { AutoView } from './autobattle.js';
 import { NpcViews } from './npc-view.js';
 import { HopeVillage } from './hope-village.js';
 import { isDeveloper, devLine } from './dev.js';
@@ -220,6 +221,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const dungeons = buildDungeons(scene, Object.create(W, { portals: { value: W.portals.filter(p => p.map || !W.realCityAt(p.x, p.z)) } }), () => sim.dungeons.shut); // (the seals: the Sim's word, online the room's)
   if (view) view.buildHq(scene, W); // the sign over the Defenders' HQ in МИД, where she starts
   const noobView = W.noob ? new (await import('./noob-view.js')).NoobView(scene, sim, hud, camera) : null; // the trainee island's lessons, their marker, its chest and its ship (client/noob-view.js)
+  const mineView = W.shaft ? new (await import('./mine-view.js')).MineView(scene, sim, hud) : null; // the mine: its rock, its things, its air under the rock, its line (client/mine-view.js)
+  const deepView = W.deep ? new (await import('./deep-view.js')).DeepView(scene, sim, hud) : null; // the deep dungeons: the one she is in, its rock, things, air and line (client/deep-view.js)
   buildDrillNames(scene, W); // (the names and levels over the drill line's dummies: client/drill-names.js)
   gfx.add({ setQuality: q => setPictures(q.pics) }); // the pictures of the land and of the real cities: none on «Низкие» (real-city-pics.js), on either map
   const realCities = view ? view.buildRealCities(scene, W, atmo) : QUIET; // Minsk and Warsaw, each built when the camera comes into it
@@ -238,7 +241,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
 
   await say('models');
   const models = await loadModels([...new Set([OPEN[0], sim.hero.cls])]); // (asked for at the start; the developer's other class now)
-  const npcs = new NpcViews(scene, W, filesOf(models.hero)); // the people of the places (the elder of Hope): their marks from the first frame, each when his model has come
+  const npcs = new NpcViews(scene, W, filesOf(models.hero), sim.quests); // the people of the places (the elder of Hope; those who walk the town: hope-folk.js): their marks from the first frame, each when his model has come
   await looksComing; // which look the creatures are drawn in, and the models there are for it
   await stream.first(); // (and the trees' pictures: put on their materials before the first frame builds their shaders)
   atmo.dress(models.cars);
@@ -303,6 +306,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const pilot = pilotComing ? new (await pilotComing).Pilot({ sim, net, input, cam, talk, sound, hud: /** @type {HTMLElement} */ (document.getElementById('hud')) }) : null;
   const worldMap = new WorldMap(document.getElementById('map'), W); // the map of the world, M
   const touch = touchComing ? new (await touchComing).Touch({ sim, input, cam, talk, journal, worldMap }) : null; // (a phone: fingers give the keys)
+  const auto = pilot ? null : new AutoView({ sim, net, input, cam, hud, journal, touch }); // the auto-battle: B, a phone's «Ещё»; a task pressed in the journal (client/autobattle.js)
   for (const first of ['pointerdown', 'keydown', 'touchend']) addEventListener(first, () => sound.wake()); // (a finger lets the sound be heard only as it is lifted)
   addEventListener('keydown', e => e.code === 'KeyN' && !e.repeat && !e.ctrlKey && input.locked && hud.note(sound.toggle() ? 'Звук включён' : 'Звук выключен'));
   // the step the day's hour is of: the room's online (as her page draws the others, and on to now), the Sim's alone
@@ -388,8 +392,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     sim.dummies.forEach((d, i) => dummyViews[i].update(d, moved));
     if (!juice.holding) monsterViews.update(sim, camera.position, lively, t);
     if (bossFx) bossFx.take(sim, monsterViews, camera, lively);
-    npcs.update(moved, hero, talk.speaker, sim.quests.side); // (and the marks over their heads, the things of her side tasks)
-    hopeVillage.update(moved, (net ? dayStep() : sim.tick + part) * TICK, hero); // (the people's step is the game's: the room's online)
+    npcs.update(moved, hero, talk.speaker, sim.quests.side, part); // (and the marks over their heads, the things of her side tasks; those who walk, where they are)
+    hopeVillage.update(moved, (net ? dayStep() : sim.tick + part) * TICK, hero, sky.night); // (the people's step is the game's: the room's online; the town's lamps by the hour)
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
     const feet = mine ? { x: mine.at.x, y: carViews.of(mine.c).y, z: mine.at.z } : { x: hero.x, y: heroView.y, z: hero.z };
     const yawWas = cam.yaw, distWas = cam.dist, look = pilot ? pilot.look(dt) : touch ? touch.look(dt) : input.look();
@@ -433,6 +437,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     decor.update(t, eye, null, null, sky.night);
     if (outer) outer.update(eye, t, sky.night);
     dungeons.update(t, eye, sky);
+    if (mineView) mineView.update(t, eye, sky); // (after the sky and the dungeons: the dark under the rock is its own)
+    if (deepView) deepView.update(t, eye, sky);
     realCities.update(eye);
     forest.update(eye, feet, dt, moved, t, sky.night); // (after the sky and the dungeons have set the light and the haze: it blends its own in)
     trees.update(eye, dt); // (after the forest's haze: what stands behind it is not drawn)
@@ -446,6 +452,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (view) view.cityUniforms.uNight.value = sky.night;
 
     hud.update(sim, dt);
+    if (auto) auto.update();
     if (touch) touch.update(playing);
     if (pilot) pilot.update(dt);
     mapWay.update();
@@ -496,7 +503,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, pilot, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, things: /** @type {any} */ (null), details: stream };
+  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream };
   Object.assign(window, { game });
   return game;
 }

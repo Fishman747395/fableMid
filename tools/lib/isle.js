@@ -18,7 +18,7 @@ export const alone = K.alone, stand = K.stand, petOf = K.petOf, rayAt = K.rayAt;
 const G = W.island, g = G.g;
 // open ground: no wall, no tree, no water, no road within `road` m
 const open = (x, z, road = 12) => !W.col.blocked(x, z) && W.roadClear(x, z, road) && W.waterAt(x, z) < W.groundAt(x, z) && W.biomeW(x, z).forest < 0.01;
-const SPAN = 9000; // m from the middle each way: the land the places are looked for in
+const SPAN = 4800; // m from the middle each way: the land the places are looked for in
 
 /**
  * A field: the first stretch of the salt lake (the generator's BIOME.salt) that is open and level `len` m along x
@@ -39,7 +39,9 @@ function fieldOf(len = 420, wide = 100) {
  * stand her and a creature by its south, east and north walls and round its corners). {x, z: its middle; w, d: its sides}.
  */
 function houseOf(room = 9) {
-  for (const s of W.sites)
+  // (the places' houses, then the town of Hope's: its park's café stands on its lawn: hope-town.js)
+  const town = (W.hopeTown ? W.hopeTown.houses : []).map(h => ({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2, w: h.x1 - h.x0, d: h.z1 - h.z0, walls: [[h.x0, h.z0, h.x1, h.z1]], name: W.hopeTown.name }));
+  for (const s of [...W.sites, { name: W.hopeTown && W.hopeTown.name, houses: town }])
     for (const b of s.houses) {
       if (b.walls.length > 1 || W.cars.some(c => Math.hypot(c.x - b.x, c.z - b.z) < 20)) continue; // (a house of one wall: the tests walk round its four sides)
       let good = true;

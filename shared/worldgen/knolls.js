@@ -39,13 +39,14 @@ export function knolls(W, seed) {
       const x = gx + (0.15 + 0.7 * luck()) * K.every, z = gz + (0.15 + 0.7 * luck()) * K.every, roll = luck(), tall = luck(), long = 1 + (K.long - 1) * luck() * luck(), turn = luck() * TAU;
       const c = cellOf(x, z), L = K.lands[LANDS[land[c]].key];
       if (!L || roll > L[0] || W.lake[c]) continue;
-      const big = ++count % K.big === 0, top = (L[1] + (L[2] - L[1]) * tall) * (big ? K.tall : 1), r = top * K.wide;
+      const big = ++count % K.big === 0, top = (L[1] + (L[2] - L[1]) * tall) * (big ? K.tall : 1), r = top * (L[3] || K.wide);
       let free = Math.min(rollFree(x, z), smooth(K.coast[0], K.coast[1], shore[c] - r));
       for (const [px, pz] of SPOTS) free = Math.min(free, smooth(K.place[0], K.place[1], hypot(x - px, z - pz) - r));
       if (offView(x, z) < K.view + r * long || offRail(x, z) < K.rail + r * long) free = 0;
       if (free < 0.5) continue;
       out.push({ x, z, h: top * free, r, long, turn });
     }
+  for (const q of K.set) out.push({ x: q.at[0], z: q.at[1], h: q.h, r: q.r, long: q.long, turn: q.turn }); // (the plan's own: the mine's hillside)
   // each knoll raised: a rounded top, a foot that runs out level (a cosine's bell), drawn out along its own axis
   for (const q of out) {
     const reach = q.r * q.long, cs = cos(q.turn), sn = sin(q.turn);

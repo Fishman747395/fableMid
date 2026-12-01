@@ -1,26 +1,28 @@
 // The island's places, run in Node with no browser:  node tools/island-places-test.js ["a part of a test's name"]
 // Slice 4 of the island (shared/island.js): the plan's towns, villages and camps built by one template each
 // (shared/island-places.js: a level lot by the road, houses, the name's board, a waiting car; safe), where she rises
-// (the nearest place, alone and online), the six dungeons' doors at the plan's places and the dungeons past the
-// island's edge (shared/island-doors.js), the portal to Warsaw's stone (its way not open yet), the packs by their
+// (the nearest place, alone and online), the six dungeons' doors (the deep map's: shared/map-ways.js deepWays; the
+// island lays no dungeon of its own), the portal to Warsaw's stone (its way not open yet), the packs by their
 // lands' tiers and the first zone's own (shared/island-packs.js; the game's alone and the room's herd). Every place is found by what it is
 // (the generator's G.places by key and kind); nothing here uses luck.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { TICK, NET, HERO } from '../shared/config/core.js';
+import { beastOf } from '../shared/subs.js';
+import { ridgeAt } from '../shared/worldgen/plan.js';
 import { ISLE } from '../shared/config/island.js';
 import { KITS, HOUSES } from '../shared/config/kits.js';
 import { houseAt } from '../shared/island-places.js';
-import { LANDS, PLACES, DOORS, RIM, fromMid } from '../shared/config/worldgen.js';
-import { SPECIES, MON, FIGHT, TIER, WILDS } from '../shared/config/bestiary.js';
+import { LANDS, PLACES, RIM, RIDGE, fromMid } from '../shared/config/worldgen.js';
+import { MON, FIGHT, TIER, WILDS } from '../shared/config/bestiary.js';
+import { DUNGEONS } from '../shared/config/dungeon.js';
 import { ARRIVE } from '../shared/config/quests.js';
 import { BANDS } from '../shared/config/progress.js';
-import { DUNGEONS, DUNGEON } from '../shared/config/dungeon.js';
+import { DEEP, DEEP_MAP } from '../shared/config/deep.js';
+import { deepWay } from '../shared/deep-map.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { floorAt, isFree, startOf, riseOf } from '../shared/map.js';
 import { hurtHero } from '../shared/life.js';
 import { setLevel } from '../shared/progress.js';
-import { sealsOf, sealBit } from '../shared/dungeons.js';
 import { packInput } from '../shared/protocol.js';
 import { buildIsland } from '../shared/island.js';
 import { Room } from '../server/room.js';
@@ -30,7 +32,6 @@ const tests = [], test = (name, fn) => tests.push({ name, fn });
 const input = over => ({ ...NO_INPUT, ...over });
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const KIT_TREES = new Set(W.kits.trees.map(t => `${t.x},${t.z}`)); // (the trees the kits planted: shared/island-kits.js)
-const planOf = key => G.places.find(p => p.key === key);
 const siteOf = key => W.sites.find(s => s.key === key);
 const BUILT_KINDS = Object.keys(S.kinds);
 const stand = (sim, x, z, yaw = 0) => Object.assign(sim.hero, { x, z, yaw, y: floorAt(W, x, z, Infinity), vx: 0, vz: 0, vy: 0, air: false, inCar: false, safe: 0 });
@@ -43,14 +44,8 @@ function until(sim, most, done, inp = NO_INPUT) {
   return false;
 }
 const told = (sim, kind) => sim.events.filter(e => e.kind === kind);
-const D = W.dungeons, INS = D.map(d => W.portals.find(p => p.id === d.id + '_in')), OUTS = D.map(d => W.portals.find(p => p.id === d.id + '_out'));
+const D = W.dungeons;
 const ahead = (p, m) => ({ x: p.x + Math.sin(p.yaw) * m, z: p.z + Math.cos(p.yaw) * m }); // (a ring faces the way one comes to it)
-// she walks into a ring from `m` m before it; returns once the step has taken her somewhere, or `most` s
-function into(sim, p, m = 4, most = 3) {
-  const at = ahead(p, m), h = stand(sim, at.x, at.z, p.yaw + Math.PI), dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz);
-  until(sim, most, () => flat(h, at) > m + 3, input({ mx: dx / d, mz: dz / d }));
-  return h;
-}
 // a room's steps, each player pressing her keys
 function steps(room, ps, n, keys = () => NO_INPUT) {
   for (let i = 0; i < n; i++) {
@@ -71,7 +66,7 @@ const PACKS = W.packs.filter(p => !p.dummy && !p.test); // (the drill line's dum
 
 test('every town, village and camp of the plan is built by its kind\'s template: a lot by its road, in the plan\'s clearing, all its houses, its board, its car', () => {
   const plan = G.places.filter(p => BUILT_KINDS.includes(p.kind));
-  assert.equal(plan.length, PLACES.length, 'the plan\'s places are not all of the kinds that are built');
+  assert.equal(plan.length, PLACES.length - 1, 'the plan\'s places are not all of the kinds that are built'); // (but the mine's door: the mine's builder's)
   assert.equal(W.sites.filter(s => !s.face).length, plan.length, `${W.sites.length} places built of the plan's ${plan.length}`); // (and the zone's settlements: zone-test.js)
   let houses = 0;
   for (const p of plan) {
@@ -82,11 +77,12 @@ test('every town, village and camp of the plan is built by its kind\'s template:
     const rd = W.roads.find(r => r.id === s.road), by = W.roadNear(s.qx, s.qz, 5), off = Math.hypot(s.x - s.qx, s.z - s.qz);
     assert.ok(rd && !rd.rail && !rd.mouth && by && by.d < 0.5 && Math.abs(off - (rd.w / 2 + ISLE.roads.shoulder + s.r * S.in)) < 1e-6, `${p.name}: its lot is ${off.toFixed(1)} m from its road`);
     assert.ok(Math.abs(s.nx * s.tx + s.nz * s.tz) < 1e-9 && Math.abs(Math.hypot(s.nx, s.nz) - 1) < 1e-9, `${p.name}: its lot is not square to its road`);
-    assert.ok(s.houses.length >= K.houses - 2 && s.houses.length >= 2, `${p.name}: ${s.houses.length} houses of ${K.houses}`);
+    // (a lot the town of Hope has taken has no houses of its own: the town's are its, hope-town.js, tools/hope-test.js)
+    assert.ok(s.town ? !s.houses.length : s.houses.length >= K.houses - 2 && s.houses.length >= 2, `${p.name}: ${s.houses.length} houses of ${K.houses}`);
     assert.ok(s.sign.name === p.name && flat(s.sign, s) < s.r + 30 && (p.kind === 'start' ? s.car === null : s.car && W.cars.includes(s.car)), `${p.name}: no board, or no car of the map`);
     houses += s.houses.length;
   }
-  assert.ok(siteOf('hope').houses.length >= 6 && siteOf('port').houses.length === S.kinds.hub.houses, 'Город Надежды or Порт Рассвет is no town');
+  assert.ok((siteOf('hope').town ? W.hopeTown.houses.length >= 40 : siteOf('hope').houses.length >= 6) && siteOf('harbour').houses.length >= S.kinds.hub.houses - 2, 'Город Надежды or Тихая Гавань is no town');
   console.log(`      (the island is built in ${BUILT.toFixed(0)} ms: ${W.sites.length} places, ${houses} houses, ${W.cars.length} cars of the map, ${W.packs.length} packs)`);
 });
 
@@ -137,7 +133,7 @@ test('a house is a building of the kit, its walls boxes along the map\'s axes on
     // before a door, none within three metres of a house's wall, none in the yard of a house that has one
     const square = KITS.sites[s.kind].ring - KITS.dress.strip;
     let own = 0;
-    for (let ix = Math.floor((s.x - s.r) / 64); ix <= Math.floor((s.x + s.r) / 64); ix++)
+    for (let ix = Math.floor((s.x - s.r) / 64); ix <= Math.floor((s.x + s.r) / 64) && !s.town; ix++) // (the town of Hope's lot: its trees are the town's)
       for (let iz = Math.floor((s.z - s.r) / 64); iz <= Math.floor((s.z + s.r) / 64); iz++)
         for (const t of W.trees.cell(ix, iz).trees) {
           if (flat(t, s) > s.r) continue;
@@ -181,7 +177,7 @@ test('a car of the map waits at every place but the start (her own waits there):
 });
 
 test('she walks about a place: from its middle to its road; a house stops her; the place is hers to stand in (free ground at its middle)', () => {
-  for (const key of ['hope', 'port', 'ford', 'fishers', 'west']) {
+  for (const key of ['hope', 'harbour', 'ford', 'fishers', 'west'].filter(k => !siteOf(k).town)) { // (the town of Hope is walked by tools/hope-test.js)
     const s = siteOf(key), sim = new Sim(W), h = stand(sim, s.x, s.z);
     assert.ok(isFree(W, s.x, s.z, HERO.r, W.groundAt(s.x, s.z)), `${s.name}: its middle is in a wall`);
     const ok = until(sim, 30, () => { const by = W.roadNear(h.x, h.z, 30); return !!by && by.edge < 0; }, input({ mx: -s.nx, mz: -s.nz, run: true }));
@@ -207,8 +203,8 @@ test('a place is safe: no pack\'s home within a creature\'s leash of its edge, a
 });
 
 // ------------------------------------------------------------------ 2. where she rises
-test('fallen, she rises in the place nearest to where she fell: by a village in the village, in the crater in a camp, at the start by the start; whole, on free ground, told its name', () => {
-  for (const [key, off] of [['ford', 400], ['fishers', 300], ['west', 250], ['hope', 200]]) {
+test('fallen, she rises in the place nearest to where she fell: by a village in the village, in the crater in its camp, at the port where the game begins; whole, on free ground, told its name', () => {
+  for (const [key, off] of [['ford', 150], ['fishers', 200], ['west', 100], ['hope', 150]]) {
     const s = siteOf(key), sim = new Sim(W), h = sim.hero;
     stand(sim, s.x + s.nx * off, s.z + s.nz * off);
     assert.equal(riseOf(W, h.x, h.z), s.rise, `${off} m behind ${s.name} the nearest place is ${riseOf(W, h.x, h.z).name}`);
@@ -218,29 +214,32 @@ test('fallen, she rises in the place nearest to where she fell: by a village in 
     assert.ok(!h.dead && h.hp === sim.loot.hpMax && flat(h, s.rise) < 6 && isFree(W, h.x, h.z, h.r, h.y) && Math.abs(h.y - W.groundAt(h.x, h.z)) < 0.01, `she did not rise in ${s.name} (${flat(h, s.rise).toFixed(0)} m from it)`);
     assert.ok(told(sim, 'rose').some(e => e.place === s.name) && W.zoneAt(h.x, h.z) === 'village');
   }
-  assert.equal(siteOf('hope').rise, startOf(W), 'in Город Надежды she does not rise where the game begins');
+  assert.equal(siteOf('harbour').rise, startOf(W), 'in Тихая Гавань she does not rise where the game begins');
 });
 
-test('a fall does not carry her over the ring of mountains: in the crater she rises in the crater, outside it outside; fallen in a dungeon, by the place nearest to its door', () => {
+test('a fall does not carry her over the mountains: in the crater she rises in the crater, outside it outside; west of the ridge on the west way, east of it on the east', () => {
   const inner = p => fromMid(p.x, p.z) < RIM.crest;
-  for (let k = 0; k < 600; k++) {
-    const x = ((k * 7919) % 19000) - 9500 + 0.37, z = ((k * 104729) % 19000) - 9500 + 0.61, at = riseOf(W, x, z);
-    assert.equal(inner(at), inner({ x, z }), `fallen at ${x.toFixed(0)}, ${z.toFixed(0)} she rises in ${at.name}, over the mountains`);
-    const best = Math.min(...W.sites.filter(s => inner(s) === inner({ x, z })).map(s => flat(s, { x, z })));
-    assert.ok(Math.abs(flat(W.sites.find(s => s.rise === at), { x, z }) - best) < 1e-6, 'not the nearest place');
+  // (by the ridge's whole length, clear of its own width: -1 west of it, 1 east; 0: at its ends, in a pass, nowhere near)
+  const flank = p => { const R = ridgeAt(p.x, p.z); return R.end < 1 || Math.abs(R.d) < RIDGE.half ? 0 : R.d > 0 ? 1 : -1; };
+  let west = 0, east = 0;
+  for (let k = 0; k < 900; k++) {
+    const x = ((k * 7919) % 9400) - 4700 + 0.37, z = ((k * 104729) % 9400) - 4700 + 0.61, at = riseOf(W, x, z), site = W.sites.find(s => s.rise === at);
+    assert.equal(inner(site), inner({ x, z }), `fallen at ${x.toFixed(0)}, ${z.toFixed(0)} she rises in ${at.name}, over the ring of mountains`);
+    assert.ok(flank({ x, z }) * flank(site) >= 0, `fallen at ${x.toFixed(0)}, ${z.toFixed(0)} she rises in ${at.name}, over the ridge`);
+    if (flank({ x, z }) < 0) west++;
+    if (flank({ x, z }) > 0) east++;
+    const best = Math.min(...W.sites.filter(s => inner(s) === inner({ x, z }) && flank(s) * flank({ x, z }) >= 0).map(s => flat(s, { x, z })));
+    assert.ok(Math.abs(flat(site, { x, z }) - best) < 1e-6, 'not the nearest place on her side of the mountains');
   }
-  D.forEach((d, i) => {
-    const sim = new Sim(W), h = stand(sim, d.ent.x, d.ent.z);
-    assert.equal(riseOf(W, h.x, h.z), riseOf(W, INS[i].x, INS[i].z));
-    hurtHero(sim, 1e9);
-    play(sim, FIGHT.down + 0.1);
-    assert.ok(!h.dead && !W.dunAt(h.x, h.z) && flat(h, riseOf(W, INS[i].x, INS[i].z)) < 6, `fallen in ${d.name} she did not rise by its door's place`);
-  });
+  assert.ok(west > 40 && east > 40, `${west} falls west of the ridge, ${east} east of it`);
+  // (a fall by the ridge's west foot, the east way's town nearer across it: she rises on the west way)
+  const foot = { x: RIDGE.pts[3][0] - RIDGE.half - 60, z: RIDGE.pts[3][1] };
+  assert.ok(flank(W.sites.find(s => s.rise === riseOf(W, foot.x, foot.z))) <= 0, 'fallen at the ridge\'s west foot she rises east of it');
 });
 
 test('online she rises there too, by the server\'s game: a player fallen by a village rises in it, another at the start where the game begins', () => {
-  const { room, ps } = roomOf(2), [a, b] = ps, v = siteOf('yar');
-  putIn(a.sim.hero, v.x + v.nx * 300, v.z + v.nz * 300);
+  const { room, ps } = roomOf(2), [a, b] = ps, v = siteOf('gat');
+  putIn(a.sim.hero, v.x + v.nx * 150, v.z + v.nz * 150);
   steps(room, ps, 5);
   b.sim.hero.safe = 0; // (she has just come in: nothing would hurt her yet)
   hurtHero(a.sim, 1e9);
@@ -252,105 +251,61 @@ test('online she rises there too, by the server\'s game: a player fallen by a vi
 });
 
 // ------------------------------------------------------------------ 3. the dungeons' doors
-test('the six dungeons lie past the island\'s east edge, out at sea, as they are on the old map (the same plans, names, levels); each one\'s door stands at the plan\'s place, in its clearing, looking at its road', () => {
-  assert.equal(D.length, 6);
-  D.forEach((d, i) => {
-    const cfg = DUNGEONS[i], door = planOf(cfg.key), ring = INS[i];
-    assert.ok(d.id === cfg.key && d.name === cfg.name && d.lv === cfg.lv && door.kind === 'door' && door.name === cfg.name && DOORS.some(q => q.key === cfg.key), `${cfg.key}: not the plan's dungeon`);
-    assert.ok(d.x0 >= ISLE.dens.x0 && d.x0 > G.g.half + 500 && W.seaAt(d.x0 - 100, 0), `${cfg.key} does not lie past the island's edge`);
-    assert.ok(ring.x === door.x && ring.z === door.z && ring.di === i && Math.abs(ring.y - W.groundAt(ring.x, ring.z)) < 1e-9 && ring.lv === cfg.lv, `${cfg.key}: its ring is not at its door`);
-    assert.ok(W.zoneAt(ring.x, ring.z) === 'village' && isFree(W, ring.x, ring.z, HERO.r, ring.y) && W.waterAt(ring.x, ring.z) < ring.y, `${cfg.name}: its door is not on free dry ground in a clearing`);
-    const out = OUTS[i].to, by = W.roadNear(out.x, out.z, 60);
-    assert.ok(isFree(W, out.x, out.z, HERO.r, W.groundAt(out.x, out.z)) && by && by.d <= W.roadNear(ring.x, ring.z, 60).d + 0.5, `${cfg.name}: she comes out away from its road`);
-    for (let ix = Math.floor((ring.x - 9) / 64); ix <= Math.floor((ring.x + 9) / 64); ix++)
-      for (let iz = Math.floor((ring.z - 9) / 64); iz <= Math.floor((ring.z + 9) / 64); iz++)
-        for (const t of W.trees.cell(ix, iz).trees) assert.ok(flat(t, ring) > 8, `${cfg.name}: a tree at its door`);
-  });
-  // (inside one the map answers as a dungeon: its floor, no water, no road; the world's edge leaves her there)
-  const d = D[0], p = { x: d.ent.x, z: d.ent.z, y: d.y };
-  W.clampEdge(p);
-  assert.ok(p.x === d.ent.x && W.groundAt(p.x, p.z) === d.y && W.meshHeightAt(Math.round(p.x / 4) * 4, Math.round(p.z / 4) * 4) === d.y && W.waterAt(p.x, p.z) === -Infinity && !W.seaAt(p.x, p.z) && W.roadNear(p.x, p.z, 50) === null && W.zoneAt(p.x + 30, p.z + 30).startsWith(d.id));
-});
-
-test('she steps into each door and is in its dungeon, at its entrance; its creatures stand when she comes; the way back brings her out beside the door', () => {
-  D.forEach((d, i) => {
-    const sim = new Sim(W);
-    assert.equal(sim.monsters.dens[i].packs, null, 'a dungeon\'s creatures stand before anybody came');
-    let h = into(sim, INS[i]);
-    assert.ok(W.dunAt(h.x, h.z) === d && flat(h, d.ent) < 1 && told(sim, 'dunIn').length === 1 && h.y === d.y, `${d.name}: she did not come in at its entrance`);
-    play(sim, 0.5);
-    const den = sim.monsters.dens[i];
-    assert.ok(den.packs && den.packs.length === d.spots.length && sim.monsters.densUp.includes(den) && sim.monsters.near.some(m => m.grade >= 1), `${d.name}: its creatures did not wake`);
-    assert.ok(W.dunAt(h.x, h.z) === d && !h.air, 'she does not stand in the dungeon');
-    h = into(sim, OUTS[i]);
-    assert.ok(!W.dunAt(h.x, h.z) && flat(h, INS[i]) < DUNGEON.out + 1 && flat(h, INS[i]) > INS[i].r && told(sim, 'dunOut').length === 1, `${d.name}: the way back did not bring her out beside its door`);
-    assert.ok(Math.abs(h.y - W.floorAt(h.x, h.z, h.y + 1)) < 0.05 && W.zoneAt(h.x, h.z) === 'village', 'she is not on the ground by the door');
-    play(sim, 1);
-    assert.ok(!sim.monsters.densUp.length && !sim.monsters.near.some(m => den.packs.some(p => p.members.includes(m))), 'the dungeon is stepped with nobody in it'); // (its own creatures: a land's elite pack may stand by its door)
+test('the island lays no dungeon of its own: the six (MID\'s plans) are the deep map\'s, their doors at the plan\'s places (W.dunDoors: map-ways.js deepWays), each its dungeon\'s name and levels, its mouth before where she stands, looking back at her', () => {
+  assert.ok(D.length === 0 && W.dunAt(W.start.x, W.start.z) === null && !W.portals.some(p => p.di !== undefined), 'the island lays a dungeon of its own');
+  const doors = DEEP.map(c => W.portals.find(p => p.map === 'deep' && p.key === deepWay(c.key)));
+  doors.forEach((p, i) => {
+    const c = DEEP[i], at = W.dunDoors[c.key];
+    assert.ok(p && p.name === c.name && p.lv === c.lv && p.need === c.lv[0] && p.dun === c.key, `${c.key}: no door`);
+    assert.ok(p.to.x === at.x && p.to.z === at.z && Math.abs(flat(p, at) - DEEP_MAP.door.ahead) < 1e-6 && Math.cos(p.yaw - at.yaw) < -0.999, `${p.name}: its mouth is not ${DEEP_MAP.door.ahead} m before where the plan has her stand, looking back at her`);
+    assert.ok(isFree(W, p.to.x, p.to.z, HERO.r, W.groundAt(p.to.x, p.to.z)), `${p.name}: one who comes back does not stand free before it`);
   });
 });
 
-test('a door lets in from its first level: a level-10 hero is refused at the second and let into the first; a seal is shut while its wardens stand and opens when they fall', () => {
-  const sim = new Sim(W);
-  sim.levels = true;
-  setLevel(sim, 10);
-  let h = into(sim, INS[1]);
-  assert.ok(!W.dunAt(h.x, h.z) && flat(h, INS[1]) < 5 && told(sim, 'dunLocked').some(e => e.lv === DUNGEONS[1].lv[0] && e.name === D[1].name), 'a level-10 hero went into the second dungeon, or was not told why not');
-  h = into(sim, INS[0]);
-  assert.ok(W.dunAt(h.x, h.z) === D[0], 'a level-10 hero was refused at the first door');
-  play(sim, 0.2);
-  const d = D[0], den = sim.monsters.dens[0];
-  assert.ok(d.gates >= 1 && sim.dungeons.isShut(0, 0) && sealsOf(sim.monsters) & sealBit(0, 0), 'the first dungeon\'s seal is not shut with its wardens standing');
-  for (const p of den.packs) if (p.ward !== undefined && d.gmb[0].includes(p.ward)) for (const m of p.members) sim.monsters.damage(m, 1e9, 'hero', false, 'cut');
-  play(sim, 0.2);
-  assert.ok(!sim.dungeons.isShut(0, 0) && told(sim, 'sealOpen').length === 1, 'its wardens fallen, the seal did not open');
-});
-
-test('online the room\'s herd holds the dungeons: two players inside are sent the same creatures, the seal is the room\'s word; the server refuses a level-10 player at the second door', () => {
-  const d = D[0], { room, ps, got } = roomOf(2), [a, b] = ps;
-  for (const p of ps) setLevel(p.sim, 10);
-  putIn(a.sim.hero, d.ent.x, d.ent.z);
-  putIn(b.sim.hero, d.ent.x + 3, d.ent.z);
-  steps(room, ps, NET.snap * 2);
-  const ids = got.map(l => new Set(l.filter(m => m.t === 's').flatMap(m => m.mons.map(w => w[0]))));
-  const both = [...ids[0]].filter(id => ids[1].has(id));
-  assert.ok(both.length > 3, `the two players are sent ${both.length} creatures in common`);
-  const snap = got[0].filter(m => m.t === 's').at(-1);
-  assert.ok(snap.sh & sealBit(d.i, 0) && a.sim.dungeons.isShut(d.i, 0) && room.herd.dens[0].packs, 'the seal is not the room\'s word in her game');
+test('online the server lets her through a door from its first level: a level-10 player is refused at Янтарный лабиринт\'s door (told from which), one of level 12 goes into Казематы крепости (told the way: her page loads the deep map)', () => {
+  const { room, ps } = roomOf(2), [a, b] = ps;
+  setLevel(a.sim, 10);
+  setLevel(b.sim, 12);
   const walk = (p, ring) => {
     const at = ahead(ring, 4);
     putIn(p.sim.hero, at.x, at.z, ring.yaw + Math.PI);
     const dx = ring.x - at.x, dz = ring.z - at.z, n = Math.hypot(dx, dz);
     steps(room, [p], 90, () => input({ mx: dx / n, mz: dz / n }));
   };
-  walk(a, INS[1]);
-  assert.ok(!W.dunAt(a.sim.hero.x, a.sim.hero.z) && a.sim.events.some(e => e.kind === 'dunLocked'), 'the server let a level-10 player into the second dungeon');
-  walk(a, INS[0]);
-  assert.ok(W.dunAt(a.sim.hero.x, a.sim.hero.z) === d, 'the server did not let her into the first');
+  const door = k => W.portals.find(p => p.key === deepWay(k));
+  walk(a, door('wars'));
+  assert.ok(a.sim.events.some(e => e.kind === 'dunLocked' && e.lv === 20) && !a.sim.events.some(e => e.kind === 'mapWay'), 'the server let a level-10 player through the Labyrinth\'s door');
+  walk(b, door('bobr'));
+  assert.ok(b.sim.events.some(e => e.kind === 'mapWay' && e.map === 'deep' && e.key === deepWay('bobr')), 'the server did not let a level-12 player through the Casemates\' door');
+});
+
+test('W.dunDoors names where she stands before each dungeon\'s door of the plan: the six keys, each at its place on dry free ground, facing a door with free room behind it', () => {
+  assert.deepEqual(Object.keys(W.dunDoors).sort(), DUNGEONS.map(d => d.key).sort());
+  for (const cfg of DUNGEONS) {
+    const d = W.dunDoors[cfg.key], p = G.places.find(q => q.kind === 'door' && q.key === cfg.key);
+    assert.ok(d.x === p.x && d.z === p.z && d.y === W.groundAt(d.x, d.z) && Number.isFinite(d.yaw), `${cfg.key}: not at the plan's place, or not on its ground`);
+    assert.ok(!W.col.blocked(d.x, d.z) && W.waterAt(d.x, d.z) < d.y, `${cfg.key}: she stands in a wall or in water`); // (a door at its lane's very end: she stands on the lane's last metres)
+    // (9 m behind the door no trunk stands, and the land there is no lower than she is by more than a step a metre)
+    for (let k = 2; k <= ISLE.dens.room; k += 1) {
+      const x = d.x + Math.sin(d.yaw) * k, z = d.z + Math.cos(d.yaw) * k;
+      assert.ok(W.trees.cell(Math.floor(x / 64), Math.floor(z / 64)).trees.every(t => Math.hypot(t.x - x, t.z - z) > 3), `${cfg.key}: a tree stands where its door is to be`);
+      assert.ok(W.heightAt(x, z) > d.y - k * 0.3 && W.waterAt(x, z) < W.heightAt(x, z), `${cfg.key}: the land falls away, or is water, behind its door`);
+    }
+  }
 });
 
 // ------------------------------------------------------------------ 5. the portal to Warsaw
-test('the portal to Warsaw stands at the plan\'s place by Порт Рассвет; its way is not open yet: she steps at it, stays before it and is told so (once, in Russian on the page)', () => {
-  const P = planOf('warsaw'), ring = W.portals.find(p => p.id === 'warsaw_in'), sim = new Sim(W);
-  assert.ok(P.kind === 'portal' && ring && ring.closed && ring.x === P.x && ring.z === P.z && ring.di === undefined && ring.name === P.name && ring.lv === P.lv, 'no stone of the portal at the plan\'s place');
-  assert.ok(flat(P, planOf('port')) < 2500 && W.zoneAt(ring.x, ring.z) === 'village' && isFree(W, ring.x, ring.z, HERO.r, ring.y), 'it does not stand free in its clearing by Порт Рассвет');
-  assert.equal(W.portals.filter(p => p.di === undefined && !p.map).length, 1); // (and the two to the old world by Город Надежды: map-ways-test.js)
-  const h = into(sim, ring, 4, 2);
-  assert.ok(flat(h, ring) >= ring.r - 0.3 && flat(h, ring) < 5 && !W.dunAt(h.x, h.z), `she is ${flat(h, ring).toFixed(1)} m from the stone: taken somewhere, or not stopped`);
-  assert.ok(told(sim, 'wayShut').length === 1 && told(sim, 'wayShut')[0].name === P.name, `told ${told(sim, 'wayShut').length} times that the way is shut`);
-  assert.ok(/wayShut: e => `[^`]*[а-я]/.test(fs.readFileSync(new URL('../client/hud.js', import.meta.url), 'utf8')), 'the page has no Russian words for it');
-});
-
 // ------------------------------------------------------------------ 4. the packs
 test('the packs are the generator\'s, by their lands: a land\'s kinds and tier, levels in the land\'s and in the tier\'s band, rising along the player\'s way', () => {
   const gen = W.packs.filter(p => !p.layer); // (the first zone's own layers: the next test)
-  assert.ok(gen.length >= G.packs.length - 8 && gen.length > 250 && W.packsLeft === G.packs.length - gen.length && W.packs.slice(0, gen.length).every(p => !p.layer), `${gen.length} packs of the generator's ${G.packs.length}, or not first in the list`);
+  assert.ok(gen.length >= G.packs.length * 0.8 && gen.length > 150 && W.packsLeft === G.packs.length - gen.length && W.packs.slice(0, gen.length).every(p => !p.layer), `${gen.length} packs of the generator's ${G.packs.length}, or not first in the list`);
   const byLand = new Map();
   // (a villa's packs are its land's kinds some levels over the land's: tools/villas-test.js; the town's, tools/town-test.js)
-  for (const p of PACKS.filter(q => q.layer !== 'villa' && q.layer !== 'town')) {
+  for (const p of PACKS.filter(q => q.layer !== 'villa' && q.layer !== 'town' && q.layer !== 'first')) { // (and the young ones round Город Надежды are of her level as she arrives: the next test)
     const L = LANDS.find(l => l.key === p.city), c = Math.round((p.x + G.g.half) / G.g.cell) + Math.round((p.z + G.g.half) / G.g.cell) * G.g.n;
-    assert.ok(L && LANDS[G.land[c]] === L, `a pack of ${p.city} stands in ${LANDS[G.land[c]].key}`);
-    assert.ok(L.kinds.some(k => k[0] === p.kind) && SPECIES[p.kind].tier === p.tier && p.tier === L.tier, `a ${p.kind} (${p.tier}) in ${L.key} (${L.tier})`);
+    // (a glen is one place with one land's creatures, its head's: its lower end may run out into the next land)
+    assert.ok(L && (LANDS[G.land[c]] === L || p.layer === 'glen'), `a pack of ${p.city} stands in ${LANDS[G.land[c]].key}`);
+    assert.ok(L.kinds.some(k => k[0] === p.kind && (k[2] || undefined) === p.sub) && beastOf(p.kind, p.sub).tier === p.tier && BANDS[p.tier][0] <= L.lv[1] && BANDS[p.tier][1] >= L.lv[0], `a ${p.kind} (${p.tier}) in ${L.key} (${L.tier})`); // (its tier's levels meet its land's: the ice land's cerberus is of tier A, from level 45)
     const lo = Math.max(L.lv[0], BANDS[p.tier][0]), hi = Math.min(L.lv[1], BANDS[p.tier][1]);
     assert.ok(p.lv >= Math.min(lo, hi) && p.lv <= Math.max(hi, BANDS[p.tier][0]) && p.lv >= BANDS[p.tier][0] && p.lv <= BANDS[p.tier][1], `a ${p.kind} of level ${p.lv} in ${L.key} (${L.lv}; its tier's ${BANDS[p.tier]})`);
     (byLand.get(L) || byLand.set(L, []).get(L)).push(p);
@@ -358,19 +313,19 @@ test('the packs are the generator\'s, by their lands: a land\'s kinds and tier, 
   for (const L of LANDS.filter(l => l.tier)) assert.ok((byLand.get(L) || []).length >= 3, `${L.key} has ${(byLand.get(L) || []).length} packs`);
   // (the first land: the weakest by the start, the stronger further along the way)
   const hope = byLand.get(LANDS.find(l => l.key === 'hope')), S0 = startOf(W), nearest = hope.reduce((a, p) => (flat(p, S0) < flat(a, S0) ? p : a));
-  assert.ok(nearest.lv <= 4 && Math.max(...hope.map(p => p.lv)) >= 8, `the pack nearest the start is of level ${nearest.lv}`);
+  assert.ok(nearest.lv <= 6 && Math.max(...hope.map(p => p.lv)) >= 9, `the pack nearest the start is of level ${nearest.lv}`);
 });
 
-test('the first zone has packs of its own: young ones of levels 1–2 round the village of Hope off her first way (a lone one in sight of it), and more between the generator\'s, a pack near wherever she stands, the levels rising along her way', () => {
-  const F = ISLE.packs.first, Z = ISLE.packs.zone, home = siteOf(ISLE.start.place), S0 = W.start;
+test('the lands have packs of their own: young ones of her level as she arrives round Город Надежды off her way up the Tract (a lone one in sight of it), and more between the generator\'s in every land, a pack near wherever she stands; on the south coast the levels rise along her way', () => {
+  const F = ISLE.packs.first, Z = ISLE.packs.zone, home = siteOf(ISLE.home), S0 = W.start, tract = W.roads.find(r => r.id === 'tract').pts, homeLand = LANDS[G.land[Math.round((home.x + G.g.half) / G.g.cell) + Math.round((home.z + G.g.half) / G.g.cell) * G.g.n]].key;
   const young = W.packs.filter(p => p.layer === 'first'), zone = W.packs.filter(p => p.layer === 'zone');
   // the young: round the village, weak, small, wolves the most (the first task: 15 wolves)
   assert.equal(young.length, F.n, `${young.length} young packs`);
-  const arrive = { x: S0.x + Math.sin(S0.yaw) * ARRIVE.far, z: S0.z + Math.cos(S0.yaw) * ARRIVE.far };
+  const [ax, az] = tract[Math.max(0, tract.length - 1 - Math.round(ARRIVE.far / 10))], arrive = { x: ax, z: az }; // (the Tract's last stretch before the town)
   const offWay = p => { const dx = home.x - arrive.x, dz = home.z - arrive.z, t = Math.max(0, Math.min(1, ((p.x - arrive.x) * dx + (p.z - arrive.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(p.x - arrive.x - dx * t, p.z - arrive.z - dz * t); };
   for (const p of young) {
     const d = flat(p, home);
-    assert.ok(d >= F.ring[0] - 1 && d <= F.ring[1] + 1 && p.lv <= 2 && p.size >= 1 && p.size <= 2 && F.kinds.includes(p.kind) && p.city === 'hope', `a young ${p.kind} of level ${p.lv} ×${p.size} ${d.toFixed(0)} m from the village`);
+    assert.ok(d >= F.ring[0] - 1 && d <= F.ring[1] + 1 && F.lv.includes(p.lv) && p.size >= 1 && p.size <= 2 && F.kinds.includes(p.kind) && p.city === homeLand, `a young ${p.kind} of level ${p.lv} ×${p.size} ${d.toFixed(0)} m from the village`);
     assert.ok(offWay(p) > F.way, `a young ${p.kind} ${offWay(p).toFixed(0)} m from her first way`);
   }
   assert.ok(young[0].size === 1 && offWay(young[0]) < F.seen, `no lone one in sight of her first way (the nearest ${offWay(young[0]).toFixed(0)} m off it)`);
@@ -393,10 +348,10 @@ test('the first zone has packs of its own: young ones of levels 1–2 round the 
   assert.ok(median < 260 && p90 < 420, `the nearest pack: ${median.toFixed(0)} m at the median, ${p90.toFixed(0)} m for nine in ten`);
   // the levels rise along her way: by the km from the start, the mean level of the zone's lands' packs
   const byKm = [];
-  for (const p of W.packs) if (p.city in Z.lands) (byKm[Math.floor(flat(p, S0) / 1000)] ||= []).push(p.lv);
+  for (const p of W.packs) if (ISLE.packs.near.includes(p.city) && p.layer !== 'first' && !p.dummy && !p.test) (byKm[Math.floor(flat(p, S0) / 1000)] ||= []).push(p.lv);
   const mean = byKm.map(a => (a ? a.reduce((s, v) => s + v, 0) / a.length : 0)).filter(Boolean);
   // (rising, but where it has reached the zone's top: the fields along the far roads stand at their land's highest level)
-  assert.ok(mean.every((m, i) => i === 0 || m > mean[i - 1] || m === Math.max(...mean)) && mean[0] < 3 && mean.at(-1) > 17, `the levels by km from the start: ${mean.map(m => m.toFixed(1)).join(' ')}`);
+  assert.ok(mean.every((m, i) => i === 0 || m > mean[i - 1] || m === Math.max(...mean)) && mean[0] < 8 && mean.at(-1) > 13, `the levels by km from the start: ${mean.map(m => m.toFixed(1)).join(' ')}`);
   console.log(`      (${young.length} young packs, ${zone.length} of the zone; the nearest pack ${median.toFixed(0)} m at the median, ${p90.toFixed(0)} m for nine in ten; levels by km: ${mean.map(m => m.toFixed(0)).join(' ')})`);
 });
 

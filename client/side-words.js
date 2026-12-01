@@ -6,6 +6,7 @@
 // Bane, the Nightmare, and his six riders of fire.
 
 import { STOP_PEOPLE, STOP_TO, STOP_CHAT, STOP_TEXT } from './stop-words.js';
+import { HOPE_PEOPLE, HOPE_TO, HOPE_CHAT, HOPE_TEXT } from './hope-words.js';
 
 // the people of the places, by their key (config/quests.js NPCS)
 export const PEOPLE = {
@@ -267,13 +268,13 @@ export const SIDE_TEXT = {
   toy: {
     title: 'Деревянная лошадка',
     thing: 'Лошадка',
-    line: ({ ready }) => (ready ? 'Отнеси лошадку малой Асе к колодцу' : 'Найди лошадку Аси у пугала в поле'),
+    line: ({ ready }) => (ready ? 'Отнеси лошадку малой Асе' : 'Найди лошадку Аси в сквере у детской площадки'),
     offer: [
       ['child', 'Тётя героиня! Я потеряла лошадку. Деревянную, папа вырезал.'],
-      ['child', 'Мы играли в поле, у пугала... а потом мама позвала, и я убежала. А она там осталась.'],
-      ['her', 'Найду твою лошадку. Жди у колодца.'],
+      ['child', 'Мы играли в сквере, у горки... а потом мама позвала, и я убежала. А она там осталась.'],
+      ['her', 'Найду твою лошадку. Не уходи далеко.'],
     ],
-    wait: [['child', 'Лошадка у пугала, в поле за домами. Пугало страшное, но ты же не боишься?']],
+    wait: [['child', 'Лошадка в сквере, у въезда в город, где горка. Ты же найдёшь?']],
     done: [
       ['child', 'Лошадка! Ты её нашла!'],
       ['child', 'Когда вырасту, тоже стану героиней. И у меня будет настоящая лошадь.'],
@@ -282,13 +283,13 @@ export const SIDE_TEXT = {
   shoes: {
     title: 'Подковы для Мирона',
     thing: 'Подковы',
-    line: () => 'Отнеси подковы дядьке Мирону к амбару',
+    line: () => 'Отнеси подковы дядьке Мирону',
     offer: [
       ['smith', 'Эй, новенькая! Руки свободны? Мирон с амбара подковы заказывал, а у меня горн без глаза не оставишь.'],
-      ['smith', 'Отнеси ему. Заодно поглядишь деревню — тебе тут жить, пока не окрепнешь.'],
+      ['smith', 'Отнеси ему. Заодно поглядишь город — тебе тут жить, пока не окрепнешь.'],
       ['her', 'Давай, отнесу.'],
     ],
-    wait: [['smith', 'Подковы — Мирону. Его амбар большой, с сеном у стены, не промахнёшься.']],
+    wait: [['smith', 'Подковы — Мирону. Он ходит по городу, в зелёной рубахе, не промахнёшься.']],
     done: [
       ['farmer', 'Подковы от Демида? Вот спасибо. Мой мерин третий день босой ходит.'],
       ['farmer', 'Слушай... раз уж ты героиня. Есть у меня беда побольше подков.'],
@@ -296,13 +297,13 @@ export const SIDE_TEXT = {
   },
   sheep: {
     title: 'Волки у овчарни',
-    line: ({ got, of }) => `Отгони волков от деревни: ${got} из ${of}`,
+    line: ({ got, of }) => `Отгони волков от города: ${got} из ${of}`,
     offer: [
       ['farmer', 'Волки повадились к моим овцам. Ночью двоих утащили, а днём ходят у опушки, смотрят.'],
       ['farmer', 'Убей трёх — остальные поймут, что сюда ходить не стоит.'],
       ['her', 'Три волка. Будет сделано.'],
     ],
-    wait: [['farmer', 'Волки бродят вокруг деревни, на лугах. Будь осторожна: их редко бывает один.']],
+    wait: [['farmer', 'Волки бродят вокруг города, на лугах. Будь осторожна: их редко бывает один.']],
     done: [
       ['farmer', 'Тихо стало у загона. Овцы даже есть начали.'],
       ['farmer', 'Держи карту волка — охотница говорит, герои и их приручают. А староста просил пятнадцать? Ты уже начала.'],
@@ -310,7 +311,8 @@ export const SIDE_TEXT = {
   },
 };
 // the first zone's stops: their hosts', their millers' and their tasks' words (client/stop-words.js)
-Object.assign(PEOPLE, STOP_PEOPLE);
-Object.assign(TO, STOP_TO);
-Object.assign(CHAT, STOP_CHAT);
-Object.assign(SIDE_TEXT, STOP_TEXT);
+// and the people who walk the town of Hope, and their tasks (client/hope-words.js)
+Object.assign(PEOPLE, STOP_PEOPLE, HOPE_PEOPLE);
+Object.assign(TO, STOP_TO, HOPE_TO);
+Object.assign(CHAT, STOP_CHAT, HOPE_CHAT);
+Object.assign(SIDE_TEXT, STOP_TEXT, HOPE_TEXT);

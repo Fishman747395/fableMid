@@ -138,15 +138,16 @@ export class Touch {
   /**
    * A button that is the page's (not a key of the game). Its deed comes with the click, after the finger is up: done
    * as it lands, the screen it brings (the pause's) would take that click as its own (a tap on the start screen plays);
-   * `now`: as it lands (what brings no screen). @param {string} word @param {string} at @param {() => void} act
+   * `now`: as it lands (what brings no screen); `into`: «Ещё»'s panel (used, it shuts), else the screen's own.
+   * @param {string} word @param {string} at @param {() => void} act @param {boolean} [now] @param {HTMLElement} [into]
    */
-  tap(word, at, act, now = false) {
-    const b = div(`key ${at}`);
+  tap(word, at, act, now = false, into = this.root) {
+    const b = div(`key ${at}`), done = () => (act(), into === this.extra && this.root.classList.remove('open'));
     b.textContent = word;
     b.dataset.tap = at;
-    b.onpointerdown = e => (e.stopPropagation(), now && act());
-    if (!now) b.onclick = e => (e.stopPropagation(), act());
-    this.root.append(b);
+    b.onpointerdown = e => (e.stopPropagation(), now && done());
+    if (!now) b.onclick = e => (e.stopPropagation(), done());
+    into.append(b);
     return b;
   }
 
@@ -267,7 +268,7 @@ export class Touch {
       if (b && b.el.hidden === on) b.el.hidden = !on;
       if (on) more++;
     }
-    this.more.hidden = !more;
+    this.more.hidden = !more && !this.extra.querySelector('[data-tap]'); // (and «Ещё»'s own page buttons: the auto-battle's)
     const carWait = (sim.garage.ready - sim.tick) * TICK;
     this.wait('Space', 0, h.inCar ? 'Тормоз' : 'Прыжок');
     this.wait('KeyQ', h.dashCd, 'Рывок');

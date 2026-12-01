@@ -2,7 +2,8 @@
 // the map alone, so every game on the same map (the page's, a server's) has them in the same places. The map is only
 // read; what is worked out is kept once for a map (it never changes).
 //   placeOf(W, name)   a place by its name (config/quests.js NPCS `at`):
-//                        'hope'                 a place of W.questPlaces (the settlements' quest places) or of W.sites, by key
+//                        'hope'                 a place of W.questPlaces (the settlements' quest places), of W.sites,
+//                                               of the stops or of the town of Hope (W.hopeTown.places), by key
 //                        'kit:hunter@hope'      the kit of this kind laid nearest to that place (a hunter's hut, a lighthouse)
 //                        'part:anvil@hope'      the thing of this kind (W.kits.list) nearest to that place (a smithy's anvil)
 //                        'door:bobr'            the door of that dungeon that stands in the world
@@ -27,7 +28,9 @@ const near = (list, x, z) => {
 };
 // (a stop of the first zone by its key, or by a host's link to it, 'inn-1.camp': island-stops.js)
 const stopBy = (W, key) => (W.stops || []).find(s => s.key === ((W.stopLinks || {})[key] || key)) || null;
-const byKey = (W, key) => ((W.questPlaces || []).find(p => p.key === key) || (W.sites || []).find(s => s.key === key) || stopBy(W, key));
+// (the places of the town of Hope: its square, its workshop, its park: hope-town.js W.hopeTown.places)
+const townBy = (W, key) => (W.hopeTown && W.hopeTown.places && W.hopeTown.places.find(p => p.key === key)) || null;
+const byKey = (W, key) => ((W.questPlaces || []).find(p => p.key === key) || (W.sites || []).find(s => s.key === key) || stopBy(W, key) || townBy(W, key));
 
 /** A place by its name (see the head of the file), or null. The map is only read. @param W @param {string} name */
 export function placeOf(W, name) {

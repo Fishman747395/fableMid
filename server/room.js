@@ -42,7 +42,7 @@ import { arrivalOf } from '../shared/map-ways.js';
 
 import { arena, bodyOf, deal, stepPvp, pvpOf } from '../shared/rivals.js';
 import { Herd } from '../shared/herd.js';
-import { sealsOf, sealBit } from '../shared/dungeons.js';
+import { sealsOf, sealBit, sealWords } from '../shared/dungeons.js';
 import { PROTOCOL, PUBLIC, readInput, shotsOf, packMon, packShot, packRide, rideAt, keysOf, fresh, othersOf, milli, packPed } from '../shared/protocol.js';
 import { RoomPeds } from '../shared/room-peds.js';
 import { noSide, sideWire } from '../shared/side-quests.js';
@@ -448,7 +448,7 @@ export class Room {
       for (let g = 0; g < d.gates; g++) {
         const bit = sealBit(d.i, g);
         if ((was & bit) === (this.seals & bit)) continue;
-        for (const p of list) if (this.world.dunAt(p.sim.hero.x, p.sim.hero.z) === d) p.sim.tell(this.seals & bit ? 'sealBack' : 'sealOpen', { name: d.name });
+        for (const p of list) if (this.world.dunAt(p.sim.hero.x, p.sim.hero.z) === d) p.sim.tell(this.seals & bit ? 'sealBack' : 'sealOpen', sealWords(d, g));
       }
   }
 

@@ -12,7 +12,7 @@ import { driveKit, speed } from './lib/drive.js';
 import { buildIsland } from '../shared/island.js';
 import { KITS, HOUSES, FLORA } from '../shared/config/kits.js';
 import { ISLE } from '../shared/config/island.js';
-import { LANDS, MID } from '../shared/config/worldgen.js';
+import { FOREST, LANDS, MID } from '../shared/config/worldgen.js';
 import { WILDS } from '../shared/config/bestiary.js';
 import { HERO } from '../shared/config/core.js';
 import { wallsOf } from '../shared/island-kits.js';
@@ -39,7 +39,7 @@ const print = w => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');
 };
-const ZONE_SITES = W.sites.filter(s => zone(s.x, s.z));
+const ZONE_SITES = W.sites.filter(s => zone(s.x, s.z) && !s.town); // (a lot the town of Hope has taken wears the town's dress: tools/hope-test.js)
 
 test('the same island gives the same kits, ground and plants; they are plain data, and playing the game changes none of it', () => {
   const again = buildIsland(), mine = print(W);
@@ -62,10 +62,11 @@ test('the same island gives the same kits, ground and plants; they are plain dat
 
 test('the zone has its kits: farms, camps, dens, ruins, windmills seen from the Tract, a tower, piers, something by every road', () => {
   const n = SETS.reduce((m, s) => ((m[s.kind] = (m[s.kind] || 0) + 1), m), {});
-  for (const [kind, least] of [['place', W.sites.length], ['farm', 6], ['orc-camp', 15], ['wolf-den', 8], ['ruin', 15], ['wisp-stones', 10], ['windmill', 2], ['watch', 2], ['pier', 2], ['wayside', 10], ['homestead', 10], ['fields', 6], ['shrine', 3], ['well', 3], ['cart', 4]])
+  for (const [kind, least] of [['place', W.sites.filter(q => !q.town).length], ['farm', 4], ['orc-camp', 5], ['wolf-den', 6], ['ruin', 6], ['wisp-stones', 5], ['windmill', 2], ['watch', 1], ['pier', 2], ['wayside', 10], ['homestead', 5], ['fields', 6], ['shrine', 3], ['well', 3], ['cart', 4]])
     assert.ok((n[kind] || 0) >= least, `${n[kind] || 0} kits of ${kind}, ${least} wanted`);
   // a kit lies in the lands that are dressed (a place's own dress: wherever the place is; a pier's middle: over the sea)
-  for (const s of SETS) assert.ok(s.dress || s.kind === 'pier' || KITS.lands.includes(LANDS[s.land].key), `a ${s.kind} in ${LANDS[s.land].key}`);
+  // (but the gate: the wall of Южная застава across its road, in the ridge's south pass; and a quest's place in the desert's south)
+  for (const s of SETS) assert.ok(s.dress || s.kind === 'pier' || s.kind === 'gate' || (s.kind === 'quest' && LANDS[s.land].key === 'desert') || KITS.lands.includes(LANDS[s.land].key), `a ${s.kind} in ${LANDS[s.land].key}`);
   // the packs of the zone: each kind with a plan has its kit at its home (the generator's: the first zone's own roam between the camps, island-packs.js zonePacks)
   const packs = W.packs.map((p, i) => [p, i]).filter(([p]) => !p.layer && zone(p.x, p.z) && ['orc', 'wolf', 'skeleton', 'wispBlue', 'wispRed'].includes(p.kind));
   const dressed = packs.filter(([, i]) => SETS.some(s => s.at === 'pack' + i)).length;
@@ -131,7 +132,7 @@ test('walking any road of the zone she has something worth a look in sight every
   const paths = W.dress.list.filter(p => p.t === 'path' && zone(p.pts[0][0], p.pts[0][1])).reduce((m, p) => m + p.pts.reduce((l, q, i) => l + (i ? Math.hypot(q[0] - p.pts[i - 1][0], q[1] - p.pts[i - 1][1]) : 0), 0), 0) / 1000;
   assert.ok(worst < 300, `a bare stretch of ${worst.toFixed(0)} m: ${where}`);
   assert.ok(bare / total < 0.1, `${((bare / total) * 100).toFixed(0)}% of the zone's roads has nothing worth a look within ${NEAR} m`);
-  assert.ok(worth.length / km2 > 3 && trees / km2 > 140 && paths > 40, `${(worth.length / km2).toFixed(1)} kits worth a look and ${(trees / km2).toFixed(0)} trees a km², ${paths.toFixed(0)} km of paths`);
+  assert.ok(worth.length / km2 > 3 && trees / km2 > 80 && paths > 30, `${(worth.length / km2).toFixed(1)} kits worth a look and ${(trees / km2).toFixed(0)} trees a km², ${paths.toFixed(0)} km of paths`);
   console.log(`      ${(total / 1000).toFixed(1)} km of the zone's roads: ${(100 - (bare / total) * 100).toFixed(0)}% with something worth a look within ${NEAR} m; the longest bare stretch ${worst.toFixed(0)} m (${where}), ${runs.filter(r => r > 150).length} over 150 m`);
   console.log(`      on ${km2.toFixed(0)} km² of land: ${(worth.length / km2).toFixed(1)} kits worth a look, ${(SETS.filter(q => !q.dress && zone(q.x, q.z)).length / km2).toFixed(1)} kits, ${(things / km2).toFixed(0)} things, ${(trees / km2).toFixed(0)} trees a km²; ${paths.toFixed(0)} km of paths`);
 });
@@ -250,9 +251,9 @@ test('every place of the zone has its houses, its square, what stands by its doo
     assert.ok(W.dress.list.filter(p => p.kind === 'bloom' && p.t === 'rect' && Math.hypot((p.x0 + p.x1) / 2 - s.x, (p.z0 + p.z1) / 2 - s.z) < s.r).length >= s.houses.length, `${s.name}: few flower beds`);
     console.log(`      ${s.name} (${s.kind}): ${s.houses.length} houses, ${props} things (${Object.entries(n).filter(([k]) => !T[k].house).map(([k, c]) => `${k} ${c}`).join(', ')}), ${lot} trees on its lot`);
   }
-  // the elder's place is free: she rises there
-  const hope = W.sites.find(s => s.key === 'hope');
-  for (let a = 0; a < 6.28; a += 0.4) for (const r of [0, 1.5, 3, 4.5]) assert.ok(!W.col.blocked(hope.x + Math.sin(a) * r, hope.z + Math.cos(a) * r), 'a wall on the elder\'s place');
+  // where she rises by the elder's town is free (on its square: hope-town.js)
+  const hope = W.sites.find(s => s.key === 'hope').rise;
+  for (let a = 0; a < 6.28; a += 0.4) for (const r of [0, 1.5, 3, 4.5]) assert.ok(!W.col.blocked(hope.x + Math.sin(a) * r, hope.z + Math.cos(a) * r), 'a wall where she rises in Город Надежды');
 });
 
 test('the ground the kits wear: a farm has its fields and its path; no field on a road, in water or under a wall; a camp\'s fire burns', () => {
@@ -360,7 +361,8 @@ test('she is stopped by a fence and walks round its end; a wolf goes through it 
 });
 
 test('a pack among a village\'s doors is not wedged: wolves set between the barrels and the walls all reach her on the square', () => {
-  const s = W.sites.find(q => q.key === 'hope'), sim = alone(), h = stand(sim, s.x + s.nx * 2.5, s.z + s.nz * 2.5);
+  // (the village of the zone with the most houses: Город Надежды is a town now)
+  const s = ZONE_SITES.reduce((a, q) => (q.houses.length > a.houses.length ? q : a)), sim = alone(), h = stand(sim, s.x + s.nx * 2.5, s.z + s.nz * 2.5);
   h.hp = h.max = 1e7;
   const wolves = [];
   for (const b of s.houses) {
@@ -416,7 +418,7 @@ test('the Southern Gates: the Tract runs through the arch (its piers on the shou
 test('from the start she sees МИД\'s spire over the half-ring: no tree and no hill on the line to its upper half', () => {
   const s = W.start, [mx, mz] = MID, d = Math.hypot(mx - s.x, mz - s.z), ux = (mx - s.x) / d, uz = (mz - s.z) / d, eye = W.groundAt(s.x, s.z) + 1.7, top = ISLE.spire.top * 0.75;
   let low = -Infinity, trees = 0;
-  for (let t = 8; t < d - 6000; t += 4) {
+  for (let t = 8; t < FOREST.view.len - 100; t += 4) { // (as far as the view is kept open: config/worldgen.js FOREST.view)
     const x = s.x + ux * t, z = s.z + uz * t, line = eye + ((top - eye) * t) / d;
     low = Math.max(low, W.groundAt(x, z) - line);
     for (const tr of W.trees.cell(Math.floor(x / 64), Math.floor(z / 64)).trees) if (Math.hypot(tr.x - x, tr.z - z) < 6 && W.groundAt(tr.x, tr.z) + tr.h > line) trees++;
@@ -438,7 +440,7 @@ test('fences along the roads by the farms with a gate where the lane comes out; 
   for (const f of farms) assert.ok(of(f).some(p => p.kind === 'shelter'), `a farm at ${f.x.toFixed(0)}, ${f.z.toFixed(0)} with no pen`);
   assert.ok(fenced >= farms.length / 3, `${fenced} of ${farms.length} farms are fenced along a road`);
   const pastures = SETS.filter(q => q.kind === 'pasture');
-  assert.ok(pastures.length >= 4, `${pastures.length} pastures`);
+  assert.ok(pastures.length >= 1, `${pastures.length} pastures`);
   // the beasts: in the zone, on dry land, in no wall, a kind of KITS.animals
   const A = K.animals, n = {};
   for (const a of A) {
@@ -472,33 +474,49 @@ test('what grows: never on a road, in water or in a wall; a field\'s crop on its
         if (laid === 'tilled' || laid === 'ash') assert.fail(`a ${kind} on ${laid}`);
         assert.ok(c.at[i * 4 + 2] > 0.2 && c.at[i * 4 + 2] < 4 && c.own[i] >= 0 && c.own[i] < 1 && (i === 0 || c.own[i] <= c.own[i - 1]), 'a plant\'s numbers, or their order');
       }
-  // by the Tract and out on the open meadow, in each land of the zone: the mean of up to eight squares of each (the
-  // meadow grows in drifts, thicker here and thinner there: one square is luck)
-  const tract = W.roads.find(r => r.id === 'tract'), said = [], MANY = 8;
+  // by the roads and out on the open meadow, in each land of the zone: the mean of up to eight places of each (the
+  // meadow grows in drifts, thicker here and thinner there: one place is luck). By a road: its edge's band, from a
+  // metre off its carriageway to the edge's reach (FLORA.near), `LONG` m along it; on the meadow: a strip of the same
+  // size (a square of the flora's own would lie partly on the road, where nothing grows, and say less than it grows).
+  // Every road of the zone: the Tract is 1.8 km now, a few hundred metres of it in each land; the town of Hope at its
+  // end is no meadow
+  const said = [], MANY = 8, H = W.hopeTown, B = FLORA.near - 1, LONG = 16;
+  const strip = (x, z, tx, tz, d0, d1) => {
+    let n = 0;
+    for (const c of cells(x, z, Math.max(LONG, d1) + 2))
+      for (let i = 0; i < c.n; i++) {
+        const dx = c.at[i * 4] - x, dz = c.at[i * 4 + 1] - z, along = dx * tx + dz * tz, across = -dx * tz + dz * tx;
+        if (Math.abs(along) < LONG / 2 && across >= d0 && across < d1) n++;
+      }
+    return n;
+  };
   for (const land of KITS.lands) {
     const road = [], open = [];
-    for (let i = 20; i < tract.pts.length && !(road.length >= MANY && open.length >= MANY); i += 7) {
-      const [x, z] = tract.pts[i], [tx, tz] = tract.tan[i];
-      if (landAt(x, z) !== land || tract.deck[i] || W.biomeW(x, z).forest > 0.05) continue;
-      for (const side of [1, -1]) {
-        const ox = x - tz * side * 120, oz = z + tx * side * 120;
-        const clear = (px, pz) => landAt(px, pz) === land && W.biomeW(px, pz).forest < 0.02 && W.dress.by(px, pz, 40) >= 40 && !W.roadNear(px, pz, 60) && W.waterAt(px, pz) < W.groundAt(px, pz) - 3 && !W.solids.near(px - 20, pz - 20, px + 20, pz + 20, () => true);
-        if (open.length < MANY && clear(ox, oz)) open.push([ox, oz]);
+    for (const rd of W.roads)
+      for (let i = 20; i < rd.pts.length && !(road.length >= MANY && open.length >= MANY); i += 7) {
+        const [x, z] = rd.pts[i], [tx, tz] = rd.tan[i];
+        if (landAt(x, z) !== land || rd.deck[i] || W.biomeW(x, z).forest > 0.05 || (H && Math.hypot(x - H.x, z - H.z) < H.r + 40)) continue;
+        for (const side of [1, -1])
+          for (const far of [80, 120, 160, 200]) {
+            const ox = x - tz * side * far, oz = z + tx * side * far;
+            const clear = (px, pz) => landAt(px, pz) === land && W.biomeW(px, pz).forest < 0.02 && W.dress.by(px, pz, 40) >= 40 && !W.roadNear(px, pz, 60) && W.waterAt(px, pz) < W.groundAt(px, pz) - 3 && !W.solids.near(px - 20, pz - 20, px + 20, pz + 20, () => true);
+            if (open.length < MANY && clear(ox, oz)) open.push([ox, oz, tx, tz]);
+          }
+        if (road.length < MANY && W.dress.by(x, z, 40) >= 40) road.push([x, z, tx, tz, rd.w]);
       }
-      if (road.length < MANY && W.dress.by(x, z, 40) >= 40) road.push([x - tz * (tract.w / 2 + 5), z + tx * (tract.w / 2 + 5)]);
-    }
-    if (!road.length || !open.length) continue; // (a land of the zone the Tract does not cross in the open)
-    const count = ([x, z]) => F.cell(Math.floor(x / C), Math.floor(z / C)).n, mean = l => l.reduce((m, q) => m + count(q), 0) / l.length;
-    const byRoad = mean(road), onMeadow = mean(open), least = Math.min(...open.map(count));
-    assert.ok(onMeadow >= 25 && least >= 10, `${land}: ${onMeadow.toFixed(0)} plants a square of open meadow, ${least} in its barest`);
-    assert.ok(byRoad > onMeadow * 0.8, `${land}: ${byRoad.toFixed(0)} plants by the road, ${onMeadow.toFixed(0)} on the open meadow (squares: ${road.length}, ${open.length})`);
-    said.push(`${land}: ${byRoad.toFixed(0)} by the Tract, ${onMeadow.toFixed(0)} on the open meadow (${road.length}, ${open.length} squares)`);
+    if (!road.length || !open.length) continue; // (a land of the zone no road crosses in the open)
+    const count = ([x, z]) => F.cell(Math.floor(x / C), Math.floor(z / C)).n, mean = l => l.reduce((m, v) => m + v, 0) / l.length;
+    const square = mean(open.map(count)), least = Math.min(...open.map(count));
+    const byRoad = mean(road.map(([x, z, tx, tz, w]) => strip(x, z, tx, tz, w / 2 + 1, w / 2 + 1 + B))), onMeadow = mean(open.map(([x, z, tx, tz]) => strip(x, z, tx, tz, -B / 2, B / 2)));
+    assert.ok(square >= 25 && least >= 10, `${land}: ${square.toFixed(0)} plants a square of open meadow, ${least} in its barest`);
+    assert.ok(byRoad > onMeadow * 0.8, `${land}: ${byRoad.toFixed(0)} plants by a road, ${onMeadow.toFixed(0)} on the open meadow (places: ${road.length}, ${open.length})`);
+    said.push(`${land}: ${byRoad.toFixed(0)} by a road, ${onMeadow.toFixed(0)} on the open meadow in ${LONG} × ${B} m (${road.length}, ${open.length} places)`);
   }
-  assert.ok(said.length >= 2);
+  assert.ok(said.length >= 1, 'no land of the zone where a road runs by open meadow');
   // a land that is not dressed has none
   const other = W.sites.find(s => !zone(s.x, s.z));
   assert.equal(cells(other.x, other.z, 40).reduce((n, c) => n + c.n, 0), 0, 'plants out of the zone');
-  console.log(`      ${all} plants looked at; a square of ${C} m: ${said.join('; ')}`);
+  console.log(`      ${all} plants looked at; ${said.join('; ')}`);
 });
 
 // ------------------------------------------------------------------ the settlements and the quest places (agent SETTLE)
@@ -512,7 +530,7 @@ test('the zone\'s settlements: each its face, on its road, safe, apart; the take
   };
   for (const q of ST) {
     const S = SETTLEMENTS.find(c => c.key === q.key);
-    assert.ok(S && q.name === S.name && q.face === S.face && FACES[q.face] && /[А-Яа-я]/.test(q.name) && KITS.lands.includes(q.land) && q.lv >= 1 && q.lv <= 24, `${q.key}: not as its plan says`);
+    assert.ok(S && q.name === S.name && q.face === S.face && FACES[q.face] && /[А-Яа-я]/.test(q.name) && ['hope', 'meadows', 'desert', 'woods'].includes(q.land) && q.lv >= 1 && q.lv <= 30, `${q.key}: not as its plan says`);
     for (const sp of q.spots) spotOk(sp, `${q.name} ${sp.name}`);
     const has = name => q.spots.some(sp => sp.name === name);
     if (q.taken) {

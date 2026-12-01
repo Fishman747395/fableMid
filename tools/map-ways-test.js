@@ -8,11 +8,12 @@ import { Sim, NO_INPUT } from '../shared/sim.js';
 import { isFree } from '../shared/map.js';
 import { arrivalOf } from '../shared/map-ways.js';
 import { MAP_WAYS } from '../shared/config/map-ways.js';
+import { MINE } from '../shared/config/mine.js';
 import { HERO } from '../shared/config/core.js';
 import { W as ISLE, stand as standIsle, test, run, input, until, flat } from './lib/isle.js';
 import { W as OLD, stand as standOld } from './lib/creatures.js';
 
-const ways = W => W.portals.filter(p => p.map);
+const ways = W => W.portals.filter(p => p.map && p.key !== MINE.key && p.map !== 'deep'); // (the mine's door and its ways out: tools/mine-test.js; the deep dungeons' doors: tools/deep-test.js)
 const told = (sim, kind) => sim.events.filter(e => e.kind === kind);
 // she walks into a ring from 4 m before it (a ring looks the way one comes to it); returns her after `most` s or once she is off
 function into(sim, p, most = 2) {
@@ -22,21 +23,31 @@ function into(sim, p, most = 2) {
   return h;
 }
 
-test('the island: two portals by where she starts in Город Надежды, to Minsk and to Warsaw of the old world, standing free, off the road and off the line she runs along from the start, clear of her car and the dummies, facing her', () => {
-  const R = ways(ISLE), S = ISLE.start;
+test('the island: two portals at the plan\'s place by Город Надежды, to Minsk and to Warsaw of the old world, standing free, off the road, outside the town\'s own round, facing the town', () => {
+  const R = ways(ISLE), S = ISLE.byHope.portals, hope = ISLE.cities.hope;
   assert.deepEqual(R.map(p => [p.key, p.map, p.name]), MAP_WAYS.cities.map(c => [c.key, 'world', c.name]));
+  assert.ok(flat(S, hope) > hope.r + 50 && flat(S, hope) < 700, `the plan's place of the portals is ${flat(S, hope).toFixed(0)} m from the town's middle`);
   for (const p of R) {
     const d = flat(p, S);
-    assert.ok(d >= MAP_WAYS.ahead[0] - 1 && d < MAP_WAYS.ahead[1] + 20, `${p.name}: ${d.toFixed(0)} m from the start`);
+    assert.ok(d < MAP_WAYS.ahead[1] + 45, `${p.name}: ${d.toFixed(0)} m from the plan's place`);
     assert.ok(isFree(ISLE, p.x, p.z, MAP_WAYS.room, p.y) && ISLE.roadClear(p.x, p.z, MAP_WAYS.room), `${p.name}: not free, or on a road`);
-    assert.ok(flat(p, ISLE.carStart) > MAP_WAYS.keep && Math.abs(p.y - ISLE.groundAt(p.x, p.z)) < 0.01, `${p.name}: by her car, or off the ground`);
-    assert.ok(flat({ x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) }, S) < d, `${p.name}: it does not look at the start`);
-    const side = (p.x - S.x) * -Math.cos(S.yaw) + (p.z - S.z) * Math.sin(S.yaw); // (m to her right of the line she looks along)
-    assert.ok(Math.abs(side) >= MAP_WAYS.path + MAP_WAYS.r, `${p.name}: ${side.toFixed(1)} m off the line she runs along from the start: she would step into it by chance`);
+    assert.ok(flat(p, hope) > hope.r + MAP_WAYS.room && Math.abs(p.y - ISLE.groundAt(p.x, p.z)) < 0.01, `${p.name}: in the town's own round, or off the ground`);
+    assert.ok(flat({ x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) }, hope) < flat(p, hope), `${p.name}: it does not look at the town`);
     const to = arrivalOf(ISLE, p.key);
     assert.ok(Math.abs(flat(to, p) - MAP_WAYS.out) < 0.01 && isFree(ISLE, to.x, to.z, HERO.r, ISLE.groundAt(to.x, to.z)), `${p.name}: one who comes back does not stand free before it`);
   }
   assert.ok(Math.abs(flat(R[0], R[1]) - MAP_WAYS.apart) < 0.01);
+});
+
+test('the island: the mine\'s door at its plan\'s place (W.mine, by Тихая Гавань: map-ways.js mineWay), its mouth looking off the rock down the hillside, free, off the road, its mound a wall, clear of the portals; one who comes out of the mine stands free before it', () => {
+  const doors = ISLE.portals.filter(p => p.map === 'mine'), d = doors[0], M = ISLE.mine;
+  assert.ok(doors.length === 1 && d.key === MINE.key && d.name === MINE.name && M && d.x === M.x && d.z === M.z, 'not one door to the mine, at its plan\'s place');
+  const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);
+  assert.ok(Math.abs(Math.cos(d.yaw - M.yaw) + 1) < 1e-9 && ISLE.groundAt(d.x + fx * 10, d.z + fz * 10) < d.y && ISLE.heightAt(d.x - fx * 20, d.z - fz * 20) > d.y, 'its mouth does not look off the rock, down the hillside');
+  assert.ok(ISLE.roadClear(d.x, d.z, MINE.door.room) && Math.abs(d.y - ISLE.groundAt(d.x, d.z)) < 0.01, 'the door stands on a road, or not on the ground');
+  assert.ok(ways(ISLE).every(p => flat(p, d) > MINE.door.keep) && ISLE.col.blocked(d.x - fx * 5, d.z - fz * 5), 'the door stands by a portal, or its mound is no wall');
+  const to = arrivalOf(ISLE, MINE.key);
+  assert.ok(to === d.to && isFree(ISLE, to.x, to.z, HERO.r, ISLE.groundAt(to.x, to.z)), 'one who comes out of the mine does not stand free before its door');
 });
 
 test('the old world: in Minsk and in Warsaw a portal back to Город Надежды; one who comes from the island stands before it in the city', () => {

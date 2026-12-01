@@ -22,6 +22,7 @@ import { LANDS, PACKS, BIOME, fromMid } from './config/worldgen.js';
 import { SPECIES, MON, WILDS } from './config/bestiary.js';
 import { ARRIVE, NPCS } from './config/quests.js';
 import { levelIn } from './progress.js';
+import { beastOf } from './subs.js';
 import { rng } from './noise.js';
 import { hypot } from './worldgen/det.js';
 import { wallOf } from './island-props.js';
@@ -45,7 +46,7 @@ const freeOf = W => {
   const steep = (x, z) => Math.max(Math.abs(W.heightAt(x + 2, z) - W.heightAt(x - 2, z)), Math.abs(W.heightAt(x, z + 2) - W.heightAt(x, z - 2))) / 4;
   return (x, z) =>
     Math.abs(x) < W.edge - 60 && Math.abs(z) < W.edge - 60 && !['village', 'water'].includes(W.zoneAt(x, z)) && !W.seaAt(x, z) && W.waterAt(x, z) < W.heightAt(x, z) &&
-    W.roadClear(x, z, P.clear) && !W.col.blocked(x, z) && steep(x, z) < P.steep;
+    W.roadClear(x, z, P.clear) && !W.col.blocked(x, z) && steep(x, z) < P.steep && W.placeBy(x, z) > MON.spread + 1; // (nor so near a place's edge that one of the pack stands in it)
 };
 
 /**
@@ -56,7 +57,7 @@ const freeOf = W => {
  * tier's band allows. As the generator laid them: the layers of the first zone follow the same rule.
  */
 export function levelsOf(W, G) {
-  const first = G.places.find(q => q.kind === 'start').land, zone = new Set(Object.keys(P.zone.lands).map(k => LANDS.findIndex(L => L.key === k)));
+  const first = G.land[cellOf(G, W.start.x, W.start.z)], zone = new Set(P.near.map(k => LANDS.findIndex(L => L.key === k)));
   const by = (p, land) => (zone.has(land) ? hypot(p.x - W.start.x, p.z - W.start.z) : -fromMid(p.x, p.z)); // (the further along her way, the more)
   const lo = new Map(), hi = new Map();
   for (const p of G.packs) lo.set(p.land, Math.min(lo.get(p.land) ?? Infinity, by(p, p.land))), hi.set(p.land, Math.max(hi.get(p.land) ?? -Infinity, by(p, p.land)));
@@ -69,7 +70,9 @@ export function levelsOf(W, G) {
 
 /** Gives the island W its packs. After the map has its roads, places, walls and zones; before the forest (a trunk is no wall to a creature). */
 export function packs(W, G) {
-  const free = freeOf(W), levelOf = levelsOf(W, G);
+  const levelOf = levelsOf(W, G), open = freeOf(W);
+  // (and a creature's leash off every place's lot: a hamlet laid by a crossroads may lie far from its point of the plan, which is all the generator kept its packs off)
+  const free = (x, z) => open(x, z) && W.sites.every(s => hypot(x - s.x, z - s.z) > s.r + ISLE.sites.zone + MON.leash + MON.spread + 1);
   W.packs = [];
   W.packsLeft = 0; // how many of the generator's packs had no free place near (for the tests)
   for (const p of G.packs) {
@@ -83,7 +86,7 @@ export function packs(W, G) {
       W.packsLeft++;
       continue;
     }
-    const tier = SPECIES[p.kind].tier;
+    const tier = beastOf(p.kind, p.sub).tier;
     W.packs.push({ x: at.x, z: at.z, out: 0, city: LANDS[p.land].key, tier, kind: p.kind, ...(p.sub ? { sub: p.sub } : {}), lv: levelOf(p.land, at.x, at.z, tier), ...shooterOf(LANDS[p.land], p.kind) });
   }
 }
@@ -106,20 +109,22 @@ export function zonePacks(W, G) {
     return false;
   };
   const room = (x, z) => free(x, z) && !W.col.resolve({ x, z }, WILDS.clear + 0.5) && !byThing(x, z); // (a low wall too: a fallen trunk down the slope from it)
-  const offSites = (x, z) => W.sites.every(s => hypot(x - s.x, z - s.z) > s.r + ISLE.sites.zone + MON.leash + MON.spread + Z.site);
-  const home = W.sites.find(s => s.key === ISLE.start.place); // (the village the game begins in: its young packs' ring is theirs)
+  // (the places' lots, and the town of Hope's round: hope-town.js)
+  const lots = W.hopeTown ? [...W.sites, { x: W.hopeTown.x, z: W.hopeTown.z, r: W.hopeTown.r }] : W.sites;
+  const offSites = (x, z) => lots.every(s => hypot(x - s.x, z - s.z) > s.r + ISLE.sites.zone + MON.leash + MON.spread + Z.site);
+  const home = W.sites.find(s => s.key === ISLE.home); // (the elder's town, where the first tasks are given: its young packs' ring is theirs)
   const apart = (x, z, d) => W.packs.every(q => hypot(q.x - x, q.z - z) > d);
-  const add = (x, z, kind, layer, size, sub) => {
-    const land = G.land[cellOf(G, x, z)], tier = SPECIES[kind].tier;
-    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, ...(sub ? { sub } : {}), lv: levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind) });
+  const add = (x, z, kind, layer, size, sub, lv) => {
+    const land = G.land[cellOf(G, x, z)], tier = beastOf(kind, sub).tier;
+    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, ...(sub ? { sub } : {}), lv: lv || levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind) });
   };
   const kindsAt = (L, c) => L.kinds.filter(([, where]) => !where || (where === 'coast' ? G.shore[c] < PACKS.coast : G.biome[c] === BIOME.high));
 
   // ---- the young ones round the village the game begins in: rings of points round its middle, the one furthest from
   // those taken first (spread all round), none on her way from where she arrives to the elder
-  if (home && Object.values(NPCS).some(n => n.at === home.key)) {
+  if (home && Object.values(NPCS).some(n => n.at === home.key || (W.hopeTown && W.hopeTown.places.some(p => p.key === n.at)))) { // (the elder of her first task stands there, or in the town of Hope)
     const land = G.land[cellOf(G, home.x, home.z)];
-    const S = W.start, ax = S.x + Math.sin(S.yaw) * ARRIVE.far, az = S.z + Math.cos(S.yaw) * ARRIVE.far; // (where she arrives: quests.js begin; the elder stands by the middle)
+    const tract = W.roads.find(r => r.id === 'tract').pts, [ax, az] = tract[Math.max(0, tract.length - 1 - Math.round(ARRIVE.far / 10))]; // (where she comes from: up the Tract from the port, its last stretch before the town; the elder stands by the middle)
     const offWay = (x, z) => toSegment(x, z, ax, az, home.x, home.z) > F.way;
     const pts = [];
     for (let r = F.ring[0]; r <= F.ring[1]; r += F.step)
@@ -144,7 +149,7 @@ export function zonePacks(W, G) {
       }
       if (best) taken.push(best);
     }
-    taken.forEach((p, i) => add(p.x, p.z, F.kinds[i % F.kinds.length], 'first', i === 0 ? 1 : F.size[i % 2]));
+    taken.forEach((p, i) => add(p.x, p.z, F.kinds[i % F.kinds.length], 'first', i === 0 ? 1 : F.size[i % 2], undefined, F.lv[i % F.lv.length]));
   }
 
   // ---- the zone's packs: a square of `every` m whose middle is of the zone's lands is tried at `tries` points of it

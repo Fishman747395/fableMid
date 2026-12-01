@@ -55,14 +55,25 @@ export const SPECIES = {
 
 /**
  * A kind's sorts (subspecies). Card, taming, pet, bestiary: the kind's. Own: name; hp, dmg: × the kind's; speed,
- * aggro, range, shot, feat: in the place of the kind's (shared/subs.js). Look: under the sort's key. Packs of it: a
+ * aggro, range, shot, feat: in the place of the kind's (shared/subs.js); tier: its own tier, where it is not its
+ * kind's (a sort of a weak kind that lives in a strong land: its level's band, what it drops, whom it is there for).
+ * Look: under the sort's key. Packs of it: a
  * land's kind with the sort as its third word (LANDS); mix: in land `in`, a pack of `from`+ has its last `n` of it.
- * @type {Record<string, Record<string, {name:string, hp:number, dmg:number, speed?:number, aggro?:number, range?:number, shot?:number, feat?:Species['feat'], mix?:{in:string, from:number, n:number}}>>}
+ * @type {Record<string, Record<string, {name:string, tier?:Species['tier'], hp:number, dmg:number, speed?:number, aggro?:number, range?:number, shot?:number, feat?:Species['feat'], mix?:{in:string, from:number, n:number}}>>}
  */
 export const SUBS = {
   skeleton: {
     // a pistol from afar, a rush with its sabre
-    pirate: { name: 'Скелет-пират', hp: 3, dmg: 3, speed: 8, aggro: 16, range: 10, shot: 22, feat: 'charge', mix: { in: 'bay', from: 3, n: 1 } },
+    pirate: { name: 'Скелет-пират', hp: 3, dmg: 3, speed: 8, aggro: 16, range: 10, shot: 22, feat: 'charge', mix: { in: 'meadows', from: 3, n: 1 } },
+  },
+  // the ice band's own (the tundra and the ice land, levels 30–55): of tier B, as the kinds they hunt beside
+  wolf: {
+    // a pack hunter of the snow: faster than a wolf, sees further, its howl calls the pack
+    ice: { name: 'Ледяной волк', tier: 'B', hp: 6.4, dmg: 3.7, speed: 9.2, aggro: 17 },
+  },
+  yeti: {
+    // the snow's giant: slow, a blow like a naga's, its slam on the ice
+    snow: { name: 'Снежный йети', tier: 'B', hp: 4, dmg: 2.4, speed: 5.6, aggro: 14, range: 2.3 },
   },
 };
 

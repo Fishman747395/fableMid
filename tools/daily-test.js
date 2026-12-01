@@ -98,9 +98,10 @@ function atStone(lvl = EASY.lv, gear = EASY.gear) {
 const told = (sim, from, kind) => sim.events.filter(e => e.n > from && e.kind === kind);
 const bossIn = sim => sim.monsters.loose.find(m => sim.daily.fight && m.id === sim.daily.fight.id);
 
-test('the stone, the way into the arenas, stands in the row of the portals by Hope, past them (F by it is never a portal\'s), a wall; the arenas are walled floors over the sea, one a player of a room, out of each other\'s sight', () => {
-  const rings = W.portals.filter(p => p.map === 'world'), near = Math.min(...rings.map(p => flat(p, STONE)));
-  assert.ok(STONE && rings.length === 2 && near >= DAILY.stone.beyond - 0.01 && near <= DAILY.stone.beyond + 3 * DAILY.stone.step + 0.01, `no stone by the portals (${near.toFixed(1)} m off the nearest)`);
+test('the stone, the way into the arenas, stands at the plan\'s place of it by Город Надежды, off the portals (F by it is never a portal\'s), a wall; the arenas are walled floors over the sea far from every shore, one a player of a room, out of each other\'s sight', () => {
+  const rings = W.portals.filter(p => p.map === 'world'), near = Math.min(...rings.map(p => flat(p, STONE))), hope = W.cities.hope;
+  assert.ok(STONE && rings.length === 2 && flat(STONE, W.byHope.arena) <= DAILY.stone.reachFar + 0.01, `the stone is ${flat(STONE, W.byHope.arena).toFixed(1)} m from its place of the plan`);
+  assert.ok(flat(STONE, hope) > hope.r && flat(STONE, hope) < 1200, `the stone is ${flat(STONE, hope).toFixed(0)} m from the town's middle`);
   assert.ok(near > MAP_WAYS.use + DAILY.stone.reach + DAILY.stone.r + HERO.r, 'by the stone, F is a portal\'s');
   assert.ok(W.col.blocked(STONE.x, STONE.z), 'the stone is no wall');
   const A = W.dailyArenas;
@@ -108,7 +109,9 @@ test('the stone, the way into the arenas, stands in the row of the portals by Ho
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     assert.ok(a.y > Math.max(W.groundAt(a.x, a.z), W.waterAt(a.x, a.z)) + DAILY.arena.lift - 1, 'an arena low over the ground');
-    if (i) assert.ok(flat(a, A[i - 1]) > 150, 'two arenas in each other\'s sight');
+    for (let k = 0; k < i; k++) assert.ok(flat(a, A[k]) > 150, 'two arenas in each other\'s sight');
+    // (over the open sea: no land within a kilometre and a half of it)
+    for (let d = 300; d <= 1500; d += 300) for (let t = 0; t < 12; t++) assert.ok(W.seaAt(a.x + Math.sin((t * Math.PI) / 6) * d, a.z + Math.cos((t * Math.PI) / 6) * d) || Math.abs(a.x + Math.sin((t * Math.PI) / 6) * d) > W.edge || Math.abs(a.z + Math.cos((t * Math.PI) / 6) * d) > W.edge, `land ${d} m from the arena ${i}`);
   }
 });
 

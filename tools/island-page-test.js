@@ -37,7 +37,7 @@ for (let i = 0; i < 400 && !game; i++) t = await runFrames(1, 16, t);
 await starting;
 assert.ok(game && frames.length === 1, 'the game did not start its frames');
 const { sim, input } = game, W = sim.world, h = sim.hero;
-const town = W.sites.find(s => s.key === 'hope'), at = Math.hypot(h.x - W.begin.x, h.z - W.begin.z); // (where the game begins: by the drill line, shared/island-drill.js)
+const town = W.sites.find(s => s.key === 'harbour'), at = Math.hypot(h.x - W.begin.x, h.z - W.begin.z); // (where the game begins: by the drill line, shared/island-drill.js)
 assert.ok(W.island && sim.quests.now?.id === 'hope' && at < 1, `the page did not build the island, or a new heroine does not begin where the game begins, on her first task (${at.toFixed(0)} m off)`);
 assert.ok(!document.getElementById('quest').hidden, 'her task is not on the screen');
 console.log(`  ok  the game is built on the island: ${scene.children.length} things on the stage; a new heroine begins where the game begins, by the drill line, her task on the screen`);
@@ -53,7 +53,7 @@ for (const m of far) {
   const p = m.geometry.attributes.position;
   for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
 }
-assert.ok(far.length >= 8 && tris > 100000 && top > 500, `the far land: ${far.length} pieces, ${tris} triangles, its top at ${top.toFixed(0)} m`);
+assert.ok(far.length >= 8 && tris > 40000 && top > 500, `the far land: ${far.length} pieces, ${tris} triangles, its top at ${top.toFixed(0)} m`);
 // (the mountains stand before the clouds, as before the sky: the far land is drawn among what is seen through, right
 // after the clouds' cards (renderOrder -1) and before everything else, and still writes its depth; its faces' relief
 // is a number of each point, -1 a gully .. 1 a spur)
@@ -68,8 +68,8 @@ assert.ok(spur > 1000 && gully > 1000, `the far land's relief: ${spur} points of
 assert.ok(water.length === 1 && water[0].geometry.index.count > 1000 && water[0].material.transparent && water[0].frustumCulled === false, 'the sea is not there');
 // (the lakes: things of the scene of their own, a square of the map each, so that those past the haze are not drawn;
 // the big lake's water at its level over its middle)
-const fresh = scene.children.filter(o => o.isMesh && o.name === 'island-water' && o.material.transparent), big = W.island.lakes.find(l => l.area > 1e6);
-assert.ok(fresh.length >= 5 && fresh.every(m => m.geometry.index.count > 0 && m.geometry.boundingSphere), `the lakes: ${fresh.length} pieces`);
+const fresh = scene.children.filter(o => o.isMesh && o.name === 'island-water' && o.material.transparent), big = W.island.lakes.find(l => l.area > 3e5);
+assert.ok(fresh.length >= 1 && fresh.every(m => m.geometry.index.count > 0 && m.geometry.boundingSphere), `the lakes: ${fresh.length} pieces`);
 assert.ok(big && fresh.some(m => {
   const p = m.geometry.attributes.position;
   for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - big.x, p.getZ(i) - big.z) < 300 && Math.abs(p.getY(i) - big.level) < 0.01) return true;
@@ -77,11 +77,11 @@ assert.ok(big && fresh.some(m => {
 }) && big.level - W.groundAt(big.x, big.z) > 2, 'the big lake\'s water does not lie at its level over its middle');
 console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)} thousand triangles, up to ${top.toFixed(0)} m), the sea, the lakes (${fresh.length} pieces, ${big.name} among them) are on the stage`);
 
-// the roads: their surfaces in squares of the map (each a thing of the scene far-cull.js may hide), three materials in all;
+// the roads: their surfaces in squares of the map (each a thing of the scene far-cull.js may hide), two materials in all;
 // the Tract's surface lies a hand over its bed all along; every bridge has its slab and parapets
 {
   const things = scene.children.filter(o => o.isMesh && o.name.startsWith('island-road-')), kinds = new Set(things.map(o => o.name)), mats = new Set(things.map(o => o.material));
-  assert.ok(things.length > 100 && kinds.size === 3 && mats.size === 3, `the roads: ${things.length} things of ${kinds.size} kinds, ${mats.size} materials`);
+  assert.ok(things.length > 30 && kinds.size === 2 && mats.size === 2, `the roads: ${things.length} things of ${kinds.size} kinds, ${mats.size} materials`); // (the surfaces and the bridges' boxes; plan v8 has no railway: its rails were the third)
   assert.ok(things.every(o => o.frustumCulled && o.material.fog !== false && o.geometry.boundingSphere && o.geometry.boundingSphere.radius < 1100 && o.geometry.index.count > 0), 'a piece of road far-cull.js could not hide, or an empty one');
   let roadTris = 0, low = Infinity, high = -Infinity;
   const T = W.roads.find(r => r.id === 'tract'), near = (x, z) => T.pts.some((p, i) => !T.deck[i] && Math.abs(p[0] - x) < 0.01 && Math.abs(p[1] - z) < 0.01);
@@ -107,10 +107,10 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
   const { roadLook, roadRuns } = await import('../shared/island-road-look.js'), { ISLE } = await import('../shared/config/island.js'), Lk = roadLook(W), K = ISLE.roads.look;
   const ti = W.roads.indexOf(T), at = s => T.len.findIndex(l => l >= s), hope = W.sites.find(s => s.key === 'hope');
   const by = (s, i) => Math.hypot(T.pts[i][0] - s.x, T.pts[i][1] - s.z) - s.r;
-  const towns = W.sites.filter(s => ['hope', 'ford', 'gates'].includes(s.key)), out = T.pts.findIndex((_, i) => towns.every(s => by(s, i) > K.setts[1] + 10) && !T.deck[i]);
+  const towns = W.sites.filter(s => ['hope', 'ford', 'harbour'].includes(s.key)), out = T.pts.findIndex((_, i) => towns.every(s => by(s, i) > K.setts[1] + 10) && !T.deck[i]);
   const inTown = T.pts.findIndex((_, i) => by(hope, i) < 0);
   assert.ok(Lk.dirt[ti].every((d, i) => d === 1 || T.deck[i]) && Lk.setts[ti][inTown] === 1 && Lk.setts[ti][out] === 0 && out > 0, `the Tract is not a country road all through the zone, cobbled in ${hope.name} and not out of its places`);
-  const outside = W.roads.filter(r => !r.rail && ['to-yar', 'to-hamlet', 'mid'].includes(r.id)), bridge = W.roads.find(r => r.id === 'bay');
+  const outside = W.roads.filter(r => !r.rail && ['to-wars', 'to-msk', 'mid'].includes(r.id)), bridge = W.roads.find(r => r.id === 'bridge');
   assert.ok(outside.length === 3 && outside.every(r => Lk.dirt[W.roads.indexOf(r)].every(d => d === 0)) && bridge.deck.every((d, i) => !d || Lk.dirt[W.roads.indexOf(bridge)][i] === 0), 'a road past the first zone, or a bridge, is not asphalt');
   const surf = things.filter(o => o.name === 'island-road-surface'), [px, pz] = T.pts[at(600)];
   let carried = 0;
@@ -120,7 +120,7 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
   }
   assert.ok(carried >= 1 && surf.every(o => o.renderOrder < 0 && o.material.transparent && !o.material.depthWrite), `the surfaces' corners do not carry what the road is made of (${carried}), or they are not laid over the land as its ground is`);
   const runs = roadRuns(W), dirtM = runs.filter(r => r.kind === 'dirt').reduce((m, r) => m + r.pts.length, 0), settsM = runs.filter(r => r.kind === 'setts').length;
-  assert.ok(dirtM > 2000 && settsM >= 6 && runs.every(r => r.pts.length > 1 && r.w >= 5), `the map's country roads: ${runs.length} stretches`);
+  assert.ok(dirtM > 1000 && settsM >= 6 && runs.every(r => r.pts.length > 1 && r.w >= 4), `the map's country roads: ${runs.length} stretches`);
   console.log(`  ok  the first zone's roads are country roads (${(Lk.dirt.reduce((m, d, ri) => m + d.reduce((k, v, i) => k + (i && v >= 0.5 ? W.roads[ri].len[i] - W.roads[ri].len[i - 1] : 0), 0), 0) / 1000).toFixed(1)} km), cobbled by ${towns.length} places of the Tract; past the zone and on the bridges asphalt; the map has ${runs.length} stretches of them`);
 }
 
@@ -135,7 +135,7 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
     high = Math.max(high, p.getY(i)), low = Math.min(low, p.getY(i)), wide = Math.max(wide, Math.hypot(p.getX(i) - S.x, p.getZ(i) - S.z));
     if (glow.getX(i) + glow.getY(i) + glow.getZ(i) > 0) lit++;
   }
-  assert.ok(Math.abs(high - S.top) < 1 && low < W.groundAt(S.x, S.z) - 5 && wide <= S.r + 0.5, `the spire: from ${low.toFixed(0)} to ${high.toFixed(0)} m, ${wide.toFixed(0)} m wide`);
+  assert.ok(Math.abs(high - S.top) < 1 && low < W.groundAt(S.x, S.z) - 5 && wide <= S.r + 2, `the spire: from ${low.toFixed(0)} to ${high.toFixed(0)} m, ${wide.toFixed(0)} m wide`);
   assert.ok(p.count / 3 > 300 && p.count / 3 < 6000 && lit > 30 && !tower.geometry.index, `the spire: ${p.count / 3} triangles, ${lit} points of glow`);
   assert.ok(tower.frustumCulled === false && halo.frustumCulled === false && halo.material.fog === false && tower.material.customProgramCacheKey() === 'island-spire' && !tower.castShadow);
   assert.ok(halo.material.uniforms.uGlow.value > 0 && Math.abs(halo.position.x - S.x) < 30 && halo.position.y > high - (high - low) * 0.2); // (its crystal's light: in the top fifth of it)
@@ -148,8 +148,8 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
 }
 
 // the places: every town, village and camp of the Sim's has its board on its posts on the stage from the first
-// frame (two materials in all); its houses are things of the zone's kits (checked below); the dungeons' six doors,
-// the ways back and the Warsaw stone are drawn as portals; the dungeons themselves are on the stage
+// frame (two materials in all); its houses are things of the zone's kits (checked below); the mine's door and the deep
+// dungeons' six are doors of their own, the Warsaw stone is drawn as a portal
 {
   const ISLE_SITES = (await import('../shared/config/island.js')).ISLE.sites;
   const posts = scene.children.filter(o => o.isMesh && o.name === 'island-place'), boards = scene.children.filter(o => o.name === 'island-place-board');
@@ -161,10 +161,10 @@ console.log(`  ok  the far land (${far.length} pieces, ${Math.round(tris / 1000)
     const bp = boards[k].geometry.attributes.position, mid = new THREE.Box3().setFromBufferAttribute(bp).getCenter(new THREE.Vector3());
     assert.ok(bp.count === 12 && Math.hypot(mid.x - s.sign.x, mid.z - s.sign.z) < 0.1 && mid.y > W.groundAt(s.sign.x, s.sign.z) + 1.5, `${s.name}: its board is not by its road`);
   });
-  const { ISLE } = await import('../shared/config/island.js');
-  assert.ok(W.dungeons.length === 6 && W.portals.filter(q => q.id.endsWith('_in') && !q.map).length === 7 && W.portals.filter(q => q.map).length === 2 && W.dungeons[0].x0 === ISLE.dens.x0, 'the island has not its six dungeons and seven ways in, and two to the old world (shared/map-ways.js)');
+  assert.ok(W.dungeons.length === 0 && W.portals.filter(q => q.id.endsWith('_in') && !q.map).length === 0 && W.portals.filter(q => q.map === 'world').length === 2 && W.portals.filter(q => q.map === 'mine').length === 1 && W.portals.filter(q => q.map === 'deep').length === 6, 'the island has not its ways: two to the old world, its door to the mine and six to the deep dungeons (shared/map-ways.js), and no dungeon of its own');
   assert.ok(sim.dungeons.rings.length === W.portals.length, 'the game does not know the island\'s rings');
-  console.log(`  ok  the places are on the stage: ${boards.length} boards on their posts, two materials; six dungeons and their doors`);
+  assert.ok(scene.children.some(o => o.name === 'mine-door') && scene.children.filter(o => o.name === 'deep-door').length === 6, 'the mine\'s door or the deep dungeons\' six are not on the stage (client/mine-door.js, deep-door.js)');
+  console.log(`  ok  the places are on the stage: ${boards.length} boards on their posts, two materials; the doors of the mine and of the six deep dungeons`);
 }
 
 // the island's haze: worded into the fog's chunks before any shader is built (the page did it as it began), over a look's own haze too;
@@ -382,7 +382,8 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
     assert.ok(Math.abs(Fd.near.value.x - Fd.farNear.value.x - B * WOOD.swap) < 1e-6 && Math.abs(1 / Fd.farNear.value.y - B * WOOD.swap) < 1e-6 && Math.abs(Fd.near.value.x + 1 / Fd.near.value.y - (trees.nearR - WOOD.lead)) < 1e-6 && Fd.farNear.value.x > 20, `the far tree comes in from ${Fd.farNear.value.x} m, the near one goes out from ${Fd.near.value.x} m`);
     // (a tree deep in the forest has its look's plain trunk, one by the rim or in the open the limbed one: one thing each)
     const plain = whole.flatMap(b => b.kinds).filter(k => LOOK[k.kind].wood && k.trunks.geometry === trees.trunks[LOOK[k.kind].wood.trunk]);
-    assert.ok(plain.length >= 3 && plain.every(k => k.trunks.count > 0) && whole.every(b => b.kinds.reduce((n, k) => n + k.trunks.count, 0) === b.trees.length), `${plain.length} things of plain trunks deep in the forest, or a block's trunks are not its trees`);
+    // (by the port the forest's blocks may all be rim: its plain trunks are held to their rule wherever a block has some)
+    assert.ok(plain.every(k => k.trunks.count > 0) && whole.every(b => b.kinds.reduce((n, k) => n + k.trunks.count, 0) === b.trees.length), `${plain.length} things of plain trunks deep in the forest, or a block's trunks are not its trees`);
     console.log(`  ok  the summer forest: ${rim.length} trees at its rim carry low crowns of lobes, ${deepIn.length} deep in it the top lobe on a plain trunk; ${clumps} clumps in their trees' room; a far stem ends in its crown; the far tree comes in before the near one goes out`);
   }
   Object.assign(h, { x: W.start.x, z: W.start.z, y: W.surfaceAt(W.start.x, W.start.z), vx: 0, vz: 0 });

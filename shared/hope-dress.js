@@ -60,6 +60,8 @@ export function dressHope(env, k, s, f) {
   const cs = k.R() < 0.5 ? 1 : -1;
   if (!put('wagon', cs * M.cart, end + 4, { q: facing(0, 1) })) put('wagon', -cs * M.cart, end + 4, { q: facing(0, 1) });
   put('hay-bale', cs * (M.cart + 1.7), end + 5.2, { room: 0.1 });
+  // (and a haystack past the wagon, the farmer's: config/quests.js NPCS `part:haystack@hope`; a barn of the town has one by it only if the seed gave the town a barn)
+  for (const [t, n] of [[cs * (M.cart + 5), end + 9], [-cs * (M.cart + 5), end + 9], [cs * (M.cart + 8), end + 3], [-cs * (M.cart + 8), end + 3]]) if (put('haystack', t, n, { room: 0.3 })) break;
   for (let n = -f.square - D.lamps.from; n > end + 1; n -= D.lamps.every) for (const e of [-1, 1]) if (clear(e * D.lamps.off, n, 0.9)) put('lamp-post', e * D.lamps.off, n, { room: 0.2, face: k.own(...at(0, n)) });
   for (const e of [-1, 1]) {
     // (round beds: the way runs askew to the map's axes, and a patch's rectangle lies along them)

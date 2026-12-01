@@ -16,10 +16,9 @@ export const TOWN = {
   // [least, most], tried every `pace` m on a square grid, its ground sampled every `sample` m over r + fade: the
   // land under it may differ by `level` m at most (the lot is levelled at their mean), no water, no road within
   // `road` m, the forest's share under `wood`, `stop` m off a stop's yard and `site` m off another place's lot, and its
-  // edge off the rounds `drill` of where the game begins (DRILL.spawn and its look: [m to her right, m ahead, r m]:
-  // the spawn, the drill line's far end on her left, the test field ahead). Of those that fit, the one with the least
+  // edge `by` m off the plan's places by the town (the portals, the daily boss's stone: W.byHope). Of those that fit, the one with the least
   // of (the land's range m + m from the village / `far`)
-  find: { from: 260, to: 760, pace: 20, sample: 10, level: 12, road: 8, wood: 0.7, stop: 30, site: 30, drill: [[0, 0, 60], [-135, 22, 60], [0, 115, 95]], far: 30 },
+  find: { from: 260, to: 760, pace: 20, sample: 10, level: 12, road: 8, wood: 0.7, stop: 30, site: 30, by: 40, far: 30 },
   // ---- a building (town-parts.js): storey m floor to floor, slab and wall m thick, a bay of its walls m (a window
   // or a door a bay), a door m wide and high, a window from `sill` to `lintel` m over its floor and `win` m wide, the
   // rim round a roof `rail` m high; the stairs: two lanes `w` m wide along its back wall, `steps` steps of `run` m a

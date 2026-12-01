@@ -139,7 +139,7 @@ export function digLakes(W, seed) {
   });
 }
 
-const BARE = new Set([LAND.rim, LAND.pass, LAND.peak]); // no lake stands on the mountains
+const BARE = new Set([LAND.rim, LAND.pass, LAND.peak, LAND.ridge]); // no lake stands on the mountains
 /**
  * The water over the finished land: W.lake (each cell's lake, 0: none), W.lakes, W.level (the water's level, m: the
  * ground's where none stands). A hollow too small for a lake is filled with earth.

@@ -4,37 +4,37 @@
 // creatures of these kinds, by her own hand or her pet's. These are stand-ins until the lore is written (LORE.md: the
 // first 20 levels): talk to the elder of Hope, then 15 wolves, then 50 orcs.
 import { STOP_NPCS, STOP_SIDES } from './stop-quests.js';
+import { HOPE_NPCS, HOPE_SIDES } from './hope-quests.js';
 
 export const QUESTS = [
   { id: 'hope', go: 'hope', who: 'elder', r: 3 },
   { id: 'wolves', kill: ['wolf'], n: 15 },
   { id: 'orcs', kill: ['orc'], n: 50 },
 ];
-// A new heroine first stands this far (m) out of Город Надежды, ahead along the way the start looks, and faces the
-// town: the first task is to run there. Tried nearer by `step` m if the place is water or a wall; room: a body's, m.
+// On a map that does not say where the game begins (the island does: Тихая Гавань's quay, island-drill.js) a new
+// heroine first stands this far (m) out of Город Надежды, on the side of the map's start, and faces the town: the
+// first task is to come there. Tried nearer by `step` m if the place is water or a wall; room: a body's, m.
 export const ARRIVE = { far: 400, step: 50, room: 2 };
 // The people of the places (shared/quest-places.js npcAt): the Sim knows only where each stands, the page draws him
 // (client/npc-view.js). at: his place (a place's name as quest-places.js placeOf reads it: a key of W.sites, of
 // W.questPlaces, or 'kit:<kind>@<site>', 'door:<dungeon>', 'pack:<kind>@<site>'); he stands by its middle (`off`
 // m from it: along its road, out from its road; a place with no road: east, south), on the nearest spot with `room` m of
 // free ground round him (so that the two of them and the camera of a talk fit), `far` m from there at most, facing the
-// place's road (a place with no road: out of its middle); r: m, his body's radius (she does not walk through him).
+// place's road (a place with no road: out of its middle); r: m, his body's radius (she does not walk through him);
+// walk: he walks a round of the town of Hope instead (shared/hope-folk.js: where he is, is its word at a step).
 // The elder gives her main tasks (QUESTS); the others give side tasks (SIDES): a person of a place the map does not
 // have stands nowhere and gives nothing.
 export const NPCS = {
-  elder: { at: 'hope', room: 2, far: 16, r: 0.45 },
-  goatwife: { at: 'hope', off: [-11, -5], room: 1.6, far: 12, r: 0.45 }, // (across the square from the elder, by the houses)
+  elder: { at: 'hope-square', room: 2, far: 16, r: 0.45 }, // (on the square of the town of Hope, before its hall: hope-town.js)
   hunter: { at: 'kit:hunter@hope', room: 1.6, far: 14, r: 0.45 },
   woodcutter: { at: 'kit:woodcutter@hope', room: 1.6, far: 14, r: 0.45 },
   fisher: { at: 'fishers', room: 2, far: 16, r: 0.45 },
   innkeeper: { at: 'ford', room: 2, far: 16, r: 0.45 },
   keeper: { at: 'kit:lighthouse@oaks', room: 1.6, far: 18, r: 0.45 },
   scout: { at: 'gates', room: 2, far: 16, r: 0.45 },
-  // the village of Hope's own (its things: shared/hope-dress.js): the smith at his anvil, a child by the well, the
-  // farmer by the barn's hay
-  smith: { at: 'part:anvil@hope', room: 1.4, far: 8, r: 0.45 },
-  child: { at: 'part:well@hope', room: 1.4, far: 8, r: 0.3 },
-  farmer: { at: 'part:haystack@hope', room: 1.6, far: 10, r: 0.45 },
+  // the town of Hope's own: the smith at the door of his workshop on a back street (hope-town.js); the goatwife, the
+  // child and the farmer walk its streets with the others who give tasks there (config/hope-quests.js HOPE_NPCS)
+  smith: { at: 'hope-smithy', room: 1.4, far: 8, r: 0.45 },
 };
 
 // Side tasks (shared/side-quests.js): offered by a person (NPCS) when she walks up to him and presses F, several at
@@ -51,6 +51,7 @@ export const NPCS = {
 //   xp       her reward: this share of the experience her level needs (her level held within lv); card: a card of this
 //            kind (a try at taming it); thing: a thing of this tier (1..5), of her level (cards and things only where
 //            they are kept: not online yet)
+//   again    it comes back once handed in (never kept as done: a bounty of the town of Hope, config/hope-quests.js)
 // Places are named as NPCS' `at`. A task whose places the map does not have is not offered: a line naming a place of
 // the settlements still to come (W.questPlaces, new W.sites) waits there quietly until the map has it.
 export const SIDES = [
@@ -75,7 +76,7 @@ export const SIDES = [
   { id: 'report', by: 'scout', to: 'elder', after: ['watch'], lv: [13, 20], xp: 1 },
   // inside the village of Hope, for her first minutes (levels 1–5): a child's toy lost in the fields, the smith's
   // horseshoes for the farmer, then the wolves that come for the farmer's sheep
-  { id: 'toy', by: 'child', lv: [1, 5], bring: 'part:scarecrow@hope', xp: 0.35 },
+  { id: 'toy', by: 'child', lv: [1, 5], bring: 'hope-park', xp: 0.35 }, // (lost in the town's park: hope-town.js)
   { id: 'shoes', by: 'smith', to: 'farmer', lv: [1, 5], xp: 0.3 },
   { id: 'sheep', by: 'farmer', after: ['shoes'], lv: [1, 6], kill: ['wolf'], n: 3, near: 'hope', r: 400, xp: 0.45, card: 'wolf' },
 ];
@@ -83,6 +84,7 @@ export const SIDES = [
 // offers one (1: she has spoken with the elder: the world is told to her first); talk: m from her to a person F
 // reaches; pick: m from her to a thing F picks up; luck: the side tasks' own stream of luck (the things they give)
 export const SIDE = { most: 5, main: 1, talk: 2.8, pick: 2.2, luck: 0x51de0 };
-// the first zone's stops: their hosts, their millers and their tasks (config/stop-quests.js), after all the others
-Object.assign(NPCS, STOP_NPCS);
-SIDES.push(...STOP_SIDES);
+// the first zone's stops: their hosts, their millers and their tasks (config/stop-quests.js), after all the others;
+// then the people who walk the town of Hope and theirs (config/hope-quests.js: last, so no task before them moves)
+Object.assign(NPCS, STOP_NPCS, HOPE_NPCS);
+SIDES.push(...STOP_SIDES, ...HOPE_SIDES);

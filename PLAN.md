@@ -10,6 +10,56 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The world by plan v8, «Хребет со льдом» (1 Dec, night): the owner's plan B1, built by an agent
+
+The big island is built anew by the owner's plan (10 × 10 km; a unit of the plan is 10 m, `config/worldgen.js p(u, v)`):
+a north–south ridge with two passes; the south coast's meadows with Тихая Гавань (the port: the ship from Росток lands
+her on its quay, `W.start`) and Город Надежды 1.8 km up the Tract (placed only: level free ground, `W.cities.hope`); the
+west way desert → tundra → ice land (a frozen lake), the east way forest and lake → swamps → sky crags; both meet at
+Последний бастион under the one pass into МИД's crater, the darkest land. Two sorts for the ice land: «Ледяной волк»,
+«Снежный йети» (`SUBS`, a sort may have a tier of its own; 18 kinds still). For the other builders: `W.cities`,
+`W.mine`, `W.byHope`, `W.dunDoors` (the six dungeons' doors of the plan).
+
+Measured (seed 1): the Tract 1.8 km, 1.6 min by the game's driver; Город Надежды ↔ Последний бастион 8.6 km / 7.4 min
+by the west, 7.8 km / 6.9 min by the east (the same both ways); the bastion → МИД 2.0 km / 2.0 min. Density
+(`tools/density-bot.js`): within 15 s of something on 95.5 % of the 43 km² she reaches (it was 78.6 % of 310 km²);
+without the chests 88.8 % (was 31.9 %).
+
+Not built, left for their own tasks (the town of Hope, the mine and the six dungeons as the map `deep` were built since
+by tasks of their own, and merged with it: `PROTOCOL` 23): the harbour town itself, the western isle's play and its ferry, the dress (kits, glens, stops, villas) of the lands past the south coast and the
+forest, the lands' own trees and ground pictures (the ice land's forest is the golden one under snow), models of
+their own for the ice sorts (a wolf's and a yeti's, tinted).
+
+## The auto-battle, every player's (1 Dec): «как в mid.now»
+
+The owner: «Надо сделать автобой, как в mid.now, для любого желающего: фармит 15 минут в какой-то точке и едет в
+другую, тоже бить крипов; и ещё можно добавить, чтобы квесты сам делал». Decided with him: in the browser while the tab
+is open (no play on the server); never dungeons, field bosses or events (pillar 6); experience and common loot as
+anyone's play; no bonus for the hand. Built by an agent:
+- **The page** (`client/autobattle.js`, its words `client/autobattle-words.js`): B, a phone's «Ещё» → «Автобой»; the
+  line at the top; any key, click, the stick or a key's button takes the hero back at once (it is asked for her keys
+  before the hand: `client/input.js bot`); the map, the bag, the journal, the camera leave it on. The journal (J): a
+  task's «▶ Автобой» (↑ ↓ and Enter) is her focus (MID's 57-quest-focus: that task alone until handed in, pressed again
+  let go, a fall on it drops it). Off by default, never on `?bot`. Its play (117 KB) is fetched when first turned on.
+- **The play** (`shared/autobattle.js`, a player made of the stream's autopilot: keys only; numbers
+  `config/autobattle.js`): a stay of 15 min round a place of her level (its packs within 600 m; left sooner when
+  outgrown), then a move by car or on foot to another place of her level ≥ 600 m off (the towns, villages and stops,
+  and past the first zone the generator's packs); her tasks (`shared/autobattle-tasks.js`: the elder's chain, the
+  people's and the stops' hosts' side tasks by the interfaces of `quests.js`/`side-quests.js`, so a new settlement's
+  quest-givers plug in); on Росток its lessons (`shared/noob-player.js`, the noob-bot's code moved into shared/) but the
+  bag, the boss and the ship. Never (`shared/autobattle-safe.js`): a ring of W.portals (ways go round with 6 m of keep,
+  keys turned off, no F by a way to another map, her car not left by one), a villa's lot, a boss (one after her: she goes
+  away), the road's happenings (fought off only when they come at her), a land whose tier her level has not opened (nor
+  a road through one), the challenge stone, the elder's ways. After a fall: elsewhere, no stronger pack for 20 min.
+- Proof: `tools/autobattle-test.js` (in test:quick and test:fast, 10 tests, ~1.5 min); `--soak 4 --vs`: 4 h of a new
+  heroine (the blade): level 27, 536 kills, 0 falls, 30 707 xp (128 a minute), 9 stalls all got out of (the longest
+  25 s), main tasks 3 of 3, side tasks 17; the stream's bot the same 4 h: level 25, 768 kills, 1 fall, 23 668 xp (99 a
+  minute). Pictures: `tools/headless/autobattle-shots.mjs`; touch-shots checks «Автобой» in «Ещё» (now four a row).
+- **Not done / the owner's**: no bonus for the hand; the bag's lesson on Росток is left to her (a window); Город
+  Надежды's new quest-givers (another agent's) were not in this copy: their tasks come through the same interfaces. Found on the way: the bots' `Player.toward` keeps the way to an old goal when the
+  goal changes (a hunt's next pack, the next drop): the new one looks out of reach; fixed for the auto-battle only
+  (`AutoBattle.toward`), the stream bot keeps its play.
+
 ## Played on a phone (1 Dec): the owner's decisions, built by agents
 
 The owner: iPhone and Android, held sideways only; on the screen «Удар» and four spells (ПКМ, E, R, 1), the rest behind
@@ -104,6 +154,41 @@ under the studio's overlay. Built (`tools/stream/config.js` holds every number a
   shot, with a seeded state and the clock set (`STUDIO_CLOCK`, `STUDIO_DATA`, `STUDIO_PORT`):
   `tools/headless/overlay-shots.mjs`. **Not done:** the .bat never ran on Windows; the live Twitch chat never read
   from the cloud.
+
+## Город Надежды as a town of today, its people who walk and give tasks (1 Dec)
+
+The owner: «Hope is made very poorly. A modern town, but not overly modern; NPCs running around who give quests, mostly
+to kill creeps; not many other NPCs.» Built:
+- **The town** (`shared/hope-town.js`, numbers `shared/config/hope-town.js`): where the world names it (`W.cities.hope
+  {x, z, r, yaw}`), else by the plan's village of Hope, past the Tract (r 96 m; `hopeAt`). Its lot is levelled into
+  the land (`W.lotCut`), the village's lot gives up its houses and its dress (`site.town`: island-kit-plans.js skips
+  it). A main street along the map's axis nearest `yaw` (a house is one box of the Sim along the axes), two cross and
+  two back streets, the square with the hall and its tower, a park with a café and a playground, 54 houses of 1–5
+  storeys round yards (plaster, brick, panels, small houses with tiled roofs at the edge), lamps, benches, limes in
+  beds, a bus stop, 5 parked cars (cars of the map: she may take one). The notice board stands on the square, the
+  elder before the hall, the smith at his workshop's door (`hope-square`, `hope-smithy`: quest-places.js finds the
+  town's places).
+- **Drawn** (`client/hope-town-view.js`, fetched after the game has begun from `client/hope-village.js`): the fronts
+  of the real cities (`real-city-facade.js`: windows, shops, doors, felt and tiles, lit windows at night), their
+  paving (`real-city-ground.js`), kerbs, lines and crossings, the things, signs (РАТУША, МАСТЕРСКАЯ, АВТОБУС), the lamps'
+  halos and pools at night: some fifteen draws.
+- **Its people** (`shared/hope-folk.js`, `config/hope-quests.js`, words `client/hope-words.js`): the captain of the
+  watch, the doctor, and the village's farmer, goatwife and child walk rounds on the pavements in today's clothes (the
+  street people's models, `ped-a`, `ped-b`, their own colours) and stay at the corners; one she stops by (on foot,
+  4.5 m, not running past) stops, faces her and waits. Where each is: the room's schedule (the step's time) less how
+  long he has waited for her; standing at a corner afterwards he cuts his stay short until he is back on it. A step
+  her page plays again over the server's word is not counted twice. «!»/«?» over the head, F: the talk.
+- **Their tasks**: eight, seven of them to fell wolves, wisps, the coast's krakens, the meadows' orcs near the town,
+  by her level; a bounty comes back once handed in (`again`: never kept as done, so the record has no new word); the
+  child sends a drawing to the captain. The village's tasks of the smith, the child, the farmer and the goatwife are
+  kept and can be finished in the town (a record of before it loads as it was: the toy now lies in the park).
+- Proof: `tools/hope-test.js` (in test:quick and test:fast; with a bot by keys that takes the captain's and the
+  doctor's tasks and hands both in, in ~9 game minutes); pictures `tools/headless/hope-shots.mjs` (`NIGHT=1`).
+  Start budget 4.82 → 4.88 MB (the town's plan, the people's rounds and their words, 63 KB). The video card, at the
+  main street's end on `high` (`STILL=1 AT=-7059.77,7012.43,0 gl-probe.mjs`, every pass of a frame): draws 386 → 468
+  looking down the street (the five parked cars are some fifty of them), 322 → 321 with the camera sweeping round;
+  triangles 1.47 → 1.24 M and 1.59 → 1.29 M (the village's kits were dearer than the town's boxes). The would-be heroes
+  of the village (`HOPE.folk`) are none now; `shared/hope-dress.js` (the village's dress) is no longer laid.
 
 ## The half-abandoned town and the road's happenings (29 Nov, night): road map 2.3 and the rest of 2.2 (pillar 2)
 
@@ -1962,3 +2047,39 @@ stands 1.9 km west of it); people on the trainee island (a teacher who speaks th
 are lines of the HUD); a look of its own for the ship (now a model made by code) and sounds; the lessons of the
 chest, the bag and the pet online (they wait for things and pets online); a counter of the lesson's kills on the
 page online (the server counts; the page shows the lesson without its number).
+
+## The mine, «Шахта» (1 Dec; the owner: «near the town there will also be a dungeon — a mine»)
+Built: a fourth map, `mine` (shared/mine-map.js over an island's shell, as the trainee island's; config/mine.js): an
+underground mine on two levels joined by a ramp, its chambers (the adit's hall, the cart depot, the flooded gallery,
+the collapsed shaft open to daylight, the crystal vein, the boss's hall, the vault), its creatures a den (levels
+5–10; two elites hold the hall's gate, the boss — a leader — the vault's grate), the vault's chest a chest of the map.
+Its door on the big island at W.mine (the world's plan near Тихая Гавань; a stand-in by the start while there is
+none: map-ways.js mineWay); its ways out the adit's mouth and the lift, both back to the door. Online: a room of its
+own; no change of `PROTOCOL`, no new word in a player's record. Proof: tools/mine-test.js (a bot clears it by the keys:
+~7.5 min for a level-6 archer with a green bow), tools/mine-page-test.js, pictures tools/headless/mine-shots.mjs.
+Not built, to decide with the owner: the lore (plain names: «Шахта», «Хозяин шахты»); the experience of a clear (a
+level-6 bot leaves at 12–13: the game's rate per kill, twice an open-world kill's in a dungeon); its own sounds (drips,
+the lamps); a level gate at the door (none: its levels are only said); the door's place on the big island (W.mine).
+
+## The deep dungeons, «Подземелья» (1 Dec; the owner: «copy the maps of my first game's dungeons into ours»)
+Built: a fifth map, `deep` (shared/deep-map.js over the mine's shell under the ground, shared/under-shell.js;
+config/deep.js): MID's six big dungeons by its own plans in a row, each laid by world/dungeon.js layDungeon (the old
+world's six are laid by it too, unchanged), on the new world's bands: Казематы крепости 12–22, Янтарный лабиринт 20–30,
+Затопленные копи 30–45, Хрустальные пещеры 45–55, Пепельные курганы 55–70, Трон тирана 75–100; kinds re-picked by the
+tiers a heroine of the first level has opened (the ice sorts «Ледяной волк», «Снежный йети» named, cerberus and angel
+until SUBS has them); MID's wardens and bosses with their names, their own shares of a grade's strength (as the mine's
+boss), the boss a leader; a chest by each boss in a cage the boss holds (a seal); packs 3–4 back in 5 min, wardens in an
+hour (five alone, solo), the boss in 30. Their doors on the big island (map-ways.js deepWays): at W.dunDoors (the
+world's plan), else stand-ins in a row by the start; a door lets in from its first level; in a dungeon under its level
+she is taken out by its way back (the server's game holds her). The island lays no dungeon of its own any more. The
+page builds only the dungeon she is in (client/deep-view.js: its rock by squares, baked light, its theme's things,
+deep-props.js; its door: deep-door.js). Online: a room of its own; no change of `PROTOCOL`, no new word in a player's
+record. The owner's rule for all dungeons, the mine's too («выгоднее, но тяжелее»): config/dungeon.js DEN.pay (a den's
+creature drops twice as often, of the colours of the tier over its own; its experience follows its strength), measured
+by tools/dungeon-pay.js against the field. Proof: tools/deep-test.js, tools/deep-page-test.js, pictures
+tools/headless/deep-shots.mjs.
+Not built, to decide with the owner: MID's boss phases and adds, its shelters, a run's timer and keys (MID's plan B);
+the wardens' and bosses' own models (our kinds made bigger); the bar «three levels over its first: no falls» is met by
+the hunting bot in Казематы, not in the mine nor by the clearing bots (1–2 falls: they pull two packs at once); the
+dungeons pay three to four times the field a minute (the owner said not to cut the mine's): if too fast, a share of
+their experience; two heroes together not measured (no two-bot run online yet); their own sounds.

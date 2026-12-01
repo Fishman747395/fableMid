@@ -1,10 +1,11 @@
-// The land before the water runs over it: the island's shore with the sea bay cut into it, the lands by plan v7's
-// rule (bands by level from the start up to МИД), the crater behind its half-ring of mountains with one pass, the
-// rift and МИД's peak, and the hills of each land. Every shape is a number of config/worldgen.js; the seed only makes
+// The land before the water runs over it: the continent's shore and the isles' (plan v8: worldgen/plan.js), the lands
+// by the plan's regions, the ridge down its middle with its two passes, the crater behind its half-ring of mountains
+// with one pass, the rift and МИД's peak, and the hills of each land. Every shape is a number of config/worldgen.js; the seed only makes
 // the borders wander and the hills differ. Round МИД means round config/worldgen.js MID, not the world's middle.
 import { makeNoise, hash2, smooth, rng } from '../noise.js';
-import { GEN, STREAM, MID, ISLAND, BAY, WANDER, RIM, PASS, FOOT, FLOOR, RIFT, PEAK, MOUNTS, HILLS, ROUGH, ROLL, LAND, LANDS, SALT, PLACES, PORTAL, LAKES } from '../config/worldgen.js';
-import { sin, cos, RAD, bearing, apart, clamp, lerp, hypot } from './det.js';
+import { GEN, STREAM, MID, ISLAND, WANDER, RIM, PASS, FOOT, FLOOR, RIFT, PEAK, MOUNTS, RIDGE, HILLS, ROUGH, ROLL, LAND, LANDS, SALT, PLACES, BY_HOPE, LAKES } from '../config/worldgen.js';
+import { shoreAt, regionAt, ridgeAt, RIDGE_LEN, PASS_AT } from './plan.js';
+import { sin, RAD, bearing, apart, clamp, lerp, hypot } from './det.js';
 import { gridOf, blur, sample, spread } from './grid.js';
 
 /** Noise of several waves, each half as wide and half as strong as the one before: about -0.5..0.5. `wave`: m. */
@@ -53,13 +54,13 @@ export function rollOf(seed) {
     return ((Math.sqrt(v * v + e * e) - e) / top) * lerp(ROLL.swell[1], ROLL.swell[2], clamp(0.5 + 2 * swell(x, z), 0, 1));
   };
 }
-const SPOTS = [...PLACES.map(q => q.at), PORTAL.at];
+const SPOTS = [...PLACES.map(q => q.at), ...Object.values(BY_HOPE)];
 /** How much of its land's rolling hills a place has, 0..1: none by the plan's places and on its lakes' shores. */
 export function rollFree(x, z) {
   let k = 1;
   for (const [px, pz] of SPOTS) k = Math.min(k, smooth(ROLL.place[0], ROLL.place[1], hypot(x - px, z - pz)));
   for (const L of LAKES) k = Math.min(k, smooth(1 + ROLL.lake[0], 1 + ROLL.lake[1], hypot((x - L.at[0]) / L.a, (z - L.at[1]) / L.b)));
-  return k;
+  return Math.min(k, smooth(1.05, 1.5, hypot((x - SALT.at[0]) / SALT.a, (z - SALT.at[1]) / SALT.b))); // (the frozen lake is level ice)
 }
 /**
  * The rolling hills (ROLL), laid over the land once the water is done: what it made lies under them (its valleys, and
@@ -146,6 +147,47 @@ export function raiseRim(W, seed) {
   }
 }
 
+/**
+ * The ridge's mountains (RIDGE.mounts), laid over its wall once the water is done, as the half-ring's are and by the
+ * same rule: summits kind over kind along its length (each its own height by luck, its flanks falling along the ridge
+ * to the saddles beside it), none by a pass nor at the ridge's two ends; from the ridge's foot in, `margin` m of it
+ * are as they were (the land beside it keeps every height and slope), and spurs and gullies run down its faces.
+ */
+export function raiseRidge(W, seed) {
+  const { g, h, land, level } = W, n = g.n, M = RIDGE.mounts, STEP = 10, m = Math.ceil(RIDGE_LEN / STEP) + 1, top = new Float32Array(m), spur = makeNoise(seed ^ STREAM.spurs ^ STREAM.ridge);
+  M.summits.forEach((S, kind) => {
+    const luck = rng((seed ^ STREAM.ridge) + kind), one = new Float32Array(m);
+    for (let a = luck() * S.every[0]; a < RIDGE_LEN; a += S.every[0] * (1 + S.every[1] * (luck() - 0.5))) {
+      const tall = S.tall * (1 + S.luck * (luck() - 0.5)), reach = tall * S.wide;
+      for (let k = Math.max(0, Math.ceil((a - reach) / STEP)); k <= Math.min(m - 1, (a + reach) / STEP); k++) {
+        const u = Math.abs(k * STEP - a) / reach, v = tall * (1 - u) * (1 - S.sharp * u);
+        if (v > one[k]) one[k] = v;
+      }
+    }
+    for (let k = 0; k < m; k++) top[k] += one[k];
+  });
+  let most = 0;
+  for (let k = 0; k < m; k++) {
+    let share = smooth(0, 1, Math.min(k * STEP, RIDGE_LEN - k * STEP) / RIDGE.ends);
+    for (const at of PASS_AT) share = Math.min(share, smooth(M.clear[0], M.clear[1], Math.abs(k * STEP - at)));
+    top[k] = (top[k] + M.lift) * share;
+    most = Math.max(most, top[k]);
+  }
+  if (most > M.most) for (let k = 0; k < m; k++) top[k] *= M.most / most;
+  const d = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) d[i] = land[i] === LAND.ridge ? Infinity : 0;
+  spread(d, n, g.cell); // (m from the ridge's foot: the lands on either side, a pass)
+  for (let i = 0; i < n * n; i++) {
+    if (d[i] <= M.margin[0]) continue;
+    const x = (i % n) * g.cell - g.half, z = Math.floor(i / n) * g.cell - g.half, R = ridgeAt(x, z), lift = top[Math.min(m - 1, Math.round(R.s / STEP))];
+    if (lift <= 0) continue;
+    const t = clamp((d[i] - M.margin[0]) / (M.margin[1] - M.margin[0]), 0, 1), up = t * t * (3 - 2 * t);
+    const ridge = 2 * Math.abs(spur(R.s / M.spurs[0], R.d / M.spurs[1])) - 0.6;
+    h[i] += up * lift * (1 + (M.spurs[2] / 1000) * ridge * (3.6 * (1 - up) + 0.1));
+    level[i] = h[i]; // (dry: the ground is its own water's level)
+  }
+}
+
 /** How far from МИД the rift's middle runs at a bearing, m. */
 export function riftAt(deg) {
   let r = RIFT.r;
@@ -153,32 +195,20 @@ export function riftAt(deg) {
   return r;
 }
 const RIFT_FAR = RIFT.r + RIFT.waves.reduce((sum, w) => sum + w[1], 0) + RIFT.half + 1; // m from МИД: the rift is nearer than this
-// The lands outside the crater and inside it, each found where its `where` holds; a round is laid over the boxes.
-const OUTER = LANDS.map((L, id) => id).filter(id => LANDS[id].where && !LANDS[id].inside).sort((a, b) => (LANDS[b].where.r ? 1 : 0) - (LANDS[a].where.r ? 1 : 0));
-const INNER = LANDS.map((L, id) => id).filter(id => LANDS[id].where && LANDS[id].inside);
-const within = (w, x, z) => (w.r ? hypot(x - w.at[0], z - w.at[1]) < w.r : x >= w.x[0] && x < w.x[1] && z >= w.z[0] && z < w.z[1]);
-const landIn = (ids, x, z, none) => {
-  for (const id of ids) if (within(LANDS[id].where, x, z)) return id;
-  return none;
-};
-const BC = cos(BAY.turn * RAD), BS = sin(BAY.turn * RAD); // (the bay's length runs along (BC, BS))
-
 // What landOf() found out about a point on its way (heightOf() reads it: the two are called one after the other).
 // dx, dz: the point from МИД; open: 0 in the pass .. 1 away from it; wall: how far up the rim's wall the point is,
-// 0 (its foot, and off it) .. 1 (the crest).
-const T = { dx: 0, dz: 0, r0: 0, rr: 0, rc: 0, coast: 0, rift: 0, open: 1, wall: 0 };
+// 0 (its foot, and off it) .. 1 (the crest). The ridge's the same: rwall, ropen; rend: 0 at the ridge's end .. 1 where
+// it is whole; rs: m along it; rpass: the pass nearest along it.
+const T = { dx: 0, dz: 0, r0: 0, rr: 0, rc: 0, coast: 0, rift: 0, open: 1, wall: 0, rwall: 0, ropen: 1, rend: 0, rs: 0, rpass: 0 };
 
 /** The land a point lies in (LAND). n1, n2, n3: the rings', the borders' and the shore's noise there. */
 function landOf(x, z, n1, n2, n3) {
   const dx = x - MID[0], dz = z - MID[1], r0 = hypot(dx, dz), rr = r0 + n1 * WANDER.r;
-  // the shore: how far inland the point is, m (below 0: the sea). The sea all round, the bay cut in from the east;
-  // by МИД all is land; the half-ring's ends reach out into the sea as capes
-  const sea = Math.min(x + ISLAND.w, ISLAND.e - x, z + ISLAND.n, ISLAND.s - z, (ISLAND.corner - Math.abs(x) - Math.abs(z)) * ISLAND.cut);
-  // (how far from the bay's ellipse: (rho - 1) over how fast rho grows there, near enough to the true distance)
-  const bx = (x - BAY.at[0]) * BC + (z - BAY.at[1]) * BS, bz = -(x - BAY.at[0]) * BS + (z - BAY.at[1]) * BC, ea = bx < 0 ? BAY.a : BAY.east;
-  const bu = bx / ea, bv = bz / BAY.b, rho = hypot(bu, bv), grow = rho > 1e-6 ? hypot(bu / ea, bv / BAY.b) / rho : 1 / BAY.b;
-  let coast = Math.min(sea + n3 * ISLAND.wander, (rho - 1) / grow + n3 * BAY.wander);
-  coast = Math.max(coast, ISLAND.mid - r0) + ISLAND.cape * clamp(1 - Math.abs(rr - RIM.crest) / ((RIM.out - RIM.in) / 2), 0, 1);
+  // the shore: how far inland the point is, m (below 0: the sea): the plan's shore, wandering. By МИД all is land;
+  // the half-ring's ends reach out into the sea as capes
+  const S = shoreAt(x, z), isle = S.isle;
+  let coast = S.d + n3 * ISLAND.wander;
+  if (!isle) coast = Math.max(coast, ISLAND.mid - r0) + ISLAND.cape * clamp(1 - Math.abs(rr - RIM.crest) / ((RIM.out - RIM.in) / 2), 0, 1);
   T.coast = coast;
   if (coast <= 0) return LAND.sea;
   const th0 = bearing(dx, dz);
@@ -191,14 +221,27 @@ function landOf(x, z, n1, n2, n3) {
   // the rim's wall; at the pass it is a trough with a long ramp on each side
   const u = rr - RIM.crest;
   T.open = smooth(PASS.half, PASS.half + PASS.shoulder, apart(th0, PASS.at));
-  T.wall = Math.max(0, 1 - Math.abs(u) / (u < 0 ? lerp(PASS.in, RIM.wallIn, T.open) : lerp(PASS.out, RIM.wallOut, T.open)));
+  T.wall = isle ? 0 : Math.max(0, 1 - Math.abs(u) / (u < 0 ? lerp(PASS.in, RIM.wallIn, T.open) : lerp(PASS.out, RIM.wallOut, T.open)));
+  T.rwall = 0;
+  if (isle) return LAND.isle;
   if (T.rc < PEAK.top) return LAND.peak;
   if (Math.abs(r0 - T.rift) < RIFT.half) return LAND.rift;
   if (r0 < T.rift) return LAND.heart;
   if (rr >= RIM.in && rr < RIM.out) return apart(th0, PASS.at) < PASS.half ? LAND.pass : LAND.rim;
   if (T.wall > 0 && T.open > PASS.side) return LAND.rim; // (the pass's shoulders: the wall is wider there than the ring)
-  const xw = x + n2 * WANDER.xy, zw = z + n1 * WANDER.xy; // (the lands' borders wander)
-  return rr < RIM.in ? landIn(INNER, xw, zw, LAND.ash) : landIn(OUTER, xw, zw, LAND.steppe);
+  if (rr < RIM.in) return LAND.heart; // (the crater is one land)
+  // the ridge: a wall along its line, narrower and lower towards its two ends; at a pass a trough through it
+  const R = ridgeAt(x, z);
+  if (R.end > 0) {
+    // (its line wanders east and west, and it is here wider, there narrower)
+    T.rwall = Math.max(0, 1 - Math.abs(R.d + 2 * n3 * RIDGE.wander) / (RIDGE.half * (0.45 + 0.55 * R.end) * (1 + RIDGE.swell * 2 * n1)));
+    T.ropen = R.open;
+    T.rend = R.end;
+    T.rs = R.s;
+    T.rpass = R.pass;
+    if (T.rwall > 0 && R.end > 0.15) return R.open > RIDGE.side ? LAND.ridge : LAND.pass;
+  }
+  return regionAt(x + n2 * WANDER.xy, z + n1 * WANDER.xy); // (the lands' borders wander)
 }
 
 /**
@@ -227,6 +270,11 @@ function heightOf(land, x, z, hills, hilly, lift, rough, N) {
   if (s > 0) { // the rim's wall, with crags on its sides only (so that its crest keeps its height: -1..1, sharp-ridged)
     const far = r0 || 1, sharp = lerp(1, RIM.sharp, open), top = lerp(PASS.h, RIM.h + RIM.vary * N.crest((dx / far) * RIM.wave, (dz / far) * RIM.wave), open), crag = 1 - 4 * Math.abs(N.crag(x, z));
     h = g + (top - g) * (sharp * s + (1 - sharp) * s * s * (3 - 2 * s)) * (1 + RIM.crag * crag * 4 * s * (1 - s) * open);
+  }
+  if (T.rwall > 0) { // the ridge's wall, the same way; its crest's height wanders along it and falls to the land at its ends
+    const w = T.rwall, crest = RIDGE.h + RIDGE.vary * N.crest(T.rs / 420, 7.5), top = g + (lerp(RIDGE.passes[T.rpass].h, crest, T.ropen) - g) * T.rend, crag = 1 - 4 * Math.abs(N.crag(x, z));
+    const sharp = lerp(1, RIDGE.sharp, T.ropen);
+    h = Math.max(h, g + (top - g) * (sharp * w + (1 - sharp) * w * w * (3 - 2 * w)) * (1 + RIM.crag * crag * 4 * w * (1 - w) * T.ropen));
   }
   h += ROUGH.h * 2 * rough * ramp * (1 + ROUGH.crag * clamp((h - g) / 100, 0, 1)) * open;
   return land === LAND.rift ? h : Math.max(ISLAND.least, h);
@@ -284,14 +332,14 @@ export function buildTerrain(seed) {
   return W;
 }
 
-/** The salt flat: level ground, at the mean height of what lay there. */
-function levelSalt(W) {
+/** The frozen lake: level ice, at the mean height of what lay there (once as the land is made, once more after the water has cut it). */
+export function levelSalt(W) {
   const { g, h } = W, n = g.n, [sx, sz] = SALT.at, cells = [];
   let sum = 0, count = 0;
   for (let iz = 0; iz < n; iz++)
     for (let ix = 0; ix < n; ix++) {
       const rho = hypot((ix * g.cell - g.half - sx) / SALT.a, (iz * g.cell - g.half - sz) / SALT.b);
-      if (rho >= 1.3) continue;
+      if (rho >= 1.3 || W.land[ix + iz * n] === LAND.sea) continue; // (the sea's floor stays the sea's)
       cells.push([ix + iz * n, smooth(1.3, 1, rho)]); // (level inside it, a soft edge round it)
       if (rho < 1) {
         sum += h[ix + iz * n];
@@ -300,5 +348,5 @@ function levelSalt(W) {
     }
   for (const [i, share] of cells) h[i] = lerp(h[i], sum / count, share);
 }
-/** Whether a point lies on the salt flat. */
+/** Whether a point lies on the frozen lake. */
 export const onSalt = (x, z) => hypot((x - SALT.at[0]) / SALT.a, (z - SALT.at[1]) / SALT.b) < 1;

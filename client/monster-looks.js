@@ -50,8 +50,9 @@ export function warmLooks(fn) {
 const GLOW = { kinds: ['wispBlue', 'wispRed'], by: 0.6 };
 
 // A kind with no model of its own drawn in another kind's, its colours multiplied by `tint`: the skeleton pirate is a
-// skeleton gone green in the sea (the owner's choice: a skeleton repainted, not a model of Higgsfield's).
-const AS = { pirate: { kind: 'skeleton', tint: 0x9fc9a8 } };
+// skeleton gone green in the sea (the owner's choice: a skeleton repainted, not a model of Higgsfield's); the ice band's
+// wolf and yeti are theirs gone the blue of ice (models of their own: a task for Higgsfield, the owner's to order).
+const AS = { pirate: { kind: 'skeleton', tint: 0x9fc9a8 }, ice: { kind: 'wolf', tint: 0xa9d6ff }, snow: { kind: 'yeti', tint: 0xcfe8ff } };
 
 // another kind's model given colours of its own: its meshes and paints copied (the file is loaded once for both kinds)
 function tinted(root, tint, rigged) {

@@ -25,12 +25,26 @@ test('the places the tests are played at are what they are taken for', () => {
   for (let x = X0; x <= X0 + 130; x += 5) assert.ok(!W.col.blocked(x, Z0) && W.slopeAt(x, Z0).s < 0.06, `the field is not flat and empty at ${x}`);
   assert.ok(HOUSE && W.col.blocked(HOUSE.x, HOUSE.z) && HOUSE.w > 6 && HOUSE.d > 6, 'no house where the corner test wants one');
   for (let x = OLD.X0; x <= OLD.X0 + 130; x += 5) assert.ok(!OLD.W.col.blocked(x, OLD.Z0) && OLD.W.slopeAt(x, OLD.Z0).s < 0.06, `the old world's runway is not flat and empty at ${x}`);
-  assert.ok(DPACK && W.col && DPACK.members.length === DPACK.size && flat(DPACK, startOf(W)) > 1000 && !W.col.blocked(DPACK.x + 40, DPACK.z) && W.waterAt(DPACK.x + 40, DPACK.z) < W.groundAt(DPACK.x + 40, DPACK.z), 'no pack of the weakest tier far from the start, open dry ground by it');
+  assert.ok(DPACK && W.col && DPACK.members.length === DPACK.size && flat(DPACK, QUIET) > 400 && !W.col.blocked(DPACK.x + 40, DPACK.z) && W.waterAt(DPACK.x + 40, DPACK.z) < W.groundAt(DPACK.x + 40, DPACK.z), 'no pack of the weakest tier far from the quiet place, open dry ground by it');
+  assert.ok(QUIET.far > MON.wake + 20 && !W.seaAt(QUIET.x, QUIET.z) && !W.col.blocked(QUIET.x, QUIET.z), `the quietest place of the map has a pack ${QUIET.far.toFixed(0)} m from it`);
 });
 
 // ---- 1. the monsters round the cities ----
+// the quietest place of the island: the dry, free ground furthest from every pack (the hunt is everywhere, pillar 2:
+// a town's own round is what is left), far: m to the nearest pack
+const QUIET = (() => {
+  const packs = W.packs.filter(q => !q.dummy);
+  let best = { x: 0, z: 0, far: 0 };
+  for (let x = -W.edge; x <= W.edge; x += 40)
+    for (let z = -W.edge; z <= W.edge; z += 40) {
+      if (W.seaAt(x, z) || W.col.blocked(x, z) || W.waterAt(x, z) > W.groundAt(x, z)) continue;
+      const far = Math.min(...packs.map(q => Math.hypot(q.x - x, q.z - z)));
+      if (far > best.far && far < 400) best = { x, z, far }; // (not out on an isle nobody comes to)
+    }
+  return best;
+})();
 // a pack of the island's weakest tier, by its place in the list (the same in every game on this map): open dry ground east of it
-const DPACK_I = new Sim(W).monsters.packs.findIndex(q => q.tier === 'D' && !W.col.blocked(q.x + 40, q.z) && W.waterAt(q.x + 40, q.z) < W.groundAt(q.x + 40, q.z) && W.biomeW(q.x + 40, q.z).forest < 0.01);
+const DPACK_I = new Sim(W).monsters.packs.findIndex(q => q.tier === 'D' && !q.dummy && Math.hypot(q.x - QUIET.x, q.z - QUIET.z) > 400 && !W.col.blocked(q.x + 40, q.z) && W.waterAt(q.x + 40, q.z) < W.groundAt(q.x + 40, q.z) && W.biomeW(q.x + 40, q.z).forest < 0.01);
 const dpack = sim => sim.monsters.packs[DPACK_I], DPACK = dpack(new Sim(W));
 const wild = p => OLD.W.cities.some(c => c.id === p.city); // a pack round a city of the old world (Warsaw's: tools/warsaw-test.js)
 test('packs stand round every city, on open land outside it, apart; all eighteen kinds are there', () => {
@@ -113,9 +127,9 @@ test('the old world\'s show: one creature of every kind stands along the runway,
 test('a pack far from her is not stepped; near her it lives: it strolls round its place and stays by it', () => {
   const sim = new Sim(W), p = dpack(sim), packs = () => JSON.stringify(sim.monsters.packs.filter(q => !q.dummy)), was = packs(); // (the drill line's dummies live by her: island-drill.js)
   sim.life = sim.raid.next = Infinity;
-  stand(sim, W.start.x, W.start.z); // (by the Tract, where the town's road begins: the nearest pack over a kilometre off; only the drill line's dummies are near, island-drill.js)
+  stand(sim, QUIET.x, QUIET.z); // (the quietest place of the map: no pack within its waking)
   play(sim, 20);
-  assert.equal(sim.monsters.near.filter(m => !m.dummy).length, 0, 'creatures live though she is a kilometre away');
+  assert.equal(sim.monsters.near.filter(m => !m.dummy).length, 0, 'creatures live though no pack is near her');
   assert.equal(packs(), was, 'a pack far from her changed');
   stand(sim, p.x + 40, p.z); // (out of their sight)
   const from = p.members.map(m => ({ x: m.x, z: m.z }));
@@ -396,7 +410,7 @@ test('five minutes of wild keys in a city under invasion after invasion: never a
   assert.ok(sim.told > 20 && sim.monsters.shots.every(s => Number.isFinite(s.x + s.y + s.z)));
 });
 
-test('a sort of a kind (SUBS): a skeleton pirate is a skeleton three times as strong that shoots from afar and rushes in; the bay has packs of them, and a big pack of its skeletons has one; the wire keeps the sort', () => {
+test('a sort of a kind (SUBS): a skeleton pirate is a skeleton three times as strong that shoots from afar and rushes in; the meadows\' coast has packs of them, and a big pack of its skeletons has one; the wire keeps the sort', () => {
   const sim = alone(), h = stand(sim, X0, Z0), plain = beast(sim, 'skeleton', X0 + 60, Z0 + 40), pir = beast(sim, 'skeleton', X0 + 9, Z0, { sub: 'pirate' }), U = SUBS.skeleton.pirate;
   assert.ok(pir.kind === 'skeleton' && pir.sub === 'pirate' && pir.tier === plain.tier, 'a pirate is not a skeleton of its own sort (its card and its taming are its kind\'s)');
   assert.ok(pir.max === plain.max * U.hp && Math.abs(pir.dmg - plain.dmg * U.dmg) < 1e-9 && pir.range === U.range, 'a pirate is not three times as strong, or does not reach as far as its pistol');
@@ -408,18 +422,52 @@ test('a sort of a kind (SUBS): a skeleton pirate is a skeleton three times as st
   const rush = alone(), her = stand(rush, X0, Z0), p2 = beast(rush, 'skeleton', X0 + 10, Z0, { sub: 'pirate' });
   p2.featCd = 0;
   assert.ok(until(rush, 1, () => p2.feat >= 0) && until(rush, 3, () => her.hp < FIGHT.hp), 'it did not rush at her');
-  // where they stand: packs of pirates by the bay's sea; in the bay a pack of three skeletons or more has its last one a pirate
-  const bay = W.packs.filter(p => p.city === 'bay');
-  assert.ok(bay.some(p => p.kind === 'skeleton' && p.sub === 'pirate') && !W.packs.some(p => p.sub && p.city !== 'bay' && !p.test), 'no packs of pirates by the bay, or some elsewhere');
-  const mixed = { x: X0 + 80, z: Z0, out: 0, city: 'bay', tier: 'D', kind: 'skeleton', size: 3, members: [], wait: 0, lv: 20 };
+  // where they stand: packs of pirates by the meadows' sea; in the meadows a pack of three skeletons or more has its last one a pirate
+  const coast = W.packs.filter(p => p.city === 'meadows');
+  assert.ok(coast.some(p => p.kind === 'skeleton' && p.sub === 'pirate') && !W.packs.some(p => p.sub === 'pirate' && p.city !== 'meadows' && !p.test), 'no packs of pirates by the meadows\' sea, or some elsewhere');
+  const mixed = { x: X0 + 80, z: Z0, out: 0, city: 'meadows', tier: 'D', kind: 'skeleton', size: 3, members: [], wait: 0, lv: 20 };
   sim.monsters.fill(mixed);
   assert.deepEqual(mixed.members.map(m => m.sub || ''), ['', '', 'pirate'], 'a big pack of the bay\'s skeletons has no pirate at its end');
-  const small = { ...mixed, size: 2, members: [] }, meadow = { ...mixed, city: 'meadows', members: [] };
+  const small = { ...mixed, size: 2, members: [] }, meadow = { ...mixed, city: 'hope', members: [] };
   sim.monsters.fill(small), sim.monsters.fill(meadow);
   assert.ok(![...small.members, ...meadow.members].some(m => m.sub), 'a small pack, or one of another land, has a pirate');
   // the wire: the page gets the sort, and with it its whole health
   const back = readMon(packMon(pir));
   assert.ok(back.sub === 'pirate' && back.max === pir.max && !readMon(packMon(plain)).sub, 'the wire lost the sort');
+});
+
+test('the ice band\'s sorts: an ice wolf and a snow yeti are a wolf and a yeti of tier B, as strong as the kinds they hunt beside; their packs stand in the tundra and the ice land, of its levels; a heroine under level 30 does not meet them', () => {
+  const sim = alone(), h = stand(sim, X0, Z0), wolf = beast(sim, 'wolf', X0 + 60, Z0 + 40), ice = beast(sim, 'wolf', X0 + 9, Z0, { sub: 'ice' }), yeti = beast(sim, 'yeti', X0 + 60, Z0 - 40), snow = beast(sim, 'yeti', X0 + 70, Z0 - 40, { sub: 'snow' });
+  for (const [m, plain, U, kind] of [[ice, wolf, SUBS.wolf.ice, 'wolf'], [snow, yeti, SUBS.yeti.snow, 'yeti']]) {
+    const B = beastOf(kind, m.sub);
+    assert.ok(m.kind === kind && B.tier === 'B' && SPECIES[kind].tier === 'D' && B.name === U.name, `${U.name} is not a ${kind} of tier B`);
+    assert.ok(m.max === plain.max * U.hp && Math.abs(m.dmg - plain.dmg * U.dmg) < 1e-9, `${U.name}: ${m.max} health, a blow of ${m.dmg}`);
+    // as strong as tier B's own kinds: between a half and twice a centaur's and a naga's
+    for (const k of ['centaur', 'naga']) assert.ok(B.hp > SPECIES[k].hp / 2 && B.hp < SPECIES[k].hp * 2 && B.dmg > SPECIES[k].dmg / 2 && B.dmg < SPECIES[k].dmg * 2, `${U.name} beside a ${k}`);
+    const back = readMon(packMon(m));
+    assert.ok(back.sub === m.sub && back.max === m.max, 'the wire lost the sort');
+  }
+  ice.featCd = 600;
+  assert.ok(until(sim, 6, () => h.hp < FIGHT.hp), 'the ice wolf did not come for her');
+  // where they stand: the ice wolves in the tundra and the ice land, the snow yetis in the ice land; each of its land's levels, within tier B's band
+  const packs = W.packs.filter(p => p.layer !== 'test' && ((p.kind === 'wolf' && p.sub === 'ice') || (p.kind === 'yeti' && p.sub === 'snow'))); // (the developer's test field has one of every sort: config/test-packs.js)
+  const of = (kind, city) => packs.filter(p => p.kind === kind && p.city === city);
+  assert.ok(of('wolf', 'tundra').length >= 5 && of('wolf', 'ice').length >= 5 && of('yeti', 'ice').length >= 5, `${of('wolf', 'tundra').length} packs of ice wolves in the tundra, ${of('wolf', 'ice').length} in the ice land, ${of('yeti', 'ice').length} of snow yetis there`);
+  assert.ok(packs.every(p => ['tundra', 'ice'].includes(p.city) && p.tier === 'B' && p.lv >= BANDS.B[0] && p.lv <= BANDS.B[1]), 'a pack of them out of the ice band, or out of its levels');
+  assert.ok(of('wolf', 'tundra').every(p => p.lv >= 30 && p.lv <= 40) && packs.filter(p => p.city === 'ice').every(p => p.lv >= 40 && p.lv <= 55), 'their levels are not their lands\'');
+  // (the plain wolves and yetis stay where they were: none in the ice band)
+  assert.ok(!W.packs.some(p => ['tundra', 'ice'].includes(p.city) && ['wolf', 'yeti'].includes(p.kind) && !p.sub && !p.dummy), 'a plain wolf or yeti in the ice band');
+  // her level: tier B is there from level 30 on (progress.js sees)
+  const low = new Sim(W), p = low.monsters.packs.find(q => q.sub === 'ice' && q.layer !== 'test');
+  low.levels = true;
+  low.hero.lvl = 20;
+  stand(low, p.x + 6, p.z);
+  play(low, 3);
+  assert.equal(low.monsters.near.filter(m => m.sub === 'ice' && !m.dead).length, 0, 'at level 20 an ice wolf is there for her');
+  low.hero.lvl = 32;
+  play(low, 3);
+  assert.ok(low.monsters.near.some(m => m.sub === 'ice'), 'at level 32 no ice wolf is there for her');
+  console.log(`      ${of('wolf', 'tundra').length} + ${of('wolf', 'ice').length} packs of ice wolves (levels ${Math.min(...packs.filter(p => p.kind === 'wolf').map(p => p.lv))}–${Math.max(...packs.filter(p => p.kind === 'wolf').map(p => p.lv))}), ${of('yeti', 'ice').length} of snow yetis (${Math.min(...packs.filter(p => p.kind === 'yeti').map(p => p.lv))}–${Math.max(...packs.filter(p => p.kind === 'yeti').map(p => p.lv))})`);
 });
 
 run();

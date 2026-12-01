@@ -48,6 +48,20 @@ function dressIn(v, look) {
     col.needsUpdate = true;
   }
 }
+// a copy's shapes that take a person's own colours (their points' colours cloned: the rest is the model's, shared)
+function paintsOf(root) {
+  const paints = [];
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const col = o.geometry.getAttribute('color');
+    if (!col) return;
+    o.geometry = o.geometry.clone();
+    paints.push({ col: o.geometry.getAttribute('color'), base: Float32Array.from({ length: col.count * 3 }, (_, k) => col.getComponent(Math.floor(k / 3), k % 3)), pos: o.geometry.getAttribute('position') });
+  });
+  return paints;
+}
+/** A copy of a person's model (clone of ped-a, ped-b) in the colours of her number: a townsman of Hope (npc-view.js). */
+export const paintCopy = (root, look) => dressIn({ paints: paintsOf(root) }, look);
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 // the clip of what she is doing
 const CLIP = { walk: 'walk', door: 'walk', out: 'walk', back: 'walk', flee: 'run', down: 'fall' };
@@ -71,17 +85,13 @@ export class PedViews {
   dress(g, i) {
     const pool = [];
     for (let n = 0; n < PEDS.most; n++) {
-      const root = clone(g.scene), paints = [];
+      const root = clone(g.scene);
       root.traverse(o => {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.frustumCulled = false; // (the box of its rest pose: mid-clip it would vanish at the screen's edge)
-        // (her own colours: the shape's points' colours of her own; the rest of the shape and the material are shared)
-        const col = o.geometry.getAttribute('color');
-        if (!col) return;
-        o.geometry = o.geometry.clone();
-        paints.push({ col: o.geometry.getAttribute('color'), base: Float32Array.from({ length: col.count * 3 }, (_, k) => col.getComponent(Math.floor(k / 3), k % 3)), pos: o.geometry.getAttribute('position') });
       });
+      const paints = paintsOf(root); // (her own colours: the shape's points' colours of her own; the rest of the shape and the material are shared)
       const mixer = new THREE.AnimationMixer(root), clips = Object.fromEntries(g.animations.map(c => [c.name, mixer.clipAction(c)]));
       if (clips.fall) (clips.fall.setLoop(THREE.LoopOnce, 1), (clips.fall.clampWhenFinished = true));
       // (the first is never hidden, shrunk to nothing when nobody wears it: its shader is built now, not when a person comes)

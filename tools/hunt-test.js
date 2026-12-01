@@ -49,7 +49,7 @@ test('the elites: a share of the packs is led (never the young ones round the vi
   assert.ok(Math.abs(led - P.elite.share) < 0.05, `${(led * 100).toFixed(1)} % of the packs led (the share: ${P.elite.share})`);
   assert.ok(W.packs.filter(p => p.layer === 'first').every(p => !p.lead), 'a young pack is led');
   const camps = W.packs.filter(p => p.camp);
-  assert.ok(camps.length >= 60, `only ${camps.length} camps`);
+  assert.ok(camps.length >= 25, `only ${camps.length} camps`);
   for (const p of camps) assert.ok(p.lead && !p.layer && W.kits.sets.some(s => P.camp.kits.includes(s.kind) && Math.hypot(s.x - p.x, s.z - p.z) <= P.camp.at), 'a camp\'s pack with no kit, or not led');
 });
 

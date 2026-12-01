@@ -1,5 +1,5 @@
 // The checks of her tasks (shared/quests.js), run in Node with no browser:  node tools/quests-test.js
-// The elder stands by the middle of the village of Hope, on free ground, worked out from the map alone; a new heroine
+// The elder stands on the square of the town of Hope, on free ground, worked out from the map alone; a new heroine
 // stands out of the town facing him, and her way to him on foot is open; walking up to him, on foot, ends the first
 // task and turns her to him; the wolves and then the orcs are counted, others not; what she has done is kept between
 // visits; a game that has not begun them has none.
@@ -48,7 +48,9 @@ const told = (sim, kind) => sim.events.filter(e => e.kind === kind).map(e => e.q
 
 test('the places the tasks name are on the island, and the first task leads to the elder of Hope', () => {
   for (const q of QUESTS) if (q.go) assert.ok(W.sites.some(s => s.key === q.go), `no place «${q.go}» on the island`);
-  for (const q of QUESTS) if (q.who) assert.ok(NPCS[q.who] && NPCS[q.who].at === q.go, `the task «${q.id}» names a person «${q.who}» who is not of its place`);
+  // (the elder stands on the square of the town of Hope: a place of the town, hope-town.js W.hopeTown.places)
+  const townOf = at => (W.hopeTown && W.hopeTown.places.some(p => p.key === at) ? W.hopeTown.key : at);
+  for (const q of QUESTS) if (q.who) assert.ok(NPCS[q.who] && townOf(NPCS[q.who].at) === q.go, `the task «${q.id}» names a person «${q.who}» who is not of its place`);
   const sim = begun();
   assert.equal(sim.quests.now.id, 'hope');
   assert.deepEqual(told(sim, 'questNew'), ['hope']);
@@ -56,17 +58,17 @@ test('the places the tasks name are on the island, and the first task leads to t
   assert.ok(g && g.key === 'elder' && g === elder(), 'the first task does not lead to the elder');
 });
 
-test('the elder stands by the middle of Hope, on free dry ground, facing its road: worked out from the map alone', () => {
-  const s = hope(), P = NPCS.elder, sites = JSON.stringify(W.sites), n = spotOf(W, 'elder'), far = Math.hypot(n.x - s.x, n.z - s.z);
-  assert.ok(far <= P.far, `he stands ${far.toFixed(1)} m from the village's middle`);
+test('the elder stands on the square of the town of Hope, on free dry ground, looking out over it to the main street: worked out from the map alone', () => {
+  const s = placeOf(W, NPCS.elder.at), P = NPCS.elder, T = W.hopeTown, sites = JSON.stringify(W.sites), n = spotOf(W, 'elder'), far = Math.hypot(n.x - s.x, n.z - s.z);
+  assert.ok(far <= P.far && Math.hypot(n.x - T.x, n.z - T.z) < T.r, `he stands ${far.toFixed(1)} m from the town's square, or out of the town`);
   assert.ok(isFree(W, n.x, n.z, P.room, n.y), `no room of ${P.room} m round him`);
   assert.ok(W.waterAt(n.x, n.z) <= W.groundAt(n.x, n.z) && Math.abs(n.y - W.groundAt(n.x, n.z)) < 0.5, 'he stands in water, or not on the ground');
-  assert.ok(Math.sin(n.yaw) * (s.qx - n.x) + Math.cos(n.yaw) * (s.qz - n.z) > 0, 'he does not face the road');
+  assert.ok(Math.sin(n.yaw) * -s.nx + Math.cos(n.yaw) * -s.nz > 0.9, 'he does not look out over the square to the main street');
   assert.deepEqual(spotOf(W, 'elder'), n, 'worked out again, he stands elsewhere');
   assert.deepEqual(npcAt(W, 'elder'), n);
   assert.equal(JSON.stringify(W.sites), sites, 'working out his spot wrote to the map');
   assert.equal(spotOf({ sites: [] }, 'elder'), null, 'a map with no village of Hope has an elder');
-  console.log(`      (he stands ${far.toFixed(1)} m from the middle of ${s.name})`);
+  console.log(`      (he stands ${far.toFixed(1)} m from the square of ${T.name})`);
 });
 
 test('a new heroine begins where the island says the game begins (by the drill line, island-drill.js), on dry ground, given her first task; a map that says nothing puts her out of the town, facing the elder', () => {
@@ -150,7 +152,7 @@ test('her way on foot to the elder is open: she runs it, and walking up to him e
     while (at < way.length - 1 && Math.hypot(way[at].x - h.x, way[at].z - h.z) < 2) at++;
     return go(way[at].x - h.x, way[at].z - h.z);
   };
-  const most = Math.ceil((way.length / 10 + 20) * 60);
+  const most = Math.ceil((way.length / 6 + 20) * 60); // (the way is the Tract's 1.8 km from the quay now: at her run of some 8 m/s over the land)
   let k = 0;
   for (; k < most && sim.quests.i === 0; k++) sim.step(steer());
   assert.equal(sim.quests.i, 1, `she did not reach the elder in ${(most / 60).toFixed(0)} s (stuck ${Math.hypot(n.x - h.x, n.z - h.z).toFixed(1)} m from him)`);
@@ -158,15 +160,15 @@ test('her way on foot to the elder is open: she runs it, and walking up to him e
   console.log(`      (a way of ${way.length} squares of a metre, run in ${(k / 60).toFixed(1)} s)`);
 });
 
-test('walking up to the elder, on foot, ends the first task; in her car, or anywhere else in the village, not', () => {
-  const sim = begun(), h = sim.hero, n = elder(), s = hope(), r = QUESTS[0].r;
+test('walking up to the elder, on foot, ends the first task; in her car, or anywhere else in the town, not', () => {
+  const sim = begun(), h = sim.hero, n = elder(), s = W.hopeTown, r = QUESTS[0].r;
   for (let k = 0; k < 30; k++) sim.step(NO_INPUT);
   assert.equal(sim.quests.i, 0, 'the task ended before she came');
   // in the village, a few metres past his reach
   const by = freeSpot(W, n.x + (r + 4) * Math.sin(n.yaw), n.z + (r + 4) * Math.cos(n.yaw), HERO.r, n.y, 4);
   Object.assign(h, { x: by.x, z: by.z, y: W.surfaceAt(by.x, by.z), vx: 0, vz: 0 });
   sim.step(NO_INPUT);
-  assert.ok(Math.hypot(h.x - s.x, h.z - s.z) < s.r && sim.quests.i === 0, 'the task ended in the village, away from him');
+  assert.ok(Math.hypot(h.x - s.x, h.z - s.z) < s.r && sim.quests.i === 0, 'the task ended in the town, away from him');
   // in her car beside him
   Object.assign(sim.car, { x: by.x, z: by.z, y: W.surfaceAt(by.x, by.z), vx: 0, vz: 0, yaw: n.yaw });
   Object.assign(h, { x: by.x + 1.6, z: by.z });
@@ -455,7 +457,7 @@ function sided(lvl = 1) {
 }
 /** She stands on foot `far` m in front of a person, facing him (a free spot, on the ground). */
 function standBy(sim, key, far = 1.6) {
-  const n = npcAt(W, key), at = freeSpot(W, n.x + far * Math.sin(n.yaw), n.z + far * Math.cos(n.yaw), HERO.r, n.y, 1) || n;
+  const n = sim.quests.who(key), at = freeSpot(W, n.x + far * Math.sin(n.yaw), n.z + far * Math.cos(n.yaw), HERO.r, n.y, 1) || n; // (one who walks the town: where he is now, hope-folk.js)
   put(sim.hero, at.x, at.z, Math.atan2(n.x - at.x, n.z - at.z));
   return n;
 }
@@ -469,12 +471,19 @@ function talkTo(sim, key) {
 
 test('the side tasks name places and people the island has: each giver stands on free dry ground by his place, apart from the others; each task\'s words are there, its levels within 1–20', () => {
   const ids = new Set(), kinds = new Set();
+  const standing = Object.keys(NPCS).filter(k => !NPCS[k].walk), walker = sided(); // (those who walk the town of Hope: tools/hope-test.js)
   for (const key in NPCS) {
-    const n = npcAt(W, key), P = NPCS[key], at = placeOf(W, P.at);
+    const P = NPCS[key];
+    assert.ok(PEOPLE[key] && TO[key] && CHAT[key], `«${key}» has no name or words`);
+    if (P.walk) {
+      const n = walker.quests.who(key);
+      assert.ok(n && isFree(W, n.x, n.z, 0.35, n.y), `«${key}», who walks the town, is not in it or stands in a wall`);
+      continue;
+    }
+    const n = npcAt(W, key), at = placeOf(W, P.at);
     assert.ok(at && n, `the person «${key}» has no place («${P.at}») or no spot on the island`);
     assert.ok(isFree(W, n.x, n.z, P.room, n.y) && W.waterAt(n.x, n.z) <= W.groundAt(n.x, n.z) && Math.abs(n.y - W.groundAt(n.x, n.z)) < 0.5, `«${key}» stands in a wall, in water or off the ground`);
-    for (const k in NPCS) if (k !== key) assert.ok(Math.hypot(npcAt(W, k).x - n.x, npcAt(W, k).z - n.z) > 3, `«${key}» stands in «${k}»`);
-    assert.ok(PEOPLE[key] && TO[key] && CHAT[key], `«${key}» has no name or words`);
+    for (const k of standing) if (k !== key) assert.ok(Math.hypot(npcAt(W, k).x - n.x, npcAt(W, k).z - n.z) > 3, `«${key}» stands in «${k}»`);
   }
   for (const q of SIDES) {
     assert.ok(!ids.has(q.id) && SIDE_TEXT[q.id] && SIDE_TEXT[q.id].offer && SIDE_TEXT[q.id].done && SIDE_TEXT[q.id].wait, `the side task «${q.id}» is twice, or has no words`);
@@ -491,7 +500,7 @@ test('the side tasks name places and people the island has: each giver stands on
     }
   }
   assert.deepEqual([...kinds].sort(), ['bring', 'deliver', 'find', 'kill'], 'not every sort of side task is there');
-  assert.ok(ids.size >= 10 && ids.size <= 40); // (the stops' tasks among them: config/stop-quests.js)
+  assert.ok(ids.size >= 10 && ids.size <= 50); // (the stops' tasks among them: config/stop-quests.js; the town of Hope's: config/hope-quests.js)
   assert.equal(placeOf(W, 'kit:nothing@hope'), null);
   assert.equal(placeOf(W, 'nowhere'), null);
   assert.equal(placeOf({ sites: [], questPlaces: [{ key: 'cave', x: 1, z: 2, spots: [{ x: 3, z: 4 }] }] }, 'cave').key, 'cave', 'a quest place of the settlements is not found by its key');
@@ -575,18 +584,18 @@ test('a side task to bring a thing: F picks it up where it lies (only within rea
   assert.deepEqual(talkTo(far, 'innkeeper').map(e => e.kind), ['sideDone']);
 });
 
-test('the village of Hope has tasks of its own for her first minutes: its people stand in the village on her way on foot from the elder; a toy fetched from the field, horseshoes taken to the farmer, then his wolves', () => {
-  const s = hope(), e = elder(), places = [...['smith', 'child', 'farmer'].map(k => npcAt(W, k)), thingAt(W, 'part:scarecrow@hope')];
+test('the town of Hope has tasks of its own for her first minutes: the smith at his workshop, the child and the farmer walking its streets, the toy in its park, all on her way on foot from the elder; a toy fetched from the park, horseshoes taken to the farmer, then his wolves', () => {
+  const T = W.hopeTown, e = elder(), walk = sided(), places = [npcAt(W, 'smith'), walk.quests.who('child'), walk.quests.who('farmer'), thingAt(W, 'hope-park')];
   for (const p of places) {
-    assert.ok(p && Math.hypot(p.x - s.x, p.z - s.z) < s.r, 'a person or a thing of the village\'s tasks is not in the village');
-    assert.ok(wayOnFoot(e.x + 1.5, e.z, e.y, p, 2.2), `no way on foot from the elder to (${(p.x - s.x).toFixed(0)}, ${(p.z - s.z).toFixed(0)})`);
+    assert.ok(p && Math.hypot(p.x - T.x, p.z - T.z) < T.r, 'a person or a thing of the town\'s tasks is not in the town');
+    assert.ok(wayOnFoot(e.x + 1.5, e.z, e.y, p, 2.2), `no way on foot from the elder to (${(p.x - T.x).toFixed(0)}, ${(p.z - T.z).toFixed(0)})`);
   }
   const sim = sided(), S = sim.quests.side;
-  // the child's toy: picked up by the scarecrow, given back
+  // the child's toy: picked up in the park, given back
   assert.equal(S.mark('child'), '!');
   talkTo(sim, 'child');
   assert.ok(S.on.some(q => q.id === 'toy'), 'the child gave no task');
-  const t = thingAt(W, 'part:scarecrow@hope'), by = freeSpot(W, t.x + 1.2, t.z, HERO.r, t.y, 1.5);
+  const t = thingAt(W, 'hope-park'), by = freeSpot(W, t.x + 1.2, t.z, HERO.r, t.y, 1.5);
   put(sim.hero, by.x, by.z);
   sim.step(F);
   assert.equal(S.mark('child'), '?', 'the toy was not picked up');
@@ -599,12 +608,12 @@ test('the village of Hope has tasks of its own for her first minutes: its people
   assert.equal(S.mark('farmer'), '!');
   talkTo(sim, 'farmer');
   assert.ok(S.on.some(q => q.id === 'sheep'));
-  felled(sim, 'wolf', 3); // (felled anywhere in a test: killed() counts where she is: in the village)
-  assert.equal(S.mark('farmer'), '?', 'three wolves by the village did not make the task ready');
+  felled(sim, 'wolf', 3); // (felled anywhere in a test: killed() counts where she is: in the town)
+  assert.equal(S.mark('farmer'), '?', 'three wolves by the town did not make the task ready');
   const cards = sim.loot.cards.wolf || 0;
   assert.ok(talkTo(sim, 'farmer').some(e => e.kind === 'sideDone' && e.q === 'sheep'));
   assert.equal(sim.loot.cards.wolf, cards + 1, 'no card for the wolves');
-  assert.equal(sim.quests.i, 1, 'the village tasks moved her main task'); // (the wolves count for the elder's too, as she fells them)
+  assert.equal(sim.quests.i, 1, 'the town\'s tasks moved her main task'); // (the wolves count for the elder's too, as she fells them)
 });
 
 test('side tasks are offered at her level only; she has SIDE.most at most (then a giver says so); a thing given by a task is rolled by the tasks\' own luck: the drops\' stream is not shifted', () => {

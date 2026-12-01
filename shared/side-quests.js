@@ -17,11 +17,22 @@ import { SIDES, SIDE, NPCS } from './config/quests.js';
 import { HERO } from './config/core.js';
 import { MAX_LEVEL } from './config/progress.js';
 import { SPECIES } from './config/bestiary.js';
-import { placeOf, npcAt, thingAt } from './quest-places.js';
+import { placeOf, thingAt } from './quest-places.js';
 import { need, gainXp } from './progress.js';
 import { rng } from './noise.js';
 
 const GOT = 1e6; // the most a record may say she has of a task (more is no record the game wrote)
+const lives = new WeakMap(); // the map → whether a task's creatures live within its reach, by its id (the map never changes)
+/** Does a pack of a kill task's kinds live within its reach (its `near` place, r m)? Worked out once for a map. */
+function livesNear(W, q) {
+  let all = lives.get(W);
+  if (!all) lives.set(W, (all = new Map()));
+  if (!all.has(q.id)) {
+    const p = q.near && placeOf(W, q.near);
+    all.set(q.id, !q.kill || (!!p && (W.packs || []).some(k => q.kill.includes(k.kind) && !k.dummy && (k.x - p.x) ** 2 + (k.z - p.z) ** 2 <= q.r * q.r)));
+  }
+  return all.get(q.id);
+}
 const BY_ID = new Map(SIDES.map((q, i) => [q.id, i]));
 /** What a side task asks: 'kill', 'bring', 'find' or 'deliver'. @param {typeof SIDES[number]} q */
 export const sortOf = q => (q.kill ? 'kill' : q.bring ? 'bring' : q.find ? 'find' : 'deliver');
@@ -92,10 +103,10 @@ export class SideQuests {
   task(id) {
     return SIDES[BY_ID.get(id)];
   }
-  /** Can this task be had on this map: its people stand somewhere and its places are there. */
+  /** Can this task be had on this map: its people are somewhere, its places are there, and its creatures live within its reach. */
   can(q) {
-    const W = this.sim.world, p = q.near || q.bring || q.find;
-    return !!npcAt(W, q.by) && (!q.to || !!npcAt(W, q.to)) && (!p || !!placeOf(W, p)) && (!q.bring || !!thingAt(W, q.bring));
+    const W = this.sim.world, M = this.main, p = q.near || q.bring || q.find;
+    return !!M.who(q.by) && (!q.to || !!M.who(q.to)) && (!p || !!placeOf(W, p)) && (!q.bring || !!thingAt(W, q.bring)) && (!q.again || livesNear(W, q));
   }
   /** The tasks a person offers her now, in their order (none while she has SIDE.most). @param {string} key */
   offers(key) {
@@ -129,7 +140,7 @@ export class SideQuests {
     for (const t of this.on) {
       const q = this.task(t.id);
       let g = null;
-      if (isReady(q, t.got)) g = npcAt(W, handTo(q));
+      if (isReady(q, t.got)) g = this.main.who(handTo(q));
       else if (q.bring) g = thingAt(W, q.bring);
       else if (q.find) g = placeOf(W, q.find);
       else if (q.near) g = placeOf(W, q.near);
@@ -218,7 +229,7 @@ export class SideQuests {
       }
     let n = null, nd = SIDE.talk;
     for (const key in NPCS) {
-      const p = npcAt(W, key), d = p ? Math.hypot(p.x - h.x, p.z - h.z) : Infinity;
+      const p = this.main.who(key), d = p ? Math.hypot(p.x - h.x, p.z - h.z) : Infinity;
       if (d < nd && Math.abs(p.y - h.y) < HERO.h) (n = p), (nd = d);
     }
     return { thing: null, n };
@@ -233,7 +244,7 @@ export class SideQuests {
   hand(t, key) {
     const q = this.task(t.id), h = this.sim.hero, L = this.sim.loot;
     this.on.splice(this.on.indexOf(t), 1);
-    this.done.push(q.id);
+    if (!q.again) this.done.push(q.id); // (a task that comes back is never kept as done: it is offered again)
     this.sim.tell('sideDone', { q: q.id, by: key });
     const lvl = Math.min(Math.max(h.lvl, q.lv[0]), q.lv[1]);
     if (q.xp && h.lvl < MAX_LEVEL) gainXp(this.sim, Math.round(need(lvl) * q.xp));

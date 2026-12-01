@@ -27,8 +27,10 @@ import { townSpots } from './town.js';
 /**
  * A place for a chest. by: what hides it ('rock': a thing of the land, 'ruin': a thing of a kit, 'tree', 'water',
  * 'camp': a camp's fire, guarded by its pack (a camp's square has no other place), 'town': a house of the town's outer
- * blocks (the town's squares have no other place), or 'open': nothing); lv, tier: the level and the creatures' tier of its land there.
- * @typedef {{x:number, y:number, z:number, yaw:number, by:string, lv:number, tier:'D' | 'C' | 'B' | 'A' | 'S'}} Spot
+ * blocks (the town's squares have no other place), 'vault': a map's own, the mine's behind its boss (mine-map.js),
+ * or 'open': nothing); lv, tier: the level and the creatures' tier of its land there; rare, wait: a map's own chest
+ * says its rarity and the s it lies opened (else by the seed, and CHESTS.wait).
+ * @typedef {{x:number, y:number, z:number, yaw:number, by:string, lv:number, tier:'D' | 'C' | 'B' | 'A' | 'S', rare?:number, wait?:number[]}} Spot
  * A chest alive. id: its number (its square's, times GENS, and which of the square's chests it is); rare: 0..3.
  * @typedef {Spot & {id:number, key:number, g:number, rare:number}} Chest
  * What was in a chest, for the page to show: experience, a thing, a cube of enchanting, a card.
@@ -53,6 +55,7 @@ const NONE = Object.freeze([]);
 
 /** The places of a square of a map (the island's: another map has none). @param W @param {number} key @returns {readonly Spot[]} */
 export function spotsOf(W, key) {
+  if (W.chestSpots) return W.chestSpots((Math.floor(key / SIDE) - HALF) * C.cell, ((key % SIDE) - HALF) * C.cell, C.cell); // (a map that lays its own: the mine's vault)
   const G = W.island;
   if (!G || !G.packs) return NONE;
   let M = MAPS.get(W);
@@ -137,7 +140,7 @@ export function chestAt(W, key, g) {
   if (!n) return null;
   const seed = W.seed ^ SALT, stride = n > 1 ? 1 + Math.floor(hash2(key, 1, seed) * (n - 1)) : 0;
   const spot = spots[0].by === 'camp' ? spots[0] : spots[(Math.floor(hash2(key, 0, seed) * n) + g * stride) % n]; // (a camp's square: always in the camp)
-  return { ...spot, id: key * GENS + (g % GENS), key, g, rare: pick(C.rare[TIERS.indexOf(spot.tier)], hash2(key, 2 + g, seed)) };
+  return { ...spot, id: key * GENS + (g % GENS), key, g, rare: spot.rare ?? pick(C.rare[TIERS.indexOf(spot.tier)], hash2(key, 2 + g, seed)) };
 }
 /** A chest by its number (the page's, of a snapshot). */
 export const chestOf = (W, id) => chestAt(W, Math.floor(id / GENS), id % GENS);
@@ -191,8 +194,8 @@ export class Pool {
     if (m && m.by.includes(who)) return false;
     if (!m) m = this.moved[c.key] = { g: 0, by: [], at: 0 };
     if (!m.by.length) {
-      const k = hash2(c.key, -1 - c.g, this.world.seed ^ SALT);
-      m.at = tick + Math.round((C.wait[0] + (C.wait[1] - C.wait[0]) * k) / TICK);
+      const k = hash2(c.key, -1 - c.g, this.world.seed ^ SALT), wait = c.wait || C.wait;
+      m.at = tick + Math.round((wait[0] + (wait[1] - wait[0]) * k) / TICK);
       this.due.push(c.key);
     }
     m.by.push(who);

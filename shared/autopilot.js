@@ -34,8 +34,9 @@ const BLADE_WAY = 6; // m: a creature further than this the blade runs to along 
  * A place she may go to: a town, a village or a stop of the map, with what she needs to choose it.
  * @typedef {{name:string, x:number, z:number, r:number, town:boolean, lvs:number[]}} Area  lvs: the levels of the packs round it
  *
- * What she is at now.
- * @typedef {{kind:'hunt' | 'loot' | 'drive' | 'stroll' | 'quest', from:number, until:number, done:boolean, [more:string]:any}} Act
+ * What she is at now: 'hunt', 'loot', 'drive', 'stroll', 'quest' (and a player made of this one, its own: the
+ * auto-battle's, shared/autobattle.js).
+ * @typedef {{kind:string, from:number, until:number, done:boolean, [more:string]:any}} Act
  */
 
 /** The places of a map she may go to. @returns {Area[]} */

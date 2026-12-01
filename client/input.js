@@ -100,6 +100,11 @@ export class Input {
     this.onTouch = null; // (the game taken up with a tap: client/touch.js asks for the whole screen then)
     /** @type {((inp: import('../shared/sim.js').Input) => void) | null} */
     this.assist = null; // (a phone's aim: a step's keys turned to the creature before her, client/touch-aim.js)
+    // a player that is a program, asked for her keys before the hand while it is on (the auto-battle:
+    // client/autobattle.js): its keys, or null (the hand plays: it has let go, a key of hers took the hero back); the
+    // game is played while it is on, the mouse captured or not; the camera's move of the frame passes through it
+    /** @type {{on:boolean, keys:(input:Input) => import('../shared/sim.js').Input | null, turn:(d:{x:number, y:number}) => void} | null} */
+    this.bot = null;
     addEventListener('keydown', e => {
       if (this.playing && e.ctrlKey) e.preventDefault();
       if (!this.playing && e.ctrlKey) return; // (paused, Ctrl+R is the browser's: the page can be loaded again)
@@ -155,7 +160,7 @@ export class Input {
 
   /** The game is played: the mouse is the game's, or the map's while it is open (the game runs on under the map). */
   get playing() {
-    return this.auto || this.locked || this.onMap || this.back;
+    return this.auto || this.locked || this.onMap || this.back || !!(this.bot && this.bot.on);
   }
 
   /**
@@ -240,6 +245,7 @@ export class Input {
     const d = { x: this.dx, y: this.dy };
     this.dx = this.dy = 0;
     this.trace.frame(performance.now(), d.x, d.y);
+    if (this.bot) this.bot.turn(d);
     return d;
   }
 
@@ -252,6 +258,8 @@ export class Input {
    * @returns {import('../shared/sim.js').Input}
    */
   take(camYaw, ray, spells = CLASSES.blade.spells, tilt = 0) {
+    const auto = this.bot && this.bot.keys(this);
+    if (auto) return (auto.bag = this.ask), (this.ask = null), auto; // (what she asks of her bag's window is hers still)
     const on = code => this.held.has(code), once = code => this.pressed.has(code);
     const slot = SPELL_KEYS.findIndex(once);
     const st = this.stick, ahead = st ? st.ahead : +on('KeyW') - +on('KeyS'), left = st ? st.left : +on('KeyA') - +on('KeyD');

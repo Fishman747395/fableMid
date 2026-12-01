@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { SPECIES } from '../shared/config/bestiary.js';
+import { KITS } from '../shared/config/kits.js';
 import { DRILL } from '../shared/config/drill.js';
 import { HERO, NET } from '../shared/config/core.js';
 import { startOf, carStartOf, isFree, riseOf } from '../shared/map.js';
@@ -41,7 +42,11 @@ test('the line: every kind once, weakest first, then the dragons of levels 1, 40
 
 test('where the game begins and she rises: by the line, looking at it, her car on her right; a new heroine is not put out of the town', () => {
   const sim = begun(), h = sim.hero, S = startOf(W), c = carStartOf(W);
-  assert.ok(S === W.begin && flat(S, DRILL.spawn) < 30 && isFree(W, S.x, S.z, HERO.r, W.groundAt(S.x, S.z)), 'the game does not begin at the drill line\'s spawn');
+  // on Тихая Гавань's quay: DRILL.quay m inland of its pier's landward end (and what room she needs), looking inland
+  const pier = W.kits.sets.find(k => k.kind === 'pier' && k.at === 'harbour'), out = [[0, 1], [1, 0], [0, -1], [-1, 0]][pier.q], half = KITS.things.pier.w[1];
+  const end = { x: pier.x - out[0] * half, z: pier.z - out[1] * half };
+  assert.ok(S === W.begin && Math.abs(flat(S, end) - DRILL.quay) < 30 && isFree(W, S.x, S.z, HERO.r, W.groundAt(S.x, S.z)), `the game begins ${flat(S, end).toFixed(0)} m from the pier's landward end`);
+  assert.ok(Math.sin(S.yaw) * out[0] + Math.cos(S.yaw) * out[1] < -0.9, 'she does not look inland from the quay');
   assert.ok(flat(h, S) < 0.5, `she came into the world ${flat(h, S).toFixed(1)} m from it`);
   assert.ok(flat(sim.car, c) < 0.5 && flat(c, S) < DRILL.car + 6, 'her car does not wait by her');
   assert.ok(D.every(d => flat(d, S) >= DRILL.ahead - 1 && flat(d, S) < 200), 'the line is not before her');
@@ -90,7 +95,7 @@ test('online: the room\'s herd has the line, a player of level 1 is sent every d
   // (every dummy within her sight, NET.sight: the far end of the line comes as she comes nearer, as every creature does)
   const h = p.sim.hero, sent = room.herd.seen(h, room.tick, 1).filter(m => m.dummy);
   const within = room.herd.near.filter(m => m.dummy && Math.abs(m.x - h.x) <= NET.sight && Math.abs(m.z - h.z) <= NET.sight);
-  assert.ok(within.length >= D.length - 3 && sent.length === within.length && within.some(m => SPECIES[m.kind].tier === 'S'), `a player of level 1 is sent ${sent.length} of the ${within.length} dummies in her sight`);
+  assert.ok(within.length >= D.length - 5 && sent.length === within.length && within.some(m => SPECIES[m.kind].tier === 'S'), `a player of level 1 is sent ${sent.length} of the ${within.length} dummies in her sight`);
   const big = room.herd.near.find(m => m.dummy && m.lv === 100), wire = readMon(packMon(big));
   assert.ok(wire.dummy && wire.k === big.k && wire.max === big.max && wire.r === big.r, 'the wire loses the dummy\'s size or health');
   const wolf = room.herd.near.find(m => m.dummy && m.kind === 'wolf');

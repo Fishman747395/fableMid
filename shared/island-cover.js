@@ -13,9 +13,9 @@ import { ISLE } from './config/island.js';
 // on its plain ground, and on its upland. (Each land's own look is a task of its own: this is the nearest there is.)
 const KINDS = ['fields', 'hills', 'forest', 'swamp', 'steppe', 'mountains', 'taiga', 'canyon', 'desert', 'coast'];
 const OF_LAND = {
-  sea: ['coast', 'coast'], hope: ['fields', 'hills'], meadows: ['fields', 'hills'], bay: ['coast', 'hills'], canyons: ['canyon', 'canyon'], moon: ['taiga', 'taiga'],
-  steppe: ['steppe', 'steppe'], swamps: ['swamp', 'hills'], pass: ['mountains', 'mountains'], crystal: ['desert', 'desert'], ash: ['mountains', 'mountains'],
-  sky: ['hills', 'hills'], heart: ['canyon', 'canyon'], rim: ['mountains', 'mountains'], peak: ['mountains', 'mountains'], rift: ['mountains', 'mountains'],
+  sea: ['coast', 'coast'], hope: ['fields', 'hills'], meadows: ['fields', 'hills'], desert: ['desert', 'canyon'], woods: ['taiga', 'taiga'],
+  tundra: ['steppe', 'steppe'], ice: ['mountains', 'mountains'], swamps: ['swamp', 'hills'], pass: ['mountains', 'mountains'], crags: ['hills', 'mountains'],
+  isle: ['fields', 'hills'], heart: ['canyon', 'canyon'], rim: ['mountains', 'mountains'], peak: ['mountains', 'mountains'], rift: ['mountains', 'mountains'], ridge: ['mountains', 'mountains'],
 };
 // what the ground is whatever its land (the generator's BIOME). Under the forest the ground is its land's own: how
 // much of a place is forest is not a kind of a cell but the generator's forest map, read smoothly (W.biomeW below).

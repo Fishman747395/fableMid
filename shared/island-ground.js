@@ -13,14 +13,14 @@ const G = Object.fromEntries(GROUNDS.map((k, i) => [k, i]));
 export const VARIANT = { plain: 0, high: 1, wet: 2 };
 export const VARIANTS = 3;
 
-// The ground of each land, and what its steep sides are (a canyon's wall is the canyon's own red stone, the Heart's
-// is its black glass; everywhere else bare granite). What is not one of the twelve lands (the ring of mountains,
-// МИД's peak) is granite; the rift is the Heart's glass.
+// The ground of each land, and what its steep sides are (the desert's are red stone, the crater's black glass;
+// everywhere else bare granite). The mountains (the half-ring, the ridge, the passes) are granite; МИД's peak and
+// the rift are black glass as all the crater's floor is: the darkest ground of the world (the frozen lake: a crust of ice).
 const OF_LAND = {
-  sea: 'sand', hope: 'turf', meadows: 'meadow', bay: 'dune', canyons: 'canyon', moon: 'moss', steppe: 'steppe', swamps: 'swamp', pass: 'granite',
-  crystal: 'crust', ash: 'ash', sky: 'marble', heart: 'obsidian', rim: 'granite', peak: 'granite', rift: 'obsidian',
+  sea: 'sand', hope: 'turf', meadows: 'meadow', desert: 'dune', woods: 'moss', tundra: 'steppe', ice: 'snow', swamps: 'swamp', pass: 'granite',
+  crags: 'marble', isle: 'turf', heart: 'obsidian', rim: 'granite', peak: 'obsidian', rift: 'obsidian', ridge: 'granite',
 };
-const STEEP = { canyons: 'canyon', heart: 'obsidian', rift: 'obsidian' };
+const STEEP = { desert: 'canyon', heart: 'obsidian', rift: 'obsidian', peak: 'obsidian' };
 // what the ground is whatever its land (the generator's BIOME); rock is its land's steep side
 const OF_BIOME = { [BIOME.beach]: 'sand', [BIOME.snow]: 'snow', [BIOME.salt]: 'crust' };
 const VARIANT_OF = { [BIOME.high]: VARIANT.high, [BIOME.wet]: VARIANT.wet };

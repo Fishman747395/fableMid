@@ -17,7 +17,6 @@
 // stream of its own (W.seed ^ SALT).
 import { TOWN as T } from './config/town.js';
 import { ISLE } from './config/island.js';
-import { DRILL } from './config/drill.js';
 import { LANDS } from './config/worldgen.js';
 import { SPECIES } from './config/bestiary.js';
 import { partsOf, frameOf, floorOf, leastLen, roofed, doorOf } from './town-parts.js';
@@ -38,13 +37,13 @@ const pickOf = (shares, r) => {
 /** Where the town stands, its plan, its lot levelled into the land. After the places' lots (W.sites, W.villas, W.glens). */
 export function townLot(W, G) {
   W.town = null;
-  const home = W.sites.find(s => s.key === ISLE.start.place);
+  const home = W.sites.find(s => s.key === ISLE.home);
   if (!T.on || !home) return;
-  const F = T.find, S = DRILL.spawn, R = T.r + T.fade, g = G.g, n = g.n, at = v => Math.max(0, Math.min(n - 1, Math.round((v + g.half) / g.cell)));
+  const F = T.find, R = T.r + T.fade, g = G.g, n = g.n, at = v => Math.max(0, Math.min(n - 1, Math.round((v + g.half) / g.cell)));
   const others = [...W.sites.filter(s => s !== home).map(s => ({ x: s.x, z: s.z, r: s.r + F.site })), ...(W.villas || []).map(v => ({ x: v.x, z: v.z, r: v.r + F.site })),
     ...(W.glens || []).map(q => ({ x: q.x, z: q.z, r: q.len / 2 + F.site })), ...(W.nooks || []).map(q => ({ x: q.x, z: q.z, r: (q.r || 20) + F.site })),
     ...(G.stops || []).map(s => ({ x: s.x, z: s.z, r: 60 + F.stop })), ...(G.pois || []).map(p => ({ x: p.x, z: p.z, r: 20 })),
-    ...F.drill.map(([right, ahead, r]) => ({ x: S.x - Math.cos(S.yaw) * right + Math.sin(S.yaw) * ahead, z: S.z + Math.sin(S.yaw) * right + Math.cos(S.yaw) * ahead, r }))];
+    ...Object.values(W.byHope).map(q => ({ x: q.x, z: q.z, r: F.by }))];
   // the land round the village once, on a grid of `sample` m: its heights, and where a town may not be (water, a
   // road, the forest); a town's ground is read off it
   const E = F.to + R, m = Math.ceil((2 * E) / F.sample) + 1, gx = home.x - E, gz = home.z - E, hs = new Float32Array(m * m), bad = new Uint8Array(m * m);

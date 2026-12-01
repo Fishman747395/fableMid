@@ -24,15 +24,16 @@ export const DAILY = {
     { key: 'cerberus', kind: 'cerberus', name: 'Страж трёх врат', lv: 45, gear: 4, hp: 19, dmg: 1.6, tall: 2.8, points: 20, moves: ['rush', 'combo'] },
   ],
   over: 2, // levels the boss stands over its `lv`
-  // the challenge stone, the way into the arenas, by the portals to Minsk and Warsaw (shared/daily-arena.js): in their
-  // row, `beyond` m past the outer one (on the side away from her way from the start; further by `step` m if that is
-  // taken), `reach` m F reaches it from, `r` its wall's half side, `h` its height
-  stone: { beyond: 9, step: 2, reach: 2.6, r: 0.6, h: 2.4 },
+  // the challenge stone, the way into the arenas, at the plan's place of it by Город Надежды (shared/daily-arena.js):
+  // on the free ground nearest that place, looked for in rings `step` m apart out to `reachFar` m; `reach` m F reaches
+  // it from, `r` its wall's half side, `h` its height
+  stone: { step: 3, reachFar: 60, reach: 2.6, r: 0.6, h: 2.4 },
   // the arenas, one a player of a room (online the room gives her hers; alone the first): a stone floor of `side` m
   // square, `lift` m over the highest ground or water under it, walled round `wall` m high and `thick` m thick; the
-  // first's middle at x0, z (over the sea north of the island), the next `step` m east (further than a player sees
-  // another: NET.sight); `n` of them (NET.players); she comes in `in` m south of the middle, facing the boss in it
-  arena: { side: 36, lift: 30, wall: 3, thick: 1, x0: -8000, z: -9500, step: 400, n: 16, in: 8 },
+  // first's middle at x0, z0 (over the sea in the world's north-west corner, 2 km from the nearest shore), the next
+  // `step` m east, `row` in a row, the next row `step` m south (further than a player sees another: NET.sight); `n` of
+  // them (NET.players); she comes in `in` m south of the middle, facing the boss in it
+  arena: { side: 36, lift: 30, wall: 3, thick: 1, x0: -4760, z0: -4760, step: 400, row: 4, n: 16, in: 8 },
   lasts: 180, // s a fight lasts at most: past it the boss is gone and the day's attempt is lost
   moveAt: 2, // s into the fight the boss's first trick or move comes (MOVES below)
   home: 6, // s she stays after a win (its things to pick up), then she is back by the stone
