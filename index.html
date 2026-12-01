@@ -252,28 +252,27 @@
   #touch .key span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; pointer-events: none; } /* (a long name on two lines: hyphenated where the browser knows the language) */
   #touch .key small { position: absolute; top: 2px; left: 0; right: 0; font-size: 8px; font-weight: 700; opacity: .6; pointer-events: none; } /* (the key's name: the hints name the keys) */
   #touch .spell span, #touch .extra .key span, #touch .jump span, #touch .dash span, #touch .use span { font-size: 10px; }
-  #touch .jump span, #touch .dash span, #touch .use span, #touch .car span { hyphens: manual; -webkit-hyphens: manual; } /* (a word of its own: never «Пры-жок») */
+  #touch .jump span, #touch .dash span, #touch .use span { hyphens: manual; -webkit-hyphens: manual; } /* (a word of its own: never «Пры-жок») */
   #touch .key.down { background: #f0c419cc; color: #111; border-color: #f0c419; }
   #touch .key.wait { color: #ffffff8c; border-color: #ffffff2e; }
   #touch .key.wait span { font-size: 18px; }
   #touch .hit { right: calc(18px + var(--r)); bottom: 18px; width: 92px; height: 92px; border-color: #f0c419aa; }
   #touch .hit span { font-size: 15px; }
   #touch .jump { right: calc(153px + var(--r)); bottom: 37px; }
-  #touch .s0 { right: calc(137px + var(--r)); bottom: 95px; }
-  #touch .s1 { right: calc(95px + var(--r)); bottom: 137px; }
-  #touch .s2 { right: calc(37px + var(--r)); bottom: 153px; }
-  #touch .dash { right: calc(213px + var(--r)); bottom: 84px; }
-  #touch .s3 { right: calc(166px + var(--r)); bottom: 166px; }
-  #touch .moreBtn { right: calc(89px + var(--r)); bottom: 218px; width: 44px; height: 44px; font-size: 12px; }
+  /* (a phone shows few buttons: «Удар», «Прыжок», two spells, «Рывок» on the ring round «Удар», «Действие» below;
+     the rest is behind «Ещё», client/touch.js MORE) */
+  #touch > .s0 { right: calc(137px + var(--r)); bottom: 95px; }
+  #touch > .s1 { right: calc(95px + var(--r)); bottom: 137px; }
+  #touch .dash { right: calc(37px + var(--r)); bottom: 153px; }
+  #touch .moreBtn { right: calc(166px + var(--r)); bottom: 166px; width: 44px; height: 44px; font-size: 12px; }
   #touch.open .moreBtn { background: #f0c419cc; color: #111; }
   #touch .use { right: calc(227px + var(--r)); bottom: 15px; width: 58px; height: 58px; }
-  #touch .car { right: calc(295px + var(--r)); bottom: 17px; width: 70px; border-radius: 27px; }
   #touch .pauseBtn { left: calc(10px + var(--l)); top: 8px; width: 42px; height: 42px; font-size: 20px; }
   /* «Ещё»: what is pressed seldom, in a panel left of the arcs; a button used, or a touch elsewhere, shuts it */
   #touch .extra { display: none; position: absolute; right: calc(250px + var(--r)); bottom: 150px; max-width: 200px; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; padding: 8px; border-radius: 14px; background: #0b1118cc; }
   #touch.open .extra { display: flex; }
   #touch .extra .key { position: relative; }
-  #touch.inCar .spell, #touch.inCar .dash, #touch.inCar .hit, #touch.inCar .moreBtn, #touch.inCar .car, #touch.inCar .extra { display: none; }
+  #touch.inCar .spell, #touch.inCar .dash, #touch.inCar .hit, #touch.inCar .moreBtn, #touch.inCar .extra { display: none; }
   #touch.inCar .jump { right: calc(24px + var(--r)); bottom: 24px; width: 84px; height: 84px; }
   #touch.inCar .jump span { font-size: 14px; }
   #touch.inCar .use { right: calc(130px + var(--r)); bottom: 30px; }

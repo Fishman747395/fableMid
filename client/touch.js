@@ -20,7 +20,7 @@ import { assist } from './touch-aim.js';
 // follow: as she goes, the camera comes round to her way by itself when no finger has turned it for `hold` s and she
 // goes faster than `from` m/s: at `turn` rad/s × sin(2 × how far off it is), the most at 45°, none going straight on,
 // none across or back at the camera (it would spin round her): a thumb held up-left curves her left, as in a car
-export const TOUCH = { stick: 60, dead: 0.2, run: 0.85, pedal: 0.35, look: 3.5, left: 0.4, spells: 4, follow: { hold: 0.6, from: 1, turn: 0.6 } };
+export const TOUCH = { stick: 60, dead: 0.2, run: 0.85, pedal: 0.35, look: 3.5, left: 0.4, spells: 2, follow: { hold: 0.6, from: 1, turn: 0.6 } };
 
 // the buttons: their key, their word, their place (a class of index.html's #touch), the key's name shown small on it
 // (the hints name the keys: «F — сесть в машину»); each key is down while the finger is (Space: a jump on foot, the
@@ -30,10 +30,11 @@ const BUTTONS = [
   { code: 'Space', word: 'Прыжок', at: 'jump', key: '' },
   { code: 'KeyQ', word: 'Рывок', at: 'dash', key: 'Q' },
   { code: 'KeyF', word: 'Действие', at: 'use', key: 'F' }, // (F: into a car and out, a chest, a talk)
-  { code: 'KeyC', word: 'Машина', at: 'car', key: 'C' },
 ];
-// behind «Ещё», with her spells past the fourth: what is pressed seldom, each while it means something
+// behind «Ещё», with her spells past the second: what is pressed seldom, each while it means something (her car comes
+// to her side by itself as she begins and as she rises: its button is seldom wanted)
 const MORE = [
+  { code: 'KeyC', word: 'Машина', key: 'C', when: () => true },
   { code: 'KeyT', word: 'Приручить', key: 'T', when: sim => !pvpOf(sim) }, // (alone: online there is no taming yet)
   { code: 'Order', word: 'Приказ', key: '', when: sim => !!sim.pet.it }, // (her pet: at what the middle of the screen looks at)
   { code: 'KeyP', word: 'PvP', key: 'P', when: sim => !!pvpOf(sim) }, // (online)

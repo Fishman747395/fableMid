@@ -3,8 +3,8 @@
 import { NOOB } from '../shared/config/noob.js';
 import { isTouch } from './phone.js';
 
-// (a phone has no keys to name: its buttons' names instead, client/touch.js — «Удар», «Рывок», «Действие» is F,
-// «Машина» is C, the bag is in ☰'s menu, taming under «Ещё»; the spell's button wears the mark ПКМ)
+// (a phone has no keys to name: its buttons' names instead, client/touch.js — «Удар», «Рывок», «Действие» is F;
+// «Машина» (C) and taming under «Ещё», the bag in ☰'s menu; the spell's button wears the mark ПКМ)
 const ph = isTouch();
 
 // what each lesson says: its title and its line (got, of: its count, of 0: not counted on this page (online the
@@ -18,7 +18,7 @@ export const LESSON_TEXT = {
   chest: { title: 'Сундук', line: ({ far }) => `${ph ? 'Найди сундук у старой стены и открой его: «Действие»' : 'Найди сундук у старой стены и открой его: F'}${far ? ` · ${far} м` : ''}` },
   wear: { title: 'Сумка', line: () => (ph ? 'Открой сумку (☰ → Сумка) и надень клинок из сундука' : 'Открой сумку (I) и надень клинок из сундука') },
   pet: { title: 'Питомец', line: ({ far }) => `${ph ? 'Приручи волка на поляне: «Ещё» → «Приручить» рядом с ним (стой на месте), потом убей его. Не вышло — попробуй ещё' : 'Приручи волка на поляне: T рядом с ним (стой на месте), потом убей его. Не вышло — попробуй ещё'}${far ? ` · ${far} м` : ''}` },
-  drive: { title: 'Машина', line: ({ far }) => `${ph ? 'Вызови машину: кнопка «Машина». Сядь за руль («Действие») и доедь по кольцу до лагеря орков' : 'Вызови машину: C. Сядь за руль (F) и доедь по кольцу до лагеря орков'}${far ? ` · ${far} м` : ''}` },
+  drive: { title: 'Машина', line: ({ far }) => `${ph ? 'Вызови машину: «Ещё» → «Машина». Сядь за руль («Действие») и доедь по кольцу до лагеря орков' : 'Вызови машину: C. Сядь за руль (F) и доедь по кольцу до лагеря орков'}${far ? ` · ${far} м` : ''}` },
   camp: { title: 'Лагерь орков', line: ({ got, of }) => `Убей орков в лагере${of ? `: ${got} из ${of}` : ''}` },
   boss: { title: NOOB.boss, line: ({ far }) => `Поднимись на холм и одолей хозяина острова${far ? ` · ${far} м` : ''}` },
   ship: { title: 'В путь', line: ({ far }) => `${ph ? 'Иди на причал и поднимись на корабль: «Действие»' : 'Иди на причал и поднимись на корабль: F'}${far ? ` · ${far} м` : ''}` },

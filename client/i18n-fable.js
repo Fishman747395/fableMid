@@ -1118,7 +1118,7 @@ export const EXACT = {
   'Найди сундук у старой стены и открой его: «Действие»': 'Find the chest by the old wall and open it: «Action»',
   'Открой сумку (☰ → Сумка) и надень клинок из сундука': 'Open the bag (☰ → Bag) and put on the blade from the chest',
   'Приручи волка на поляне: «Ещё» → «Приручить» рядом с ним (стой на месте), потом убей его. Не вышло — попробуй ещё': 'Tame a wolf on the glade: «More» → «Tame» beside it (stand still), then kill it. No luck — try again',
-  'Вызови машину: кнопка «Машина». Сядь за руль («Действие») и доедь по кольцу до лагеря орков': 'Call your car: the «Car» button. Take the wheel («Action») and drive round the ring to the orc camp',
+  'Вызови машину: «Ещё» → «Машина». Сядь за руль («Действие») и доедь по кольцу до лагеря орков': 'Call your car: «More» → «Car». Take the wheel («Action») and drive round the ring to the orc camp',
   'Иди на причал и поднимись на корабль: «Действие»': 'Go to the pier and board the ship: «Action»',
   '«Действие» — открыть сундук': '«Action» — open the chest', '«Действие» — подняться на корабль': '«Action» — board the ship',
 };
