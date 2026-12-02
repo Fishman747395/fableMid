@@ -274,10 +274,14 @@ export class Autopilot extends Player {
       a.k = 0;
       this.log(`${this.clock} strolls through ${town.name}`);
     }
+    const k0 = a.k;
     while (a.k < a.pts.length && flat(h, a.pts[a.k]) < 3) a.k++;
     if (a.k >= a.pts.length) return void ((a.done = true), (this.inp = NO_INPUT));
+    // (to the next point her way is found anew: Player.toward keeps a way until she gets nowhere, and the way to the
+    // point she has come to ends where she stands, so every point after it was taken for one out of her reach)
+    if (a.k !== k0) this.way = null;
     this.toward(a.pts[a.k], 2.5, a.k === 0 && flat(h, a.pts[0]) > 30);
-    if (this.blind) a.k++;
+    if (this.blind) (a.k++), (this.way = null);
   }
   townNear() {
     const h = this.sim.hero;

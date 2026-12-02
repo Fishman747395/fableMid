@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { bright } from './glow.js';
 import { HEAT } from './fx-parts.js';
 import { WispLife, isWisp } from './wisp-life.js';
+import { isForm } from '../shared/subs.js';
 
 // (the picture's own numbers) core: the share of its height its core is at (it is scaled and tipped about it);
 // halo: m its light is wide at rest, and its strength (times its glow); ember: m a spark is wide; n: sparks and
@@ -193,11 +194,11 @@ const luck = (seed, n) => {
 export class WispView {
   /** A flame for this view, or null: it is no spirit. @param v  the creature's view (monster-views.js BeastView) */
   static of(v) {
-    return isWisp(v.sub || v.kind) ? new WispView(v) : null;
+    return isWisp(isForm(v.sub) ? v.kind : v.sub || v.kind) ? new WispView(v) : null;
   }
 
   constructor(v) {
-    const kind = v.sub || v.kind;
+    const kind = isForm(v.sub) ? v.kind : v.sub || v.kind; // (a spirit of another form burns as its kind does: its tint is its model's)
     this.kind = kind;
     this.seed = luck(v.walked + 1, v.root.id) * 100;
     this.life = new WispLife(kind, this.seed);

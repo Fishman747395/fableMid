@@ -7,7 +7,8 @@
 // (the generator's G.places by key and kind); nothing here uses luck.
 import assert from 'node:assert/strict';
 import { TICK, NET, HERO } from '../shared/config/core.js';
-import { beastOf } from '../shared/subs.js';
+import { beastOf, formSub } from '../shared/subs.js';
+import { WILD } from '../shared/config/forms.js';
 import { ridgeAt } from '../shared/worldgen/plan.js';
 import { ISLE } from '../shared/config/island.js';
 import { KITS, HOUSES } from '../shared/config/kits.js';
@@ -26,6 +27,8 @@ import { setLevel } from '../shared/progress.js';
 import { packInput } from '../shared/protocol.js';
 import { buildIsland } from '../shared/island.js';
 import { Room } from '../server/room.js';
+// a land's own kind (LANDS kinds), or its guest: another land's kind in the form of this land's band (config/forms.js WILD)
+const ofLand = (L, kind, sub) => L.kinds.some(k => k[0] === kind && (k[2] || undefined) === sub) || (WILD[L.key] || []).some(([k, f]) => k === kind && formSub(k, f) === sub);
 
 const T0 = performance.now(), W = buildIsland(), BUILT = performance.now() - T0, G = W.island, S = ISLE.sites;
 const tests = [], test = (name, fn) => tests.push({ name, fn });
@@ -305,7 +308,7 @@ test('the packs are the generator\'s, by their lands: a land\'s kinds and tier, 
     const L = LANDS.find(l => l.key === p.city), c = Math.round((p.x + G.g.half) / G.g.cell) + Math.round((p.z + G.g.half) / G.g.cell) * G.g.n;
     // (a glen is one place with one land's creatures, its head's: its lower end may run out into the next land)
     assert.ok(L && (LANDS[G.land[c]] === L || p.layer === 'glen'), `a pack of ${p.city} stands in ${LANDS[G.land[c]].key}`);
-    assert.ok(L.kinds.some(k => k[0] === p.kind && (k[2] || undefined) === p.sub) && beastOf(p.kind, p.sub).tier === p.tier && BANDS[p.tier][0] <= L.lv[1] && BANDS[p.tier][1] >= L.lv[0], `a ${p.kind} (${p.tier}) in ${L.key} (${L.tier})`); // (its tier's levels meet its land's: the ice land's cerberus is of tier A, from level 45)
+    assert.ok(ofLand(L, p.kind, p.sub) && beastOf(p.kind, p.sub).tier === p.tier && BANDS[p.tier][0] <= L.lv[1] && BANDS[p.tier][1] >= L.lv[0], `a ${p.kind} (${p.tier}) in ${L.key} (${L.tier})`); // (its tier's levels meet its land's: the ice land's cerberus is of tier A, from level 45)
     const lo = Math.max(L.lv[0], BANDS[p.tier][0]), hi = Math.min(L.lv[1], BANDS[p.tier][1]);
     assert.ok(p.lv >= Math.min(lo, hi) && p.lv <= Math.max(hi, BANDS[p.tier][0]) && p.lv >= BANDS[p.tier][0] && p.lv <= BANDS[p.tier][1], `a ${p.kind} of level ${p.lv} in ${L.key} (${L.lv}; its tier's ${BANDS[p.tier]})`);
     (byLand.get(L) || byLand.set(L, []).get(L)).push(p);
@@ -332,7 +335,7 @@ test('the lands have packs of their own: young ones of her level as she arrives 
   assert.ok(young.filter(p => p.kind === 'wolf').length >= F.n / 2, 'the young are not mostly wolves');
   // the zone's: only in its lands, out of the young ones' ring, their kinds the land's, no wall within a pack's spread and stroll
   for (const p of zone) {
-    assert.ok(p.city in Z.lands && flat(p, home) > F.ring[1] && LANDS.find(L => L.key === p.city).kinds.some(k => k[0] === p.kind), `a ${p.kind} of the zone in ${p.city}, ${flat(p, home).toFixed(0)} m from the village`);
+    assert.ok(p.city in Z.lands && flat(p, home) > F.ring[1] && ofLand(LANDS.find(L => L.key === p.city), p.kind, p.sub), `a ${p.kind} of the zone in ${p.city}, ${flat(p, home).toFixed(0)} m from the village`);
     assert.ok(isFree(W, p.x, p.z, WILDS.clear, W.groundAt(p.x, p.z) + 0.5), `a wall by the home of a ${p.kind} of the zone`);
   }
   // a pack near wherever she stands on the zone's open land: points every 200 m, the nearest pack's home (before: ~800 m apart)

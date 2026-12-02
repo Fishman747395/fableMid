@@ -4,6 +4,7 @@
 // city, and the island has none yet: those tests are played in the old world's Mid-City (OLD: tools/lib/creatures.js).
 import assert from 'node:assert/strict';
 import { TICK, HERO, SLASH } from '../shared/config/core.js';
+import { FORMS } from '../shared/config/forms.js';
 import { MON, SPECIES, TIER, TIERS, FIGHT, PET, RAID, LOOT, SLOTS, AFFIX, AIL, AILS, CARDS } from '../shared/config/bestiary.js';
 import { BANDS } from '../shared/config/progress.js';
 import { KITS, PETS } from '../shared/config/pets.js';
@@ -323,7 +324,8 @@ test('the pet\'s levels: 1 to 100, each takes more; it grows stronger; its kind\
   assert.ok(p.lvl === PET.maxLvl && p.xp === 0, `it is of level ${p.lvl}`);
   sim.pet.gain({ tier: 'S', boss: true, x: p.x, z: p.z });
   assert.equal(p.lvl, 100, 'it grew over level 100');
-  assert.ok(Math.abs(p.max / max1 - (1 + PET.perLvl * 99)) < 0.01 && Math.abs(p.dmg / dmg1 - (1 + PET.perLvl * 99)) < 0.01, 'at level 100 it is not as strong as it should be');
+  // (what its levels give, times the step of its last form: huge at 100, config/forms.js)
+  assert.ok(Math.abs(p.max / max1 - (1 + PET.perLvl * 99) * FORMS.pet.hp[2]) < 0.01 && Math.abs(p.dmg / dmg1 - (1 + PET.perLvl * 99) * FORMS.pet.dmg[2]) < 0.01, 'at level 100 it is not as strong as it should be');
   assert.deepEqual(told, KITS.wolf.skills.filter(s => s.lvl > 1).map(s => s.name), 'its skills were not told of as they opened');
   assert.equal(belt, 1, 'its belt\'s gift was not told of once');
   // a kill far from the pet teaches it nothing

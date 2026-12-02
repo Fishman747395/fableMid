@@ -44,7 +44,7 @@ import { drillLine } from './island-drill.js';
 import { testPacks } from './island-test-packs.js';
 import { courseBy } from './island-course.js';
 import { dailyPlaces } from './daily-arena.js';
-import { packs, zonePacks, elites } from './island-packs.js';
+import { packs, zonePacks, evenLevels, elites } from './island-packs.js';
 import { settleHope } from './hope-village.js';
 import { settleData } from './settle-places.js';
 import { stopPacks, stopData } from './island-stops.js';
@@ -148,6 +148,7 @@ export function buildIsland(seed = ISLE.seed) {
   islandWays(W); // (the portals to Minsk and Warsaw of the old world, at the plan's place by Город Надежды: clear of the dress, so after it)
   dailyPlaces(W); // (the daily boss's stone at its place by Город Надежды, the arenas over the sea: daily-arena.js)
   zonePacks(W, G); // (the first zone's own packs, round the village and between the generator's: no camp at their homes, so after the dress; the fields along its ways)
+  evenLevels(W); // (the crater's packs' levels, spread evenly over them: no band of levels with nothing to hunt)
   elites(W); // (a share of the packs laid so far led by a seasoned one: the hunt's peaks)
   villaPacks(W, G); // (the villas' crowds, their rooms' packs and bosses: last of the packs, villas.js)
   townPacks(W, G); // (the town's outer blocks' packs, in its streets and houses: after the villas', town.js)

@@ -13,6 +13,7 @@ import { stream, PRIO } from './stream-loader.js';
 import * as THREE from 'three';
 import { monsterModel } from './monster-models.js';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
+import { isForm } from '../shared/subs.js';
 
 // what plays a model that has bones and clips (monster-rig.js) comes after the page's start (tools/load-test.js weighs
 // the start), and only such a model waits for it
@@ -54,13 +55,28 @@ const GLOW = { kinds: ['wispBlue', 'wispRed'], by: 0.6 };
 // wolf and yeti are theirs gone the blue of ice (models of their own: a task for Higgsfield, the owner's to order).
 const AS = { pirate: { kind: 'skeleton', tint: 0x9fc9a8 }, ice: { kind: 'wolf', tint: 0xa9d6ff }, snow: { kind: 'yeti', tint: 0xcfe8ff } };
 
+// A kind's forms (shared/config/forms.js: small, grown, huge; a creature's sort 'f1', 'f2', 'f3') are its own model,
+// bigger or smaller (the Sim's size of it: the creature's `k`), each form in a tint of its own, so that a growth is
+// read at a glance: the small pale and green as a young thing, the grown warm, the huge dark and red, glowing from
+// within (glow: the colour it gives out with no light on it, `by` of it): the bigger, the more dangerous. A kind's
+// native form has no sort and is the model as it is. A form's look goes by the key 'kind:f2'.
+const FORM_LOOK = { f1: { tint: 0xc9eccb }, f2: { tint: 0xffc98f }, f3: { tint: 0xe2a59c, glow: 0xff3010, by: 0.06 } };
+
+/** The key a creature's look goes by: its kind's, its sort's own (SUBS), or its form's ('wolf:f3'). */
+export const lookKey = (kind, sub) => (!sub ? kind : isForm(sub) ? kind + ':' + sub : sub);
+/** The kind whose model (and whose fire, whose plain shapes) a look's key is drawn with. */
+export const kindOf = key => (AS[key] ? AS[key].kind : key.split(':')[0]);
+// how a key with no model of its own is drawn: in which kind's model, in what tint (none: it has its own)
+const asOf = key => AS[key] || (key.includes(':') ? { kind: key.split(':')[0], ...FORM_LOOK[key.split(':')[1]] } : null);
+
 // another kind's model given colours of its own: its meshes and paints copied (the file is loaded once for both kinds)
-function tinted(root, tint, rigged) {
-  const made = copy(root, rigged);
+function tinted(root, as, rigged) {
+  const made = copy(root, rigged), tint = new THREE.Color(as.tint);
   made.traverse(o => {
     if (!o.isMesh) return;
     o.material = o.material.clone();
-    o.material.color.multiply(new THREE.Color(tint));
+    o.material.color.multiply(tint);
+    o.material.userData.tint = as; // (what it gives out follows when it is made ready: a spirit's fire, a huge one's glow)
   });
   return made;
 }
@@ -83,7 +99,10 @@ function ready(root, flat, shines) {
       if (M.map) M.emissiveMap = M.map; // (fine: its picture is what shines)
       else if (M.vertexColors) M.onBeforeCompile = shineByCorners;
     }
-    if (flat || shines) M.needsUpdate = true;
+    const as = M.userData.tint;
+    if (as && shines) M.emissive.multiply(new THREE.Color(as.tint)); // (a spirit of another form burns in its tint)
+    else if (as && as.glow) M.emissive.set(as.glow), (M.emissiveIntensity = as.by);
+    if (flat || shines || (as && as.glow)) M.needsUpdate = true;
   });
   return root;
 }
@@ -92,20 +111,20 @@ function ready(root, flat, shines) {
 // the queue of the details (stream-loader.js). A model that has come is a creature's look only when its shader is
 // built (warm): the frame that first draws it does not wait for the video card's driver.
 function fetchModel(l, kind, prio = PRIO.far) {
-  const as = AS[kind], key = l + '/' + kind, file = `${DIR}/${l}/${as ? as.kind : kind}.glb`;
+  const as = asOf(kind), key = l + '/' + kind, file = `${DIR}/${l}/${as ? as.kind : kind}.glb`, shines = GLOW.kinds.includes(kindOf(kind));
   if (models.has(key)) return void (models.get(key) === null && prio < PRIO.far && stream.glb(file, prio).catch(() => {}));
   models.set(key, null);
   stream.glb(file, prio).then(
     async g => {
       const R = g.animations && g.animations.length ? await rigging : null, rig = R ? R.rigOf(g) : null;
-      const model = ready(as ? tinted(g.scene, as.tint, !!rig) : g.scene, l === 'low', GLOW.kinds.includes(kind));
+      const model = ready(as ? tinted(g.scene, as, !!rig) : g.scene, l === 'low', shines);
       if (rig) rigs.set(key, rig);
-      const fire = GLOW.kinds.includes(kind) ? await flames : null;
+      const fire = shines ? await flames : null;
       if (fire) fire.dress(model);
       // (the driver's word is waited for WARM ms at most: a creature is never left in its plain shapes for it)
       Promise.race([Promise.resolve(warm && warm(model)), new Promise(done => setTimeout(done, WARM))]).then(() => models.set(key, model));
     },
-    e => (have[l].delete(kind), console.warn('a creature\'s model did not load:', key, e && e.message)),
+    e => (have[l].delete(kindOf(kind)), have[l].delete(kind), console.warn('a creature\'s model did not load:', key, e && e.message)),
   );
 }
 // every model of the look chosen is asked for at once: changing the look, the plain shapes show for a moment only
@@ -137,6 +156,15 @@ export function useLook(cheap) {
   fetchLook();
 }
 
+// is there a model for this key in a look: its own, or its kind's for a form of it (asked for when it is first drawn)
+const has = (l, key) => have[l].has(key) || (key.includes(':') && have[l].has(kindOf(key)));
+
+/**
+ * A look that will be wanted soon is asked for now (a pet's next form: the frame it grows up in draws it at once).
+ * @param {string} key  lookKey()
+ */
+export const wantLook = key => void (look !== 'box' && has(look, key) && fetchModel(look, key, PRIO.near));
+
 /** The look a creature of this kind is drawn in right now: a view made in another one is to be made again. */
 export const lookOf = kind => (look !== 'box' && models.get(look + '/' + kind) ? look : 'box');
 
@@ -146,11 +174,11 @@ export const lookOf = kind => (look !== 'box' && models.get(look + '/' + kind) ?
  *   has no limbs the view could swing); rig: it has bones: its clips, and `new rig.Player(model, rig)` plays them
  */
 export function monsterLook(kind) {
-  if (look !== 'box' && have[look].has(kind)) {
+  if (look !== 'box' && has(look, kind)) {
     const model = models.get(look + '/' + kind);
     const rig = rigs.get(look + '/' + kind);
     if (model) return { model: copy(model, !!rig), whole: true, ...(rig ? { rig } : {}) };
     fetchModel(look, kind, PRIO.near);
   }
-  return { model: monsterModel(kind), whole: false };
+  return { model: monsterModel(kind.includes(':') ? kindOf(kind) : kind), whole: false }; // (a form's plain shapes: its kind's)
 }

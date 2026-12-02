@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { MINE } from '../shared/config/mine.js';
 import { makeNoise } from '../shared/noise.js';
-import { glowTex, nameSprite, stoneTex } from './dungeon-scene.js';
+import { glowTex, mouthDark, nameSprite, stoneTex } from './dungeon-scene.js';
 
 // the look (m): the frame's posts, its beam's height; the mound's size; the rails out of the mouth; how far the door is drawn
 const DOOR = { post: 0.34, high: 4.1, rock: 0x7a6d60, wood: 0x6a4a2c, iron: 0x3a3632, lamp: 0xffb35c, rails: 9, far: 900 };
@@ -38,8 +38,7 @@ export function mineDoor(scene, p) {
   rock.receiveShadow = rock.castShadow = true;
   g.add(rock);
   // the adit's mouth cut into it: its dark (a box open to the front: its back, sides and roof seen from outside it)
-  const dark = new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.BackSide });
-  const hole = new THREE.Mesh(new THREE.BoxGeometry(D.mouth, DOOR.high, D.back + 0.6), dark);
+  const hole = mouthDark(D.mouth, DOOR.high, D.back + 0.6, 0x050403);
   hole.position.set(0, DOOR.high / 2, -D.back / 2 + 0.3);
   g.add(hole);
   // a lamp's glow deep in the adit (a soft warm spot at its back)

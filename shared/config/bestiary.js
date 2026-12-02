@@ -23,8 +23,9 @@ export const TIER = {
  * A kind of creature. h: its height, m; r: its body's radius, m; hp; dmg: of one blow; bat: s between two blows;
  * wind: s a blow is seen coming (she can step out of it); range: m, the reach of its blow or how far it shoots;
  * speed: m/s; aggro: m, it goes for her from this near; shot: m/s of what it shoots (none: it strikes);
- * float: m over the ground it hangs; feat: its own trick (FEATS). Its look is built by the page from its key (client/monster-views.js).
- * @typedef {{name:string, tier:'D'|'C'|'B'|'A'|'S', h:number, r:number, hp:number, dmg:number, bat:number, wind:number, range:number, speed:number, aggro:number, shot?:number, float?:number, feat:'leap'|'charge'|'slam'|'blink'|'howl'}} Species
+ * float: m over the ground it hangs; feat: its own trick (FEATS); size: of a form of the kind (config/forms.js;
+ * shared/subs.js beastOf): × the kind's own h, r, reach and float it is made with. Its look is built by the page from its key (client/monster-views.js).
+ * @typedef {{name:string, tier:'D'|'C'|'B'|'A'|'S', h:number, r:number, hp:number, dmg:number, bat:number, wind:number, range:number, speed:number, aggro:number, shot?:number, float?:number, size?:number, feat:'leap'|'charge'|'slam'|'blink'|'howl'}} Species
  * @type {Record<string, Species>}
  */
 export const SPECIES = {

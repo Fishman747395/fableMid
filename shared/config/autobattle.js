@@ -17,6 +17,9 @@ export const AUTOBATTLE = {
   // the lands with no creatures of their own count as the tier of what lies behind them: the mountains' ring and its
   // pass lead to the inner lands, the rift and МИД are the heart of it
   behind: { pass: 'A', rim: 'A', peak: 'S', rift: 'S' },
+  // a land not open to her: her ways keep `keep` m off its edge (her ways' squares are 2 m, her body 0.8 m wide), her
+  // keys look `look` m on along her walk and never take her over it
+  land: { keep: 1.5, look: 2 },
   // the rings of W.portals that take her elsewhere (a dungeon's way in, a way to another map, one not open yet): she
   // keeps `keep` m off each beyond its round (her ways go round, her keys never take her nearer); within `spells` m of
   // one she casts nothing and dashes nowhere (a lunge, a leap, a shadow step carry her); F never within `use` m of a way

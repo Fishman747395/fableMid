@@ -2083,3 +2083,23 @@ the wardens' and bosses' own models (our kinds made bigger); the bar «three lev
 the hunting bot in Казематы, not in the mine nor by the clearing bots (1–2 falls: they pull two packs at once); the
 dungeons pay three to four times the field a minute (the owner said not to cut the mine's): if too fast, a share of
 their experience; two heroes together not measured (no two-bot run online yet); their own sounds.
+
+## The creatures' forms (1 Dec, night; the owner: «pets grow at 50 and 100: every kind in three forms across the level bands»)
+- Built: `shared/config/forms.js` is the one table (`FORMS`: a form's tier by the kind's native tier, the tiers'
+  middles of health and harm a second, the sizes 1 / 1.45 / 2.1, the pet's levels 1 / 50 / 100 and its steps; `WILD`:
+  the guests of each land). A form is a creature's sort `f1..f3` (`shared/subs.js`): the packs, the fight, the wire
+  (`PROTOCOL` 24: six bits for a sort) and the page carry it as any sort; its size is the creature's `k`.
+- The rule: the power is the band's, the look is the kind's: a form's health and harm a second are its tier's middle
+  times the square root of how its kind stands in its native tier (what the ice wolf and the snow yeti were by hand).
+- The wild: half of a land's packs from the desert on are guests in the form of the land's band; the first zone
+  (Берег Гавани, Южные луга) is as it was. The crater's levels are spread evenly over its packs (`ISLE.packs.even`):
+  by the metres none was of levels 81–91.
+- The pet: tamed small, grown at 50, huge at 100 (size, tint, a step of health and blow); never stored: `formAt(lvl)`.
+- The page: a form is its kind's model tinted (`client/monster-looks.js FORM_LOOK`), the huge one glowing; its name
+  («Малый джинн», «Огромный скелет») in Russian and English.
+- Checked: `tools/forms-test.js` (15), `tools/forms-bot.js` (the hunt's pay by level before and after), pictures
+  `tools/headless/out/forms/`.
+- Not built, the owner's to decide: the crater has 55 packs for 40 levels (13–14 a band of ten: thin, as before);
+  the huge forms of the kinds that stand nowhere in the crater are pets' only (one line of `WILD.heart` each); a
+  pet's numbers are its kind's own with a step at 50 and 100, not the band's (a rare card stays worth its price);
+  the dungeons' and the mine's kinds are as they were; pets are not online yet, so a pet's form is not on the wire.

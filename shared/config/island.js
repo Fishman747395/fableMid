@@ -93,6 +93,7 @@ export const ISLE = {
     //   arrives to the elder (the first run is to the village), but the first: a lone one nearest to it, under `seen` m
     //   off it (in sight on the way: the next task's promise)
     zone: { lands: { hope: 190, meadows: 220, desert: 220, woods: 220, tundra: 220, ice: 220, swamps: 220, crags: 220, heart: 200 }, apart: 160, site: 40, tries: 12 }, // (on 90 % of the land a pack within 15 s' run, chests left out: tools/density-bot.js)
+    even: ['heart'], // the lands whose packs' levels are spread evenly over the packs in their order towards МИД, not by the metres (island-packs.js evenLevels)
     near: ['hope', 'meadows'], // the lands of the south coast: a pack's level there grows with the way from where the game begins (elsewhere: towards МИД)
     first: { n: 12, ring: [150, 450], step: 25, size: [1, 2], lv: [5, 6], kinds: ['wolf', 'wolf', 'wolf', 'wispBlue', 'wolf', 'wolf', 'wispRed', 'wolf'], way: 45, seen: 120, apart: 110 },
     // fields: the fields along the ways (as in Rappelz: the road itself is the hunt): along every road that is driven

@@ -348,6 +348,19 @@ function portal(scene, p) {
   };
 }
 
+/**
+ * The dark of a door's mouth on the big island (client/mine-door.js, deep-door.js): a box of w by h by d m drawn from
+ * inside (BackSide), with no face at its front (+z). From outside its back, sides and roof are seen through the mouth;
+ * a camera in the mouth (behind her as she comes out, looking away from the door) sees out of it, not a black box.
+ */
+export function mouthDark(w, h, d, color) {
+  const geo = new THREE.BoxGeometry(w, h, d), front = geo.groups[4], index = Array.from(geo.index.array); // (its faces: +x, -x, +y, -y, +z, -z)
+  index.splice(front.start, front.count);
+  geo.setIndex(index);
+  geo.clearGroups();
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
+}
+
 let glow = null;
 /** A soft round spot of light, white: the halo of a flame, a lamp (drawn by adding). */
 export function glowTex() {

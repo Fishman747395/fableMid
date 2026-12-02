@@ -11,13 +11,16 @@ import { fileURLToPath } from 'node:url';
 import { BRIDGE } from '../shared/config/world.js';
 import { SPECIES } from '../shared/config/bestiary.js';
 import { BANDS } from '../shared/config/progress.js';
-import { beastOf } from '../shared/subs.js';
+import { beastOf, formSub } from '../shared/subs.js';
+import { WILD } from '../shared/config/forms.js';
 import { ridgeAt, RIDGE_LEN, PASS_AT } from '../shared/worldgen/plan.js';
 import { DUNGEONS } from '../shared/config/dungeon.js';
 import { ISLE } from '../shared/config/island.js';
 import { GEN, LAND, LANDS, BIOME, WAYS, RIM, PASS, PEAK, WANDER, PLACE, PLACES, DOORS, POI, PROOF, ROUTE, LAKES, SALT, RIDGE, ISLAND, MID, FOREST, MOUNTS, fromMid, roundMid } from '../shared/config/worldgen.js';
 import { generate, printOf, reachOf, heightAt, gloomAt, tractOf, viewAt, LAYERS } from '../shared/worldgen/index.js';
 import { buildTerrain } from '../shared/worldgen/terrain.js';
+// a land's own kind (LANDS kinds), or its guest: another land's kind in the form of this land's band (config/forms.js WILD)
+const ofLand = (L, kind, sub) => L.kinds.some(k => k[0] === kind && (k[2] || undefined) === sub) || (WILD[L.key] || []).some(([k, f]) => k === kind && formSub(k, f) === sub);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tests = [], test = (name, fn) => tests.push({ name, fn });
@@ -85,7 +88,7 @@ test('the plan\'s lands are all there, each with creatures whose levels are its 
   each((W, at) => {
     const cells = new Int32Array(LANDS.length), wood = new Int32Array(LANDS.length), packs = new Int32Array(LANDS.length);
     for (let i = 0; i < W.land.length; i++) (cells[W.land[i]]++, W.forest[i] && wood[W.land[i]]++);
-    for (const q of W.packs) (packs[q.land]++, assert.equal(q.tier, beastOf(q.kind, q.sub).tier), assert.ok(LANDS[q.land].kinds.some(k => k[0] === q.kind && (k[2] || undefined) === q.sub), `${at}a pack of ${q.kind} in ${LANDS[q.land].name}`));
+    for (const q of W.packs) (packs[q.land]++, assert.equal(q.tier, beastOf(q.kind, q.sub).tier), assert.ok(ofLand(LANDS[q.land], q.kind, q.sub), `${at}a pack of ${q.kind} in ${LANDS[q.land].name}`));
     for (let id = 1; id < LANDS.length; id++) {
       const L = LANDS[id], km2 = (cells[id] * W.g.cell * W.g.cell) / 1e6;
       assert.ok(km2 > (L.lv ? 0.9 : id === LAND.peak ? 0.03 : 0.1), `${at}${L.name} is ${km2.toFixed(2)} km²`);

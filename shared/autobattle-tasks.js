@@ -1,7 +1,8 @@
 // Her tasks as the auto-battle does them (shared/autobattle.js): the step of a task she goes to now, and the tasks she
 // cannot do, each with why (the page says so: client/autobattle.js). It reads the tasks only as every page does: her
 // main ones (shared/quests.js: the elder's chain) and her side ones (shared/side-quests.js: the people's, the stops'
-// hosts'; config/quests.js NPCS, SIDES), by their sorts (kill, bring, find, deliver) and places (quest-places.js), so a
+// hosts', the town's walking people's; config/quests.js NPCS, SIDES), by their sorts (kill, bring, find, deliver),
+// their places (quest-places.js) and where a person is now (quests.js who), so a
 // person or a task of a new settlement is done the same way with no word here. A sort it does not know it says so.
 // A step:
 //   go     to a place on foot (her main task's person: walking up to him is the task)
@@ -15,7 +16,7 @@
 import { AUTOBATTLE } from './config/autobattle.js';
 import { NPCS, SIDE } from './config/quests.js';
 import { SPEC_BY } from './config/classes.js';
-import { npcAt, placeOf, thingAt } from './quest-places.js';
+import { placeOf, thingAt } from './quest-places.js';
 import { handTo, isReady, sortOf } from './side-quests.js';
 import { mayChoose } from './spec.js';
 import { landOpen, ringNear } from './autobattle-safe.js';
@@ -62,7 +63,7 @@ export class Tasks {
     // (the people who offer her a task, while she has room for one more)
     if (S.open() && S.on.length < SIDE.most)
       for (const key in NPCS) {
-        const offer = S.offers(key).find(o => SORTS.has(sortOf(o)) && !this.skip.has('side:' + o.id)), n = offer && npcAt(sim.world, key);
+        const offer = S.offers(key).find(o => SORTS.has(sortOf(o)) && !this.skip.has('side:' + o.id)), n = offer && Q.who(key);
         if (n && flat(n, h) < T.offer) out.push(this.check({ kind: 'talk', key: 'side:' + offer.id, task: offer.id, at: n, near: SIDE.talk * 0.8, press: true, name: key, who: key, offer: offer.id }));
       }
     let best = null;
@@ -85,10 +86,10 @@ export class Tasks {
 
   // her main task's step: to its person (or place); its creatures (a kill: her focus only)
   mainStep(q) {
-    const sim = this.sim, W = sim.world, key = 'main:' + q.id;
+    const sim = this.sim, key = 'main:' + q.id;
     if (q.go) {
-      const at = (q.who && npcAt(W, q.who)) || sim.quests.target();
-      return at ? this.check({ kind: 'go', key, task: q.id, at, near: q.r * 0.6, press: false, name: q.who || q.go }) : (this.giveUp(key, 'way'), null);
+      const at = (q.who && sim.quests.who(q.who)) || sim.quests.target();
+      return at ? this.check({ kind: 'go', key, task: q.id, at, near: q.r * 0.6, press: false, name: q.who || q.go, who: q.who }) : (this.giveUp(key, 'way'), null);
     }
     const p = sim.quests.target();
     return p ? this.check({ kind: 'kill', key, task: q.id, at: p, near: 0, press: false, name: p.kind, kinds: q.kill, r: AUTOBATTLE.stay.near }) : (this.giveUp(key, 'none'), null);
@@ -100,7 +101,7 @@ export class Tasks {
     if (!q || this.skip.has(key)) return null;
     if (!SORTS.has(sortOf(q))) return void this.giveUp(key, 'sort'), null;
     if (isReady(q, t.got)) {
-      const who = handTo(q), n = npcAt(W, who);
+      const who = handTo(q), n = sim.quests.who(who);
       if (!n) return void this.giveUp(key, 'way'), null;
       // (the elder, when he would first offer her the ways: a task ready for him is taken first, spec.js offerWays)
       if (who === SPEC_BY && mayChoose(sim.hero) && !S.ready(SPEC_BY).length) return void this.giveUp(key, 'window'), null;
@@ -148,7 +149,7 @@ export class Tasks {
   ended(f) {
     const Q = this.sim.quests, S = Q.side;
     if (f.kind === 'main') return !Q.now || Q.now.id !== f.id ? 'done' : '';
-    if (f.kind === 'side') return S.on.some(t => t.id === f.id) ? '' : S.done.includes(f.id) ? 'done' : 'gone';
+    if (f.kind === 'side') return S.on.some(t => t.id === f.id) ? '' : S.done.includes(f.id) || /** @type {{again?: boolean}} */ (S.task(f.id) || {}).again ? 'done' : 'gone'; // (a task that comes back is never kept as done: handed in, it is no more hers)
     return '';
   }
 

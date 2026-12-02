@@ -28,7 +28,7 @@ import { Autopilot, areasOf } from './autopilot.js';
 import { nearestRoad, route } from './autopilot-drive.js';
 import { NoobPlayer } from './noob-player.js';
 import { killXp, sees } from './progress.js';
-import { SafeWays, guard, handsOnly, bossPack, landOf, landOpen, ringNear, routeOpen, villaNear } from './autobattle-safe.js';
+import { SafeWays, guard, landGuard, handsOnly, bossPack, landOf, landOpen, ringNear, routeOpen, villaNear } from './autobattle-safe.js';
 import { Tasks, keyOf } from './autobattle-tasks.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -112,7 +112,7 @@ export class AutoBattle extends Autopilot {
     if (!l) {
       // (back from the lessons: the watchdog's marks anew, she has not been standing all that while)
       if (this.act && this.act.kind === 'lesson') (this.act.done = true), (this.mark = this.now()), (this.marks = [this.mark]);
-      return guard(this.sim, super.take());
+      return landGuard(this.sim, guard(this.sim, super.take()));
     }
     if (!this.act || this.act.kind !== 'lesson') this.begin('lesson', { secs: Infinity, lesson: l.id });
     this.act.lesson = l.id;
@@ -120,7 +120,7 @@ export class AutoBattle extends Autopilot {
     this.n++;
     // (a walk's way of a unit's length at most, as a hand's keys are: protocol.js readInput refuses a longer one)
     const out = this.lessons.take(), len = Math.hypot(out.mx, out.mz);
-    return guard(this.sim, len > 1 ? { ...out, mx: out.mx / len, mz: out.mz / len } : { ...out });
+    return landGuard(this.sim, guard(this.sim, len > 1 ? { ...out, mx: out.mx / len, mz: out.mz / len } : { ...out }));
   }
 
   /** The trainee island's lesson she plays now (one a hand need not do), or null. */
@@ -336,6 +336,9 @@ export class AutoBattle extends Autopilot {
   task(a) {
     const s = a.step, h = this.sim.hero, T = B.task;
     if (!this.tasks.still(s)) return void ((a.done = true), (this.inp = NO_INPUT));
+    // (a person where he is now: the town's people walk their rounds, quests.js who)
+    const p = s.who && this.sim.quests.who(s.who);
+    if (p) s.at = p;
     const d = flat(h, s.at), high = s.at.y !== undefined && Math.abs(s.at.y - h.y) > HERO.h, aim = yawTo(h, s.at);
     if (d > s.near || high) {
       if (d < T.close && !high) {

@@ -43,7 +43,7 @@ import { walkOn } from './peds.js';
 import { bossOf } from './daily.js';
 import { MOVES } from './config/daily.js';
 
-export const PROTOCOL = 23; // (23: the world of plan v8: two sorts more on the wire (wolf/ice, yeti/snow: a creature's sort is its place in SUB_KEYS), the maps `mine` and `deep` and their rooms, the town of Hope's side tasks at the end of SIDES: a page of 22 would read a sort or a task wrong. 22: the stream's bot, server/bot-guard.js: `bot` in 'hi' and `them`, its shield `aegis`. 21: her step into a cut (close-in.js: her `rush` marked `step`), the town's map, the road events: a page of 20 would foresee her cut without the step. 20: a leader on the wire, the boss of the day: its own size and health, its guard, its blow on a circle, its own move (boss-moves.js). 19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
+export const PROTOCOL = 24; // (24: the creatures' forms, config/forms.js: a form is a sort, so SUB_KEYS has 39 places and a creature's sort takes six bits, the leader's bit after them; a creature's size is its form's too: a page of 23 would read a form as nothing and a leader's bit as a sort. 23: the world of plan v8: two sorts more on the wire (wolf/ice, yeti/snow: a creature's sort is its place in SUB_KEYS), the maps `mine` and `deep` and their rooms, the town of Hope's side tasks at the end of SIDES: a page of 22 would read a sort or a task wrong. 22: the stream's bot, server/bot-guard.js: `bot` in 'hi' and `them`, its shield `aegis`. 21: her step into a cut (close-in.js: her `rush` marked `step`), the town's map, the road events: a page of 20 would foresee her cut without the step. 20: a leader on the wire, the boss of the day: its own size and health, its guard, its blow on a circle, its own move (boss-moves.js). 19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, tilt, the pressed ones as bits (BITS), the spell or 0],
@@ -209,8 +209,8 @@ const AILS = /** @type {const} */ (['stun', 'fear', 'blind', 'soft', 'weak', 'bu
 const GRADE_AT = 16 << AILS.length; // (a creature's grade, times this, after them: three bits)
 const THROWN = { fly: GRADE_AT << 3, down: GRADE_AT << 4 }; // (thrown by her blow: in the air, lying where it landed; knock.js)
 const DUMMY = GRADE_AT << 5; // (a dummy of the drill line, island-drill.js: its size and whole health follow, its own, not its kind's)
-const SUB_AT = GRADE_AT << 6; // (its sort, config/bestiary.js SUBS: its place in SUB_KEYS + 1, none 0; four bits)
-const LEADER = SUB_AT << 4; // (a leader, the boss of the day: its own words follow)
+const SUB_BITS = 6, SUB_AT = GRADE_AT << 6; // (its sort or its form, config/bestiary.js SUBS, config/forms.js: its place in SUB_KEYS + 1, none 0; six bits)
+const LEADER = SUB_AT * (1 << SUB_BITS); // (a leader, the boss of the day: its own words follow)
 const MOVE_KEYS = Object.keys(MOVES);
 const cm = v => Math.round(v * 100) / 100;
 
@@ -234,10 +234,10 @@ export function packMon(m) {
  * @param {MonWire} a
  */
 export function readMon(a) {
-  const [id, kind, lv, x, y, z, yaw, hp, bits] = a, name = KINDS[kind], subAt = Math.floor(bits / SUB_AT) & 15, sub = subAt ? SUB_KEYS[subAt - 1].split('/')[1] : undefined;
+  const [id, kind, lv, x, y, z, yaw, hp, bits] = a, name = KINDS[kind], subAt = Math.floor(bits / SUB_AT) & ((1 << SUB_BITS) - 1), sub = subAt ? SUB_KEYS[subAt - 1].split('/')[1] : undefined;
   const S = beastOf(name, sub), dummy = !!(bits & DUMMY), lead = !!(bits & LEADER);
   const [swing = -1, feat = -1, ax = 0, az = 0, lift = 0, slam = -1, after = -1, move = 0] = dummy ? [] : a.slice(lead ? 13 : 9);
-  const grade = Math.floor(bits / GRADE_AT) & 7, Q = dummy || lead ? { ...GRADES[0], k: a[9] } : GRADES[grade] || GRADES[0];
+  const grade = Math.floor(bits / GRADE_AT) & 7, G = GRADES[grade] || GRADES[0], Q = dummy || lead ? { ...GRADES[0], k: a[9] } : { ...G, k: G.k * (S.size || 1) }; // (its size: its own on the wire, or its grade's times its form's)
   const ail = /** @type {import('./monsters.js').Mon['ail']} */ (Object.fromEntries(AILS.map((k, i) => [k, bits & (16 << i) ? 1 : 0])));
   return {
     id, shared: /** @type {true} */ (true), kind: name, tier: S.tier, lv, x, y, z, yaw, k: Q.k, r: S.r * Q.k, h: S.h * Q.k, hp, max: dummy || lead ? a[10] : Math.round(S.hp * monGrow(S.tier, lv).hp * Q.hp), grade, ...(sub ? { sub } : {}), ...(dummy ? { dummy: true } : {}), dead: bits & MON_BITS.dead ? 1 : 0, gone: false, boss: /** @type {false} */ (false),

@@ -22,6 +22,7 @@ const SAY = {
   off: 'Автобой выключен',
   hand: 'Управление у тебя: автобой выключен',
   dungeon: 'В подземелье автобой не ходит: только сама',
+  world: 'В старом мире автобой не ходит: только сама',
   button: 'Автобой',
   coming: 'Автобой…',
 };
@@ -64,10 +65,12 @@ export class AutoView {
     const why = this.bot && this.bot.press(/** @type {any} */ (f));
     if (why && this.words) this.hud.note(this.words.noteOf({ n: 0, kind: 'cant', task: `${f.kind}:${f.id}`, why }));
   }
-  /** On: its play fetched the first time. False: not here (in a dungeon). */
+  /** On: its play fetched the first time. False: not here (in a dungeon, or on the old world). */
   async start() {
     const h = this.sim.hero, W = this.sim.world;
     if (W.dunAt && W.dunAt(h.x, h.z)) return this.hud.note(SAY.dungeon), false;
+    // (the old world, through a portal by Город Надежды: its play knows only the island's places and packs, W.packs)
+    if (!W.island) return this.hud.note(SAY.world), false;
     this.on = true;
     this.hud.note(SAY.on);
     let play;

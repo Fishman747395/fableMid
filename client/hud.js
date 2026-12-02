@@ -13,7 +13,8 @@ import { spellLevel } from '../shared/progress.js';
 import { spellsOf, specOf } from '../shared/spec.js';
 import { titleOf } from '../shared/dungeons.js';
 import { LEAD } from '../shared/config/dungeon.js';
-import { beastOf } from '../shared/subs.js';
+import { beastOf, formAt } from '../shared/subs.js';
+import { FORMS } from '../shared/config/forms.js';
 import { pvpOf } from '../shared/rivals.js';
 import { bossOf } from '../shared/daily.js';
 import { noobHint } from './noob-words.js';
@@ -26,6 +27,8 @@ const NEWS = { wanted: 'Розыск! Уходи от полиции', lost: 'У
 const FPS_EVERY = 0.5; // s between two readings of the frame counter
 const FEED = { lines: 6, each: 7 }; // the news of the creatures: how many lines at most, s a line stays
 export const KEY_NAMES = ['ПКМ', 'E', 'R', '1', '2', '3', '4']; // the keys of a class's spells, in the order of its list (config/classes.js CLASSES)
+/** A pet's forms in words, small to huge (the bag's window). */
+const FORM_WORDS = ['малая', 'взрослая', 'огромная'];
 export const SPELL_NAMES = { lunge: 'Выпад', storm: 'Вихрь', phantom: 'Натиск', aimed: 'Прицельный', rain: 'Град', pierce: 'Пронзающая', trap: 'Капкан', leap: 'Отскок', quiver: 'Колчан', shadow: 'Шаг в тень', finisher: 'Расправа', smoke: 'Дым', stealth: 'Невидимость', poison: 'Яд', doom: 'Метка смерти',
   mend: 'Лечение', grace: 'Исцеление', renew: 'Обновление', ward: 'Щит', purge: 'Очищение', raise: 'Поднятие', haven: 'Святилище',
   agony: 'Агония', leech: 'Вытягивание', plague: 'Чума', rune: 'Руна', sleep: 'Сон', tap: 'Дань крови', reap: 'Жатва',
@@ -173,7 +176,8 @@ const SAY = {
   raidOpen: () => `Защита главаря пробита! Он оглушён на ${RAID.guard.open} с: бей`,
   raidStage: e => `Главарь в ярости (${e.stage} из ${RAID.stages.length}): бьёт чаще`,
   tameFail: e => `${e.name}: приручить не вышло, карта потрачена${e.left ? ` (осталось ${e.left})` : ''}`,
-  tamed: e => `Приручено: ${e.name}. Теперь это твой питомец`,
+  tamed: e => `Приручено: ${e.name}. Теперь это твой питомец${e.pet && e.pet !== e.name ? `: ${e.pet}` : ''}`,
+  petGrew: e => `Питомец вырос: теперь это ${e.name}! Он больше и сильнее`,
   petLvl: e => `Питомец: уровень ${e.lvl}`,
   petSkill: e => `Питомец освоил навык «${e.name}»`,
   petBelt: () => `Питомец принёс тебе дар (уровень ${PETS.belt}): смотри I`,
@@ -284,9 +288,11 @@ export class Hud {
   /** Her pet, its bond, its gift and its skills, as lines (the bag's window: client/inventory.js). */
   petLines(sim) {
     const p = sim.pet.it;
-    const out = [p ? `ПИТОМЕЦ: ${SPECIES[p.kind].name} [${SPECIES[p.kind].tier}], уровень ${p.lvl} из ${PET.maxLvl} · ${KITS[p.kind].role}` : 'ПИТОМЕЦ: нет. Нужна карта приручения: T у монстра её вида'];
+    const out = [p ? `ПИТОМЕЦ: ${beastOf(p.kind, p.sub).name} [${SPECIES[p.kind].tier}], уровень ${p.lvl} из ${PET.maxLvl} · ${KITS[p.kind].role}` : 'ПИТОМЕЦ: нет. Нужна карта приручения: T у монстра её вида'];
     if (p) {
-      const K = KITS[p.kind], mark = lvl => (p.lvl >= lvl ? '✔' : '·');
+      const K = KITS[p.kind], mark = lvl => (p.lvl >= lvl ? '✔' : '·'), form = formAt(p.lvl), next = FORMS.pet.at[form];
+      // (its form: it is tamed small and grows up with its level, bigger and stronger: shared/config/forms.js)
+      out.push(`  Форма: ${FORM_WORDS[form - 1]} (${form} из 3)${next ? ` · вырастет на уровне ${next}` : ''}`);
       out.push(`  ✔ Связь (растёт с уровнем): ${gifts(bondOf(p))}`, `  ${mark(PETS.belt)} ур. ${PETS.belt}: Дар — ${gifts(K.belt)}`);
       for (const s of K.skills) out.push(`  ${mark(s.lvl)} ур. ${s.lvl}: ${s.name} — ${skillText(s)}`);
     }
@@ -303,7 +309,7 @@ export class Hud {
     }
     if (P.mark) return `Метка приручения: ${SPECIES[P.mark.kind].name} — убей его (шанс ${pct(P.chance(P.mark.kind))})`;
     const m = P.tameable();
-    return m ? `T — приручить: ${SPECIES[m.kind].name} (карт ${L.cards[m.kind]}, шанс ${pct(P.chance(m.kind))})${P.it ? ' · заменит питомца' : ''}` : '';
+    return m ? `T — приручить: ${beastOf(m.kind, m.sub).name} (карт ${L.cards[m.kind]}, шанс ${pct(P.chance(m.kind))})${P.it ? ' · заменит питомца' : ''}` : '';
   }
 
   /** @param {import('../shared/sim.js').Sim} sim */
@@ -366,7 +372,7 @@ export class Hud {
     if (this.shown.get(el.hurt) !== red) (this.shown.set(el.hurt, red), (el.hurt.style.opacity = red));
     // her pet
     const p = sim.pet.it;
-    this.show(el.pet, !p ? '' : `${SPECIES[p.kind].name} · ур. ${p.lvl} · ${p.down ? `повержен, встанет через ${Math.ceil(p.down)} с` : `${Math.ceil(p.hp)}/${p.max}`}${p.lvl < PET.maxLvl ? ` · опыт ${p.xp}/${xpFor(p.lvl)}` : ''}${p.post ? ' · держит место' : p.sent ? ' · атакует по приказу' : ''}${L.wards.some(o => o.who === 'pet') ? ' · щит' : ''}${L.renews.some(o => o.who === 'pet') ? ' · обновление' : ''}`);
+    this.show(el.pet, !p ? '' : `${beastOf(p.kind, p.sub).name} · ур. ${p.lvl} · ${p.down ? `повержен, встанет через ${Math.ceil(p.down)} с` : `${Math.ceil(p.hp)}/${p.max}`}${p.lvl < PET.maxLvl ? ` · опыт ${p.xp}/${xpFor(p.lvl)}` : ''}${p.post ? ' · держит место' : p.sent ? ' · атакует по приказу' : ''}${L.wards.some(o => o.who === 'pet') ? ' · щит' : ''}${L.renews.some(o => o.who === 'pet') ? ' · обновление' : ''}`);
     // the daily boss in her arena (shared/daily-fight.js), else the invasion's leader
     const F = sim.daily && sim.daily.fight, D = F && F.won < 0 ? sim.daily.bossBy(F.id) : null;
     const R = sim.raid.on;

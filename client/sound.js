@@ -41,7 +41,7 @@ const TOLD = {
   surge: 'dash', push: 'purge', // Лерони's (kinetic.js): her flight at a creature, the wave of her push (stand-ins until she has her own)
   noMana: 'click', noFoe: 'click', noSwap: 'click', class: 'click',
   chest: 'item', // (a chest opened, chests.js: a thing's sound until it has one of its own)
-  card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl',
+  card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl', petGrew: 'tamed', // (it has grown up, pet.js: as a taming won)
   cube: 'card', enchanted: 'petLvl', enchantFail: 'tameFail', // (enchanting, enchant.js: the cube's like a card's, the anvil's like a level won or a try lost)
   raid: 'raid', raidOpen: 'guardBreak', died: 'fall',
   runDown: 'heavy', tramHit: 'heavy', // (her car into a person of the street: peds.js; into a tram: trams.js)

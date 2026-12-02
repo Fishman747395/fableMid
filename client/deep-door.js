@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { DEEP_MAP } from '../shared/config/deep.js';
 import { makeNoise } from '../shared/noise.js';
-import { glowTex, nameSprite, stoneTex } from './dungeon-scene.js';
+import { glowTex, mouthDark, nameSprite, stoneTex } from './dungeon-scene.js';
 import { lookOf } from './deep-look.js';
 
 // the look (m): the gate's posts and lintel, its height; the stair down; how far the door is drawn
@@ -40,8 +40,7 @@ export function deepDoor(scene, p) {
   rock.receiveShadow = rock.castShadow = true;
   g.add(rock);
   // the dark of the stair down behind the gate (a box open to the front), the stair's steps going down into it
-  const dark = new THREE.MeshBasicMaterial({ color: 0x050404, side: THREE.BackSide });
-  const hole = new THREE.Mesh(new THREE.BoxGeometry(D.mouth, GATE.high, D.back + 0.6), dark);
+  const hole = mouthDark(D.mouth, GATE.high, D.back + 0.6, 0x050404);
   hole.position.set(0, GATE.high / 2, -D.back / 2 + 0.3);
   g.add(hole);
   for (let k = 0; k < GATE.steps; k++) box(D.mouth - 0.3, 0.2, D.back / GATE.steps, 0, 0.1 - k * 0.22, -0.2 - (k + 0.5) * (D.back / GATE.steps));

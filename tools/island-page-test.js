@@ -508,6 +508,27 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
   console.log(`  ok  the chest by her (${c.by}, rarity ${c.rare}) is drawn shut with its hint; F opens it: the lid, the beam, ${told[0].got.length} things listed; then it is gone`);
 }
 
+// out of the mine and of a deep dungeon: she stands before its door looking away from it, the camera behind her in
+// the door's mouth; from there it sees her and the land out of the mouth, not the dark of the adit (client/mine-door.js,
+// deep-door.js: the dark is a box open to the front)
+{
+  const { cam } = game, G = game.sim, h = G.hero, ray = new THREE.Raycaster(), head = new THREE.Vector3();
+  const doors = scene.children.filter(o => o.name === 'mine-door' || o.name === 'deep-door').flatMap(g => { const l = []; g.traverse(o => o.isMesh && l.push(o)); return l; }); // (its shapes: the glows and the name are sprites, seen through)
+  for (const p of G.world.portals.filter(q => q.map === 'mine' || q.map === 'deep')) {
+    Object.assign(h, { inCar: false, dead: 0, x: p.to.x, z: p.to.z, y: G.world.floorAt(p.to.x, p.to.z, p.y + 2), yaw: p.to.yaw, vx: 0, vz: 0, vy: 0, air: false });
+    cam.yaw = p.to.yaw;
+    cam.pitch = 0.2;
+    t = await runFrames(40, 1000 / 60, t);
+    scene.updateMatrixWorld(); // (the page's renderer here draws nothing: it would have)
+    head.set(h.x, h.y + 1.6, h.z);
+    ray.set(camera.position, head.clone().sub(camera.position).normalize());
+    ray.far = camera.position.distanceTo(head);
+    const hit = ray.intersectObjects(doors, false)[0];
+    assert.ok(!hit, `out of ${p.name}: the camera ${Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1)} m from the door's mouth does not see her: ${hit && (hit.object.name || hit.object.geometry.type)} ${hit && hit.distance.toFixed(2)} m before it`);
+  }
+  console.log(`  ok  out of the mine and of the six deep dungeons: the camera behind her in the door's mouth sees her, not the dark of the adit`);
+}
+
 // the map of the world opens, the frames go on with it
 assert.doesNotThrow(() => game.worldMap.update(sim, true, 0.1, false));
 await runFrames(30, 1000 / 60, t);

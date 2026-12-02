@@ -10,7 +10,8 @@
 //     day's: `boss`, `raid`, online `lead`; a dungeon's warden or final boss: grade 3 and up; one with a name of its own:
 //     W.bossName, a villa's boss, Росток's), the road's happening's creatures, a dungeon's (W.dunAt);
 //   - into a land whose tier her level has not opened (`landOpen`; the island's lands by the generator's grid): her
-//     ways on foot go round it, no road through one is driven (`routeOpen`).
+//     ways on foot go round it, her keys never take her over its edge (`landGuard`), no road through one is driven
+//     (`routeOpen`).
 // Plain functions of the map and the game: no DOM, no luck, no clock.
 import { AUTOBATTLE } from './config/autobattle.js';
 import { LANDS } from './config/worldgen.js';
@@ -57,7 +58,8 @@ export class SafeWays extends Ways {
     this.open = open;
   }
   ask(x, z) {
-    return !ringNear(this.W, x, z) && !villaNear(this.W, x, z, K.keep) && this.open(x, z) && super.ask(x, z);
+    const m = AUTOBATTLE.land.keep, open = this.open; // (and `keep` m off a closed land's edge: her body is wider than a point)
+    return !ringNear(this.W, x, z) && !villaNear(this.W, x, z, K.keep) && open(x - m, z - m) && open(x + m, z - m) && open(x - m, z + m) && open(x + m, z + m) && super.ask(x, z);
   }
 }
 
@@ -80,6 +82,26 @@ export function guard(sim, inp) {
     else if (into < 0) out = { ...out, mx: out.mx - into * ux, mz: out.mz - into * uz };
   }
   return out.use && !mayUse(sim) ? { ...out, use: false } : out;
+}
+
+/**
+ * Her keys of a step kept out of a land not open to her: where her walk would take her over its edge (AUTOBATTLE.land
+ * `look` m on), along the edge if a part of the walk keeps out, else she stands; nothing that carries her on (a dash,
+ * a roll, a jump, a spell). Standing in one already (put there: a start, a rising), her keys are let be: her ways lead
+ * out. @param {import('./sim.js').Sim} sim @param {import('./sim.js').Input} inp
+ */
+export function landGuard(sim, inp) {
+  const h = sim.hero, look = AUTOBATTLE.land.look;
+  if (h.dead || h.inCar || (!inp.mx && !inp.mz) || !landOpen(sim, h.x, h.z)) return inp;
+  const keeps = (mx, mz) => {
+    const l = Math.hypot(mx, mz);
+    return l > 1e-6 && landOpen(sim, h.x + (mx / l) * look, h.z + (mz / l) * look);
+  };
+  if (keeps(inp.mx, inp.mz)) return inp;
+  const still = { dash: false, roll: 0, jump: false, spell: null };
+  if (keeps(inp.mx, 0)) return { ...inp, ...still, mz: 0 };
+  if (keeps(0, inp.mz)) return { ...inp, ...still, mx: 0 };
+  return { ...inp, ...still, mx: 0, mz: 0 };
 }
 
 /** Does F here do only what she may mean (a drop, a chest, a person's task, her car)? */

@@ -105,6 +105,21 @@ test('the page goes to the other map as it is now: online (?online) online, alon
   }
 });
 
+test('the auto-battle through a portal: on the old world (its packs are not the island\'s places) B does not turn it on and says so, throwing nothing', async () => {
+  const quiet = { addEventListener() {} }, element = () => ({ ...quiet, hidden: true, textContent: '', classList: { toggle() {}, add() {}, remove() {} }, append() {} });
+  const was = { addEventListener: globalThis.addEventListener, document: globalThis.document, window: globalThis.window };
+  Object.assign(globalThis, { addEventListener() {}, window: globalThis, document: { ...quiet, pointerLockElement: null, hasFocus: () => true, createElement: element, getElementById: element, body: { classList: { add() {}, remove() {}, toggle() {} } } } });
+  try {
+    const { Input } = await import('../client/input.js'), { AutoView } = await import('../client/autobattle.js');
+    const sim = new Sim(OLD), notes = [], view = new AutoView({ sim, net: null, input: new Input(/** @type {any} */ (quiet)), cam: /** @type {any} */ ({ yaw: 0 }), hud: { note: t => notes.push(t) }, journal: /** @type {any} */ ({}), touch: null });
+    standOld(sim, arrivalOf(OLD, 'warsaw').x, arrivalOf(OLD, 'warsaw').z);
+    assert.ok(!(await view.start()) && !view.on && !view.bot, 'the auto-battle turned on on the old world');
+    assert.ok(/старом мире/.test(notes.at(-1) || ''), `it did not say why: ${notes.at(-1)}`);
+  } finally {
+    Object.assign(globalThis, was);
+  }
+});
+
 test('online: a room on the old world takes in one who came through the portal before its twin, looking away from it; with somebody there, beside her', async () => {
   const { Room } = await import('../server/room.js');
   const room = new Room(OLD);

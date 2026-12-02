@@ -349,7 +349,7 @@ export class Monsters {
    * @returns {Mon}
    */
   make(kind, x, z, o = {}) {
-    const grade = o.grade || 0, Q = GRADES[grade], W = this.sim.world, S = beastOf(kind, o.sub), k = (o.k || 1) * Q.k, r = S.r * k, id = this.nextId++, tier = o.tier || S.tier, lv = o.lv || BANDS[tier][0], G = monGrow(tier, lv);
+    const grade = o.grade || 0, Q = GRADES[grade], W = this.sim.world, S = beastOf(kind, o.sub), k = (o.k || 1) * Q.k * (S.size || 1), r = S.r * k, id = this.nextId++, tier = o.tier || S.tier, lv = o.lv || BANDS[tier][0], G = monGrow(tier, lv);
     const y0 = o.y === undefined ? W.surfaceAt(x, z) : o.y; // (about where its feet are: the ground, or a floor it is said to stand on)
     const at = freeSpot(W, x, z, r, y0, MON.room) || { x, z }, max = Math.round(S.hp * (o.hp || 1) * G.hp * Q.hp);
     // (one of the show takes nothing from the creatures' luck: with the show the others get the numbers they got without it)

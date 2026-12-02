@@ -6,7 +6,7 @@ import { rng } from '../noise.js';
 import { DUNGEONS } from '../config/dungeon.js';
 import { GEN, STREAM, LAND, LANDS, BIOME, RIM, WAYS, ROUTE, PLACES, DOORS, PLACE, POI, WRECKS, PACKS, WAY_LIST, STOPS, fromMid } from '../config/worldgen.js';
 import { SETTLEMENTS, HAMLET } from '../config/settlements.js';
-import { beastOf } from '../subs.js';
+import { beastOf, kindFor } from '../subs.js';
 import { hypot, sin, cos, TAU } from './det.js';
 import { at, cellAt, sample } from './grid.js';
 
@@ -235,7 +235,7 @@ export function scatter(W, seed) {
     if (W.places.some(q => hypot(q.x - x, q.z - z) < (q.kind === 'start' ? PACKS.start : q.kind === 'door' ? PACKS.door : PACKS.town))) continue;
     if (packs.some(q => hypot(q.x - x, q.z - z) < PACKS.gap) || pois.some(q => hypot(q.x - x, q.z - z) < PACKS.poi) || hamlets.some(q => hypot(q.x - x, q.z - z) < HAMLET.pack) || (W.stops || []).some(q => hypot(q.x - x, q.z - z) < STOPS.pack)) continue;
     const kinds = L.kinds.filter(([, where]) => !where || (where === 'coast' ? W.shore[c] < PACKS.coast : W.biome[c] === BIOME.high));
-    const [kind, , sub] = kinds[Math.floor(pick * kinds.length)];
+    const [kind, , sub] = kindFor(L, kinds, pick);
     packs.push({ x, z, land: W.land[c], tier: beastOf(kind, sub).tier, kind, ...(sub ? { sub } : {}) });
   }
 }

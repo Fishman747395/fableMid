@@ -5,6 +5,7 @@
 // and the legend as they are drawn on the map's canvas. Like the rest of the page it decides nothing: it reads the
 // world and the Sim. Its words are the page's (Russian; their English: client/i18n-fable.js).
 import { SPECIES } from '../shared/config/bestiary.js';
+import { beastOf } from '../shared/subs.js';
 import { NPCS } from '../shared/config/quests.js';
 import { TEXT as TASKS } from './quest-view.js';
 import { PEOPLE as NAMES, SIDE_TEXT } from './side-words.js';
@@ -89,7 +90,7 @@ export const campName = (camps, m) => CAMPS[camps.get(homeKey(m.x, m.z))] || PAC
 export function cardOf(m, sim, camps) {
   const task = sim.quests && sim.quests.now, title = task && TASKS[task.id] ? TASKS[task.id].title : '', said = title ? `Задание: ${title}` : '';
   if (m.k === 'pack') {
-    const S = SPECIES[m.kind], lines = [S ? (m.lv ? `${S.name} · ур. ${m.lv}` : S.name) : '', `ранг ${m.tier}`];
+    const S = SPECIES[m.kind] && beastOf(m.kind, m.sub), lines = [S ? (m.lv ? `${S.name} · ур. ${m.lv}` : S.name) : '', `ранг ${m.tier}`];
     if (m.alive !== undefined) lines.push(`живых: ${m.alive} из ${m.size}`); // (online the packs are the room's: how many are alive, her game does not know)
     if (said && task.kill && task.kill.includes(m.kind)) lines.push(said);
     return { title: campName(camps, m), lines: lines.filter(Boolean) };
@@ -109,7 +110,7 @@ export function cardOf(m, sim, camps) {
   }
   if (m.k === 'side') return { title: 'Цель задания', lines: SIDE_TEXT[m.id] ? [SIDE_TEXT[m.id].title] : [] };
   if (m.k === 'car') return { title: 'Твоя машина', lines: [] };
-  if (m.k === 'pet' && sim.pet.it) return { title: 'Питомец', lines: [`${SPECIES[sim.pet.it.kind].name} · ур. ${sim.pet.it.lvl}`] };
+  if (m.k === 'pet' && sim.pet.it) return { title: 'Питомец', lines: [`${beastOf(sim.pet.it.kind, sim.pet.it.sub).name} · ур. ${sim.pet.it.lvl}`] };
   if (m.k === 'boss' && sim.raid.on) return { title: 'Вторжение', lines: [`${SPECIES[sim.raid.on.boss.kind].name} · ранг ${sim.raid.on.boss.tier}`] };
   if (m.k === 'mob') return { title: 'Вторжение', lines: [] };
   if (m.k === 'cop') return { title: 'Полиция', lines: [] };

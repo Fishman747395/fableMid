@@ -120,7 +120,9 @@ export class Loot {
     const ti = tierIndex(m.tier), w = CARDS.of[ti].map((share, i) => (sees(this.sim, TIERS[i]) ? share : 0));
     let x = this.deck() * w.reduce((a, b) => a + b, 0), t = w.findIndex(share => (x -= share) < 0);
     if (t < 0) t = ti; // (the very top of the roll, by rounding)
-    if (t === ti && this.deck() < CARDS.own) return m.kind;
+    // (its own kind's, if that kind's card is there for her: a small djinn of the desert leaves no djinn's card to a
+    // heroine the djinns' tier is not open to: config/forms.js)
+    if (t === ti && this.deck() < CARDS.own && sees(this.sim, SPECIES[m.kind].tier)) return m.kind;
     const kinds = kindsOf(TIERS[t]);
     return kinds[Math.floor(this.deck() * kinds.length)];
   }

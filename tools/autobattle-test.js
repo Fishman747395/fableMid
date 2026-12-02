@@ -9,11 +9,13 @@
 // key the room would refuse is a failure here. Deterministic: the same island gives the same play.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { TICK } from '../shared/config/core.js';
 import { ISLE } from '../shared/config/island.js';
 import { LANDS } from '../shared/config/worldgen.js';
 import { QUESTS } from '../shared/config/quests.js';
-import { LESSONS } from '../shared/config/noob.js';
+import { LESSONS, NOOB } from '../shared/config/noob.js';
 import { AUTOPILOT } from '../shared/config/autopilot.js';
 import { AUTOBATTLE as B } from '../shared/config/autobattle.js';
 import { buildIsland } from '../shared/island.js';
@@ -25,10 +27,10 @@ import { need, sees, setLevel } from '../shared/progress.js';
 import { packInput, readInput } from '../shared/protocol.js';
 import { Autopilot } from '../shared/autopilot.js';
 import { AutoBattle } from '../shared/autobattle.js';
-import { SafeWays, guard, handsOnly, bossPack, landOf, landOpen, ringsOf, routeOpen, villaNear } from '../shared/autobattle-safe.js';
+import { SafeWays, guard, landGuard, handsOnly, bossPack, landOf, landOpen, ringNear, ringsOf, routeOpen, villaNear } from '../shared/autobattle-safe.js';
 import { nearestRoad, route } from '../shared/autopilot-drive.js';
 import { Room } from '../server/room.js';
-import { recordOf } from '../server/players.js';
+import { Players, recordOf } from '../server/players.js';
 import { Link } from '../client/link.js';
 
 const arg = (name, dflt) => {
@@ -41,8 +43,11 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const RING = ringsOf(W);
 const ringGap = b => Math.min(...RING.map(p => flat(p, b) - p.r)); // m from her to the nearest ring's round
 
-/** A heroine as the page begins her alone (client/game.js): her level counts, kills leave loot; her tasks given unless `tasks` is false. */
-function heroine(cls = 'blade', { tasks = true, lvl = 1, at = null } = {}) {
+/**
+ * A heroine as the page begins her alone (client/game.js): her level counts, kills leave loot; her tasks given unless
+ * `tasks` is false. Of level NOOB.done at least, as every heroine on the island is (under it, Росток keeps her: noob.js).
+ */
+function heroine(cls = 'blade', { tasks = true, lvl = NOOB.done, at = null } = {}) {
   const sim = new Sim(W);
   sim.levels = true;
   sim.drops.on = sim.roadEvents.on = true;
@@ -87,9 +92,11 @@ test('a stay: she hunts round a place of her level 15 game minutes, then moves o
   console.log(`      (level ${lvl}: ${s0.secs} s at ${s0.name}, ${s0.why}; then ${Math.round(Math.hypot(s1.x - s0.x, s1.z - s0.z))} m on to ${s1.name}, ${at.packs.length} packs round it; ${bot.kills} kills)`);
 });
 
-test('the rings that take her elsewhere (the mine\'s door, the portals to the old world, the dungeons\' doors): her ways go round them, her keys never take her in, F never by one; ten minutes from where the game begins: none stepped into', () => {
+test('the rings that take her elsewhere (the mine\'s door, the portals to the old world, the dungeons\' doors): her ways go round them, her keys never take her in, F never by one; ten minutes from by the portals: none stepped into', () => {
   const door = RING.find(p => p.map === 'mine'), portal = RING.find(p => p.map === 'world');
-  assert.ok(door && portal && RING.filter(p => p.di !== undefined).length >= 6, 'the island\'s rings are not what they are taken for');
+  // (the dungeons' six doors are ways to the map `deep`, a ring each with its dungeon's key: map-ways.js deepWays)
+  const doors = RING.filter(p => p.map === 'deep' && p.dun);
+  assert.ok(door && portal && doors.length >= 6 && doors.every(p => ringNear(W, p.x, p.z) === p), `the island's rings are not what they are taken for: ${JSON.stringify(RING.map(p => p.map || p.di))}`);
   // (her way from one side of the mine's door to the other goes round it)
   const a = { x: door.x - 14 * Math.sin(door.yaw + 1.2), z: door.z - 14 * Math.cos(door.yaw + 1.2) }, b = { x: door.x + 14 * Math.sin(door.yaw + 1.2), z: door.z + 14 * Math.cos(door.yaw + 1.2) };
   const way = new SafeWays(W).find(a, b);
@@ -113,14 +120,18 @@ test('the rings that take her elsewhere (the mine\'s door, the portals to the ol
   b3.n = 0;
   const out = b3.stop({ ...NO_INPUT });
   assert.ok(roll.throttle > 0 && !roll.use && out.use, `her car by the door: ${JSON.stringify(roll)}; clear of it: ${JSON.stringify(out)}`);
-  // (a play from where the game begins: the portals and the mine's door 20 to 50 m off)
-  const s2 = heroine('blade', { at: W.begin }), bot = new AutoBattle(s2), from = s2.told;
+  // (a play from by the portals to the old world: they and the first dungeon's door stand by Город Надежды, where her
+  // first tasks take her; where the game begins, on Тихая Гавань's quay, has no ring within a kilometre)
+  // (30 m out where one coming back from the old world stands)
+  const back = Math.atan2(portal.to.x - portal.x, portal.to.z - portal.z), by = { x: portal.x + 30 * Math.sin(back), z: portal.z + 30 * Math.cos(back) };
+  const s2 = heroine('blade', { at: by }), bot = new AutoBattle(s2), from = s2.told;
+  assert.ok(ringGap(by) > B.rings.keep && ringGap(by) < 40, `her start by the portals: ${ringGap(by).toFixed(1)} m from a ring's round`);
   let near = Infinity;
   play(s2, bot, 10 * 60, () => void (near = Math.min(near, s2.hero.inCar ? Infinity : ringGap(s2.hero))));
   const went = told(s2, from, ['mapWay', 'dunIn', 'dunLocked', 'wayShut']);
   assert.ok(!went.length && !s2.dungeons.wayNear(), `she stepped into a ring: ${JSON.stringify(went)}`);
   assert.ok(near > 1, `she came ${near.toFixed(1)} m from a ring's round`);
-  console.log(`      (ten minutes from the start: the nearest she came to a ring's round ${near.toFixed(1)} m; ${bot.kills} kills, level ${s2.hero.lvl})`);
+  console.log(`      (ten minutes from by the portals: the nearest she came to a ring's round ${near.toFixed(1)} m; ${bot.kills} kills, level ${s2.hero.lvl})`);
 });
 
 test('a land whose tier her level has not opened: no place in it is chosen, no road through it, and she never sets foot in it', () => {
@@ -135,6 +146,13 @@ test('a land whose tier her level has not opened: no place in it is chosen, no r
   const pt = r => W.roads[r[0]].pts[r[1]], end = locked.map(t => nearestRoad(W, t.x, t.z, 300)).find(r => r && !landOpen(probe.sim, pt(r)[0], pt(r)[1]));
   const here = nearestRoad(W, start.x, start.z, 300), way = here && end && route(W, here, end);
   assert.ok(way && !routeOpen(probe.sim, here, end, way), `a road into a land not open to her (${end && landOf(W, pt(end)[0], pt(end)[1]).key}) is taken for open`);
+  // (her keys a metre short of a locked land's edge, straight at it with a dash: never over it)
+  const L0 = locked.reduce((b, t) => (flat(t, start) < flat(b, start) ? t : b)), d = flat(L0, start), ux = (L0.x - start.x) / d, uz = (L0.z - start.z) / d;
+  let e = 0;
+  while (e < d && landOpen(probe.sim, start.x + ux * e, start.z + uz * e)) e += 0.25;
+  Object.assign(probe.sim.hero, { x: start.x + ux * (e - 1), z: start.z + uz * (e - 1) });
+  const k = landGuard(probe.sim, { ...NO_INPUT, mx: ux, mz: uz, dash: true }), kl = Math.hypot(k.mx, k.mz);
+  assert.ok(e < d && !k.dash && (!kl || landOpen(probe.sim, probe.sim.hero.x + (k.mx / kl) * B.land.look, probe.sim.hero.z + (k.mz / kl) * B.land.look)), `her keys at a locked land's edge: ${JSON.stringify(k)}`);
   const sim = heroine('blade', { lvl, tasks: false, at: W.roadNear(start.x, start.z, 200) || start }), bot = new AutoBattle(sim);
   let bad = null, shut = 0; // (and the s she played with those lands shut to her)
   play(sim, bot, 20 * 60, b => {
@@ -243,11 +261,19 @@ test('the trainee island: its lessons by the lessons\' player, but those only a 
 });
 
 test('online: the auto-battle plays a page\'s game against the room (the island, its creatures, a perfect line): every key taken, she hunts the room\'s creatures and does her tasks there; her page and the room agree', () => {
-  const id = recordOf({ key: 'the-autobattle-test-key-000001' }), room = new Room(W), toPage = [], toRoom = [];
+  // (her record as the trainee island leaves her: of level NOOB.done; under it the page plays the island of Росток's
+  // lessons, not this one: client/which-game.js rightMap)
+  const id = recordOf({ key: 'the-autobattle-test-key-000001' }), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'autobattle-'));
+  fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ v: 1, lvl: NOOB.done, xp: 0, quest: { i: 0, got: 0 }, side: { on: [], done: [] } }));
+  const room = new Room(W, new Players(dir)), toPage = [], toRoom = [];
   const link = new Link(new Sim(W), m => toRoom.push(m)), p = room.join(m => toPage.push(JSON.stringify(m)), () => {}, id);
   const bot = new AutoBattle(link.sim), from = { x: p.sim.hero.x, z: p.sim.hero.z };
+  // (8 minutes: her first tasks take the first five, as alone: the elder 1.8 km up the Tract from the quay (driven in
+  // 100 s), then the goatwife's, whose kit lies 500 m out of town and back (handed in at ~290 s); her first kill came at
+  // 321 s online, 347 s alone)
+  const secs = 8 * 60;
   let refused = 0;
-  for (let n = 0; n < 240 / TICK; n++) {
+  for (let n = 0; n < secs / TICK; n++) {
     for (const m of toPage.splice(0)) link.take(m);
     link.step(link.id && !link.why ? bot.take() : { ...NO_INPUT });
     link.flush();
@@ -259,11 +285,11 @@ test('online: the auto-battle plays a page\'s game against the room (the island,
     link.draw(TICK);
   }
   const R = bot.report(), far = Math.hypot(p.sim.hero.x - from.x, p.sim.hero.z - from.z);
-  assert.ok(!refused && p.ack > 0.9 * (240 / TICK), `her keys: ${refused} refused, ${p.ack} taken`);
-  assert.ok(R.kills >= 3 && p.sim.hero.lvl >= 2 && far > 30, `online in 4 minutes: ${R.kills} kills, level ${p.sim.hero.lvl}, ${far.toFixed(0)} m from where she came in`);
+  assert.ok(!refused && p.ack > 0.9 * (secs / TICK), `her keys: ${refused} refused, ${p.ack} taken`);
+  assert.ok(R.kills >= 3 && p.sim.hero.lvl > NOOB.done && far > 30 && p.sim.quests.side.done.length >= 1, `online in 8 minutes: ${R.kills} kills, level ${p.sim.hero.lvl}, side tasks ${p.sim.quests.side.done.join(', ')}, ${far.toFixed(0)} m from where she came in`);
   assert.ok(p.sim.quests.i >= 1 && link.sim.quests.i === p.sim.quests.i, `her main task online: the room's ${p.sim.quests.i}, her page's ${link.sim.quests.i}`);
   assert.ok(Math.hypot(link.sim.hero.x - p.sim.hero.x, link.sim.hero.z - p.sim.hero.z) < 1, 'her page and the room have her in two places');
-  console.log(`      (online, 4 min: ${R.kills} kills, level ${p.sim.hero.lvl}, main task ${p.sim.quests.i}, side handed in ${p.sim.quests.side.done.length}; ${far.toFixed(0)} m from where she came in)`);
+  console.log(`      (online, 8 min: ${R.kills} kills, level ${p.sim.hero.lvl}, main task ${p.sim.quests.i}, side handed in ${p.sim.quests.side.done.length}; ${far.toFixed(0)} m from where she came in)`);
 });
 
 test('the same game every time: the same keys, the same report', () => {

@@ -7,6 +7,8 @@
 // A GTA MID entry is never removed or changed: a word GTA MID already has keeps its English, except for FIX below.
 // tools/i18n-test.js proves that every Russian string of this game's own files comes out of i18n.js's t() in English.
 import EN from './i18n-en.js';
+import { SPECIES } from '../shared/config/bestiary.js';
+import { formName, nativeForm } from '../shared/subs.js';
 
 /** Whole pieces of text, by their Russian. */
 export const EXACT = {
@@ -27,6 +29,7 @@ export const EXACT = {
   'Автобой выключен': 'Auto-battle off',
   'Управление у тебя: автобой выключен': 'The controls are yours: auto-battle off',
   'В подземелье автобой не ходит: только сама': 'No auto-battle in a dungeon: by hand only',
+  'В старом мире автобой не ходит: только сама': 'No auto-battle in the old world: by hand only',
   'Автобой: героиня пала — охотится в другом месте': 'Auto-battle: the heroine fell — hunting somewhere else',
   'Автобой: рядом босс — ухожу, его только сама': 'Auto-battle: a boss nearby — moving away, bosses are by hand only',
   'Автобой: задание отпущено, дальше обычный автобой': 'Auto-battle: the task let go, the usual auto-battle goes on',
@@ -1240,6 +1243,16 @@ export const EXACT = {
 };
 
 /** Templates: a piece with holes ({0}: a number or a name, itself translated), its English with the same holes. */
+// ---------- the creatures' forms (shared/config/forms.js): «Малый джинн», «Огромный скелет»: a kind's English name
+// after the form's word, for every kind and form that is not the kind's native one (its name is the kind's)
+const FORM_EN = { 1: 'Small', 3: 'Huge' };
+for (const kind of Object.keys(SPECIES))
+  for (const form of [1, 2, 3]) {
+    const native = nativeForm(kind), en = EXACT[SPECIES[kind].name] || EN.exact[SPECIES[kind].name];
+    if (form !== native && en) EXACT[formName(kind, form)] = `${FORM_EN[form] || (native === 1 ? 'Big' : 'Young')} ${en[0].toLowerCase()}${en.slice(1)}`;
+  }
+Object.assign(EXACT, { малая: 'small', взрослая: 'grown', огромная: 'huge' }); // (a pet's form, the bag's window)
+
 export const TPL = [
   ['Догружаю детали… {0}%', 'Loading details… {0}%'], // (client/stream-loader.js: the line top right while the details come)
   ['Добеги до деревни Надежды и поговори со старостой · {0} м', 'Run to the village of Hope and talk to the elder · {0} m'],
@@ -1407,7 +1420,11 @@ export const TPL = [
   ['Главарь в ярости ({0} из {1}): бьёт чаще', 'The leader is enraged ({0} of {1}): it strikes more often'],
   ['{0}: приручить не вышло, карта потрачена', '{0}: the taming failed, the card is spent'],
   ['{0}: приручить не вышло, карта потрачена (осталось {1})', '{0}: the taming failed, the card is spent ({1} left)'],
+  ['Приручено: {0}. Теперь это твой питомец: {1}', 'Tamed: {0}. It is your pet now: {1}'],
   ['Приручено: {0}. Теперь это твой питомец', 'Tamed: {0}. It is your pet now'],
+  ['Питомец вырос: теперь это {0}! Он больше и сильнее', 'Your pet has grown up: it is a {0} now! Bigger and stronger'],
+  ['Форма: {0} ({1} из 3) · вырастет на уровне {2}', 'Form: {0} ({1} of 3) · grows up at level {2}'],
+  ['Форма: {0} ({1} из 3)', 'Form: {0} ({1} of 3)'],
   ['Питомец: уровень {0}', 'Pet: level {0}'],
   ['Питомец освоил навык «{0}»', 'Your pet learned «{0}»'],
   ['Питомец принёс тебе дар (уровень {0}): смотри I', 'Your pet brought you a gift (level {0}): see I'],

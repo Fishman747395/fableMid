@@ -22,7 +22,7 @@ import { LANDS, PACKS, BIOME, fromMid } from './config/worldgen.js';
 import { SPECIES, MON, WILDS } from './config/bestiary.js';
 import { ARRIVE, NPCS } from './config/quests.js';
 import { levelIn } from './progress.js';
-import { beastOf } from './subs.js';
+import { beastOf, kindFor } from './subs.js';
 import { rng } from './noise.js';
 import { hypot } from './worldgen/det.js';
 import { wallOf } from './island-props.js';
@@ -36,7 +36,8 @@ const P = ISLE.packs;
  * one it has); none: the land has no such kind (Южные луга: orcs, skeletons and yetis all strike), or the pack is of it.
  * @returns {{shot?: string}}  the word for the pack
  */
-export function shooterOf(L, kind) {
+export function shooterOf(L, kind, sub) {
+  if (sub && beastOf(kind, sub).size) return {}; // (a guest in a form of its own, config/forms.js: its pack is all of it)
   const k = (L.kinds || []).find(([q, where]) => !where && SPECIES[q].shot && SPECIES[q].tier === SPECIES[kind].tier);
   return k && k[0] !== kind ? { shot: k[0] } : {};
 }
@@ -87,7 +88,7 @@ export function packs(W, G) {
       continue;
     }
     const tier = beastOf(p.kind, p.sub).tier;
-    W.packs.push({ x: at.x, z: at.z, out: 0, city: LANDS[p.land].key, tier, kind: p.kind, ...(p.sub ? { sub: p.sub } : {}), lv: levelOf(p.land, at.x, at.z, tier), ...shooterOf(LANDS[p.land], p.kind) });
+    W.packs.push({ x: at.x, z: at.z, out: 0, city: LANDS[p.land].key, tier, kind: p.kind, ...(p.sub ? { sub: p.sub } : {}), lv: levelOf(p.land, at.x, at.z, tier), ...shooterOf(LANDS[p.land], p.kind, p.sub) });
   }
 }
 
@@ -116,7 +117,7 @@ export function zonePacks(W, G) {
   const apart = (x, z, d) => W.packs.every(q => hypot(q.x - x, q.z - z) > d);
   const add = (x, z, kind, layer, size, sub, lv) => {
     const land = G.land[cellOf(G, x, z)], tier = beastOf(kind, sub).tier;
-    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, ...(sub ? { sub } : {}), lv: lv || levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind) });
+    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, ...(sub ? { sub } : {}), lv: lv || levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind, sub) });
   };
   const kindsAt = (L, c) => L.kinds.filter(([, where]) => !where || (where === 'coast' ? G.shore[c] < PACKS.coast : G.biome[c] === BIOME.high));
 
@@ -163,7 +164,7 @@ export function zonePacks(W, G) {
         for (let t = 0; t < Z.tries; t++) {
           const x = gx + luck() * every, z = gz + luck() * every, pick = luck(), c = cellOf(G, x, z), L = LANDS[G.land[c]];
           if (G.land[c] !== land || G.slope[c] > PACKS.steep || !room(x, z) || !offSites(x, z) || !apart(x, z, Z.apart) || (home && hypot(x - home.x, z - home.z) < F.ring[1] + Z.apart / 2)) continue;
-          const kinds = kindsAt(L, c), [kind, , sub] = kinds[Math.floor(pick * kinds.length)];
+          const [kind, , sub] = kindFor(L, kindsAt(L, c), pick);
           add(x, z, kind, 'zone', undefined, sub);
           break;
         }
@@ -182,11 +183,24 @@ export function zonePacks(W, G) {
       for (let t = 0; t < FL.tries; t++) {
         const off = rd.w / 2 + FL.off[0] + fl() * (FL.off[1] - FL.off[0]), x = q.x - q.tz * off * side, z = q.z + q.tx * off * side, c = cellOf(G, x, z);
         if (!zone.has(G.land[c]) || G.slope[c] > PACKS.steep || !room(x, z) || !offSites(x, z) || !offVillas(x, z) || !apart(x, z, FL.apart) || (home && hypot(x - home.x, z - home.z) < F.ring[1] + Z.apart / 2)) continue;
-        const kinds = kindsAt(LANDS[G.land[c]], c), [kind, , sub] = kinds[Math.floor(fl() * kinds.length)];
+        const [kind, , sub] = kindFor(LANDS[G.land[c]], kindsAt(LANDS[G.land[c]], c), fl());
         add(x, z, kind, 'field', FL.size[n++ % FL.size.length], sub);
         break;
       }
     }
+  }
+}
+
+/**
+ * A land of ISLE.packs.even: its packs' levels spread evenly over them in their order towards МИД, from its first
+ * level to its last (each as far as its tier's band allows). The crater's packs stand in two rings, before the rift
+ * and past it: by the metres (levelsOf) none was of levels 81–91, a band of ten levels with nothing to hunt. After
+ * every layer of the open land's packs is laid.
+ */
+export function evenLevels(W) {
+  for (const key of P.even) {
+    const L = LANDS.find(q => q.key === key), mine = W.packs.filter(p => p.city === key).sort((a, b) => fromMid(b.x, b.z) - fromMid(a.x, a.z));
+    mine.forEach((p, i) => (p.lv = levelIn(p.tier, Math.round(L.lv[0] + ((L.lv[1] - L.lv[0]) * i) / Math.max(1, mine.length - 1)))));
   }
 }
 

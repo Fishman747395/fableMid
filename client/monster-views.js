@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { RAID, FEATS } from '../shared/config/bestiary.js';
 import { turnTo } from '../shared/hero.js';
 import { slamR } from '../shared/monsters.js';
-import { monsterLook, lookOf } from './monster-looks.js';
-import { beastOf } from '../shared/subs.js';
+import { monsterLook, lookOf, lookKey, wantLook } from './monster-looks.js';
+import { beastOf, formSub } from '../shared/subs.js';
 import { LEAD } from '../shared/config/dungeon.js';
 import { MOVES } from '../shared/config/daily.js';
 import { moveR } from '../shared/boss-moves.js';
@@ -89,7 +89,7 @@ class BeastView {
     this.act = null; // a leader's acting: its whole body through a blow (boss-act.js)
     this.kind = kind;
     this.sub = sub;
-    const look = sub || kind; // (a sort has a look of its own, under its own key: monster-looks.js, monster-models.js)
+    const look = lookKey(kind, sub); // (a sort has a look of its own, under its own key; a form its kind's, tinted: monster-looks.js, monster-models.js)
     this.root = new THREE.Group(); // where it stands, where it looks
     this.lean = new THREE.Group(); // its body: it leans, falls, hovers
     this.lean.rotation.order = 'YXZ';
@@ -301,9 +301,10 @@ export class MonsterViews {
       let v = this.views.get(key);
       // (another kind under the same number, or another look of its kind: the look was changed, or its model has come)
       const was = v && v.kind === m.kind && v.sub === m.sub && v.elite === (m.grade === LEAD) ? v : null;
-      if (v && (!was || v.look !== lookOf(m.sub || m.kind))) (v.drop(), (v = null));
+      if (v && (!was || v.look !== lookOf(lookKey(m.kind, m.sub)))) (v.drop(), (v = null));
       if (!v) {
         this.views.set(key, (v = new BeastView(this.scene, m.kind, m.sub, m.k || 1, who, m.grade === LEAD)));
+        if (who === 'pet') for (const f of [1, 2, 3]) wantLook(lookKey(m.kind, formSub(m.kind, f))); // (its other forms' looks: there when it grows up)
         if (was) Object.assign(v, { at: was.at, walked: was.walked, fallen: was.fallen, ...(was.act ? { act: was.act } : {}) }); // (it goes on from where it stood)
       }
       v.update(m, lies, eye, dt, t, sim.world, this.ends);

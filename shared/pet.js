@@ -6,6 +6,8 @@
 // The pet walks at her heel and fights by itself what fights her or it. An order (Ctrl + click) is a ray from the
 // camera: on a creature, the pet goes for that one; on the ground, it goes there and holds the place.
 // It grows by the kills made near it, level 1 to 100; its skills are its kind's own and open with its levels
+// A pet is tamed small, whatever its creature was in the wild, and grows up with its level: grown at 50, huge at 100
+// (config/forms.js FORMS.pet; its `form`, and its `sub` as a creature's: the page draws its size and its tint by them).
 // (config/pets.js has them, pet-skills.js does them), and while it is on its feet it gives her its bond and its auras.
 // A fallen pet is not lost: it stands up by her after a while.
 import { rng } from './noise.js';
@@ -16,6 +18,8 @@ import { goTo, tierIndex } from './monsters.js';
 import { KITS, PETS } from './config/pets.js';
 import { giftsOf, ownOf, readyOf, attackOf, cast, plain, tick } from './pet-skills.js';
 import { specK } from './spec.js';
+import { FORMS } from './config/forms.js';
+import { beastOf, formAt, formSub, formSize, formName } from './subs.js';
 
 /** The experience a level takes. */
 export const xpFor = lvl => Math.round(PET.xp.base * Math.pow(lvl, PET.xp.pow));
@@ -32,7 +36,9 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
  * @property {number} yaw
  * @property {number} r
  * @property {number} h
- * @property {number} k  its size × (1: a pet is as big as its kind)
+ * @property {number} k  its size ×: its form's (1: as big as its kind is known; a cub of a kind known huge is smaller)
+ * @property {1|2|3} form  small, grown or huge, by its level (config/forms.js FORMS.pet.at)
+ * @property {string} [sub]  its form as a creature's sort ('f1'..'f3'; none: its kind's native form), as the page draws a creature
  * @property {number} lvl
  * @property {number} xp  towards the next level
  * @property {number} hp
@@ -129,19 +135,19 @@ export class Pet {
   // T: the taming begins at the creature by her she holds a card of; none, she is told why
   begin() {
     const sim = this.sim, h = sim.hero, m = this.tameable();
-    if (m) return (this.cast = { m, t: 0 }), void sim.tell('tameCast', { name: SPECIES[m.kind].name, s: PET.tame.cast });
+    if (m) return (this.cast = { m, t: 0 }), void sim.tell('tameCast', { name: beastOf(m.kind, m.sub).name, s: PET.tame.cast });
     // (why not: the creature by her bears her mark already, or she holds no card of its kind; or nobody is by her, in her sight)
     let near = null, bd = PET.tame.r;
     for (const o of h.dead || h.inCar ? [] : sim.monsters.near) if (this.mayTame(o) && flat(o, h) - o.r < bd) (bd = flat(o, h) - o.r), (near = o);
     // (online the creatures by her are the room's: nobody's to tame yet)
     if (!near && sim.monsters.near.some(o => o.shared && !o.dead && flat(o, h) - o.r < PET.tame.r)) return void sim.tell('tameOnline');
     const why = !near ? 'tameNone' : near === this.mark ? 'tameMarked' : !sim.loot.cards[near.kind] ? 'tameNoCard' : 'tameNone';
-    sim.tell(why, near ? { name: SPECIES[near.kind].name } : {});
+    sim.tell(why, near ? { name: beastOf(near.kind, near.sub).name } : {});
   }
 
   /** The cast goes on while she stands and the creature is near; done, the creature bears her mark. @param {import('./sim.js').Input} inp */
   casting(inp, dt) {
-    const c = this.cast, sim = this.sim, h = sim.hero, m = c.m, name = SPECIES[m.kind].name;
+    const c = this.cast, sim = this.sim, h = sim.hero, m = c.m, name = beastOf(m.kind, m.sub).name;
     const moved = inp.mx || inp.mz || inp.jump || inp.attack || inp.dash || inp.roll || inp.spell || inp.use || inp.swap;
     if (moved || h.dead || h.inCar || !this.mayTame(m) || !sim.loot.cards[m.kind] || flat(m, h) - m.r > PET.tame.far) {
       this.cast = null;
@@ -160,7 +166,7 @@ export class Pet {
    */
   tames(m) {
     if (m !== this.mark) return false;
-    const sim = this.sim, name = SPECIES[m.kind].name;
+    const sim = this.sim, name = beastOf(m.kind, m.sub).name;
     this.mark = null;
     sim.loot.spend(m.kind);
     if (this.random() >= this.chance(m.kind)) {
@@ -170,7 +176,7 @@ export class Pet {
     m.gone = true; // (hers now: no corpse, no loot)
     this.it = this.make(m.kind, m);
     sim.loot.sum(); // (its bond is hers from now)
-    sim.tell('tamed', { name });
+    sim.tell('tamed', { name, pet: beastOf(this.it.kind, this.it.sub).name }); // (pet: what she has now: its kind small, whatever fell)
     return true;
   }
 
@@ -180,15 +186,15 @@ export class Pet {
     const m = this.mark;
     if (!m || !(m.gone || m.back || flat(m, this.sim.hero) > MON.wake)) return;
     this.mark = null;
-    this.sim.tell('tameLost', { name: SPECIES[m.kind].name });
+    this.sim.tell('tameLost', { name: beastOf(m.kind, m.sub).name });
   }
 
-  /** A new pet of a kind, of the first level, where `at` is. @returns {PetBody} */
+  /** A new pet of a kind, of the first level and so small (whatever form the creature it was had), where `at` is. @returns {PetBody} */
   make(kind, at) {
     const S = SPECIES[kind];
     /** @type {PetBody} */
     const p = {
-      kind, x: at.x, y: at.y, z: at.z, yaw: at.yaw || 0, r: S.r, h: S.h, k: 1, lvl: 1, xp: 0, hp: 1, max: 1, dmg: 0, swing: -1, cd: 0, hit: 0, down: 0,
+      kind, x: at.x, y: at.y, z: at.z, yaw: at.yaw || 0, r: S.r, h: S.h, k: 1, form: 1, lvl: 1, xp: 0, hp: 1, max: 1, dmg: 0, swing: -1, cd: 0, hit: 0, down: 0,
       riding: false, sent: null, post: null, dash: false, strong: 1, leapt: -1, cds: {}, gap: 0, own: ownOf({ kind, lvl: 1 }), fx: null, moving: false, stuck: 0, gain: Infinity, detour: 0, side: 1,
     };
     this.grow(p);
@@ -196,14 +202,17 @@ export class Pet {
     return p;
   }
 
-  // its health and its blow by its level and its passive skills (its health keeps its share); what it gives her follows
+  // its form, its health and its blow by its level and its passive skills (its health keeps its share); what it gives her follows
   grow(p) {
-    const S = SPECIES[p.kind], k = 1 + PET.perLvl * (p.lvl - 1), share = p.hp / p.max;
+    const S = SPECIES[p.kind], k = 1 + PET.perLvl * (p.lvl - 1), share = p.hp / p.max, form = formAt(p.lvl), sub = formSub(p.kind, form), F = FORMS.pet;
+    Object.assign(p, { form, k: formSize(p.kind, form), r: S.r * formSize(p.kind, form), h: S.h * formSize(p.kind, form) });
+    if (sub) p.sub = sub;
+    else delete p.sub;
     p.own = ownOf(p);
     const h = this.sim.hero; // (the tracker's pet is stronger: spec.js)
-    p.max = Math.round(S.hp * PET.hp * k * (1 + p.own.hpK) * (1 + specK(h, 'petHp')));
+    p.max = Math.round(S.hp * PET.hp * k * F.hp[form - 1] * (1 + p.own.hpK) * (1 + specK(h, 'petHp')));
     p.hp = p.max * share;
-    p.dmg = S.dmg * PET.dmg * k * (1 + p.own.dmK) * (1 + specK(h, 'petDmg'));
+    p.dmg = S.dmg * PET.dmg * k * F.dmg[form - 1] * (1 + p.own.dmK) * (1 + specK(h, 'petDmg'));
     if (this.it === p) this.sim.loot.sum();
   }
 
@@ -215,8 +224,10 @@ export class Pet {
     while (p.lvl < PET.maxLvl && p.xp >= xpFor(p.lvl)) {
       p.xp -= xpFor(p.lvl);
       p.lvl++;
+      const was = p.form;
       this.grow(p);
       sim.tell('petLvl', { lvl: p.lvl });
+      if (p.form !== was) sim.tell('petGrew', { name: formName(p.kind, p.form), form: p.form }); // (it has grown up: bigger, stronger, another tint)
       for (const s of KITS[p.kind].skills) if (s.lvl === p.lvl) sim.tell('petSkill', { name: s.name });
       if (p.lvl === PETS.belt) sim.tell('petBelt');
     }
@@ -269,7 +280,7 @@ export class Pet {
     for (let t = 0; t <= PET.order.far; t += PET.order.step) {
       const x = ray.x + ray.dx * t, y = ray.y + ray.dy * t, z = ray.z + ray.dz * t;
       const m = sim.monsters.near.find(o => !o.dead && !o.gone && Math.hypot(o.x - x, o.z - z) < o.r + 0.6 && y > o.y - 0.5 && y < o.y + o.h + 0.5);
-      if (m) return void (((p.sent = m), (p.post = null)), sim.tell('petAttack', { name: SPECIES[m.kind].name }));
+      if (m) return void (((p.sent = m), (p.post = null)), sim.tell('petAttack', { name: beastOf(m.kind, m.sub).name }));
       if (y <= W.groundAt(x, z)) return void (((p.post = { x, z }), (p.sent = null)), sim.tell('petGo'));
     }
   }
@@ -321,7 +332,7 @@ export class Pet {
       if (flat(p, to) > near + 1e-6) goTo(sim.world, p, to.x, to.z, Math.min(speed, (flat(p, to) - near) / dt), dt);
       return;
     }
-    const dx = foe.x - p.x, dz = foe.z - p.z, d = Math.hypot(dx, dz) || 1e-6, reach = S.range + (S.shot ? 0 : foe.r);
+    const dx = foe.x - p.x, dz = foe.z - p.z, d = Math.hypot(dx, dz) || 1e-6, reach = (S.shot ? S.range : S.range * p.k + foe.r); // (a blow's reach grows with its body, as a creature's: monsters.js make)
     const level = Math.abs(foe.y - p.y) < MON.level * foe.k;
     const open = sim.world.col.ray(p.x, p.z, dx / d, dz / d, d, true, p.y + 0.6) >= d, clear = !S.shot || open;
     // what it does besides its blows: it heals, it cries, it casts from afar, it leaps (in the middle of a blow's
