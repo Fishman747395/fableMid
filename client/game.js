@@ -53,6 +53,7 @@ import { KineticFx } from './kinetic-fx.js';
 import { HealerFx } from './healer-fx.js';
 import { TameFx } from './tame-fx.js';
 import { DropsView } from './drops-view.js';
+import { LootFx } from './loot-fx.js';
 import { ChestsView } from './chests-view.js';
 import { RoadView } from './road-view.js';
 import { ChestFeed } from './chest-feed.js';
@@ -159,7 +160,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const net = isOnline() ? new Online(sim) : null;
   let heardLvl = 0; // her level as the server last said it (0: not yet)
   if (net) sim.noob.mirror = true; // (the trainee island's lessons are judged by her game on the server: shared/noob.js)
-  sim.drops.on = sim.roadEvents.on = !net; // (alone, what kills leave lies on the ground: shared/drops.js; online the server's rules, as before; and the road's happenings: shared/road-events.js)
+  sim.drops.on = true; // (what kills leave lies on the ground: shared/drops.js; online it lies in her game on the server, and her page is sent it: link.js)
+  sim.roadEvents.on = !net; // (the road's happenings, alone: shared/road-events.js)
   // (the start screen's way to the other game: alone → online, online → alone; a click on it is no click into the game)
   // (where the game is online only, the public server, there is no other game to go to)
   Object.assign(document.getElementById('mode'), { href: net ? (onlineOnly() ? './?solo' : './') : './?online', textContent: net ? 'Одиночная игра' : 'Играть онлайн — с другими игроками', hidden: false, onclick: e => e.stopPropagation() });
@@ -303,6 +305,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // the sounds of what happens in the Sim; a browser lets them be heard only after her first click or key. N: off and on (M is the map)
   const sound = new Sound(sim);
   menu.sound = sound; // (the settings' sound line)
+  const lootFx = new LootFx(dropsView, juice, sound, document.getElementById('hud')); // the moment a drop becomes hers: its pop, its line, a rare one's wave and glow, a gold one's fanfare
   const pilot = pilotComing ? new (await pilotComing).Pilot({ sim, net, input, cam, talk, sound, hud: /** @type {HTMLElement} */ (document.getElementById('hud')) }) : null;
   const worldMap = new WorldMap(document.getElementById('map'), W); // the map of the world, M
   const touch = touchComing ? new (await touchComing).Touch({ sim, input, cam, talk, journal, worldMap }) : null; // (a phone: fingers give the keys)
@@ -409,7 +412,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     kineticFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     healerFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, moved);
     tameFx.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved);
-    dropsView.update(sim, t, camera);
+    dropsView.update(sim, t, camera, { x: hero.x, y: heroView.y, z: hero.z }, moved);
+    lootFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z }, moved, things && things.wear);
     chestsView.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved, t);
     roadView.update(sim);
     chestFeed.update(sim, dt);
@@ -503,7 +507,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream };
+  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream };
   Object.assign(window, { game });
   return game;
 }

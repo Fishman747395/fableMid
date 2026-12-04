@@ -11,6 +11,10 @@ import { gripOf } from './hero-grip.js';
 import { CUT, cutTime } from './cut-curve.js';
 import { heroLookNow } from './hero-looks.js';
 import { HeroLife, IDLE } from './hero-life.js';
+import { HeroAnim } from './hero-anim.js';
+import { HeroGait } from './hero-gait.js';
+import { HeroFlinch } from './hero-flinch.js';
+import { SPLIT, Waist, armsOf, lowOf, upOf } from './hero-split.js';
 import { stream } from './stream-loader.js';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 
@@ -47,6 +51,11 @@ const UNSEEN = { assassin: 0.3 };
 // a model that has no clip of its own for what she does plays the nearest it has
 const SPARE = { run: 'walk', jump: 'idle' };
 const FADE = 0.15; // s: one clip blends into the next
+const LEGS = ['walk', 'run']; // the clips of her going
+// Her walk and her run are a runner's with empty hands: her arms pump, and what she holds is flung about (the bow
+// over her head at every stride). She carries it instead: this share of her arms is her standing pose's as she goes
+// (by her class; `other`: the rest), the rest her run's. Her legs and her body are the run's wholly.
+const CARRY = { archer: 0.8, other: 0.4 };
 // As the game begins every class's model is drawn for `frames` frames, `under` m under her feet where nobody sees it:
 // its shape, its picture and its shader go to the video card while the start screen stands, not in the frame she
 // first becomes that class (first-sight.js does not find them: a skinned mesh is never culled, a hidden one never drawn).
@@ -107,7 +116,7 @@ export class HeroView {
    * @param {Record<string, any>} [fineGltfs]  the detailed model of the classes that have one (loadModels `fine`)
    */
   constructor(scene, gltfs, fineGltfs = {}) {
-    /** Her model for each class: its root, its clips, the clip it plays; its materials if it can be seen-through, and how much of her is seen; what it holds (hero-grip.js); her life while she stands (hero-life.js). Only her class's is drawn. @type {Record<string, {root:any, mixer:any, clips:Record<string, any>, now:string, mats:any[], see:number, grip:any, life:HeroLife, climb?:any}>} */
+    /** Her model for each class: its root, its clips and their shares (hero-anim.js), the clip it plays; its materials if it can be seen-through, and how much of her is seen; what it holds (hero-grip.js); her life while she stands (hero-life.js). Only her class's is drawn. @type {Record<string, {root:any, anim:HeroAnim, mixer:any, clips:Record<string, any>, cuts:Record<string, any>, gait:HeroGait | null, flinch:HeroFlinch, waist:Waist, now:string, mats:any[], see:number, grip:any, life:HeroLife, climb?:any}>} */
     this.rigs = {};
     /** The detailed model of the classes that have one, as `rigs`: worn in its place on every preset above «Низкие» (hero-looks.js). @type {typeof this.rigs} */
     this.fine = {};
@@ -135,24 +144,29 @@ export class HeroView {
   dress(cls, g, fine) {
     // (a model another class wears too, Лерони the blade's: she gets a copy of her own, bones and all, so that what is
     // hidden of hers is not hidden of the other's; so does the second of two classes dressed in one file)
-    const root = g.scene.parent || LIGHT.has(cls) ? clone(g.scene) : g.scene, mixer = new THREE.AnimationMixer(root);
+    const root = g.scene.parent || LIGHT.has(cls) ? clone(g.scene) : g.scene;
     shadows(root);
     // (a skinned mesh is culled by the box of its rest pose: mid-swing it would vanish at the screen's edge)
     root.traverse(o => o.isSkinnedMesh && (o.frustumCulled = false));
     root.visible = false;
     this.scene.add(root);
-    const clips = Object.fromEntries(g.animations.map(c => [c.name, mixer.clipAction(c)]));
-    for (const once of ['attack', 'jump', ...CHAIN]) {
-      if (!clips[once]) continue;
-      clips[once].setLoop(THREE.LoopOnce, 1);
-      clips[once].clampWhenFinished = true;
+    const once = ['attack', 'jump', ...CHAIN], hips = root.getObjectByName(SPLIT.hips), waist = new Waist(root); // (her waist: before any clip has posed her)
+    const anim = new HeroAnim(root, g.animations, once), mixer = anim.mixer, clips = anim.acts;
+    // (her legs are turned on by the ground she covers, hero-gait.js, never by the clock; and each clip of them and of
+    // her blows has a half of its own, so that she cuts as she runs: hero-split.js)
+    for (const c of g.animations) {
+      if (LEGS.includes(c.name)) anim.add(lowOf(c), false);
+      else if (c.name === 'idle') anim.add(armsOf(c), false);
+      else if (once.includes(c.name) && c.name !== 'jump' && hips) anim.add(upOf(c, hips.quaternion), true);
     }
+    for (const name of LEGS) for (const half of [name, name + '.low']) if (clips[half]) clips[half].timeScale = 0;
+    const gait = clips.walk ? new HeroGait(anim, root) : null;
     const mats = unseen(cls, root);
     const grip = gripOf(root);
     if (grip && LIGHT.has(cls)) grip.mesh.visible = false;
     // (her chain's cuts, if her model has them, say where in each the cut itself begins: hero-cuts.py writes it)
     const cuts = cutsOf(g.scene);
-    (fine ? this.fine : this.rigs)[cls] = { root, mixer, clips, cuts, now: '', mats, see: 1, grip, life: new HeroLife(root) };
+    (fine ? this.fine : this.rigs)[cls] = { root, anim, mixer, clips, cuts, gait, now: '', mats, see: 1, grip, life: new HeroLife(root), flinch: new HeroFlinch(root), waist };
     this.all = [...Object.values(this.rigs), ...Object.values(this.fine)];
   }
 
@@ -198,13 +212,31 @@ export class HeroView {
   /** @param name  a clip @param [fade]  s it blends in over */
   play(name, fade = FADE) {
     const R = this.rig, clip = R.clips[name] ? name : SPARE[name], next = R.clips[clip];
-    if (R.now === clip) return next;
-    // (one clip blends into the next; the first one of a model is there at once: chosen while the game stands, she
-    // must not hang in the pose her model was made in)
-    if (R.now) (R.clips[R.now].fadeOut(fade), next.reset().fadeIn(fade).play());
-    else next.reset().play();
+    // (one clip blends into the next, hero-anim.js; the first one of a model is there at once: chosen while the game
+    // stands, she must not hang in the pose her model was made in)
+    R.anim.show({ [clip]: 1 }, fade);
     R.now = clip;
     return next;
+  }
+
+  /**
+   * Her legs as she goes (hero-gait.js): her walk or her run by her real speed, turned on by the ground she covers.
+   * @param {import('../shared/hero.js').Hero} h @param dt  s
+   * @param {string} [over]  a clip's upper half shown over them (her blow, struck on the move); none: her whole body goes
+   * @returns the action of `over`, if any
+   */
+  go(h, dt, over) {
+    const R = this.rig, G = R.gait.step(Math.hypot(h.vx, h.vz), dt), half = over ? '.low' : '';
+    const shares = R.clips['run' + half] ? { ['walk' + half]: 1 - G.share, ['run' + half]: G.share } : { ['walk' + half]: 1 };
+    // (a clip of her arms alone beside her whole body's: the mixer shares her arms between the two by their weights,
+    // so a weight of c / (1 - c) leaves her run 1 - c of them)
+    const carry = CARRY[h.cls] ?? CARRY.other;
+    if (over) shares[over] = 1;
+    else if (R.clips['idle.arms']) shares['idle.arms'] = carry / (1 - carry);
+    R.anim.show(shares, FADE);
+    // (her legs' clips whole and halved are at the same second: as one gives way to the other her legs do not blend two steps)
+    for (const part of ['', '.low']) for (const name of LEGS) if (R.clips[name + part]) R.clips[name + part].time = name === 'walk' ? G.walk : G.run;
+    return over ? R.clips[over] : null;
   }
 
   /** @param {import('../shared/hero.js').Hero} h  @param at  her place and yaw, blended between two steps */
@@ -214,7 +246,7 @@ export class HeroView {
     if (worn && worn !== this.rig) {
       this.rig.root.visible = false;
       this.rig = worn;
-      this.rig.mixer.stopAllAction(); // (whatever it played when she last wore it)
+      this.rig.anim.clear(); // (whatever it played when she last wore it)
       this.rig.now = '';
     }
     if (this.warm > 0) {
@@ -298,7 +330,10 @@ export class HeroView {
       // katana's cut wound up and let go like a whip, cut-curve.js; its blow's frame where the Sim's blow lands)
       // (the blade's chain: each of its three cuts its own clip, cut1..cut3, if her model has them; else her one blow)
       const R = this.rig, cut = KATANA.has(h.cls) && R.clips[CHAIN[h.combo]] ? CHAIN[h.combo] : 'attack', p = h.swing / h.cast;
-      const a = this.play(cut);
+      // (struck on the move, the cut is her body's from the waist up and her legs go on: hero-split.js)
+      const split = h.moving && !h.air && !!R.gait && !!R.clips[cut + '.up'] && !!R.clips['walk.low'];
+      const a = split ? this.go(h, dt, cut + '.up') : this.play(cut);
+      R.now = cut;
       a.paused = true;
       a.time = (KATANA.has(h.cls) ? cutTime(p, SLASH.at, R.cuts[cut] ? { ...CUT, top: R.cuts[cut].top } : CUT) : p) * a.getClip().duration;
     } else if (h.air) {
@@ -306,16 +341,21 @@ export class HeroView {
       a.paused = false; // (let go of a ledge, she is in this very clip: it runs on)
       a.timeScale = this.rig.clips.jump ? this.rig.clips.jump.getClip().duration / ((2 * JUMP.v) / JUMP.g) : 1;
     }
-    else if (h.moving) {
-      // (a model with no run of its own walks the faster)
-      const run = h.run && !!this.rig.clips.run;
-      this.play(run ? 'run' : 'walk').timeScale = Math.hypot(h.vx, h.vz) / (run ? HERO.run : HERO.walk);
+    else if (h.moving && this.rig.gait) {
+      this.go(h, dt);
+      this.rig.now = h.run && this.rig.clips.run ? 'run' : 'walk'; // (what she does; which clip shows it is her speed's word)
     } else if (stands) this.play(life.idle(dt, this.rig.clips), this.rig.now.startsWith('idle') ? IDLE.fade : FADE).timeScale = 1; // (calm, and now and then something she does, blended slowly: hero-life.js)
     else this.play('idle').timeScale = 1;
+    if (!h.moving && this.rig.gait) this.rig.gait.rest();
     life.undo();
+    this.rig.flinch.undo();
+    this.rig.waist.undo();
     if (climb) climb.undo();
-    this.rig.mixer.update(dt);
+    this.rig.anim.step(dt);
+    this.rig.waist.pose(this.rig.anim.shareOf('.up')); // (a blow struck on the move stands upright over her running hips)
     if (climb && h.park && !h.dead) climb.pose(h, this.root, { x: at.x, y: this.y, z: at.z, yaw: at.yaw });
+    // (struck, she rocks back and her knees give: hero-flinch.js; laid before her head's turn, which is in the world)
+    this.root.position.y -= this.rig.flinch.pose(h.hurt, !!h.dead, dt, at.yaw);
     if (!h.dead) life.pose(dt, stands && this.flip < 0 && this.roll < 0, { x: at.x, y: this.y, z: at.z, yaw: at.yaw }, HERO.h, this.look); // (her head and her breath, over the clip's pose)
   }
 }

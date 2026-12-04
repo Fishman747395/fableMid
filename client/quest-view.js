@@ -10,21 +10,23 @@ import { PEOPLE, TO, CHAT, EARLY, FULL, SIDE_TEXT } from './side-words.js';
 
 // what each task says: its title, and its line (got: how many felled; far: m to the place); the map's cards name a task by its title (client/map-cards.js)
 export const TEXT = {
-  hope: { title: 'Дорога в Надежду', line: ({ far }) => `Добеги до города Надежды и поговори со старостой${far ? ` · ${far} м` : ''}` },
-  wolves: { title: 'Первая охота', line: ({ got, of }) => `Убей волков вокруг города: ${got} из ${of}` },
+  hope: { title: 'Дорога в Надежду', line: ({ far }) => `Добеги до города Надежды и поговори со старостой на площади${far ? ` · ${far} м` : ''}` },
+  wolves: { title: 'Пятнадцать волков', line: ({ got, of }) => `Убей волков вокруг города: ${got} из ${of}` },
   orcs: { title: 'Орки Южных лугов', line: ({ got, of }) => `Убей орков на Южных лугах: ${got} из ${of}` },
 };
 // the talks: after a task is done, who says what (LORE.md): 'her', or a person of the place (config/quests.js NPCS)
 const NAMES = { her: 'Героиня', ...PEOPLE };
-const TALKS = {
+export const TALKS = {
   hope: [
-    ['elder', 'Ещё одна пришла... Добро пожаловать в Надежду, героиня.'],
-    ['her', 'Здравствуй. Говорят, здесь мне расскажут, что творится в мире.'],
-    ['elder', 'Слушай. В городах полезли монстры: в Варшаве, в Минске, в МИДе. Отовсюду их выгнали — кроме МИДа.'],
-    ['elder', 'В МИДе засел их главарь, Бейн — Ночной кошмар. С ним шесть всадников огня.'],
-    ['elder', 'Все, кого ты видишь вокруг, хотят одного: стать сильнее, освободить МИД и стать легендой. Объединяйся с ними — так быстрее и веселее.'],
-    ['elder', 'Но ты пока новичок. Вокруг города бродят волки — убей пятнадцать, и поговорим дальше.'],
-    ['her', 'Пятнадцать волков. Поняла.'],
+    ['elder', 'Ещё одна. Сорок третья за месяц. Имя потом, сперва слушай.'],
+    ['her', 'Говорят, ты тут всем объясняешь, что творится.'],
+    ['elder', 'Люблю это дело. Из-под земли полезли монстры: в Варшаве, в Минске, в МИДе.'],
+    ['elder', 'Варшаву и Минск отбили. МИД — нет. Там сидит Бейн, Ночной кошмар.'],
+    ['elder', 'При нём шесть всадников огня. Все, кого видишь вокруг, идут туда за славой.'],
+    ['elder', 'Сбивайся с ними в отряды. Быстрее, веселее, и мне меньше вычёркивать.'],
+    ['elder', 'Но пока ты новичок. Вокруг города волки: убей пятнадцать, потом поговорим.'],
+    ['her', 'Пятнадцать. Хорошо, что не пятьдесят.'],
+    ['elder', 'Пятьдесят — это орки. Это потом.'],
   ],
 };
 
@@ -51,7 +53,7 @@ export class QuestView {
     if (e.kind === 'sideNew' && st && st.thing && q && !q.bring) this.hud.note(`Получено: ${st.thing}`);
     if (!npc) return;
     const talk = e.kind === 'sideNew' ? st && st.offer : e.kind === 'sideDone' ? st && st.done : e.kind === 'sideWait' ? st && st.wait
-      : e.kind === 'sideFull' ? [[e.by, FULL]] : e.kind === 'sideChat' ? [[e.by, e.early && e.by !== 'elder' ? EARLY : CHAT[e.by]]] : null;
+      : e.kind === 'sideFull' ? [[e.by, FULL]] : e.kind === 'sideChat' ? (Array.isArray(CHAT[e.by]) ? CHAT[e.by] : [[e.by, e.early && e.by !== 'elder' ? EARLY : CHAT[e.by]]]) : null; // (a talk of his own: before the elder too)
     if (talk) this.talk.play(lines(talk.filter(l => l[1])), npc);
   }
 

@@ -9,7 +9,8 @@
 // A player whose level has not opened a creature's tier is not there for it, nor it for her (progress.js): it does not
 // live for her nearness, goes for her, strikes her or is sent to her. Every player who struck a creature that falls
 // gets its experience (the room gives it: server/room.js).
-// Not online yet: invasions, pets and taming, what a creature drops.
+// What a creature leaves is each striker's own, rolled in her game by the room (loot.js drop). Not online yet:
+// invasions, pets and taming.
 import { HERO, NET } from './config/core.js';
 import { MON } from './config/bestiary.js';
 import { Monsters, leashOf, aggroOf } from './monsters.js';
@@ -48,7 +49,7 @@ export class Herd extends Monsters {
     this.told = [];
     /** Where each living creature was at the room's last steps, the newest last (NET.rewind), by its number. @type {Map<number, {k:number, x:number, y:number, z:number}[]>} */
     this.trails = new Map();
-    /** The creatures felled since the room last looked: the number of who felled it, its kind, level, tier and grade, where it fell, and every player who struck it. @type {{who:number, kind:string, lv:number, tier:string, grade:number, x:number, z:number, all:number[]}[]} */
+    /** The creatures felled since the room last looked: the number of who felled it, its kind, level, tier and grade, where it fell and its size (what it leaves falls by its body), a leader and one of a den marked, and every player who struck it. @type {{who:number, kind:string, lv:number, tier:string, grade:number, x:number, y:number, z:number, r:number, h:number, boss?:boolean, dun?:boolean, sub?:string, all:number[]}[]} */
     this.fallen = [];
     /** Who has struck each creature since it was last whole: its number → the players' numbers. @type {Map<number, Set<number>>} */
     this.strikers = new Map();
@@ -182,7 +183,7 @@ export class Herd extends Monsters {
     if (took > 0) {
       const all = this.strikers.get(m.id) || new Set();
       this.strikers.set(m.id, all.add(by));
-      if (m.dead && !m.dummy) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, ...(m.worth === undefined ? {} : { worth: m.worth }), x: m.x, z: m.z, all: [...all] }), this.strikers.delete(m.id);
+      if (m.dead && !m.dummy) this.fallen.push({ who: by, kind: m.kind, lv: m.lv, tier: m.tier, grade: m.grade, ...(m.worth === undefined ? {} : { worth: m.worth }), x: m.x, y: m.y, z: m.z, r: m.r, h: m.h, ...(m.boss && { boss: true }), ...(m.dun && { dun: true }), ...(m.sub && { sub: m.sub }), all: [...all] }), this.strikers.delete(m.id);
     }
     return took;
   }

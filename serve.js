@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { DevGate } from './dev-gate.js';
+import { report } from './server/stats.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8092;
@@ -168,7 +169,7 @@ const visitor = req => {
 export function door(req, res) {
   const json = (code, o) => res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).end(JSON.stringify(o));
   const p = req.url;
-  if (!['/auth/nonce', '/auth/verify', '/auth/adm', '/auth/out'].includes(p)) return json(404, { err: 'no' });
+  if (!['/auth/nonce', '/auth/verify', '/auth/adm', '/auth/out', '/auth/stats'].includes(p)) return json(404, { err: 'no' });
   const who = visitor(req), now = Date.now(), times = (asked.get(who) || []).filter(t => now - t < 60e3);
   if (times.length >= AUTH.perMin) return json(429, { err: 'slow' });
   times.push(now);
@@ -199,6 +200,12 @@ export function door(req, res) {
     // (on the developer's own computer whoever plays is the developer, with no wallet: isDeveloper)
     // (rec: this server writes her F8 replay itself: keepRec, on her own computer only)
     if (p === '/auth/adm') return json(200, { adm: isDeveloper() || gate.adm(m.sid), rec: isDeveloper() });
+    // (the game's numbers, server/stats.js: the developer's alone, as the F8 replay is; sums of counts and seconds)
+    if (p === '/auth/stats') {
+      if (!isDeveloper() && !gate.adm(m.sid)) return json(403, { err: 'no' });
+      const got = statsNow();
+      return got ? json(200, got) : json(500, { err: 'stats' });
+    }
     gate.out(m.sid);
     return json(200, { ok: 1 });
   });
@@ -237,6 +244,24 @@ export function keepRec(req, res, env = process.env, root = ROOT) {
   });
 }
 
+// The developer's page of the game's numbers (server/stats.html: GET /stats). The page itself holds no number: it asks
+// for them with her session (POST /auth/stats, above), and only the developer is answered.
+const STATS_PAGE = path.join(ROOT, 'server', 'stats.html');
+let live = null; // the game online's count (server/stats.js Stats), once it runs: written before it is read
+/** The game's numbers as the developer's page is sent them: today's as they are now, and the days kept before; null: they could not be read (the server goes on). */
+export function statsNow(env = process.env, now = Date.now()) {
+  try {
+    live?.flush();
+    return report(path.join(dataDir(env), 'stats'), now);
+  } catch (e) {
+    console.error('The game\'s numbers could not be read:', e && (e.code || e.message));
+    return null;
+  }
+}
+function statsPage(res) {
+  fs.readFile(STATS_PAGE, (err, html) => (err ? res.writeHead(404).end('not found') : res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' }).end(html)));
+}
+
 const FOREVER = 'public, max-age=31536000, immutable';
 /** The mark an address asks its file by (`?v=<mark>`), or ''. */
 const versionOf = url => {
@@ -254,6 +279,7 @@ export function answer(req, res) {
   // public server answers by the wallet.
   if (req.method === 'POST' && req.url.startsWith('/auth/')) return door(req, res);
   if (req.method === 'POST' && req.url.startsWith('/rec/')) return keepRec(req, res); // (her F8 replay, on her own computer)
+  if (req.method === 'GET' && req.url.split('?')[0] === '/stats') return statsPage(res);
   const file = req.method === 'GET' ? fileFor(req.url) : null;
   if (!file) return res.writeHead(404).end('not found');
   // (no-cache: the browser may keep a file but asks before every use of it; nosniff: it must take a file for what we
@@ -330,6 +356,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         const maps = {};
         for (const name of [mapName(), ...MAPS.filter(n => n !== mapName())]) maps[name] = await loadMap(name);
         const on = goOnline(server, maps, { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir(), bots: botIds() });
+        live = on.stats;
         // (stopped, by Ctrl+C or by its service at a deploy: every player's progress is written first)
         const bye = () => (on.save(), process.exit(0));
         process.once('SIGINT', bye);

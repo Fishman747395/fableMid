@@ -29,6 +29,7 @@ import { Autopilot } from '../shared/autopilot.js';
 import { AutoBattle } from '../shared/autobattle.js';
 import { SafeWays, guard, landGuard, handsOnly, bossPack, landOf, landOpen, ringNear, ringsOf, routeOpen, villaNear } from '../shared/autobattle-safe.js';
 import { nearestRoad, route } from '../shared/autopilot-drive.js';
+import { placeOf } from '../shared/quest-places.js';
 import { Room } from '../server/room.js';
 import { Players, recordOf } from '../server/players.js';
 import { Link } from '../client/link.js';
@@ -80,6 +81,19 @@ const told = (sim, from, kinds) => sim.events.filter(e => e.n > from && kinds.in
 const packsOf = (t, lvl) => W.packs.filter(p => flat(p, t) < B.stay.near && p.lv >= lvl && p.lv <= lvl + 2 && p.y === undefined && !bossPack(p) && !p.dummy && !p.test).length;
 
 // ---------------------------------------------------------------- the tests
+test('F only for the one she came to: with another person nearer in reach she steps up to hers and presses nothing, then talks', () => {
+  const sim = heroine('blade'), bot = new AutoBattle(sim), h = sim.hero, S = sim.quests.side;
+  const at = { x: h.x + 1.5, z: h.z, y: h.y }, a = { step: { kind: 'talk', key: 'side:h-hay', who: 'farmer', at, near: 2, press: true } };
+  bot.tasks.still = () => true;
+  sim.quests.who = key => (key === 'farmer' ? at : null);
+  S.reach = () => ({ thing: null, n: { key: 'child' } }); // (the child walking by, nearer to her than the farmer)
+  bot.task(a);
+  assert.ok(!bot.inp.use && Math.hypot(bot.inp.mx, bot.inp.mz) > 0.9, 'she pressed F with another person nearer: his chat, and she comes back again and again');
+  S.reach = () => ({ thing: null, n: { key: 'farmer' } });
+  bot.task(a);
+  assert.ok(bot.inp.use, 'by the farmer she does not press F');
+});
+
 test('a stay: she hunts round a place of her level 15 game minutes, then moves on to another place of her level, 600 m off or more', () => {
   const lvl = 16, bot0 = new AutoBattle(new Sim(W)), best = bot0.places.reduce((b, t) => (packsOf(t, lvl) > packsOf(b, lvl) ? t : b));
   const sim = heroine('blade', { tasks: false, lvl, at: W.roadNear(best.x, best.z, 200) || best }), bot = new AutoBattle(sim);
@@ -213,12 +227,56 @@ test('a boss, an invasion, a villa, the road\'s happening: never sought; a boss 
 
 test('her tasks by herself: the elder\'s chain, the people\'s side tasks and the stops\' hosts\' (taken, done, handed in), from a new heroine\'s start', () => {
   const sim = heroine('blade'), bot = new AutoBattle(sim, { talks: true });
+  // (handed in: counted as she hands them in; a task of the town that comes back is never kept as done, side-quests.js)
   let taken = 0, seen = sim.told;
-  const R = play(sim, bot, 25 * 60, () => void ((taken += sim.events.filter(e => e.n > seen && e.kind === 'sideNew').length), (seen = sim.told)));
+  const handed = [];
+  const R = play(sim, bot, 25 * 60, () => void ((taken += sim.events.filter(e => e.n > seen && e.kind === 'sideNew').length), handed.push(...sim.events.filter(e => e.n > seen && e.kind === 'sideDone').map(e => e.q)), (seen = sim.told)));
   const stops = [...sim.quests.side.done, ...sim.quests.side.on.map(t => t.id)].filter(id => id.startsWith('st-'));
   assert.ok(sim.quests.i >= 2, `her main tasks: ${sim.quests.i} of ${QUESTS.length} done`);
-  assert.ok(sim.quests.side.done.length >= 3 && stops.length >= 1, `side tasks handed in: ${sim.quests.side.done.join(', ')}; the stops': ${stops.join(', ')}`);
-  console.log(`      (25 min: main ${sim.quests.i} of ${QUESTS.length}, side taken ${taken}, handed in ${sim.quests.side.done.length} (${sim.quests.side.done.join(', ')}), on ${sim.quests.side.on.length}; ${R.counts.steps} steps of tasks, given up: ${R.skipped.map(s => s.join(' ')).join(', ') || 'none'}; level ${R.lvl}, ${R.kills} kills)`);
+  assert.ok(handed.length >= 3 && stops.length >= 1, `side tasks handed in: ${handed.join(', ')}; the stops': ${stops.join(', ')}`);
+  console.log(`      (25 min: main ${sim.quests.i} of ${QUESTS.length}, side taken ${taken}, handed in ${handed.length} (${handed.join(', ')}), on ${sim.quests.side.on.length}; ${R.counts.steps} steps of tasks, given up: ${R.skipped.map(s => s.join(' ')).join(', ') || 'none'}; level ${R.lvl}, ${R.kills} kills)`);
+});
+
+test('an hour of a new heroine: mostly hunting (the owner: she hits creatures more than she runs to town); her errands within their share of each stay; a bounty never a drive of its own; a drive begun at the wheel', () => {
+  const sim = heroine('blade'), bot = new AutoBattle(sim, { talks: true }), S = sim.quests.side, trips = new Set();
+  const R = play(sim, bot, 60 * 60, b => void (b.act && b.act.kind === 'drive' && b.act.step && (/** @type {any} */ (S.task(b.act.step.task)) || {}).again && trips.add(b.act.step.task)));
+  const hunting = ((R.t.hunt || 0) + (R.t.loot || 0)) / R.secs, kpm = R.kills / 60, most = B.errands.share * B.stay.secs + B.task.secs;
+  // (four starts 2 m apart: hunts and loot 73-76 % of the hour, 4.5-4.9 kills a minute, 183-207 experience a minute;
+  // before her errands had a share, 29-57 %, 1.3-2.6 kills and 102-168 experience a minute: 5-12 bounties handed in
+  // an hour, errands of 5 to 29 minutes in a row)
+  assert.ok(hunting >= 0.65 && kpm >= 3.5, `the hour: hunts and loot ${(100 * hunting).toFixed(0)} %, ${kpm.toFixed(1)} kills a minute`);
+  // (a stay's errands: its share, and a step begun in its last seconds runs on: 92-153 s measured)
+  const over = R.stays.filter(r => r.secs >= 0 && /** @type {number} */ (r.errand) > most);
+  assert.ok(R.stays.length >= 3 && !over.length, `her stays' errands over ${most} s: ${JSON.stringify(over)}`);
+  assert.ok(!trips.size, `a bounty driven to: ${[...trips].join(', ')}`);
+  console.log(`      (an hour: hunts and loot ${(100 * hunting).toFixed(0)} %, ${R.kills} kills, level ${R.lvl}; her stays' errands ${R.stays.filter(r => r.secs >= 0).map(r => r.errand + ' s').join(', ')}; side tasks handed in ${R.side})`);
+  // (a drive begun as her car came in, she still at the wheel: its place picked there, or she gets out)
+  const s2 = heroine('blade'), b2 = new AutoBattle(s2);
+  Object.assign(s2.hero, { inCar: true, x: s2.car.x, z: s2.car.z });
+  b2.begin('drive', {});
+  b2.take();
+  assert.ok(b2.act.to || b2.act.done, 'a drive begun at the wheel has no place');
+});
+
+test('the town\'s bounties: taken only in a stay whose packs of her level are their creatures, and only by their giver; handed in by him, or within a walk as her stay ends; no time left for errands: none', () => {
+  const sim = heroine('blade'), bot = new AutoBattle(sim), S = sim.quests.side, T = bot.tasks, sq = placeOf(W, 'hope-square'), far = { x: sq.x + 3000, z: sq.z };
+  sim.quests.i = 1; // (past the elder)
+  const w = sim.quests.who('warden'), by = d => Object.assign(sim.hero, { x: w.x + d, z: w.z }), key = o => (T.step(null, o) || { key: '' }).key;
+  by(3);
+  assert.ok(S.offers('warden').some(q => q.id === 'h-wolves') && T.hunted(S.task('h-wolves'), sq) && !T.hunted(S.task('h-wolves'), far), 'the warden\'s wolves are not what they are taken for');
+  assert.notEqual(key({ over: true, left: 90, at: null }), 'side:h-wolves', 'a bounty taken before her first stay');
+  assert.notEqual(key({ over: false, left: 90, at: far }), 'side:h-wolves', 'a bounty taken while she stays where its creatures are not');
+  assert.equal(key({ over: false, left: 90, at: sq }), 'side:h-wolves', 'a bounty not taken by its giver in her stay\'s town');
+  assert.equal(key({ over: false, left: 0, at: sq }), '', 'an errand with no time left for one');
+  // (its wolves felled; and her hands full (SIDE.most): no offer nearer than him, the rest kills she hunts for)
+  S.on.length = 0;
+  S.on.push({ id: 'h-wolves', got: S.task('h-wolves').n }, ...['h-kraken', 'h-glow', 'h-ember', 'h-hay'].map(id => ({ id, got: 0 })));
+  assert.equal(key({ over: false, left: 90, at: sq }), 'side:h-wolves', 'a bounty not handed in by its giver');
+  by(B.errands.pass + 250);
+  assert.notEqual(key({ over: false, left: 90, at: sq }), 'side:h-wolves', 'a bounty handed in by a walk in the middle of her stay');
+  assert.equal(key({ over: true, left: 90, at: sq }), 'side:h-wolves', 'a bounty not handed in within a walk as her stay ends');
+  by(B.task.walk + 100);
+  assert.notEqual(key({ over: true, left: 90, at: sq }), 'side:h-wolves', 'a bounty handed in by a trip of its own');
 });
 
 test('her focus (a task pressed in the journal, as MID\'s): that task only, until it is handed in, then the usual auto-battle; pressed again: let go; one she cannot do: said; a fall on it: dropped', () => {

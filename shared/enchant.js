@@ -5,7 +5,9 @@
 // the thing rises a level; the cubes are spent either way, the thing is never broken (why: config/enchant.js).
 // A level makes all a thing gives a share stronger (`enchantK`), summed in loot.js like the rest.
 // Two streams of luck of its own: which cube a creature leaves, and a try at the anvil; the older luck is not shifted.
-// Only in the game alone (sim.drops.on); online, and in a bare Sim, no cube falls and the anvil takes nothing.
+// Only where drops lie on the ground (sim.drops.on: alone and online); in a bare Sim no cube falls and the anvil takes
+// nothing. Online a try's luck is the room's: her key only asks (`ask`), the room strikes (server/room.js), and her
+// page hears how it went as news (a page that tried its own luck would tell her a level the server did not give).
 import { rng } from './noise.js';
 import { HERO } from './config/core.js';
 import { ENCHANT } from './config/enchant.js';
@@ -29,6 +31,9 @@ export class Enchant {
     this.random = rng(sim.world.seed ^ 0xe4c4a); // a try at the anvil
     /** The cubes she has, by colour (white..gold: [0] is white). */
     this.cubes = [0, 0, 0, 0, 0];
+    this.late = false; // online: a try is only asked for by her key, the room strikes (rivals.js arena)
+    /** The try she asked for in this step, for the room. @type {{at:'bag' | 'worn', i:number} | null} */
+    this.ask = null;
   }
 
   /** A creature fell (loot.js drop): now and then a cube lies by it. @param {import('./monsters.js').Mon} m */
@@ -57,11 +62,13 @@ export class Enchant {
   /**
    * A try at the next level of the thing in a cell of her bag ('bag') or of a slot she wears ('worn'). Asked wrong
    * (not at the anvil, no such thing, at the top, too few cubes): nothing. Else the cubes are spent and luck says.
-   * @param {'bag' | 'worn'} at @param {number} i
+   * Online her key only notes it (`ask`); the room tries it `now`.
+   * @param {'bag' | 'worn'} at @param {number} i @param {boolean} [now]
    */
-  up(at, i) {
+  up(at, i, now = !this.late) {
     const L = this.sim.loot, it = at === 'bag' ? L.bag[i] : L.worn[i], next = it && tryOf(it);
     if (!it || !next || !this.atSmith() || this.cubes[it.tier - 1] < next.cost) return;
+    if (!now) return void (this.ask = { at, i });
     this.cubes[it.tier - 1] -= next.cost;
     const ok = this.random() < next.chance;
     if (ok) {

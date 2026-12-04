@@ -287,8 +287,8 @@ export const CARDS = {
 
 // What a kill leaves lies on the ground by the body (drops.js), each with a beam of light in its tier's colour
 // (LOOT.colors; a card's: its kind's tier D..S as white..gold): cards are hers when she walks over them, things she
-// picks up with F into her bag. Only in the game alone (the page sets `sim.drops.on`); online, and in a bare Sim, a
-// kill gives its card and thing straight to her, as before.
+// picks up with F into her bag. So alone and online (`sim.drops.on`: the page's game alone, every game online); in a bare
+// Sim a kill gives its card and thing straight to her.
 export const DROPS = {
   life: 150, // s a drop lies before it is gone
   near: [0.5, 1.5], // m from the body's edge a drop falls (each drop its own way round it)

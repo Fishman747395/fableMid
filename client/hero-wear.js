@@ -18,6 +18,9 @@ export const WEAR = {
   weapon: [0, 0, 0.25, 0.4, 0.55, 0.75], // her weapon's own light, × its colour
   aura: { from: 3, see: [0, 0, 0, 0.3, 0.36, 0.42], size: 2.8, up: 1, back: 0.6 }, // the halo: from this tier; how well seen; m across; m over her feet; m behind her from the camera
   breath: { beat: 2.2, share: 0.2 }, // the glow breathes: rad/s, by this share of itself
+  // a rare thing has just become hers (loot-fx.js `flash`, 0..1): her model's own light at its height, × the thing's
+  // colour, and the halo's, by the thing's tier
+  pulse: { glow: [0, 0, 0, 0.05, 0.05, 0.05], aura: [0, 0, 0, 0.16, 0.17, 0.18] }, // (no more, gold neither: at night, lit little, she would be painted whole, a statue)
 };
 const ARMOR = 2, WEAPON = 0; // (config/bestiary.js SLOTS)
 
@@ -48,6 +51,8 @@ export class WearFx {
     /** A model of hers → its materials that glow. @type {WeakMap<object, {body:any[], weapon:any[]}>} */
     this.mats = new WeakMap();
     this.now = { armor: 0, weapon: 0 }; // the tiers shown now (for the page's test and the pictures)
+    /** A rare thing taken a moment ago: its tier and how strong its glow on her is now, 0..1; set for one frame by loot-fx.js. @type {{tier:number, k:number} | null} */
+    this.flash = null;
   }
 
   /**
@@ -59,18 +64,27 @@ export class WearFx {
     const rig = this.heroView.rig, L = WEAR, breath = 1 + Math.sin(t * L.breath.beat) * L.breath.share; // (never `W`: that is the map's name, tools/map-asks-test.js)
     let M = this.mats.get(rig);
     if (!M) this.mats.set(rig, (M = matsOf(rig)));
-    const w = (this.now = wearOf(sim.loot.worn));
+    const w = (this.now = wearOf(sim.loot.worn)), F = this.flash;
+    this.flash = null; // (for this frame: loot-fx.js says it again while it lasts)
+    // (a thing just taken outshines her armour's own glow while it is the brighter)
+    const flash = F && F.k * L.pulse.glow[F.tier] > L.armor[w.armor] * breath ? F : null;
     for (const [list, tier, glow] of /** @type {[any[], number, number[]][]} */ ([[M.body, w.armor, L.armor], [M.weapon, w.weapon, L.weapon]]))
       for (const m of list) {
+        if (flash && list === M.body) {
+          m.emissive.set(LOOT.colors[flash.tier]);
+          m.emissiveIntensity = flash.k * L.pulse.glow[flash.tier];
+          continue;
+        }
         if (tier) m.emissive.set(LOOT.colors[tier]);
         m.emissiveIntensity = glow[tier] * breath;
       }
-    const see = rig.root.visible && !sim.hero.dead ? L.aura.see[w.armor] : 0;
+    const worn = L.aura.see[w.armor] * breath, lit = F ? F.k * L.pulse.aura[F.tier] : 0;
+    const see = rig.root.visible && !sim.hero.dead ? Math.max(worn, lit) : 0;
     this.aura.visible = see > 0;
     if (!this.aura.visible) return;
     const dx = at.x - eye.x, dz = at.z - eye.z, far = Math.hypot(dx, dz) || 1;
     this.aura.position.set(at.x + (dx / far) * L.aura.back, at.y + L.aura.up, at.z + (dz / far) * L.aura.back);
-    this.aura.material.color.set(LOOT.colors[w.armor]);
-    this.aura.material.opacity = see * breath;
+    this.aura.material.color.set(LOOT.colors[lit > worn && F ? F.tier : w.armor]);
+    this.aura.material.opacity = see;
   }
 }

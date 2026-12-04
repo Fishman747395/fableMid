@@ -56,3 +56,32 @@ export function poseAt(g, clip, t) {
   J.nodes.forEach((n, i) => n.name && (out[n.name] = new THREE.Vector3().setFromMatrixPosition(of(i))));
   return out;
 }
+
+/**
+ * The file's skeleton and clips as three.js's own things (no meshes, no pictures): for a test that plays a model's
+ * clips with the page's very code (a mixer, weights, blends) and asks where a bone is.
+ * @param g  readGlb's @returns {{root: any, clips: Record<string, any>, bone: (name: string) => any}}
+ */
+export function rigOf(g) {
+  const J = g.json, made = J.nodes.map(n => {
+    const o = new THREE.Bone();
+    o.name = n.name || '';
+    if (n.translation) o.position.fromArray(n.translation);
+    if (n.rotation) o.quaternion.fromArray(n.rotation);
+    if (n.scale) o.scale.fromArray(n.scale);
+    return o;
+  });
+  J.nodes.forEach((n, i) => (n.children || []).forEach(c => made[i].add(made[c])));
+  const root = new THREE.Group();
+  for (const i of J.scenes[J.scene || 0].nodes) root.add(made[i]);
+  const PATH = { rotation: ['quaternion', THREE.QuaternionKeyframeTrack], translation: ['position', THREE.VectorKeyframeTrack], scale: ['scale', THREE.VectorKeyframeTrack] };
+  const clips = {};
+  for (const a of J.animations || []) {
+    const tracks = a.channels.map(ch => {
+      const sm = a.samplers[ch.sampler], [word, Track] = PATH[ch.target.path];
+      return new Track(`${J.nodes[ch.target.node].name}.${word}`, floats(g, sm.input), floats(g, sm.output));
+    });
+    clips[a.name] = new THREE.AnimationClip(a.name, -1, tracks);
+  }
+  return { root, clips, bone: name => root.getObjectByName(name) };
+}

@@ -35,6 +35,8 @@ export const NPCS = {
   // the town of Hope's own: the smith at the door of his workshop on a back street (hope-town.js); the goatwife, the
   // child and the farmer walk its streets with the others who give tasks there (config/hope-quests.js HOPE_NPCS)
   smith: { at: 'hope-smithy', room: 1.4, far: 8, r: 0.45 },
+  // the Old Fisherman (LORE.md: the creator's own cameo) on Тихая Гавань's quay, the first she meets: he gives no task, he talks
+  oldfisher: { at: 'quay', room: 2, far: 16, r: 0.45 },
 };
 
 // Side tasks (shared/side-quests.js): offered by a person (NPCS) when she walks up to him and presses F, several at

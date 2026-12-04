@@ -29,6 +29,8 @@ error reports, a beta address) waits for the owner's yes line by line.
    and stand-in shapes, so the owner feels it early.
    **Built 26 Nov, alone only** (online a kill's things are still hers at once): the arc (`DROPS.fly`), a stand-in shape
    a slot, the beam that shoots up as it lands, a landing sound a tier (stand-ins), the names near. Not seen live yet.
+   **3 Dec:** the rarity read from afar (rings, wider and pulsing beams, a gold column seen from 100 m, names with their
+   rarity) and the pickup a moment (it flies to her; a pop, a line, a wave, her glow; gold's fanfare): `PLAN.md`.
 2. A thing's card: its 3D model, its numbers, better or worse than what she wears.
 3. Things on the hero: the weapon in her hand by rarity, wings or a cloak, a glow of her armour's rarity.
 4. All the models: 6 slots × 5 rarities by `tools/blender/items.py` (`tools/style/ITEM-STYLE.md`).

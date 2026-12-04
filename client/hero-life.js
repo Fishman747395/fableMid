@@ -69,6 +69,19 @@ export function gazeOf(sim, camera, people = [], out = { x: 0, y: 0, z: 0 }) {
   return out;
 }
 
+/**
+ * Turns a bone in the world, over what its clip gave it: `yaw` rad to her left round the world's up, then `pitch`
+ * rad up round the axis across the way `facing` (rad, the world's yaw she or her head then looks).
+ */
+export function layOn(bone, facing, yaw, pitch) {
+  axis.set(Math.cos(facing), 0, -Math.sin(facing)); // (her right-hand side turned a quarter: up × forward)
+  over.copy(tilt.setFromAxisAngle(axis, -pitch)).multiply(turn.setFromAxisAngle(UP, yaw));
+  // (in the world: over × parent × own = parent × (parent⁻¹ × over × parent) × own)
+  bone.parent.getWorldQuaternion(inv);
+  over.premultiply(turn.copy(inv).invert()).multiply(inv);
+  bone.quaternion.premultiply(over);
+}
+
 /** The life of one model of hers (a rig of views.js HeroView). */
 export class HeroLife {
   /** @param root  her model's root */
@@ -143,7 +156,7 @@ export class HeroLife {
       const k = 1 + B.chest * air;
       chest.scale.multiplyScalar(k);
       for (const c of chest.children) c.scale.multiplyScalar(1 / k); // (her chest swells, not her arms and her head)
-      this.lay(chest, at.yaw, 0, B.lean * air);
+      layOn(chest, at.yaw, 0, B.lean * air);
     }
     // her head: to what she looks at, or back to where the clip has it
     let yaw = 0, pitch = 0;
@@ -158,18 +171,8 @@ export class HeroLife {
     this.yaw += (yaw - this.yaw) * k;
     this.pitch += (pitch - this.pitch) * k;
     if (Math.abs(this.yaw) < 1e-4 && Math.abs(this.pitch) < 1e-4) return;
-    if (neck) this.lay(neck, at.yaw + this.yaw * H.neck, this.yaw * H.neck, this.pitch * H.neck);
-    if (head) this.lay(head, at.yaw + this.yaw, this.yaw * (neck ? 1 - H.neck : 1), this.pitch * (neck ? 1 - H.neck : 1));
+    if (neck) layOn(neck, at.yaw + this.yaw * H.neck, this.yaw * H.neck, this.pitch * H.neck);
+    if (head) layOn(head, at.yaw + this.yaw, this.yaw * (neck ? 1 - H.neck : 1), this.pitch * (neck ? 1 - H.neck : 1));
   }
 
-  // turns a bone in the world, over what its clip gave it: `yaw` rad to her left round the world's up, then `pitch`
-  // rad up round the axis across the way `facing` (rad, the world's yaw she or her head then looks)
-  lay(bone, facing, yaw, pitch) {
-    axis.set(Math.cos(facing), 0, -Math.sin(facing)); // (her right-hand side turned a quarter: up × forward)
-    over.copy(tilt.setFromAxisAngle(axis, -pitch)).multiply(turn.setFromAxisAngle(UP, yaw));
-    // (in the world: over × parent × own = parent × (parent⁻¹ × over × parent) × own)
-    bone.parent.getWorldQuaternion(inv);
-    over.premultiply(turn.copy(inv).invert()).multiply(inv);
-    bone.quaternion.premultiply(over);
-  }
 }

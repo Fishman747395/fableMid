@@ -10,12 +10,14 @@
 // she stands before its twin). The maps are all built as the server starts, never while somebody plays: building one
 // takes the server's thread for seconds, and every room would stand meanwhile. One player is in one room at a time,
 // and the places (NET.players) are counted over all the rooms.
+import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { TICK, NET } from '../shared/config/core.js';
 import { Room } from './room.js';
 import { PROTOCOL } from '../shared/protocol.js';
 import { Players, recordOf } from './players.js';
 import { BotGuard } from './bot-guard.js';
+import { Stats } from './stats.js';
 
 // who connects: behind the Cloudflare tunnel every connection comes from this computer, and then (only then) its header names the visitor
 const visitor = req => {
@@ -25,20 +27,22 @@ const visitor = req => {
 
 /**
  * The game online on an HTTP server: its WebSockets, its rooms and their clock. Returns the first room (the server's
- * own map's: a page that names no map comes there), every room by its map's name, a stop, and a way to write every
- * player's progress at once (the server is being stopped).
+ * own map's: a page that names no map comes there), every room by its map's name, a stop, a way to write every
+ * player's progress at once (the server is being stopped), and what the game counts of its players (server/stats.js:
+ * kept in `stats` of the data folder; none without one).
  * @param {import('node:http').Server} server @param {Record<string, any>} maps  the maps by name (island.js MAPS,
  *   loadMap), each built: the first is the one a page that names none comes to
  * @param {{gate?:import('../dev-gate.js').DevGate, dev?:(sid:unknown) => boolean, data?:string, bots?:string[]}} [o]  gate: the
  *   wallets' sessions (a player who signed in is kept by her wallet); dev: is a session the developer's; data: the
- *   folder the players' progress is kept in (none: nowhere); bots: the records of the bots of the stream
+ *   folder the players' progress is kept in, and the game's numbers in its `stats` (none: nowhere); bots: the records of the bots of the stream
  *   (server/bot-guard.js: one guard for every room, its falls counted whichever room it is in)
  */
 export function goOnline(server, maps, o = {}) {
   const store = o.data ? new Players(o.data) : null, wss = new WebSocketServer({ noServer: true, maxPayload: NET.size, perMessageDeflate: { threshold: 256 } });
   const rooms = new Map(Object.entries(maps).map(([name, W]) => [name, new Room(W, store)])), first = [...rooms.values()][0];
-  const guard = new BotGuard(o.bots || []);
-  for (const room of rooms.values()) (room.dev = o.dev || (() => false)), (room.guard = guard);
+  const guard = new BotGuard(o.bots || []), stats = o.data ? new Stats(path.join(o.data, 'stats')) : null;
+  // (one count for every room: she goes from the trainee island's to the big island's by the ship)
+  for (const room of rooms.values()) (room.dev = o.dev || (() => false)), (room.guard = guard), (room.stats = stats);
   const everyone = () => [...rooms.values()].reduce((n, r) => n + r.players.size, 0);
   const from = new Map(); // a visitor → her pages open now
 
@@ -126,5 +130,5 @@ export function goOnline(server, maps, o = {}) {
     timer = setTimeout(loop, Math.max(1, start + (done + 1) * ms - performance.now()));
   };
   loop();
-  return { room: first, rooms, stop: () => (clearTimeout(timer), wss.close()), save: () => rooms.forEach(room => room.players.forEach(p => room.keep(p))) };
+  return { room: first, rooms, stats, stop: () => (clearTimeout(timer), wss.close()), save: () => (rooms.forEach(room => room.players.forEach(p => room.keep(p))), stats?.close()) };
 }

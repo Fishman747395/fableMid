@@ -6,6 +6,7 @@
 //                  W.packs   + a pack of one dummy at each place (monsters.js: `dummy`), a layer of its own ('drill')
 //                  W.begin, W.beginCar   where the game begins, and her car (map.js startOf, carStartOf); the start's
 //                  place rises her there too (island-places.js W.riseAt)
+//                  W.begin.fisher: where the Old Fisherman stands, by her arrival (the place 'quay')
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock.
 import { DRILL } from './config/drill.js';
 import { ISLE } from './config/island.js';
@@ -34,6 +35,8 @@ export function drillLine(W) {
   const car = freeSpot(W, at.x + rx * DRILL.car, at.z + rz * DRILL.car, 2.5, W.groundAt(at.x, at.z), 20) || at;
   W.beginCar = { x: car.x, z: car.z, yaw: S.yaw };
   for (const s of W.sites || []) if (s.key === ISLE.start.place) s.rise = W.begin; // (by the port she rises where the game begins)
+  const [fa, fr] = DRILL.fisher, man = freeSpot(W, at.x + fx * fa + rx * fr, at.z + fz * fa + rz * fr, 0.6, W.groundAt(at.x, at.z), 10) || at;
+  W.begin.fisher = { x: man.x, z: man.z }; // (the Old Fisherman's place, named 'quay': quest-places.js, config/quests.js NPCS)
 
   // the line: from her right to her left, each dummy on free, dry ground off the road, facing her
   const list = [];

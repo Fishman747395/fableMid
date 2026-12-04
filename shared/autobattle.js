@@ -7,8 +7,9 @@
 //     AUTOBATTLE.stay.secs s (the owner's 15 minutes), her loot after each hunt; then a move to another place of her
 //     level, by car (or on foot, when no car comes and it is near), and a stay there;
 //   - her tasks (shared/autobattle-tasks.js): a task to hand in, her main task's person, a task's thing or place, a
-//     person who offers one; near ones at once, far ones when the stay is over; a kill task's creatures preferred in
-//     her hunts. A task pressed in the journal (her focus) is the only one done until it is handed in; a fall on it
+//     person who offers one; near ones at once, far ones when the stay is over, all of them (her main task's but) in
+//     a share of the stay's time (AUTOBATTLE.errands); the town's bounties only where she hunts anyway, never a trip
+//     of their own; a kill task's creatures preferred in her hunts. A task pressed in the journal (her focus) is the only one done until it is handed in; a fall on it
 //     drops it; a task she cannot do she gives up and says why;
 //   - on the trainee island, its lessons (shared/noob-player.js), but those only a hand does (the bag, the boss, the
 //     ship);
@@ -83,7 +84,7 @@ export class AutoBattle extends Autopilot {
     /** @type {Stay | null} the place she hunts round, and the step its time is up */
     this.stay = null;
     this.outgrown = new Map(); // a place's name → the step until which it is not chosen again (a stay there had nothing of hers)
-    /** Her stays, the newest last: where, from when (s) and her level, how long (s; -1: on) and why it ended. @type {{name:string, x:number, z:number, at:number, lvl:number, secs:number, why:string}[]} */
+    /** Her stays, the newest last: where, from when (s) and her level, how long (s; -1: on), why it ended, s of her errands in it. @type {{name:string, x:number, z:number, at:number, lvl:number, secs:number, why:string, errand?:number}[]} */
     this.stays = [];
     /** @type {{x:number, z:number, until:number} | null} where she fell of late, and until when it is shunned */
     this.fell = null;
@@ -98,6 +99,14 @@ export class AutoBattle extends Autopilot {
     this.cantN = 0; // the tasks' «cannot» read into the notes
     this.away = new Set(); // the creatures she has said she goes away from
     this.counts = { stays: 0, moves: 0, walks: 0, steps: 0, focus: 0 }; // (the report)
+    this.errand = 0; // s of her errands since her last stay began (AUTOBATTLE.errands)
+  }
+
+  // the time of her errands (a step of a task but her main task's and her focus's) is counted against her stay's
+  count() {
+    super.count();
+    const a = this.act;
+    if (a && a.step && !this.focus && !a.step.key.startsWith('main:')) this.errand += TICK;
   }
 
   /** She says something (the page words it: client/autobattle.js). */
@@ -226,10 +235,10 @@ export class AutoBattle extends Autopilot {
     if (was === 'hunt' && a.none && this.want) this.tasks.giveUp(this.want.key, 'none');
     if (was === 'hunt' && !a.none) return this.begin('loot');
     this.heard();
-    const s = this.tasks.step(this.focus), over = !this.stay || this.n >= this.stay.until;
+    const over = !this.stay || this.n >= this.stay.until, s = this.tasks.step(this.focus, { over, left: B.errands.share * B.stay.secs - this.errand, at: this.stay });
     if (s && s.kind === 'kill') return this.huntFor(s);
     this.want = null;
-    if (s && (this.focus || over || flat(h, s.at) <= B.task.walk)) return this.go(s);
+    if (s) return this.go(s);
     if (was === 'drive' && a.none) return this.settleHere(true); // (no other place to go to: here, whatever is here)
     if (this.stay && !over && was === 'hunt' && a.none && this.stay.name) this.outgrown.set(this.stay.name, this.n + steps(B.move.again));
     if (over || (was === 'hunt' && a.none)) return this.stay ? (this.endStay(over ? 'time' : 'outgrown'), this.move()) : this.settleHere(false);
@@ -263,6 +272,7 @@ export class AutoBattle extends Autopilot {
     this.stay = { x: at.x, z: at.z, name: rec.name, label: /** @type {any} */ (at).label, from: this.n, until: this.n + steps(B.stay.secs), wide: !!(/** @type {any} */ (at).wide), rec };
     this.stays.push(rec);
     if (this.stays.length > 500) this.stays.shift();
+    this.errand = 0;
     this.counts.stays++;
     this.log(`${this.clock} stays at ${rec.name || rec.x + ', ' + rec.z}`);
   }
@@ -270,7 +280,7 @@ export class AutoBattle extends Autopilot {
   endStay(why) {
     const S = this.stay;
     if (!S) return;
-    if (S.rec) Object.assign(S.rec, { secs: Math.round((this.n - S.from) * TICK), why });
+    if (S.rec) Object.assign(S.rec, { secs: Math.round((this.n - S.from) * TICK), why, errand: Math.round(this.errand) });
     this.log(`${this.clock} leaves ${S.name || 'her place'} after ${Math.round((this.n - S.from) * TICK)} s: ${why}`);
     this.stay = null;
   }
@@ -352,6 +362,13 @@ export class AutoBattle extends Autopilot {
     }
     if (!s.press) return void ((a.done = true), (this.inp = NO_INPUT));
     if (a.pressed !== undefined && (this.n - a.pressed) * TICK < T.again) return void (this.inp = { ...NO_INPUT, aim });
+    // (F talks to whoever is nearest in reach: with another of the town's people walking by nearer, she steps up to hers
+    // first, or F gives her his chat and she comes back to talk again, and again; a thing in reach F picks up first; for
+    // `stuck` s at most: the people stop where she stands, and one may keep nearer)
+    const reach = s.who && this.sim.quests.side.reach(), other = reach && !reach.thing && (!reach.n || reach.n.key !== s.who);
+    if (!other) a.crowd = undefined;
+    else if (a.crowd === undefined) a.crowd = this.n;
+    if (other && (this.n - a.crowd) * TICK < T.stuck) return void (this.inp = { ...NO_INPUT, mx: Math.sin(aim), mz: Math.cos(aim), aim });
     if ((a.tries = (a.tries || 0) + 1) > T.tries) return void (this.tasks.giveUp(s.key, 'way'), (a.done = true));
     a.pressed = this.n;
     this.inp = { ...NO_INPUT, aim, use: true };
@@ -362,6 +379,13 @@ export class AutoBattle extends Autopilot {
     if (flat(h, a.to) <= a.near) return void ((a.arrived = true), (a.done = true), this.counts.walks++, (this.inp = NO_INPUT));
     this.toward(a.to, a.near * 0.8);
     if (this.blind) a.done = true;
+  }
+  // a drive begun at the wheel (a stay over as her car came to its place, she still in it): where to, now, as on foot
+  // (autopilot.js toCar); nowhere: she gets out
+  wheel() {
+    const a = this.act;
+    if (a && a.kind === 'drive' && !a.done && !a.to) (a.to = this.pickArea()) || ((a.done = true), (a.none = true));
+    return super.wheel();
   }
   // her car stopped and out of it, never by a ring (the step out would take her through): on a little first
   stop(out) {

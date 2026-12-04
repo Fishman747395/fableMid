@@ -224,7 +224,7 @@ const count = (v, R) => Math.floor(v) + (R() < v % 1 ? 1 : 0);
  * What is in a chest is hers: rolled by the chest's own stream for `who` opens it, given in her game, and told
  * (`chest`: the page's opening, burst and loot feed read it). In the game alone (the drops on the ground: drops.js
  * `on`) things go into her bag (her bag full: to the ground by the chest), with cubes of enchanting and now and then
- * a card; otherwise (online, a bare Sim) she wears a thing if it is better, as a kill's thing there.
+ * a card (online too: the room gives it in her game on the server); otherwise (a bare Sim) she wears a thing if it is better, as a kill's thing there.
  * @param {import('./sim.js').Sim} sim @param {Chest} c @param {number} who @returns {Got[]}
  */
 export function give(sim, c, who) {

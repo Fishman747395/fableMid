@@ -8,6 +8,12 @@
 // Her tasks (shared/quests.js) are the room's word as her level is: each snapshot puts them where the server has them
 // (`quest`: sent when they change), and her keys played over it again foresee what they do (she walks up to the
 // elder: the talk begins at once, not a snapshot later); a creature felled for a task comes as news.
+// What a kill left her is the room's word the same way (`drops`: what lies on the ground of her game; `worn`, `bag`,
+// `cards`, `cubes`: what she has): put back at each snapshot, and her keys since foresee what they do of it (a card
+// walked over, a thing picked up with F, put on, thrown down). That a drop was taken is told by the room all the
+// same (protocol.js TAKEN): her page takes it off the ground at once, and its note comes as news, once, whatever
+// her page foresaw. What is luck (a side task's gift, a try at the
+// anvil) is not foreseen: her key asks, the room's answer comes as news.
 // Her car (C: shared/garage.js) is of her own game: foreseen and put right as she is. The others' cars are cars of
 // her game too, given to it before every step (`rides`): not in the past as the others on foot are, but where each
 // should be by now, rolled on by its speed from the newest snapshot to the room's step her keys will be stepped at
@@ -24,7 +30,7 @@
 import { TICK, NET, RIDE } from '../shared/config/core.js';
 import { turnTo } from '../shared/hero.js';
 import { arena, bodyOf, stepPvp, pvpOf } from '../shared/rivals.js';
-import { PROTOCOL, packInput, readInput, readMon, readShot, readArrow, rideAt, pedAt } from '../shared/protocol.js';
+import { PROTOCOL, TAKEN, packInput, readInput, readMon, readShot, readArrow, rideAt, pedAt } from '../shared/protocol.js';
 import { chestOf } from '../shared/chests.js';
 
 const KEEP = 8; // snapshots kept for the others' past (NET.behind is two of them)
@@ -162,7 +168,8 @@ export class Link {
     this.hidden = false; // her tab is hidden (online.js): no ping is counted, the server sends no snapshots
     this.woke = -Infinity; // when her tab was last seen again (ms of the page's clock): a ping sent before is not counted
     /** Her game as the server last said it, whole (a snapshot carries what has changed): put back before her keys are played again. */
-    this.base = { hero: {}, archer: { arrows: [], traps: [], rains: [] }, ride: { car: null, ready: 0, loose: [] }, pv: /** @type {import('../shared/protocol.js').PvpWire} */ ([0, 0]) };
+    this.base = { hero: {}, archer: { arrows: [], traps: [], rains: [] }, ride: { car: null, ready: 0, loose: [] }, pv: /** @type {import('../shared/protocol.js').PvpWire} */ ([0, 0]),
+      worn: sim.loot.worn, bag: /** @type {import('../shared/loot.js').Item[]} */ ([]), cards: /** @type {Record<string, number>} */ ({}), cubes: [0, 0, 0, 0, 0], drops: /** @type {[number, import('../shared/drops.js').Drop[]]} */ ([1, []]) };
     /** The others as the server last said them, whole, by their number. @type {Map<number, any>} */
     this.theirs = new Map();
     // what the developer sees of the wire (online.js): the time there and back (smoothed: rtt; the last: ping), the
@@ -212,8 +219,19 @@ export class Link {
     stepPvp(this.sim, k.inp); // (P: as the room steps it, before her step)
     this.sim.trams.at = this.due; // (the trams where the room's step her keys will be stepped at has them, as the room does: trams.js)
     this.sim.garage.meet(rides);
-    this.sim.step(k.inp);
-    this.sim.monsters.out.length = 0; // (her blows are the server's to deal)
+    const sim = this.sim, heard = sim.told;
+    sim.step(k.inp);
+    // (a drop taken is told by the room, TAKEN: her page takes it off the ground at once, and what its own step told of it is not kept)
+    if (sim.told > heard && sim.events.some(e => e.n > heard && TAKEN.has(e.kind))) sim.events = sim.events.filter(e => e.n <= heard || !TAKEN.has(e.kind));
+    this.asked();
+  }
+
+  // what her step only asked for is the server's to do: her blows to deal, a side task's gift to give, the anvil's luck to try
+  asked() {
+    const sim = this.sim;
+    sim.monsters.out.length = 0;
+    sim.quests.side.owed.length = 0;
+    sim.loot.enchant.ask = null;
   }
 
   /**
@@ -253,6 +271,8 @@ export class Link {
     if (s.me.archer) B.archer = s.me.archer;
     if (s.me.ride) B.ride = s.me.ride;
     if (s.me.pv) B.pv = s.me.pv;
+    for (const k of /** @type {const} */ (['worn', 'bag', 'cubes', 'drops'])) if (s.me[k]) /** @type {any} */ (B)[k] = s.me[k];
+    for (const k in s.me.cards || {}) s.me.cards[k] === null ? delete B.cards[k] : (B.cards[k] = s.me.cards[k]); // (her cards: the kinds that changed; null: none of it left)
     const them = s.them.map(w => {
       const o = T.get(w.id) || { id: w.id, name: '', max: 1, hero: {}, archer: {}, car: null, pv: 0, bot: 0 };
       const e = { id: w.id, name: w.name ?? o.name, max: w.max ?? o.max, hero: { ...o.hero, ...w.hero }, archer: { ...o.archer, ...w.archer }, car: 'car' in w ? w.car : o.car, pv: w.pv ?? o.pv, bot: w.bot ?? o.bot, ev: w.ev || [] };
@@ -288,7 +308,14 @@ export class Link {
     // (copies: her game steps them on, the server's word must stay as it came)
     const B = structuredClone(this.base);
     if (s.me.daily) (sim.daily.rec = s.me.daily.rec), (sim.daily.fight = s.me.daily.fight); // (her daily boss: the room's word)
-    if (s.me.worn) (sim.loot.worn = s.me.worn), sim.loot.sum(); // (what she wears: the room's word; before her hero's, which is as the room has her with it)
+    // (what she wears and has, what lies on the ground of her game: the room's word, her keys since played over it
+    // again; before her hero's, which is as the room has her with what she wears)
+    const L = sim.loot, D = sim.drops;
+    Object.assign(L, { worn: B.worn, bag: B.bag, cards: B.cards });
+    L.enchant.cubes = B.cubes;
+    [D.next, D.list] = B.drops;
+    L.sum();
+    for (const k in s.me.book || {}) s.me.book[k] ? (sim.book.kinds[k] = s.me.book[k]) : delete sim.book.kinds[k]; // (the bestiary: the kinds that changed; nothing of it is foreseen)
     Object.assign(h, B.hero);
     sim.garage.load(B.ride);
     A.arrows = B.archer.arrows;
@@ -316,7 +343,7 @@ export class Link {
         sim.garage.meet(k.rides);
         sim.trams.at = k.due;
         sim.step(k.inp);
-        sim.monsters.out.length = 0;
+        this.asked();
       }
     } finally {
       delete sim.tell; // (her game tells again: Sim.prototype.tell)

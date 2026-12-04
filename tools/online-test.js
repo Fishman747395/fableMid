@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { TICK, NET, PVP, SLASH, HERO, RIDE } from '../shared/config/core.js';
 import { CORE_CAR } from '../shared/config/vehicles.js';
 import { carCircles } from '../shared/car.js';
-import { FIGHT, MON, SPECIES, TIER, SLOTS } from '../shared/config/bestiary.js';
+import { FIGHT, MON, SPECIES, TIER, SLOTS, DROPS } from '../shared/config/bestiary.js';
 import { ARCHER, SPELL_AT, SPEC_AT } from '../shared/config/classes.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { startOf } from '../shared/map.js';
@@ -27,6 +27,11 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { W, test, input, run, X0, Z0 } from './lib/creatures.js';
 import { EAST, put, bare, roomOf, steps, duel, levelled, heroSent } from './lib/online.js';
+import './lib/three.js'; // ('three' as the page names it: her page's drawing of what lies, below)
+
+const THREE = await import('three');
+const { DropsView } = await import('../client/drops-view.js');
+const { HEAT } = await import('../client/fx-parts.js');
 
 const shoot = (h, at) => input({ attack: true, aim: Math.atan2(at.x - h.x, at.z - h.z) });
 // (a fight between players needs both to have PvP on: rivals.js stepPvp; off as they come in)
@@ -63,6 +68,10 @@ test('her keys from the wire: what is not keys is refused (no number, a way too 
   const bad = [null, 'x', [], [7, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], [7.5, 0, 0, 0, 0, 0, 0], [7, NaN, 0, 0, 0, 0, 0], [7, 0, Infinity, 0, 0, 0, 0], [7, 9, 0, 0, 0, 0, 0], [7, 0, 0, 99, 0, 0, 0],
     [7, 0, 0, 0, 2, 0, 0], [7, 0, 0, 0, NaN, 0, 0], [7, 0, 0, 0, 0, 32768, 0], [7, 0, 0, 0, 0, -1, 0], [7, 0, 0, 0, 0, 0, 'fly'], [7, 0, 0, 0, 0, 0, '__proto__'], [7, '1', 0, 0, 0, 0, 0]];
   for (const a of bad) assert.equal(readInput(a), null, `refused not: ${JSON.stringify(a)}`);
+  // (what she asks of her bag: a number after her keys; one that asks nothing the game knows is refused)
+  for (const ask of [{ do: 'wear', i: 0 }, { do: 'off', i: 5 }, { do: 'drop', i: 29 }, { do: 'dropWorn', i: 2 }, { do: 'enchant', i: 7 }, { do: 'enchantWorn', i: 1 }]) assert.deepEqual(readInput(packInput(3, input({ bag: ask }))).inp.bag, ask, `her bag's ${ask.do} does not come through the wire`);
+  assert.equal(k.inp.bag, null);
+  for (const word of [-1, 1.5, 6 * 64, NaN, Infinity]) assert.equal(readInput([7, 0, 0, 0, 0, 0, 0, word]), null, `refused not: her bag asked ${word}`);
 });
 
 test('the room steps her by her keys in their order: keys that come again are dropped, too many waiting are cut to the newest; late, her game waits for them and catches up; never more steps than the room\'s time; none come at all: she stands', () => {
@@ -729,6 +738,176 @@ test('what she wears is kept on the server: back, she wears it and it counts at 
     assert.ok(r.sim.hero.lvl === 9 && r.sim.loot.worn.every(it => it === null), `${key}: her level was lost, or she wears something`);
   }
   fs.rmSync(dir, { recursive: true });
+});
+
+// ---- what a kill leaves (loot.js drop, drops.js), online ----
+const sure = p => Object.assign(p.sim.loot, { fate: () => 0, deck: () => 0 }) && (p.sim.loot.enchant.deck = () => 0); // (luck made sure: a card, a cube and a gold thing from every kill)
+const lootOf = sim => JSON.parse(JSON.stringify({ worn: sim.loot.worn, bag: sim.loot.bag, cards: sim.loot.cards, cubes: sim.loot.enchant.cubes, drops: sim.drops.list, book: sim.book.kinds }));
+const pageOf = got => {
+  const page = new Link(new Sim(W), () => {});
+  for (const m of got) page.take(m);
+  return page;
+};
+const snapsOf = got => got.filter(m => m.t === 's'), newsOf = (got, kind) => snapsOf(got).flatMap(m => m.news).filter(e => e.kind === kind);
+const FLY = Math.round(DROPS.fly / TICK) + 1;
+
+test('online a kill leaves loot: each who struck the creature her own (a card, a cube, a thing on the ground of her game, by the body), sent to her page alone; a card is hers when she walks over it, a thing with F, put on from her bag by her key; what she took is told to her page by the room, once; all of it is kept with her level and comes back with her', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'room-')), room = new Room(W, new Players(dir)), got = [[], []];
+  room.herd.packs = [];
+  const ps = ['k-loot', null].map((key, i) => room.join(m => got[i].push(JSON.parse(JSON.stringify(m))), () => {}, key)), [a, b] = ps, A = a.sim.hero, B = b.sim.hero, H = room.herd;
+  assert.ok(a.sim.drops.on && a.sim.loot.fate && a.sim.quests.side.late && a.sim.loot.enchant.late, 'her game online has no drops on the ground, or no luck of its own, or tries its luck by her key');
+  ps.forEach(sure);
+  put(A, X0, Z0);
+  put(B, X0 + 40, Z0, -EAST);
+  const wolf = H.add('wolf', X0 + 20, Z0, { ...home(X0 + 20, Z0), lv: 6 });
+  steps(room, ps, 40, (j, i) => (i === 0 ? shoot(j ? B : A, wolf) : NO_INPUT));
+  wolf.hp = 1;
+  steps(room, ps, 40, (j, i) => (j === 0 && i === 0 ? shoot(A, wolf) : NO_INPUT));
+  assert.ok(wolf.dead, 'the wolf did not fall');
+  for (const p of ps) {
+    const L = p.sim.drops.list;
+    assert.deepEqual(L.map(d => d.what).sort(), ['card', 'cube', 'item'], `what the wolf left player ${p.id}: ${L.map(d => d.what)}`);
+    assert.ok(L.every(d => Math.hypot(d.x - wolf.x, d.z - wolf.z) < wolf.r + DROPS.near[1] + 0.5), 'a drop does not lie by the body');
+    assert.deepEqual(p.sim.book.kinds.wolf, [1, 1, 0], 'the bestiary did not count the wolf');
+  }
+  assert.ok(a.sim.drops.list[0] !== b.sim.drops.list[0] && !a.sim.loot.bag.length && !Object.keys(a.sim.loot.cards).length, 'the two share a drop, or it was hers at once');
+  // (sent to each her own, once: when it changed)
+  for (const i of [0, 1]) {
+    const sent = snapsOf(got[i]).filter(m => m.me.drops);
+    assert.ok(sent.length === 1 && JSON.stringify(sent[0].me.drops[1]) === JSON.stringify(ps[i].sim.drops.list), `player ${i + 1}: what lies was sent in ${sent.length} snapshots`);
+    assert.ok(newsOf(got[i], 'lies').length === 1, 'her page was not told the gold thing lies there');
+    assert.deepEqual(lootOf(pageOf(got[i]).sim), lootOf(ps[i].sim), 'her page does not have what lies in her game');
+  }
+  console.log(`      (what a wolf left, on the wire: ${JSON.stringify(snapsOf(got[0]).find(m => m.me.drops).me.drops).length} bytes, once)`);
+  // (still in its arc: not hers; then she walks over the card and the cube: hers; the thing: with F)
+  const [card, cube, thing] = ['card', 'cube', 'item'].map(what => a.sim.drops.list.find(d => d.what === what));
+  put(A, card.x, card.z);
+  steps(room, ps, FLY);
+  put(A, card.x, card.z);
+  steps(room, ps, 2);
+  put(A, cube.x, cube.z);
+  steps(room, ps, 2);
+  assert.deepEqual([a.sim.loot.cards, a.sim.loot.enchant.cubes], [{ [card.kind]: 1 }, [0, 0, 0, 0, 1].map((n, i) => (i === cube.tier - 1 ? 1 : 0))], 'the card and the cube she walked over are not hers');
+  a.sim.loot.worn[thing.item.slot] = { ...thing.item, tier: 1, v: 1, af: [] }; // (something on in its slot: the thing goes into her bag)
+  put(A, thing.x, thing.z);
+  steps(room, ps, 2, (j, i) => (j === 0 && i === 0 ? input({ use: true }) : NO_INPUT));
+  assert.ok(a.sim.loot.bag.length === 1 && a.sim.loot.bag[0] === thing.item && !a.sim.drops.list.length, 'F did not pick the thing up into her bag');
+  const hp = a.sim.loot.hpMax, blow = a.sim.loot.bonus.dmg;
+  steps(room, ps, 2, (j, i) => (j === 0 && i === 0 ? input({ bag: { do: 'wear', i: 0 } }) : NO_INPUT));
+  assert.ok(a.sim.loot.worn[thing.item.slot] === thing.item && a.sim.loot.bag[0].tier === 1, 'her key did not put the thing on from her bag');
+  assert.ok(a.sim.loot.hpMax > hp || a.sim.loot.bonus.dmg > blow || thing.item.slot > 1, 'the gold thing counts for nothing in the server\'s game');
+  steps(room, ps, NET.snap);
+  // (a drop taken is the room's to tell, once each; what her bag's window did is her own key's, foreseen)
+  assert.deepEqual(['card', 'cube', 'got', 'wore'].map(k => newsOf(got[0], k).length), [1, 1, 1, 0], 'her page was not told each drop she took once, or was told what her bag\'s key did');
+  const page = pageOf(got[0]), heard = page.sim.events.length;
+  Object.assign(page.sim.drops, { next: 9, list: [{ id: 8, what: 'card', kind: 'wolf', tier: 1, x: A.x, y: A.y, z: A.z, ox: A.x, oy: A.y, oz: A.z, at: page.sim.tick - 2 * FLY }] });
+  page.step(NO_INPUT);
+  assert.ok(page.sim.loot.cards.wolf && !page.sim.drops.list.length && page.sim.events.length === heard, 'her page did not take the card off the ground at once, or said so itself (the room says it)');
+  assert.deepEqual(lootOf(pageOf(got[0]).sim), lootOf(a.sim), 'her page does not have her bag, her cards, her cubes as the room has them');
+  assert.ok(!snapsOf(got[1]).some(m => m.me.bag || m.me.cards || m.me.cubes) && b.sim.drops.list.length === 3, 'the other was sent her things, or lost her own drops');
+  // (kept: written within KEEP.every s, back with her, sent to her page as she comes in)
+  steps(room, ps, Math.round(KEEP.every / TICK));
+  const rec = JSON.parse(fs.readFileSync(path.join(dir, 'k-loot.json'), 'utf8')), had = lootOf(a.sim);
+  assert.deepEqual({ bag: rec.bag, cards: rec.cards, cubes: rec.cubes, worn: rec.worn, book: rec.book }, { bag: had.bag, cards: had.cards, cubes: had.cubes, worn: had.worn, book: had.book }, 'her record does not hold what she has');
+  assert.ok(rec.pity === undefined || (rec.pity >= 0 && rec.pity <= 1));
+  room.leave(a.id);
+  const back = [], q = room.join(m => back.push(JSON.parse(JSON.stringify(m))), () => {}, 'k-loot');
+  assert.deepEqual(lootOf(q.sim), { ...had, drops: [] }, 'back, she does not have what she had (what lay on the ground is gone)');
+  steps(room, [q, b], NET.snap);
+  assert.deepEqual(lootOf(pageOf(back).sim), lootOf(q.sim), 'her page was not sent what she has as she came in');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('online what lies in her game is drawn on her page by its rarity (client/drops-view.js), and a drop she takes there flies to her and has its moment, once, as the room says it is gone', () => {
+  const room = bare(), got = [], a = room.join(m => got.push(JSON.parse(JSON.stringify(m))), () => {}), A = a.sim.hero;
+  sure(a);
+  put(A, X0, Z0);
+  const wolf = room.herd.add('wolf', X0 + 6, Z0, { ...home(X0 + 6, Z0), lv: 6 });
+  wolf.hp = 1;
+  steps(room, [a], 40, (j, i) => (i === 0 ? shoot(A, wolf) : NO_INPUT));
+  assert.ok(wolf.dead, 'the wolf did not fall');
+  put(A, wolf.x - 15, wolf.z); // (off what it left: nothing walked over yet)
+  steps(room, [a], FLY + NET.snap);
+  // her page: the room's messages as they came, and what lies drawn after each (the heat first, as the page begins)
+  const page = new Link(new Sim(W), () => {}), view = new DropsView(new THREE.Group(), new THREE.Scene()), took = [];
+  let seen = 0;
+  const feed = () => {
+    for (; seen < got.length; seen++) {
+      page.take(got[seen]);
+      view.update(page.sim, 0);
+      took.push(...view.took.map(o => o.d.id));
+    }
+  };
+  for (let i = 0; i < HEAT.frames; i++) view.update(page.sim, 0);
+  feed();
+  const lies = a.sim.drops.list, [card, cube, thing] = ['card', 'cube', 'item'].map(what => lies.find(d => d.what === what));
+  assert.ok(lies.length === 3 && view.of.size === 3 && lies.every(d => { const v = view.of.get(d.id); return v && v.lit.visible && v.core.visible && v.core.material === view.mats[d.tier - 1].core && v.ring.material === view.mats[d.tier - 1].ring; }), `what lies in her game is not drawn on her page by its rarity (${view.of.size} of ${lies.length})`);
+  // she picks the thing up with F, then walks over the card and the cube: each, as the room's word of it comes, flies
+  // to her on her page and is hers there, once
+  a.sim.loot.worn[thing.item.slot] = null;
+  put(A, thing.x, thing.z);
+  steps(room, [a], 2, () => input({ use: true }));
+  steps(room, [a], NET.snap);
+  feed();
+  assert.ok(took.length === 1 && took[0] === thing.id && view.of.size === 2 && [card, cube].every(d => view.of.get(d.id).lit.visible), `the thing she took did not come to her on her page, or what she left is not drawn (${took})`);
+  for (const d of [card, cube]) put(A, d.x, d.z), steps(room, [a], 2);
+  steps(room, [a], NET.snap * 3);
+  feed();
+  assert.deepEqual([...took].sort(), [card.id, cube.id, thing.id].sort(), `her page did not have each drop she took come to her once (${took})`);
+  assert.ok(!view.of.size && !view.pulls.length && !a.sim.drops.list.length, 'a drop taken is still drawn');
+});
+
+test('her record on the server: one written before loot was kept loads with nothing of it; a word of it that is not what the game could have written is read as none, and her level and the other words are kept', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'room-')), room = new Room(W, new Players(dir)), err = console.error, told = [];
+  room.herd.packs = [];
+  const thing = { slot: 1, tier: 3, lv: 9, v: SLOTS[1].v[3] * 0.5, af: [] }, good = { v: 1, lvl: 9, xp: 3, bag: [thing], cards: { wolf: 2 }, cubes: [1, 0, 2, 0, 0], pity: 0.05, book: { wolf: [3, 2, 0] } };
+  const write = (key, rec) => fs.writeFileSync(path.join(dir, key + '.json'), JSON.stringify(rec));
+  write('k-old', { v: 1, lvl: 9, xp: 3, quest: { i: 1, got: 0 } });
+  write('k-good', good);
+  const old = room.join(() => {}, () => {}, 'k-old'), kept = room.join(() => {}, () => {}, 'k-good');
+  assert.deepEqual([old.sim.hero.lvl, lootOf(old.sim)], [9, { worn: SLOTS.map(() => null), bag: [], cards: {}, cubes: [0, 0, 0, 0, 0], drops: [], book: {} }], 'a record of before did not load, bare');
+  assert.deepEqual([kept.sim.hero.lvl, kept.sim.loot.pity, lootOf(kept.sim)], [9, 0.05, { worn: SLOTS.map(() => null), bag: [thing], cards: { wolf: 2 }, cubes: [1, 0, 2, 0, 0], drops: [], book: { wolf: [3, 2, 0] } }], 'a good record did not load whole');
+  const spoiled = { bag: [{ ...thing, v: 1e6 }], cards: { wolf: 0 }, cubes: [1, 2], book: { wolf: [1, -1, 0] }, pity: 7 };
+  console.error = (...a) => told.push(a.join(' ')); // (each is told on the server; the test's own output stays clean)
+  try {
+    for (const k of Object.keys(spoiled)) {
+      write('k-' + k, { ...good, [k]: spoiled[k] });
+      const p = room.join(() => {}, () => {}, 'k-' + k), has = { ...lootOf(p.sim), pity: p.sim.loot.pity }, bare = { bag: [], cards: {}, cubes: [0, 0, 0, 0, 0], book: {}, pity: 0 };
+      assert.equal(p.sim.hero.lvl, 9, `a spoiled ${k}: her level was lost`);
+      for (const w of Object.keys(spoiled)) assert.deepEqual(has[w], w === k ? bare[w] : good[w], `a spoiled ${k}: her ${w} is ${JSON.stringify(has[w])}`);
+      assert.ok(fs.existsSync(path.join(dir, 'k-' + k + '.json')), 'the record was put aside');
+    }
+  } finally {
+    console.error = err;
+  }
+  assert.equal(told.length, 4, `each spoiled word but her luck is told once: ${told}`);
+  // (a new player: no word of what she does not have is written)
+  const n = room.join(() => {}, () => {}, 'k-new');
+  gainXp(n.sim, 3);
+  room.keep(n);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'k-new.json'), 'utf8'))).sort(), ['lvl', 'quest', 'side', 'v', 'xp'], 'a word of nothing was written');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('over a network her page foresees what her keys do of her loot: she walks over the card, picks the thing up with F and is told each once; her page ends with the room\'s bag and cards, not one correction of where she stands', () => {
+  const room = bare(), fell = [];
+  const { pages } = duel(14, { base: 40, jitter: 10 }, (me, other, t, first, link) => {
+    if (!first) return NO_INPUT;
+    const wolf = link.sim.monsters.near.find(m => m.id < 0 && !m.dead), D = link.sim.drops, d = D.list.find(o => !D.flying(o));
+    if (wolf) return shoot(me, wolf);
+    if (!d) return NO_INPUT;
+    const far = Math.hypot(d.x - me.x, d.z - me.z), aim = Math.atan2(d.x - me.x, d.z - me.z);
+    return input({ aim, mx: far > 0.4 ? Math.sin(aim) : 0, mz: far > 0.4 ? Math.cos(aim) : 0, use: d.what === 'item' && far < 1 });
+  }, 7, c => sure(c.p), room, (A, B, cs) => {
+    put(B, X0 + 60, Z0 + 30);
+    fell.push(Object.assign(room.herd.add('wolf', X0 + 12, Z0, { ...home(X0 + 12, Z0), lv: 1 }), { hp: 1, featCd: 600 }));
+  });
+  const [c] = pages, sim = c.link.sim, told = kind => sim.events.filter(e => e.kind === kind).length;
+  assert.ok(fell[0].dead, 'the wolf did not fall');
+  assert.deepEqual(lootOf(sim), lootOf(c.p.sim), 'her page does not end with the room\'s loot');
+  assert.ok(Object.keys(sim.loot.cards).length === 1 && sim.loot.enchant.cubes.some(Boolean) && sim.loot.worn.some(Boolean) && !sim.drops.list.length, `she did not pick up all the wolf left: ${JSON.stringify(lootOf(sim))}`);
+  assert.deepEqual([told('card'), told('cube'), told('got'), told('lies')], [1, 1, 1, 1], 'her page told a thing of her loot twice, or not at all');
+  assert.equal(c.link.stats.fixes, 0, `her page was put right ${c.link.stats.fixes} times (the most: ${c.link.stats.fixMax.toFixed(3)} m)`);
 });
 
 // ---- PvP (P: rivals.js stepPvp; PVP in config/core.js) ----

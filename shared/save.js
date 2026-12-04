@@ -1,7 +1,7 @@
 // What of her game is kept from one visit to the next: her level and experience, the things she wears and carries,
 // her cards, the bestiary, her pet (its kind, its level, its learning), her class. Not kept: where she is, her health, her stars, the creatures: she comes into the world at the
-// airfield, whole. The page keeps the record in the browser (client/save.js); a server will keep the same by the
-// player. A record is checked whole before a word of it is taken, and only what is known is copied out of it: a
+// airfield, whole. The page keeps the record in the browser (client/save.js); online the server keeps hers by the
+// player (server/players.js: its words are read by the readers here). A record is checked whole before a word of it is taken, and only what is known is copied out of it: a
 // broken one must never break the game. (No guard against a player who writes her own: until a server keeps the
 // records the game is hers alone.)
 import { HERO } from './config/core.js';
@@ -89,16 +89,16 @@ export function readWorn(worn) {
   return things.some((it, slot) => !it && worn[slot] !== null) ? null : things;
 }
 
-// her bag as loot.js keeps it: a clean copy, or null (a record without one carries nothing)
-function readBag(bag) {
+/** Her bag as loot.js keeps it: a clean copy, or null (a record without one carries nothing). The browser's record and the server's read it so. @returns {Item[] | null} */
+export function readBag(bag) {
   if (bag === undefined) return [];
   if (!Array.isArray(bag) || bag.length > DROPS.bag) return null;
   const things = Array.from(bag, it => (it && int(it.slot, 0, SLOTS.length - 1) ? readItem(it, it.slot) : null));
   return things.every(Boolean) ? /** @type {Item[]} */ (things) : null;
 }
 
-// the bestiary as book.js keeps it: a clean copy, or null (a record without one has met nobody)
-function readBook(book) {
+/** The bestiary as book.js keeps it: a clean copy, or null (a record without one has met nobody). @returns {Record<string, [number, number, number]> | null} */
+export function readBook(book) {
   if (book === undefined) return {};
   if (!book || typeof book !== 'object' || Array.isArray(book)) return null;
   /** @type {Record<string, [number, number, number]>} */
@@ -111,13 +111,19 @@ function readBook(book) {
   return out;
 }
 
+/** Her cards as loot.js keeps them, a kind → how many (never 0): a clean copy, or null. @returns {Record<string, number> | null} */
+export function readCards(cards) {
+  if (!cards || typeof cards !== 'object' || Array.isArray(cards) || !Object.keys(cards).every(k => has(SPECIES, k) && int(cards[k], 1, 1e9))) return null;
+  return { ...cards };
+}
+
 /**
  * A record read: a clean copy of it if every word of it is what the game could have written, or null.
  * @param {any} data  what was kept, parsed @returns {Save | null}
  */
 export function readSave(data) {
   if (!data || typeof data !== 'object' || data.v !== SAVE_V) return null;
-  const { cards, worn, pity, pet } = data;
+  const { worn, pity, pet } = data, cards = readCards(data.cards);
   const cls = data.cls === undefined ? 'blade' : data.cls; // (a record kept before there were classes: she was the blade)
   // (a record kept before there were tasks: begun by what she has done: quests.js firstQuest)
   const quest = data.quest === undefined ? firstQuest(data.lvl, data.xp) : readQuest(data.quest);
@@ -132,7 +138,7 @@ export function readSave(data) {
   // (a record kept before there were levels: she was of the first, with nothing towards the next)
   const level = data.lvl === undefined && data.xp === undefined ? { lvl: 1, xp: 0 } : readProgress(data);
   if (!level) return null;
-  if (!cards || typeof cards !== 'object' || Array.isArray(cards) || !Object.keys(cards).every(k => has(SPECIES, k) && int(cards[k], 1, 1e9))) return null;
+  if (!cards) return null;
   const things = readWorn(worn);
   if (!things || !num(pity, 0, 1)) return null;
   const bag = readBag(data.bag), book = readBook(data.book);
@@ -140,7 +146,7 @@ export function readSave(data) {
   const daily = readDaily(data.daily); // (a record kept before the daily boss: none tried)
   if (!bag || !book || !cubes || !daily) return null;
   if (pet !== null && !(pet && typeof pet === 'object' && has(SPECIES, pet.kind) && int(pet.lvl, 1, PET.maxLvl) && num(pet.xp, 0, 1e9))) return null;
-  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards: { ...cards }, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got }, side, bag, book, lore, spec, cubes, daily };
+  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got }, side, bag, book, lore, spec, cubes, daily };
 }
 
 /**

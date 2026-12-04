@@ -660,10 +660,10 @@ test('her side tasks are kept between visits; a record kept before there were si
   assert.deepEqual(readSide({ on: [['den', 1]], done: ['den'] }), { on: [], done: ['den'] }, 'a task both taken and done');
 });
 
-test('online her side tasks are the room\'s: her F by a giver takes his task in the server\'s game (her own key: her page is not told it again), the room counts a creature felled near the place for each who struck it, her page is sent them only when they change, no card is given online; they are kept with her level', () => {
+test('online her side tasks are the room\'s: her F by a giver takes his task in the server\'s game (her own key: her page is not told it again), the room counts a creature felled near the place for each who struck it, her page is sent them only when they change; a task\'s card is given by the room (her page hears of it as news and gives none itself); they are kept with her level', () => {
   const dir = scratch(), store = new Players(dir), room = roomOf(store), A = enter(room, 'k1'), B = enter(room), H = room.herd, [a, b] = [A, B].map(P => P.p.sim.hero);
   for (const P of [A, B]) (Object.assign(P.p.sim.quests, { i: 1, got: 0 }), setLevel(P.p.sim, 4));
-  assert.ok(!A.p.sim.quests.side.gifts, 'an online game gives cards and things');
+  assert.ok(A.p.sim.quests.side.late, 'an online game gives a task\'s card in her key\'s step: her page would roll its own');
   // (her F by the fisher)
   const n = npcAt(W, 'fisher');
   standBy(A.p.sim, 'fisher');
@@ -690,13 +690,17 @@ test('online her side tasks are the room\'s: her F by a giver takes his task in 
   const sent = snaps(A.got).filter(m => m.me.side);
   assert.ok(sent.length === 2 && sent[0] === snaps(A.got)[0], `her side tasks were sent in ${sent.length} of ${snaps(A.got).length} snapshots (the first, with the task she took, and the wolf)`);
   console.log(`      (her side tasks on the wire: ${JSON.stringify({ side: sent.at(-1).me.side }).length - 2} bytes, in ${sent.length} of her ${snaps(A.got).length} snapshots)`);
-  // (ready: handed in online, experience but no card)
+  // (ready: handed in online: experience, and the task's card from the room, told to her page as news)
   A.p.sim.quests.side.on[0].got = SIDES.find(q => q.id === 'den').n;
-  const cards = { ...A.p.sim.loot.cards }, xp = A.p.sim.hero.xp;
+  const cards = { ...A.p.sim.loot.cards }, xp = A.p.sim.hero.xp, heard = news(A.got, 'card').length;
   standBy(A.p.sim, 'fisher');
   steps(room, [A.p, B.p], 2, (j, i) => (j === 0 && i === 0 ? F : NO_INPUT));
   assert.ok(A.p.sim.quests.side.done.includes('den') && A.p.sim.hero.xp > xp, 'handed in online: not done, or no experience');
-  assert.deepEqual(A.p.sim.loot.cards, cards, 'a card was given online');
+  assert.deepEqual(A.p.sim.loot.cards, { ...cards, wolf: (cards.wolf || 0) + 1 }, 'the task\'s card was not given online, once');
+  assert.ok(!A.p.sim.quests.side.owed.length, 'a gift still waits for the room');
+  steps(room, [A.p, B.p], NET.snap);
+  assert.equal(news(A.got, 'card').length, heard + 1, 'her page was not told the card (its own game gives none: the gift is the room\'s)');
+  assert.deepEqual(pageOf(A.got).sim.loot.cards, A.p.sim.loot.cards, 'her page does not have her cards');
   // (kept with her level)
   room.players.forEach(p => room.keep(p));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'k1.json'), 'utf8')).side, { on: [], done: ['den'] }, 'her side tasks were not written');
@@ -706,6 +710,24 @@ test('online her side tasks are the room\'s: her F by a giver takes his task in 
   fs.writeFileSync(path.join(dir, 'b.json'), JSON.stringify({ v: 1, lvl: 3, xp: 5, quest: { i: 1, got: 0 }, side: 'spoiled' }));
   assert.deepEqual(new Players(dir).read('b'), { lvl: 3, xp: 5, quest: { i: 1, got: 0 }, side: { on: [], done: [] } }, 'a spoiled side record lost her level');
   fs.rmSync(dir, { recursive: true });
+});
+
+test('online the smith\'s anvil is the room\'s luck: her key by the smith only asks, the room tries, her thing rises there and her page hears it as news; a page never tries its own luck', () => {
+  const room = roomOf(null), A = enter(room), sim = A.p.sim, E = sim.loot.enchant, n = npcAt(W, 'smith'), at = freeSpot(W, n.x + 1.6 * Math.sin(n.yaw), n.z + 1.6 * Math.cos(n.yaw), HERO.r, n.y, 1) || n;
+  const ask = input({ bag: { do: 'enchantWorn', i: 0 } });
+  sim.loot.worn[0] = { slot: 0, tier: 2, lv: 5, v: 3, af: [] };
+  E.cubes = [9, 9, 9, 9, 9];
+  E.random = () => 0; // (luck made sure: the try is good)
+  put(sim.hero, at.x, at.z);
+  assert.ok(E.late && E.atSmith(), 'she is not at the anvil, or her key would try its luck itself');
+  steps(room, [A.p], NET.snap, (j, i) => (i === 0 ? ask : NO_INPUT));
+  assert.ok(sim.loot.worn[0].en === 1 && E.cubes[1] < 9 && !E.ask, 'the room did not try the anvil for her');
+  assert.equal(news(A.got, 'enchanted').length, 1, 'her page was not told how the try went');
+  const page = pageOf(A.got);
+  assert.ok(page.sim.loot.worn[0].en === 1 && page.sim.loot.enchant.cubes[1] === E.cubes[1], 'her page does not have the thing and the cubes as the room has them');
+  page.sim.loot.enchant.random = () => 0;
+  page.step(ask);
+  assert.ok(page.sim.loot.worn[0].en === 1 && !page.sim.loot.enchant.ask && page.sim.events.filter(e => e.kind === 'enchanted').length === 1, 'her page tried the anvil\'s luck itself');
 });
 
 // ---- the tasks of the first zone's stops (config/stop-quests.js, shared/island-stops.js) ----

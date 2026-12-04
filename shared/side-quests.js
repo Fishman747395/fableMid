@@ -11,8 +11,9 @@
 // task and which person (`q`, `by`). Kept between visits with her main task (save.js; online server/players.js).
 // Online the room steps her game as it does alone: her F is her key (her page foresees it), a creature felled for a
 // task is counted by the room for every player who struck it (progress.js killed), and her page takes where she is
-// in them from its snapshots (`side`, sent when it changes: client/link.js). No card or thing is given online yet
-// (`gifts`: none is kept there).
+// in them from its snapshots (`side`, sent when it changes: client/link.js). A task's card and thing are given online
+// by the room (`late`: her key's step only notes the task, `owed`; the room gives, so her page hears of the gift as
+// news and never rolls a thing of its own).
 import { SIDES, SIDE, NPCS } from './config/quests.js';
 import { HERO } from './config/core.js';
 import { MAX_LEVEL } from './config/progress.js';
@@ -75,7 +76,9 @@ export class SideQuests {
     this.on = [];
     /** The ones she has handed in. @type {string[]} */
     this.done = [];
-    this.gifts = true; // cards and things as rewards (online none is kept yet: rivals.js arena)
+    this.late = false; // online: a task's card and thing are given by the room, not in her key's step (rivals.js arena)
+    /** The tasks handed in whose card and thing the room is to give. @type {string[]} */
+    this.owed = [];
     this.luck = rng(sim.world.seed ^ SIDE.luck); // (the things they give: a stream of their own, so no other system's luck shifts)
   }
 
@@ -242,13 +245,20 @@ export class SideQuests {
 
   // a task handed in: it is done, and she is given her reward
   hand(t, key) {
-    const q = this.task(t.id), h = this.sim.hero, L = this.sim.loot;
+    const q = this.task(t.id), h = this.sim.hero;
     this.on.splice(this.on.indexOf(t), 1);
     if (!q.again) this.done.push(q.id); // (a task that comes back is never kept as done: it is offered again)
     this.sim.tell('sideDone', { q: q.id, by: key });
     const lvl = Math.min(Math.max(h.lvl, q.lv[0]), q.lv[1]);
     if (q.xp && h.lvl < MAX_LEVEL) gainXp(this.sim, Math.round(need(lvl) * q.xp));
-    if (!this.gifts) return;
+    if (this.late) this.owed.push(q.id);
+    else this.give(q.id);
+  }
+
+  /** The card and the thing of a task handed in are hers. @param {string} id */
+  give(id) {
+    const q = this.task(id), h = this.sim.hero, L = this.sim.loot;
+    if (!q) return;
     if (q.card && SPECIES[q.card]) L.card(q.card);
     if (q.thing) {
       const own = L.random;

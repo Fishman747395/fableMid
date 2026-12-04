@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Цифры игры</title>
+<!--
+  The developer's page of the game's numbers (server/stats.js counts them; serve.js serves this at GET /stats). It holds
+  no number itself: it asks for them with this browser's session (POST /auth/stats), and the server answers only the
+  developer. What it shows is sums of counts and seconds: no name, wallet, address or key is in them (safe on stream).
+-->
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1: #ffffff;
+    --surface-2: #f4f4f4;
+    --rule: #e2e2e2;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    .viz-root {
+      color-scheme: dark;
+      --surface-1: #191919;
+      --surface-2: #242424;
+      --rule: #333333;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+    }
+  }
+  html, body { margin: 0; }
+  body { background: var(--surface-1); color: var(--text-primary); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 28px 0 6px; }
+  .sub, .note { color: var(--text-secondary); margin: 0 0 12px; font-size: 13px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 8px; }
+  nav button { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+  nav button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 12px 0 4px; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
+  .tile .k { color: var(--text-secondary); font-size: 12px; }
+  .tile .v { font-size: 22px; font-weight: 600; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .tile .d { color: var(--text-secondary); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--rule); }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+  th:first-child, td:first-child { text-align: left; }
+  td.bar { width: 24%; min-width: 110px; padding-left: 0; }
+  .track { position: relative; height: 14px; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  tr.lesson td:first-child { padding-left: 22px; color: var(--text-secondary); }
+  tr:hover td { background: var(--surface-2); }
+  .group { border-left: 1px solid var(--rule); }
+  .msg { padding: 24px 0; color: var(--text-secondary); }
+  .wide { overflow-x: auto; }
+</style>
+</head>
+<body class="viz-root">
+<main>
+  <h1>Цифры игры</h1>
+  <p class="sub">Новые игроки и их первые минуты онлайн. Только суммы: ни имён, ни кошельков, ни адресов. Сутки — по UTC.</p>
+  <nav id="periods" aria-label="Период"></nav>
+  <div id="out"><p class="msg">Загружаю…</p></div>
+</main>
+<script>
+  // the funnel's steps by their keys (server/stats.js STEP_KEYS; config/stats.js STEPS), in the page's words
+  const STEP = {
+    came: 'Пришли', noob: 'Попали на Росток',
+    'noob:walk': 'Урок «Первые шаги»', 'noob:strike': 'Урок «Удар»', 'noob:spell': 'Урок «Заклинание»', 'noob:dash': 'Урок «Рывок»',
+    'noob:hunt': 'Урок «Первая охота»', 'noob:chest': 'Урок «Сундук»', 'noob:wear': 'Урок «Сумка»', 'noob:pet': 'Урок «Питомец»',
+    'noob:drive': 'Урок «Машина»', 'noob:camp': 'Урок «Лагерь орков»', 'noob:boss': 'Урок «Старый Гром»',
+    ship: 'Сели на корабль', quay: 'На причале Тихой Гавани', fisher: 'Поговорили со Старым Рыбаком', hope: 'Дошли до Города Надежды',
+    elder: 'Поговорили со старостой', kill: 'Первое убийство', item: 'Первая вещь', green: 'Первая цветная вещь (зелёная и лучше)',
+    blue: 'Первая синяя или лучше', lv5: 'Уровень 5', lv8: 'Уровень 8', lv10: 'Уровень 10', side: 'Взяли побочное задание', handed: 'Сдали побочное задание',
+  };
+  const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const out = document.getElementById('out'), nav = document.getElementById('periods');
+
+  // seconds as words: 45 с, 3 мин 20 с, 14 мин, 1 ч 5 мин; none: —
+  const dur = s => {
+    if (s === null || s === undefined) return '—';
+    const t = Math.round(s);
+    if (t < 60) return `${t} с`;
+    if (t < 600) return `${Math.floor(t / 60)} мин${t % 60 ? ` ${t % 60} с` : ''}`;
+    if (t < 3600) return `${Math.round(t / 60)} мин`;
+    return `${Math.floor(t / 3600)} ч${Math.round((t % 3600) / 60) ? ` ${Math.round((t % 3600) / 60)} мин` : ''}`;
+  };
+  const pct = (n, of) => (of ? `${Math.round((100 * n) / of)} %` : '—');
+  // a count with its word: 1 сессия, 2 сессии, 5 сессий
+  const many = (n, one, few, lots) => {
+    const d = n % 10, h = n % 100;
+    return `${n} ${d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : lots}`;
+  };
+  const dayName = (day, today) => {
+    const ms = Date.parse(today) - Date.parse(day), [, m, d] = day.split('-').map(Number);
+    return ms === 0 ? 'Сегодня' : ms === 864e5 ? 'Вчера' : `${d} ${MONTHS[m - 1]}`;
+  };
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = String(text);
+    if (cls) e.className = cls;
+    return e;
+  };
+  const tile = (k, v, d) => {
+    const t = el('div', undefined, 'tile');
+    t.append(el('div', k, 'k'), el('div', v, 'v'), el('div', d, 'd'));
+    return t;
+  };
+
+  function show(R, s, name) {
+    out.replaceChildren();
+    const F = s.fresh, B = s.back, days = s.days > 1, green = F.steps.green || [0, null, null];
+    const back = Object.values(s.returns).reduce((a, b) => a + b, 0);
+    const tiles = el('div', undefined, 'tiles');
+    tiles.append(
+      tile(days ? 'Игроко-дней' : 'Игроков за день', s.players, days ? `за ${many(s.days, 'день', 'дня', 'дней')}: каждый день по разу` : 'разных, по записи'),
+      tile('Новых', F.came, 'запись сделана в этот день'),
+      tile('Между убийствами (ур. < 10)', s.kills[1] === null ? '—' : dur(s.kills[1]), `медиана; 75 %: ${dur(s.kills[2])} · ${many(s.kills[0], 'промежуток', 'промежутка', 'промежутков')}`),
+      tile('До первой цветной вещи', green[1] === null ? '—' : dur(green[1]), `новые, медиана; 75 %: ${dur(green[2])} · ${green[0]} из ${F.came}`),
+      tile('Сессия новых', dur(s.sit.fresh[1]), `медиана; 75 %: ${dur(s.sit.fresh[2])} · ${many(s.sit.fresh[0], 'сессия', 'сессии', 'сессий')}`),
+      tile('Сессия всех', dur(s.sit.all[1]), `медиана; 75 %: ${dur(s.sit.all[2])} · ${many(s.sit.all[0], 'сессия', 'сессии', 'сессий')}`),
+      tile('Вернулись в другой день', back, `через 1 день: ${s.returns['1']} · 2–6: ${s.returns['2-6']} · 7+: ${s.returns['7+']}`),
+    );
+    out.append(el('h2', name), tiles);
+
+    out.append(el('h2', 'Воронка новичков'));
+    out.append(el('p', 'Время — секунды игры (не часов на стене) от первого входа в этот день. «Новые» — их запись сделана в этот день. «Вернувшиеся» — пришли в другой день, ещё ниже 10-го уровня: только шаги, которых у них раньше не было.', 'note'));
+    const table = el('table'), head = el('tr');
+    for (const [t, c] of [['Шаг'], [''], [`Новые (${F.came})`], ['%'], ['медиана'], ['75 %'], [`Вернувшиеся (${B.came})`, 'group'], ['медиана']]) head.append(el('th', t, c));
+    table.append(el('thead'));
+    table.tHead.append(head);
+    const body = el('tbody');
+    for (const k of R.steps) {
+      const [n, med, p75] = F.steps[k] || [0, null, null], [bn, bmed] = B.steps[k] || [0, null, null];
+      const tr = el('tr', undefined, k.startsWith('noob:') ? 'lesson' : '');
+      const label = STEP[k] || k, bar = el('td', undefined, 'bar'), track = el('div', undefined, 'track'), fill = el('div', undefined, 'fill');
+      fill.style.width = `${F.came ? Math.min(100, (100 * n) / F.came) : 0}%`;
+      if (!n) fill.style.display = 'none';
+      track.append(fill);
+      bar.append(track);
+      tr.title = `${label}: ${n} из ${F.came} новых (${pct(n, F.came)}), медиана ${dur(med)}, 75 % — ${dur(p75)}`;
+      tr.append(el('td', label), bar, el('td', n), el('td', pct(n, F.came)), el('td', dur(med)), el('td', dur(p75)), el('td', bn, 'group'), el('td', dur(bmed)));
+      body.append(tr);
+    }
+    table.append(body);
+    const wide = el('div', undefined, 'wide');
+    wide.append(table);
+    out.append(wide);
+    out.append(el('p', 'Автобой не считается: он работает на странице игрока, а сервер видит только клавиши. Бот стрима не считается.', 'note'));
+  }
+
+  function periods(R) {
+    const list = [];
+    for (const d of R.days) list.push([dayName(d.day, R.today), d]);
+    if (R.days.length > 1) list.push(['7 дней', R.week], [`Все дни (${R.all.days})`, R.all]);
+    nav.replaceChildren();
+    if (!list.length) return void out.replaceChildren(el('p', 'Пока нет ни одного дня с цифрами: их начинает считать игра онлайн, когда кто-то заходит.', 'msg'));
+    list.forEach(([name, s], i) => {
+      const b = el('button', name);
+      b.type = 'button';
+      b.onclick = () => (nav.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))), show(R, s, name));
+      nav.append(b);
+      if (!i) b.click();
+    });
+    const again = el('button', 'Обновить');
+    again.type = 'button';
+    again.onclick = load;
+    nav.append(again);
+  }
+
+  function load() {
+    let sid = '';
+    try {
+      sid = localStorage.getItem('gtamidfable.sid') || ''; // (the session of the developer's wallet, client/dev.js: never shown)
+    } catch {}
+    fetch('auth/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: sid || 'local' }), cache: 'no-store' })
+      .then(r => (r.status === 403 ? Promise.reject(new Error('no')) : r.ok ? r.json() : Promise.reject(new Error('bad'))))
+      .then(periods)
+      .catch(e => out.replaceChildren(el('p', e.message === 'no' ? 'Только для разработчика: войдите кошельком разработчика на главной странице игры и откройте эту страницу снова.' : 'Не удалось получить цифры.', 'msg')));
+  }
+  load();
+</script>
+</body>
+</html>

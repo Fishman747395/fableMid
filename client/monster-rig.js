@@ -19,9 +19,10 @@ import { MOVES } from '../shared/config/daily.js';
 // in one piece does: nobody sees an arm there); in, out: a second, how fast a blow's clip takes the body and gives it
 // back; squash: the share of a leader's whole-body squash (boss-act.js) left to it as its blow lands; pace: its walk
 // or run is played this many times its own speed at most (faster, its legs would blur: better its feet slide a
-// little); run: it runs when it goes this many times its walk's own speed; hold: s after a blow's mark the clip is
+// little; after her a creature goes as fast as she runs, MON.chase, which is twice the wolf's and the skeleton's
+// run: at 1.8 their feet slid 2 cm a step all the chase long, tools/anim-test.js); run: it runs when it goes this many times its walk's own speed; hold: s after a blow's mark the clip is
 // its own even if the creature walks on (then the walk takes it back); flinch: the share of the body a flinch takes
-export const RIG = { near: 70, in: 26, out: 9, squash: 0.35, pace: 1.8, run: 1.5, hold: 0.45, flinch: 0.7 };
+export const RIG = { near: 70, in: 26, out: 9, squash: 0.35, pace: 2.1, run: 1.5, hold: 0.45, flinch: 0.7 };
 // another maker's names for the clips (tools/blender/mixamo-mon.py: the orc's and the wolf's)
 const ALIAS = { die: 'death' };
 // which clip a trick is wound up with, by its sort (feats.js; a boss's move is `as` one of them)

@@ -32,6 +32,13 @@ export const AUTOBATTLE = {
   // the way, F `tries` times at most (`again` s between two), or it is given up for this run (and she says so). Her
   // last `close` m to a thing or a person straight (nearer than her ways' squares see): `stuck` s no nearer, given up
   task: { far: 4000, walk: 700, offer: 1200, secs: 90, perKm: 260, tries: 4, again: 1.5, close: 6, stuck: 3, road: 2.5 }, // road: a road there up to this many times the way straight (more: on foot if near, else given up)
+  // her errands (a task's steps but her main task's and her focus's: to a person, a thing, a place, by car or on foot)
+  // take `share` of a stay's time at most (B.stay.secs: its 15 minutes), counted from the stay's beginning to the next
+  // one's, its end's far steps too; spent, she hunts on (the stay's end: she moves on). A task that comes back (the
+  // town's bounties, `again`) is never a trip of its own: taken only where its creatures are those she hunts anyway
+  // (of her level, within B.stay.near m of where she stays), offered and handed in only within `pass` m of her (she is
+  // in the town anyway), at the stay's end within `walk` m
+  errands: { share: 0.1, pass: 150 },
   lesson: { read: 3 }, // s she stands at a new lesson of the trainee island (its words come on the screen)
   away: 45, // m: a creature only a hand fights (a boss, an event's) after her: she goes this far away from it
   idle: 30, // s she waits where there is nothing for her (no pack round her, nowhere to go) before she looks again

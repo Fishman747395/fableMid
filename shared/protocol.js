@@ -43,13 +43,14 @@ import { walkOn } from './peds.js';
 import { bossOf } from './daily.js';
 import { MOVES } from './config/daily.js';
 
-export const PROTOCOL = 24; // (24: the creatures' forms, config/forms.js: a form is a sort, so SUB_KEYS has 39 places and a creature's sort takes six bits, the leader's bit after them; a creature's size is its form's too: a page of 23 would read a form as nothing and a leader's bit as a sort. 23: the world of plan v8: two sorts more on the wire (wolf/ice, yeti/snow: a creature's sort is its place in SUB_KEYS), the maps `mine` and `deep` and their rooms, the town of Hope's side tasks at the end of SIDES: a page of 22 would read a sort or a task wrong. 22: the stream's bot, server/bot-guard.js: `bot` in 'hi' and `them`, its shield `aegis`. 21: her step into a cut (close-in.js: her `rush` marked `step`), the town's map, the road events: a page of 20 would foresee her cut without the step. 20: a leader on the wire, the boss of the day: its own size and health, its guard, its blow on a circle, its own move (boss-moves.js). 19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
+export const PROTOCOL = 25; // (25: loot online: what a kill leaves her lies in her game on the server and her page is sent it (`me.drops`), with what she carries and has (`me.bag`, `me.cards`, `me.cubes`, `me.book`); what she asks of her bag goes with her keys as a number: a page of 24 would send none and be sent words it does not know. 24: the creatures' forms, config/forms.js: a form is a sort, so SUB_KEYS has 39 places and a creature's sort takes six bits, the leader's bit after them; a creature's size is its form's too: a page of 23 would read a form as nothing and a leader's bit as a sort. 23: the world of plan v8: two sorts more on the wire (wolf/ice, yeti/snow: a creature's sort is its place in SUB_KEYS), the maps `mine` and `deep` and their rooms, the town of Hope's side tasks at the end of SIDES: a page of 22 would read a sort or a task wrong. 22: the stream's bot, server/bot-guard.js: `bot` in 'hi' and `them`, its shield `aegis`. 21: her step into a cut (close-in.js: her `rush` marked `step`), the town's map, the road events: a page of 20 would foresee her cut without the step. 20: a leader on the wire, the boss of the day: its own size and health, its guard, its blow on a circle, its own move (boss-moves.js). 19: the boss of the day she chose goes with her keys, and her challenge's state to her page: `me.daily`. 18: the people of a real city's streets, the room's: `pd`, `pg`, packPed. 17: her aim's slope goes with her keys, and an arrow's rise with it: her arrows fly up and down. 16: a creature's sort goes with it, the skeleton pirate's. 15: a room a map: her first word says which, and the portal she came through; a page of 14 would come to the island's room from Minsk. And a dummy of the drill line carries its own size and health)
 
 /**
  * Her keys of one step on the wire: [their number, mx, mz, aim, tilt, the pressed ones as bits (BITS), the spell or 0],
  * and in the one step she answers the elder at the change of class: [..., the way she chooses] (spec.js), or chooses
- * the boss of the day at the stone: [..., its key] (daily-fight.js).
- * @typedef {[number, number, number, number, number, number, string | 0] | [number, number, number, number, number, number, string | 0, string]} Keys
+ * the boss of the day at the stone: [..., its key] (daily-fight.js), or asks something of her bag: [..., a number:
+ * what she asks (its place in BAG_DO) × BAG_AT + the cell or the slot] (loot.js act).
+ * @typedef {[number, number, number, number, number, number, string | 0] | [number, number, number, number, number, number, string | 0, string | number]} Keys
  *
  * What the server sends a player 20 times a second.
  * @typedef {Object} Snapshot
@@ -72,11 +73,15 @@ export const PROTOCOL = 24; // (24: the creatures' forms, config/forms.js: a for
  * @property {number} sh  the dungeons' seals that are shut now, a bit each (shared/dungeons.js sealBit): the room's
  *   creatures hold them, so her game is told (her page's foresees her held back by them)
  *
- * @typedef {{tick:number, hero:Partial<import('./hero.js').Hero>, archer?:Shots, ride?:import('./garage.js').Parked, quest?:QuestWire, side?:SideWire, pv?:PvpWire, worn?:(import('./loot.js').Item | null)[], daily?:{rec:import('./daily.js').Daily, fight:{key:string, id:number, left:number, won:number} | null}}} Mine
+ * @typedef {{tick:number, hero:Partial<import('./hero.js').Hero>, archer?:Shots, ride?:import('./garage.js').Parked, quest?:QuestWire, side?:SideWire, pv?:PvpWire, worn?:(import('./loot.js').Item | null)[], bag?:import('./loot.js').Item[], cards?:Record<string, number | null>, cubes?:number[], book?:Record<string, [number, number, number] | null>, drops?:[number, import('./drops.js').Drop[]], daily?:{rec:import('./daily.js').Daily, fight:{key:string, id:number, left:number, won:number} | null}}} Mine
  *   hero: her keys that have changed (exact: the page foresees her from them); archer: what she shot, and ride: the
  *   cars of her game (her own, whole: the page foresees it), each when it has changed; quest: her tasks (quests.js),
  *   in the first snapshot and whenever they have changed (a page keeps the last word of each: a WebSocket loses none);
- *   worn: what she wears, by slot (loot.js), when it has changed (a chest's thing put on: the room's word);
+ *   worn: what she wears, by slot (loot.js), when it has changed; bag: what she carries, cubes: her cubes of
+ *   enchanting by colour, drops: [the next drop's number, what lies on the ground of her game] (drops.js), each whole
+ *   when it has changed; cards: her cards and book: the bestiary, of each only the kinds that have changed (a kind she
+ *   has no card of any more: null). The room's word: her page foresees what her own keys do of them (a thing picked
+ *   up, put on, thrown down) and is put right by these;
  *   daily: her daily boss (daily-fight.js): her record and her fight (its boss's number in the room's herd, its seconds
  *   left, whole; won 0 once it is felled), when it has changed: the room's word, her page begins and ends nothing
  * @typedef {[number, number]} QuestWire  [the task she is on (QUESTS: its place), the creatures of it she has felled]
@@ -107,6 +112,7 @@ export const PROTOCOL = 24; // (24: the creatures' forms, config/forms.js: a for
 
 // the keys that are pressed or held, in the order of their bits
 const BITS = /** @type {const} */ (['run', 'jump', 'attack', 'use', 'handbrake', 'dash', 'swap', 'tame', 'pvp']);
+const BAG_DO = /** @type {const} */ (['wear', 'off', 'drop', 'dropWorn', 'enchant', 'enchantWorn']), BAG_AT = 64; // (what she asks of her bag: loot.js act; a cell or a slot is under BAG_AT)
 const ROLL = { left: 1 << BITS.length, right: 2 << BITS.length }; // (her roll's side: the two bits after the keys')
 // (at the wheel: the gas or the brake, the wheel to the left or to the right: the four bits after those; a key is
 // down or not, so a pedal is -1, 0 or 1)
@@ -119,6 +125,13 @@ const round = v => Math.round(v * 1e4) / 1e4; // (the same number at both ends: 
 /** What a player does that the others see and hear (the flash at her bow, the sound of her leap). */
 export const PUBLIC = new Set(['loose', 'aim', 'rain', 'trapSet', 'leap', 'quiver', 'roll']);
 
+/**
+ * What her game tells as she takes a drop from the ground (drops.js, loot.js pick). Her own keys do it, and yet the
+ * room tells her page (news): a page put right meanwhile (a slow line) may never have taken the drop before her eyes,
+ * or taken another, and «a card is yours» must be said once and be true. Her page's own steps tell none of these.
+ */
+export const TAKEN = new Set(['card', 'cube', 'got', 'bagFull']);
+
 /** Her keys of a step, for the wire. @param {number} seq @param {import('./sim.js').Input} inp @returns {Keys} */
 export function packInput(seq, inp) {
   let bits = 0;
@@ -128,7 +141,8 @@ export function packInput(seq, inp) {
   if (inp.steer) bits |= inp.steer > 0 ? PEDAL.left : PEDAL.right;
   /** @type {Keys} */
   const keys = [seq, round(inp.mx), round(inp.mz), round(Math.atan2(Math.sin(inp.aim), Math.cos(inp.aim))), round(inp.tilt || 0), bits, inp.spell || 0];
-  if (inp.spec || inp.daily) keys.push(inp.spec || inp.daily); // (one of the two: a way and a boss are answers of two talks)
+  if (inp.bag) keys.push(BAG_DO.indexOf(inp.bag.do) * BAG_AT + inp.bag.i); // (her bag's window is open: no talk is answered in that step)
+  else if (inp.spec || inp.daily) keys.push(inp.spec || inp.daily); // (one of the two: a way and a boss are answers of two talks)
   return keys;
 }
 
@@ -141,13 +155,16 @@ export function packInput(seq, inp) {
 export function readInput(a) {
   if (!Array.isArray(a) || (a.length !== 7 && a.length !== 8)) return null;
   const [seq, mx, mz, aim, tilt, bits, spell, word] = a;
-  if (a.length === 8 && !WAYS.has(word) && !bossOf(word)) return null;
-  const spec = WAYS.has(word) ? word : null, daily = a.length === 8 && bossOf(word) ? word : null;
+  const asks = typeof word === 'number'; // (a number: what she asks of her bag; a word: a way or a boss)
+  if (asks && !(Number.isInteger(word) && word >= 0 && word < BAG_DO.length * BAG_AT)) return null;
+  if (a.length === 8 && !asks && !WAYS.has(word) && !bossOf(word)) return null;
+  const spec = !asks && WAYS.has(word) ? word : null, daily = a.length === 8 && !asks && bossOf(word) ? word : null;
+  const bag = asks ? { do: BAG_DO[Math.floor(word / BAG_AT)], i: word % BAG_AT } : null;
   if (!Number.isSafeInteger(seq) || seq < 1 || ![mx, mz, aim, tilt].every(Number.isFinite) || !Number.isInteger(bits) || bits < 0 || bits >= ALL) return null;
   if (spell !== 0 && !SPELLS.has(spell)) return null;
   if (Math.abs(mx) > MOST || Math.abs(mz) > MOST || Math.abs(aim) > Math.PI + 1e-3 || Math.abs(tilt) > Math.PI / 2 + 1e-3) return null;
   /** @type {import('./sim.js').Input} */
-  const inp = { ...NO_INPUT, mx, mz, aim, tilt, spell: spell || null, spec, daily, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
+  const inp = { ...NO_INPUT, mx, mz, aim, tilt, spell: spell || null, spec, daily, bag, roll: bits & ROLL.left ? 1 : bits & ROLL.right ? -1 : 0,
     throttle: bits & PEDAL.gas ? 1 : bits & PEDAL.back ? -1 : 0, steer: bits & PEDAL.left ? 1 : bits & PEDAL.right ? -1 : 0 };
   BITS.forEach((k, i) => (inp[k] = (bits & (1 << i)) !== 0));
   return { seq, inp };

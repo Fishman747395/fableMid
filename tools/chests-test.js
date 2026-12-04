@@ -236,7 +236,7 @@ test('online two players open the same chest, each for herself; the room refuses
   assert.equal(newsOf(got[0], 'chest').length, 1, 'the room opened a chest twice for one player');
   const mine = newsOf(got[1], 'chest');
   assert.equal(mine.length, 1, 'the second player\'s chest did not open');
-  assert.deepEqual(mine[0].got.filter(g => g.what !== 'xp'), give(Object.assign(alone(), { tell() {} }), FIRST, b.who).filter(g => g.what !== 'xp'), 'her things are not her own roll');
+  assert.deepEqual(mine[0].got.filter(g => g.what !== 'xp'), give(by(FIRST), FIRST, b.who).filter(g => g.what !== 'xp'), 'her things are not her own roll: what the game alone gives her from it (things into her bag, cubes, a card)');
   for (const p of ps) assert.ok(p.sim.hero.xp > 0 || p.sim.hero.lvl > 1, 'a chest online gave no experience');
   assert.ok(!ps.some(p => p.sim.hero.inCar), 'F by a chest took a car');
 });

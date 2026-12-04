@@ -10,6 +10,21 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The game's numbers (3 Dec): where new players leave, how the first minutes feel; the owner's «решения по цифрам»
+
+The public server is online only, so the server counts every player's first minutes (`server/stats.js`, numbers
+`config/stats.js`): the funnel of a new player (came in → Росток and each of its lessons online → the ship → the quay →
+the Old Fisherman → the town of Hope → the elder → the first kill, thing, green, blue → levels 5, 8, 10 → a side task
+taken, handed in), each step's count and her seconds of play from coming in (median, 75th); one who comes back on another
+day under level 10 apart; the feel (s between kills under level 10, sittings, how many came back on another day). Each
+step is told by her game on the server, never by her page. A day's file in `DATA/stats/` holds counts and seconds only;
+who is who lives in the server's memory for the day. The owner's page: `/stats` (the developer alone). Tests:
+`tools/stats-test.js`. No wire change.
+
+Not built: the auto-battle (the page's: the server sees only keys; it would need a word of the keys, `PROTOCOL` + 1, if
+the owner wants it); a funnel over several days of one player (it would need a lasting id of her outside her record,
+which the privacy rule forbids: those who come back are counted by when their record was last written instead).
+
 ## The world by plan v8, «Хребет со льдом» (1 Dec, night): the owner's plan B1, built by an agent
 
 The big island is built anew by the owner's plan (10 × 10 km; a unit of the plan is 10 m, `config/worldgen.js p(u, v)`):
@@ -51,7 +66,7 @@ anyone's play; no bonus for the hand. Built by an agent:
   keys turned off, no F by a way to another map, her car not left by one), a villa's lot, a boss (one after her: she goes
   away), the road's happenings (fought off only when they come at her), a land whose tier her level has not opened (nor
   a road through one), the challenge stone, the elder's ways. After a fall: elsewhere, no stronger pack for 20 min.
-- Proof: `tools/autobattle-test.js` (in test:quick and test:fast, 10 tests, ~1.5 min); `--soak 4 --vs`: 4 h of a new
+- Proof: `tools/autobattle-test.js` (in test:quick and test:fast, 13 tests, ~1 min); `--soak 4 --vs`: 4 h of a new
   heroine (the blade): level 27, 536 kills, 0 falls, 30 707 xp (128 a minute), 9 stalls all got out of (the longest
   25 s), main tasks 3 of 3, side tasks 17; the stream's bot the same 4 h: level 25, 768 kills, 1 fall, 23 668 xp (99 a
   minute). Pictures: `tools/headless/autobattle-shots.mjs`; touch-shots checks «Автобой» in «Ещё» (now four a row).
@@ -59,6 +74,12 @@ anyone's play; no bonus for the hand. Built by an agent:
   Надежды's new quest-givers (another agent's) were not in this copy: their tasks come through the same interfaces. Found on the way: the bots' `Player.toward` keeps the way to an old goal when the
   goal changes (a hunt's next pack, the next drop): the new one looks out of reach; fixed for the auto-battle only
   (`AutoBattle.toward`), the stream bot keeps its play.
+- **Hunting first (2 Dec)**: the owner, having played it, wants her to hit creatures more often than she runs to town. Her
+  errands (a task's steps but the elder's chain and her focus) take a tenth of a stay at most (`errands.share`: 90 s of
+  15 min, its end's far steps too); the town's bounties (`again`) are taken only in a stay whose packs of her level are
+  their creatures, offered and handed in only by their giver (150 m), at a stay's end within a walk: never a trip. An
+  hour of a new heroine, four starts 2 m apart: hunts and loot 73-76 % (was 29-57 %), 4.5-4.9 kills a minute (1.3-2.6),
+  183-207 experience a minute (102-168), side tasks handed in 6-7 (16-18, of them 5-12 bounties).
 
 ## Played on a phone (1 Dec): the owner's decisions, built by agents
 
@@ -441,8 +462,8 @@ record (`server/players.js`: `worn`, written only when she wears something; read
 browser record's own rule, so one rule says what a thing may be). The room puts it on her as she comes in, before
 her health is filled (it counts at once), and her page is sent it in her first snapshot (`me.worn`, a word the wire
 already had: no `PROTOCOL` + 1). A record of before has none; a forged thing (one the game never made) makes the whole
-word none and is told in the server's log, her level kept. Not kept online yet: her bag, cards, cubes (online there
-is no bag, cards are not used, cubes are the game alone's). Test: `online-test.js` «what she wears is kept».
+word none and is told in the server's log, her level kept. Her bag, cards, cubes and bestiary followed on 2 Dec
+(«Loot online», at the end). Test: `online-test.js` «what she wears is kept».
 
 ## Parkour (27 Nov, night): vault, mantle, hang, shimmy, leap, the landing roll; a course by Hope (road map stage 3, by Fable)
 
@@ -525,6 +546,25 @@ Not done: wings and a cloak (a mesh bound to her bones: a decision of its own); 
 not show on her; other players do not see her things online (their rarities are not on the wire: `PROTOCOL` + 1, the
 owner's yes); the models were looked at in Cycles' sheet and a headless Chrome, never by the owner; a model a class's
 weapon; `ITEM-STYLE.md`'s weak points left (the carving is flat at grazing edges; green's bronze reads brown).
+
+## The loot moment, step 2 (3 Dec): a drop reads its rarity from afar, a pickup is a moment (road map 1.1)
+
+Built (the page's only, alone and online alike: the Sim never pauses and knows nothing of it). On the ground
+(`drops-view.js LOOK`): the arc fast out of the body, a hop and a flash of the tier's colour as it lands; a ring of the
+colour over a dark patch round it (read on sand and grass), falling in as it lands; the beam taller, wider and, from
+blue, pulsing, the rarer the more, never thinner than a few pixels however far (`beam.far`: a gold one a 40 m column
+read from 100 m); the name with its rarity under it on a dark plate, shown from 7 m (white) to 28 m (gold). One draw
+call a beam and a plain shape (merged): 30 drops lying cost 386 draw calls a frame, 506 before, the rings counted.
+Taken (a drop gone while it lay in her reach, before its end of life), it flies to her in 0.16 s and its moment comes
+(`loot-fx.js MOMENT`): a star of its colour at her chest (juice-fx.js's) and its sound by rarity (`sound.js TOOK`,
+pitched: stand-ins); under blue its `+name` rises over her; from blue a ring wave round her, her model aglow a moment
+(`hero-wear.js WEAR.pulse`) and a bigger line on the screen; gold: the screen's edges glow 0.6 s and the camera is
+pushed 0.5 m in along its own look and back (yaw and pitch untouched). No new shader or picture at any drop, landing
+or pickup (`loot-gl.mjs`: noughts). Tests: `page-test.js` (made at start, a red, a gold and a green pickup),
+`online-test.js` (what lies on her page is drawn, each drop she takes comes to her once). Pictures:
+`loot-fx-shots.mjs` (`NIGHT=1`).
+Not done: the owner's own sounds (`drop1..5`, `take1..5`; `item`, `card`, `petLvl` are takes of hiss); never seen
+or heard live by the owner; a chest opened has no moment of its own yet (`chest-feed.js` lists its things).
 
 ## The loot moment, step 1 (26 Nov): a thing bursts out of the body and lies as its own shape (road map 1.1)
 
@@ -2103,3 +2143,60 @@ their experience; two heroes together not measured (no two-bot run online yet); 
   the huge forms of the kinds that stand nowhere in the crater are pets' only (one line of `WILD.heart` each); a
   pet's numbers are its kind's own with a step at 50 and 100, not the band's (a rare card stays worth its price);
   the dungeons' and the mine's kinds are as they were; pets are not online yet, so a pet's form is not on the wire.
+
+## Loot online (2 Dec; the owner: «online nothing drops: make loot work online now»), PROTOCOL 25
+
+- **The way chosen: the server's.** A creature that falls leaves each player who struck it her own loot, rolled in HER
+  game on the server (`room.js afterHerd` → `loot.js drop`, as its experience is shared out): personal loot, nobody
+  takes another's. It lies on the ground of her game (`sim.drops.on` in every arena), her keys take it as alone, and
+  the page is sent `me.drops`, `me.bag`, `me.cubes` whole when they change, `me.cards`, `me.book` by the kinds that
+  changed. Why not the page's way (kept in the browser): `worn` is already the server's word, so a thing kept by the
+  page would show its numbers and count for nothing in her fights; and the server's way was no longer (the Sim's own
+  loot code runs there as it is), and pillar 6 needs it.
+- **Her keys:** what she asks of her bag goes with her keys as a number (`protocol.js BAG_DO`); the page foresees a
+  drop taken, a thing put on or thrown down, and is put right by each snapshot. A note of a drop taken is the room's
+  (`TAKEN`): a page put right on a slow line would tell it twice or never.
+- **Luck by her own key is the room's:** a side task's gift and a try at the anvil are only asked for by her key
+  (`Side.late`/`owed`, `Enchant.late`/`ask`), given by the room after her step and told as news; a page never rolls.
+  A visit's luck is its own (`loot.fate`, the decks: by who she is and the room's step she came in at).
+- **Kept:** her record's words `bag`, `cards`, `cubes`, `pity`, `book` (`server/players.js`, read by `save.js`'
+  readers; none of it: no word; an old record loads bare; a spoiled word is read as none and told, her level kept).
+- **Chests online** now give as alone (into her bag, cubes, a card): `chests.js give` asks `drops.on`.
+- Tests: `online-test.js` («online a kill leaves loot», «her record on the server», «over a network her page
+  foresees»), `quests-test.js` (a task's card from the room, the anvil); two real pages: `tools/headless/loot-online.mjs`
+  with `loot-online-serve.mjs` (luck made sure).
+- **Not done:** taming online (it needs pets online: cards are collected and kept, T does nothing there); the others
+  do not see her drops or her things; no guard against a bot of keys beyond the room's own checks (the page cannot
+  make a thing: only the server rolls); a thing thrown from her bag lies a hair elsewhere on her page until the next
+  snapshot (the drops' places are luck of the server's stream); what lies on the ground is lost when she leaves.
+
+## How they move: the first zone's pilot (3 Dec; the owner: «the animations look raw, as if an AI made them»)
+
+- **Found first:** the creatures were already on bones (29 Nov: the wolf's own skeleton and keyed clips, the
+  skeleton on Mixamo's; idle, walk, run, attack, hit, death, played by `client/monster-rig.js` with the blow's clip
+  laid over the Sim's wind-up), and the katana's cut already landed on the Sim's step (`cut-curve.js`). What was raw
+  was the heroine's legs and arms, and the creatures' feet in a chase. No model was rebuilt (the raw files are not in
+  git: `tools/blender/raw/<kind>/` is empty here), no credit spent.
+- **Built, the heroine** (the page only; every class's model, the archer's first: she is the one players are):
+  - `client/hero-gait.js`: her legs are turned on by the ground she covers, not by the clock. Her model's walk goes
+    1.4 m/s of its own and her run 7.8; played by the clock at the Sim's 5.5 and 10 m/s her planted foot slid 6.8 and
+    6.4 cm a step. Now the clip's own planted foot is measured as the model is dressed and the clip is turned by it:
+    0.5..1.0 cm a step at every speed the Sim gives her (`tools/anim-test.js`). Slower than 2.4 m/s she walks, faster
+    she runs (5.5 m/s is a jog: the run's clip, slower). A blend of the two into a jog was tried and dropped: their
+    feet stand at different moments of a round (2..4 cm a step whichever way they were laid on each other).
+  - `client/hero-split.js`: a clip cut by its bones' names into legs, upper body, arms. A blow struck on the move is
+    the blow's upper half over running legs, upright and aimed as in a blow struck standing (her hips' turn in the
+    blow given to her spine, her run's lean taken off it: `SPLIT.carry`, `upright`, `Waist`); as she
+    runs her arms keep a share of her standing pose (`views.js CARRY`: the bow no longer waves over her head).
+  - `client/hero-anim.js`: clips give way by shares that are eased together (three.js's fadeOut begins at one: a
+    tapped key jumped). `client/hero-flinch.js`: struck, she rocks back 12 cm and her knees give, upright in 0.32 s.
+- **Built, the creatures:** `monster-rig.js RIG.pace` 1.8 → 2.1: after her a creature goes 10.5 m/s (`MON.chase`),
+  twice the wolf's and the skeleton's run clips; capped at 1.8 their feet slid 2 cm a step all the chase long, now
+  0.2. Their blow's clip is 16.7 ms (one step) past its mark as the Sim's blow lands, by construction.
+- **Proof:** `node tools/anim-test.js` (17 tests on the real files; in `test:quick` and `test:fast`); strips of
+  frames before and after: `tools/headless/anim-shots.mjs` → `tools/headless/out/v9anim/`.
+- **Not done:** real clips made for this game (a jog between her walk and her run; a run with a bow held; a strafe
+  and a backpedal: she turns her body to where she goes, never runs sideways); her blow's lower body on the move is
+  the run's (no step into the cut); a creature's flinch on the run (it flinches only standing; chasing, it rocks
+  whole); the other kinds' chase pace was not measured one by one (the cap is common); not seen on a real video
+  card or by the owner: headless Chrome only.

@@ -25,7 +25,7 @@ export class Drops {
   /** @param {import('./sim.js').Sim} sim */
   constructor(sim) {
     this.sim = sim;
-    /** A kill's card and thing fall to the ground (the game alone: the page sets it); off, they are hers at once, as before. */
+    /** A kill's card and thing fall to the ground (the page's game alone sets it, and every game online: rivals.js arena); off, in a bare Sim, they are hers at once. */
     this.on = false;
     this.random = rng(sim.world.seed ^ 0xd209);
     /** What lies on the ground, the oldest first. @type {Drop[]} */

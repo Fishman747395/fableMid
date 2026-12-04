@@ -30,7 +30,8 @@ const near = (list, x, z) => {
 const stopBy = (W, key) => (W.stops || []).find(s => s.key === ((W.stopLinks || {})[key] || key)) || null;
 // (the places of the town of Hope: its square, its workshop, its park: hope-town.js W.hopeTown.places)
 const townBy = (W, key) => (W.hopeTown && W.hopeTown.places && W.hopeTown.places.find(p => p.key === key)) || null;
-const byKey = (W, key) => ((W.questPlaces || []).find(p => p.key === key) || (W.sites || []).find(s => s.key === key) || stopBy(W, key) || townBy(W, key));
+const quayBy = (W, key) => (key === 'quay' && W.begin && W.begin.fisher ? { key, ...W.begin.fisher } : null); // (the Old Fisherman's, by her arrival: island-drill.js)
+const byKey = (W, key) => ((W.questPlaces || []).find(p => p.key === key) || (W.sites || []).find(s => s.key === key) || stopBy(W, key) || townBy(W, key) || quayBy(W, key));
 
 /** A place by its name (see the head of the file), or null. The map is only read. @param W @param {string} name */
 export function placeOf(W, name) {

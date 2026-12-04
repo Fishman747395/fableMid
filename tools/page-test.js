@@ -250,8 +250,12 @@ console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered
   assert.ok(v && (v.model ? v.body.visible && v.shapes.every(g => !g.visible) : shape.visible && v.shapes.filter(g => g.visible).length === 1) && shape.position.y > LOOK.thing.up && !v.core.visible && v.tag.hidden && !text('hint').startsWith('F — подобрать'), 'a thing in its arc is not drawn flying as its own slot\'s shape, or its beam, its name or F came before it landed');
   t = await runFrames(60, 16, t); // (DROPS.fly, then the beam's LOOK.beam.grow)
   assert.ok(v.lit.visible && v.soft.visible && v.core.visible && v.core.scale.y === LOOK.beam.h[4] && Math.hypot(v.lit.position.x - d.x, v.lit.position.z - d.z) < 0.01 && Math.hypot(shape.position.x, shape.position.z) < 0.01, 'the thing on the ground is not drawn with its beam where it lies');
-  assert.ok(!v.tag.hidden && v.tag.textContent === itemName(d.item) && [LOOT.colors[4], 'rgb(255, 90, 90)'].includes(v.tag.style.color), `by her, its name is not over it in its tier's colour: «${v.tag.textContent}» ${v.tag.style.color}`);
-  assert.ok(v.core.children[0].material.color.getHex() !== 0 && v.core.children[0].material === dropsView.mats[3].core && LOOT.colors[4], 'the beam is not of its tier\'s colour');
+  assert.ok(!v.tag.hidden && v.tagName.textContent === itemName(d.item) && v.tagRare.textContent === LOOT.tiers[4] && [LOOT.colors[4], 'rgb(255, 90, 90)'].includes(v.tag.style.color), `by her, its name and rarity are not over it in its tier's colour: «${v.tagName.textContent}» «${v.tagRare.textContent}» ${v.tag.style.color}`);
+  assert.ok(v.core.material.color.getHex() !== 0 && v.core.material === dropsView.mats[3].core && v.ring.material === dropsView.mats[3].ring && v.tilt.visible && v.base.visible, 'the beam is not of its tier\'s colour, or no ring of its colour lies round it');
+  // (the things of the ground and of the moment of a pickup were made as the page began, and given to the video card
+  // in the frames of its heat: every place's ring and flash among the places drawn then; the moment draws juice-fx.js's)
+  assert.ok(dropsView.slots.every(o => o.ring.parent === o.tilt && o.tilt.parent === o.lit && o.flash.parent === o.lit && dropsView.things.includes(o.lit) && o.lit.parent === game.glow.root && o.lit.children.every(c => !c.frustumCulled)), 'a drop\'s ring or flash was not made with the page, among what is drawn in its heat');
+  assert.ok(game.lootFx && game.lootFx.lines.length > 0 && game.lootFx.call.el && game.lootFx.edge.el && game.juice.rings.length && game.juice.things.includes(game.juice.rings[0].mesh), 'the moment of a pickup has no lines, no bigger line, no glow of the screen\'s edges, or juice-fx.js\'s rings');
   assert.ok(text('hint').startsWith('F — подобрать: ') && text('hint').endsWith('(красная)'), `by a thing, the screen says «${text('hint')}»`);
   // the things' module has come after the start (client/things.js): the thing's card is by it, with what it gives and
   // how it differs from what she wears; its model is asked for (and worn by the drop when it has come)
@@ -278,14 +282,51 @@ console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered
     game.heroView.root.traverse(o => o.isMesh && [].concat(o.material).forEach(m => m.emissiveIntensity > 0 && lit++));
     assert.ok(wear.now.armor === 0 && lit === 0 && !wear.aura.visible, 'taken off, her things still glow on her');
   }
+  // F: it is hers; its beam and ring go at once, the thing flies to her (drops-view.js `pulls`), and as it reaches her
+  // its moment comes (client/loot-fx.js): a star of its colour, and, red being rarer than blue, the ring wave, the
+  // bigger line on the screen, her model aglow; the edges of the screen and the camera stay (gold's)
+  const { lootFx, juice } = game, was = [...lootFx.count], stars = () => juice.stars.filter(o => o.left > 0).length;
   input.pressed.add('KeyF');
   t = await runFrames(3, 16, t);
-  assert.ok(!sim.drops.list.includes(d) && !dropsView.of.has(d.id) && !v.lit.visible && !h.inCar && (sim.loot.worn.includes(d.item) || sim.loot.bag.includes(d.item)), 'F did not pick the thing up, or its beam is still drawn');
+  assert.ok(!sim.drops.list.includes(d) && !dropsView.of.has(d.id) && !v.core.visible && !v.tilt.visible && v.lit.visible && dropsView.pulls.some(p => p.d.id === d.id) && !h.inCar && (sim.loot.worn.includes(d.item) || sim.loot.bag.includes(d.item)), 'F did not pick the thing up, or its beam is still drawn, or it does not fly to her');
+  for (let i = 0; i < 20 && dropsView.pulls.length > 0; i++) t = await runFrames(1, 16, t);
+  assert.ok(!v.lit.visible && !v.soft.visible && lootFx.count[4] === was[4] + 1 && stars() > 0 && juice.rings.some(o => o.left > 0), `the thing did not reach her, or its moment did not come (${lootFx.count}, stars ${stars()})`);
+  t = await runFrames(2, 16, t);
+  assert.ok(lootFx.lines.every(l => !l.live) && !lootFx.call.el.hidden && lootFx.call.name.textContent === itemName(d.item) && lootFx.call.head.textContent === 'Красная вещь' && lootFx.edge.el.hidden && !lootFx.nudge.live, 'a red thing taken: no bigger line (or the small one with it), or the gold\'s fanfare');
+  assert.ok(game.sound.played.includes('tamed'), `a red thing taken is not heard (${game.sound.played})`);
+  // a green card walked over: its name rises over her in its colour (no bigger line for a common one)
+  t = await runFrames(200, 16, t);
+  assert.ok(lootFx.call.el.hidden, 'the bigger line of a thing taken stays');
+  sim.drops.card('unicorn', { x: h.x, y: h.y, z: h.z, r: 0 });
+  for (let i = 0; i < 80 && lootFx.count[2] === was[2]; i++) t = await runFrames(1, 16, t);
+  t = await runFrames(2, 16, t);
+  const line = lootFx.lines.find(l => l.live);
+  assert.ok(line && !line.el.hidden && line.el.textContent === 'Карта приручения: Единорог' && line.el.style.color === LOOT.colors[2] && lootFx.call.el.hidden, 'a green card taken: no +name line over her in its colour, or a bigger line');
+  t = await runFrames(120, 16, t);
+  assert.ok(lootFx.lines.every(l => !l.live && l.el.hidden), 'the line of a card taken stays');
   sim.loot.worn = sim.loot.worn.map(w => (w === d.item ? null : w)); // (the scenes below count her blows bare)
   sim.loot.bag = [];
   sim.loot.sum();
+  // a gold one: the fanfare, the screen's edges aglow, the camera pushed in along its look and back (her aim, its
+  // yaw and pitch, untouched)
+  const g = sim.drops.lay({ slot: 4, tier: 5, lv: 30, v: 10, af: [] });
+  t = await runFrames(70, 16, t);
+  const yaw = cam.yaw, pitch = cam.pitch, off = () => Math.abs(camera.position.distanceTo(new THREE.Vector3(cam.at.x, cam.at.y, cam.at.z)) - cam.dist);
+  assert.ok(off() < 0.05, `the camera is not where camera.js put it before the fanfare (${off().toFixed(3)} m off)`);
+  input.pressed.add('KeyF');
+  for (let i = 0; i < 30 && lootFx.count[5] === was[5]; i++) t = await runFrames(1, 16, t);
+  t = await runFrames(14, 16, t);
+  let lit = 0;
+  game.heroView.root.traverse(o => o.isMesh && [].concat(o.material).forEach(m => m.emissiveIntensity > 0 && lit++));
+  assert.ok(lootFx.count[5] === was[5] + 1 && !lootFx.edge.el.hidden && +lootFx.edge.el.style.opacity > 0.3 && lootFx.nudge.live && off() > 0.2 && cam.yaw === yaw && cam.pitch === pitch && lit >= 1, `a gold thing taken: no fanfare (edge ${lootFx.edge.el.style.opacity}, the camera ${off().toFixed(2)} m in, ${lit} of her materials aglow)`);
+  assert.ok(game.sound.played.includes('raise'), `a gold thing taken is not heard as the rarest (${game.sound.played})`);
+  t = await runFrames(80, 16, t);
+  assert.ok(lootFx.edge.el.hidden && !lootFx.nudge.live && off() < 0.05, `the fanfare does not end, or the camera is not put back (${off().toFixed(3)} m)`);
+  sim.loot.worn = sim.loot.worn.map(w => (w && w === g.item ? null : w));
+  sim.loot.bag = [];
+  sim.loot.sum();
 }
-console.log('  ok  a thing on the ground: its beam in its tier\'s colour, its card and its model, «F — подобрать», picked up; what she wears glows on her');
+console.log('  ok  a thing on the ground: its beam and ring in its tier\'s colour, its card and its model, «F — подобрать», picked up: it flies to her, its moment (a red one\'s, a gold one\'s fanfare); what she wears glows on her');
 
 // enchanting (shared/enchant.js): a cube on the ground is drawn as a cube with its beam and is hers as she walks over
 // it; F at the smith opens his tab of the bag's window, a try there raises her weapon, and her weapon glows by its
@@ -293,7 +334,7 @@ console.log('  ok  a thing on the ground: its beam in its tier\'s colour, its ca
 {
   const { dropsView, inventory, enchantFx } = game, E = sim.loot.enchant;
   assert.ok(sim.drops.on, 'the page\'s game alone has no drops on the ground');
-  const d = sim.drops.cube(3, { x: h.x + 0.5, y: h.y, z: h.z, r: 0 });
+  const d = sim.drops.cube(3, { x: h.x, y: h.y, z: h.z, r: 0 }); // (out of her very place: it lies DROPS.near from her, within DROPS.walk whichever way it falls)
   t = await runFrames(45, 16, t); // (its arc: DROPS.fly)
   assert.ok(!sim.drops.list.includes(d) && E.cubes[2] === 1, 'a cube at her feet was not hers');
   const d2 = sim.drops.cube(4, { x: h.x + 6, y: h.y, z: h.z, r: 0 });
@@ -315,7 +356,7 @@ console.log('  ok  a thing on the ground: its beam in its tier\'s colour, its ca
   inventory.sel = { at: 'worn', i: 0 };
   t = await runFrames(1, 16, t);
   assert.ok(inventory.html.includes('Шанс:') && inventory.html.includes('data-do="enchant"'), 'the smith\'s card shows no chance or no button');
-  for (let i = 0; i < 9; i++) inventory.ask('enchant'), (t = await runFrames(1, 16, t));
+  for (let i = 0; i < 9; i++) inventory.ask('enchant'), (t = await runFrames(2, 16, t)); // (two frames an ask: a frame of 16 ms now and then steps the Sim not at all, and an ask waits for a step)
   assert.equal(blade.en, 9, 'the smith\'s button did not enchant her weapon');
   assert.ok(inventory.html.includes('+9') && sim.events.some(e => e.kind === 'enchanted'), 'the window does not say +9');
   t = await runFrames(20, 16, t);

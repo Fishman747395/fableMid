@@ -37,8 +37,20 @@
   #pvp.on, .tag.pvp span { color: #ff3b30; }
   #details { right: 12px; top: 28px; padding: 2px 9px; border-radius: 6px; background: #0007; font-size: 13px; opacity: .9; font-variant-numeric: tabular-nums; } /* (the details still on their way: client/stream-loader.js) */
   #net { right: 12px; top: 52px; max-width: 60%; font-size: 12px; opacity: .75; text-align: right; font-variant-numeric: tabular-nums; } /* (online, the developer's: the wire's numbers) */
-  /* a drop's name over it when she is near, in its tier's colour (client/drops-view.js) */
-  .dropname { left: 0; top: 0; font-size: 13px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 2px #000; will-change: transform; }
+  /* a drop's name over it when she is near, in its tier's colour, its rarity under it (client/drops-view.js) */
+  .dropname { left: 0; top: 0; padding: 1px 7px 2px; border-radius: 5px; background: #000a; font-size: 13px; font-weight: 700; line-height: 1.15; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px #000; will-change: transform; }
+  .dropname i { display: block; font-size: 9px; font-style: normal; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+  .dropname i:empty { display: none; }
+  /* a thing taken (client/loot-fx.js): its name rising over her; a rare one's bigger line; at a gold one the screen's edges glow */
+  .droppop { left: 0; top: 0; font-size: 16px; font-weight: 800; white-space: nowrap; text-shadow: 0 0 4px #000, 0 1px 2px #000; transform-origin: 50% 100%; will-change: transform, opacity; }
+  .droppop::before { content: '+'; }
+  .lootcall { left: 50%; top: 30%; padding: 12px 56px; background: radial-gradient(closest-side, #000c, #0000); text-align: center; white-space: nowrap; transform-origin: 50% 50%; text-shadow: 0 0 2px #000, 0 2px 4px #000, 0 0 16px currentColor; will-change: transform, opacity; }
+  .lootcall i { display: block; color: #fff; font-size: 13px; font-style: normal; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+  .lootcall b { display: block; font-size: 30px; font-weight: 800; }
+  .lootcall.t5 b { font-size: 36px; }
+  .lootcall.t5 i::before { content: '★ '; }
+  .lootcall.t5 i::after { content: ' ★'; }
+  .lootglow { inset: 0; opacity: 0; }
   /* online: another player's name and health over her head (client/online.js) */
   .tag { left: 0; top: 0; font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; will-change: transform; }
   .tag i { display: block; width: 70px; height: 6px; margin: 3px auto 0; border-radius: 3px; background: #0009; overflow: hidden; }
@@ -319,6 +331,11 @@
   body.phone #dead { max-width: 60%; white-space: normal; text-align: center; font-size: 16px; }
   body.phone #loot { right: auto; left: 38%; top: 24%; max-width: 30%; font-size: 12px; }
   body.phone #loot .head { font-size: 13px; }
+  body.phone .droppop { font-size: 13px; }
+  body.phone .lootcall { top: 30%; }
+  body.phone .lootcall i { font-size: 10px; }
+  body.phone .lootcall b { font-size: 20px; }
+  body.phone .lootcall.t5 b { font-size: 24px; }
   body.phone #thing { right: auto; left: 50%; top: 6px; transform: none; width: 190px; max-height: calc(100% - 150px); overflow: hidden; padding: 6px 10px; font-size: 11px; }
   body.phone #thing .name { font-size: 13px; }
   body.phone #thing .model { height: 80px; }

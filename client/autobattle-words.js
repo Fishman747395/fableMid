@@ -7,14 +7,14 @@ import { LESSON_TEXT } from './noob-words.js';
 
 const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`; // (as online.js clockOf: that module brings three.js)
 // what it tells (shared/autobattle.js say: its notes' kinds)
-const SAY = {
-  fell: 'Автобой: героиня пала — охотится в другом месте',
+export const SAY = {
+  fell: 'Автобой: ты пала — ищу место потише',
   away: 'Автобой: рядом босс — ухожу, его только сама',
   focusOff: 'Автобой: задание отпущено, дальше обычный автобой',
   dungeon: 'В подземелье автобой не ходит: только сама',
 };
 // why a task is left (shared/autobattle-tasks.js giveUp; the lessons by hand: shared/autobattle.js BY_HAND)
-const WHY = {
+export const WHY = {
   way: 'не нашла туда дороги', land: 'эта земля ещё закрыта', ring: 'это у портала', window: 'это делается в окне — сама',
   boss: 'это босс — только сама', map: 'это путь на другую карту — сама', none: 'нужных тварей рядом нет', sort: 'такое автобой не умеет', gone: 'этого задания уже нет',
 };
@@ -31,7 +31,7 @@ export function titleOf(key) {
  * @param {ReturnType<import('../shared/autobattle.js').AutoBattle['status']>} s
  */
 export function lineOf(s) {
-  if (s.mode === 'dead') return 'Автобой: ждёт, пока героиня поднимется';
+  if (s.mode === 'dead') return 'Автобой: жду, пока ты встанешь';
   if (s.act === 'lesson') return `Автобой: урок «${titleOf('lesson:' + s.lesson)}»`;
   if (s.step) return s.step.offer ? `Автобой: беру задание «${titleOf(s.step.key)}»` : s.step.hand ? `Автобой: сдаю задание «${titleOf(s.step.key)}»` : `Автобой: задание «${titleOf(s.step.key)}»`;
   if (s.act === 'drive') return s.to ? `Автобой: еду к месту «${s.to}»` : 'Автобой: выбираю, куда ехать';
@@ -47,7 +47,7 @@ export function noteOf(o) {
   if (o.kind === 'cant') return `Автобой: «${t}» — ${WHY[o.why] || o.why}`;
   if (o.kind === 'focus') return `Автобой: делаю задание «${t}»`;
   if (o.kind === 'focusDone') return `Автобой: задание «${t}» выполнено, дальше обычный автобой`;
-  if (o.kind === 'focusDied') return `Автобой: героиня пала на задании «${t}» — оно снято, дальше обычный автобой`;
+  if (o.kind === 'focusDied') return `Автобой: ты пала на задании «${t}» — снимаю его, дальше обычный автобой`;
   if (o.kind === 'focusGone') return `Автобой: задания «${t}» больше нет`;
   return SAY[o.kind] || '';
 }

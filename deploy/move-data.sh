@@ -26,7 +26,7 @@ mkdir -p "$HOME/Documents/fable-backups" || fail "Не удалось сдела
 LOCAL="$HOME/Documents/fable-backups/fable-data-moved-$(date +%d.%m.%Y_%H.%M).tgz"
 scp "${OPTS[@]}" "root@$OLD:/root/fable-data-move.tgz" "$LOCAL" 2>&1 | hide || fail "Не удалось скачать прогресс."
 ssh "${OPTS[@]}" "root@$OLD" "rm -f /root/fable-data-move.tgz" > /dev/null 2>&1
-echo "  копия: ~/Documents/fable-backups/$(basename "$LOCAL") ($(tar -tzf "$LOCAL" | grep -c '\.json$') игроков)"
+echo "  копия: ~/Documents/fable-backups/$(basename "$LOCAL") ($(tar -tzf "$LOCAL" | grep -c '^data/[^/]*\.json$') игроков)"
 
 echo "Кладу его на новый сервер..."
 scp "${OPTS[@]}" "$LOCAL" "root@$NEW:/root/fable-data-move.tgz" 2>&1 | hide || fail "Не удалось отправить прогресс на новый сервер."

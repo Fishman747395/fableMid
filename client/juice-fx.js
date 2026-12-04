@@ -138,7 +138,7 @@ export class JuiceFx {
     return (this.kept[key] = now);
   }
 
-  // a star where a blow landed
+  // a star where a blow landed (and where a thing taken reaches her: loot-fx.js)
   star(x, y, z, size, color) {
     const s = this.stars.find(o => o.left <= 0) || this.stars[0];
     Object.assign(s, { left: JUICE.star.life, size, turn: Math.random() * Math.PI * 2 });
@@ -146,10 +146,12 @@ export class JuiceFx {
     s.mesh.material.color.copy(bright(color));
   }
 
-  // a shock ring on the ground; `r` m: the scale of its widening (JUICE.ring.slam, lift, land)
-  ring(W, x, y, z, r, look) {
+  // a shock ring on the ground; `r` m: the scale of its widening (JUICE.ring.slam, lift, land); its paint pale, or a
+  // colour of its own (a rare thing taken: loot-fx.js)
+  ring(W, x, y, z, r, look, color = JUICE.pale) {
     const o = this.rings.find(q => q.left <= 0) || this.rings[0];
     Object.assign(o, { left: JUICE.ring.life, from: look.from * r, to: look.to * r, see: look.see, W, x, y, z });
+    o.mesh.material.color.copy(bright(color));
   }
 
   // the picture holds a while (the longest asked for, `most` at most)

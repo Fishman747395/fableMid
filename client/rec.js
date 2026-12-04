@@ -39,8 +39,7 @@
   const base = location.pathname.replace(/[^/]*$/, '');
   function ask() {
     if (R.adm) return;
-    const sid = SID ? LS(SID) : '';
-    if (!sid) return;
+    const sid = SID ? LS(SID) : ''; // (none: still asked; on the developer's own computer the server says yes with no wallet, serve.js isDeveloper)
     fetch(base + 'auth/adm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid }), cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(j => {

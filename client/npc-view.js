@@ -27,6 +27,7 @@ export const LOOK = {
   goatwife: { model: 'assets/models/hero/healer.glb' },
   hunter: { model: 'assets/models/hero/archer.glb' },
   woodcutter: { model: 'assets/models/npc/elder.glb' },
+  oldfisher: { model: 'assets/models/npc/elder.glb' }, // (the Old Fisherman of the quay: the old man's, until his own)
   fisher: { model: 'assets/models/hero/summoner.glb' },
   innkeeper: { model: 'assets/models/hero/assassin.glb' },
   keeper: { model: 'assets/models/hero/warlock.glb' },

@@ -19,7 +19,9 @@ import { SPEC_BY } from './config/classes.js';
 import { placeOf, thingAt } from './quest-places.js';
 import { handTo, isReady, sortOf } from './side-quests.js';
 import { mayChoose } from './spec.js';
-import { landOpen, ringNear } from './autobattle-safe.js';
+import { BOT } from './config/bot.js';
+import { sees } from './progress.js';
+import { bossPack, landOpen, ringNear } from './autobattle-safe.js';
 
 const T = AUTOBATTLE.task;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -51,24 +53,44 @@ export class Tasks {
 
   /**
    * The step to do now: her focus's, else the nearest of what is to be done (a task to hand in, her main task's
-   * person, a task's thing or place, a person who offers a task); null: none. @param {Focus | null} focus
+   * person, a task's thing or place, a person who offers a task) within her reach now: within AUTOBATTLE.task `walk`
+   * m while her stay is on, `far` m when it is over; but her errands only while she has time for them (`left` s:
+   * AUTOBATTLE.errands), and a task that comes back (a bounty) only by her (`pass` m; the stay over: `walk` m), taken
+   * only where its creatures are those she hunts anyway (round `at`, where she stays: with no stay, none); null: none.
+   * @param {Focus | null} focus
+   * @param {{over?:boolean, left?:number, at?:{x:number, z:number} | null}} [o]
    */
-  step(focus) {
+  step(focus, { over = true, left = Infinity, at = null } = {}) {
     if (focus) return this.focusStep(focus);
-    const sim = this.sim, Q = sim.quests, S = Q.side, h = sim.hero, out = [];
+    const sim = this.sim, Q = sim.quests, S = Q.side, h = sim.hero, out = [], E = AUTOBATTLE.errands;
     if (!Q.on()) return null;
-    if (S.open()) for (const t of S.on) out.push(this.sideStep(t, false));
     const q = Q.now;
     if (q && q.go) out.push(this.mainStep(q));
-    // (the people who offer her a task, while she has room for one more)
-    if (S.open() && S.on.length < SIDE.most)
-      for (const key in NPCS) {
-        const offer = S.offers(key).find(o => SORTS.has(sortOf(o)) && !this.skip.has('side:' + o.id)), n = offer && Q.who(key);
-        if (n && flat(n, h) < T.offer) out.push(this.check({ kind: 'talk', key: 'side:' + offer.id, task: offer.id, at: n, near: SIDE.talk * 0.8, press: true, name: key, who: key, offer: offer.id }));
-      }
+    if (left > 0) {
+      if (S.open()) for (const t of S.on) out.push(this.sideStep(t, false));
+      // (the people who offer her a task, while she has room for one more)
+      if (S.open() && S.on.length < SIDE.most)
+        for (const key in NPCS) {
+          const offer = S.offers(key).find(o => SORTS.has(sortOf(o)) && !this.skip.has('side:' + o.id) && (!o.again || (!!at && this.hunted(o, at)))), n = offer && Q.who(key);
+          if (n && flat(n, h) < T.offer) out.push(this.check({ kind: 'talk', key: 'side:' + offer.id, task: offer.id, at: n, near: SIDE.talk * 0.8, press: true, name: key, who: key, offer: offer.id }));
+        }
+    }
+    const again = s => !s.key.startsWith('main:') && !!(/** @type {{again?: boolean}} */ (S.task(s.task) || {}).again);
+    const reach = s => (again(s) ? (over ? T.walk : E.pass) : over ? T.far : T.walk);
     let best = null;
-    for (const s of out) if (s && s.kind !== 'kill' && flat(s.at, h) <= T.far && (!best || flat(s.at, h) < flat(best.at, h))) best = s;
+    for (const s of out) if (s && s.kind !== 'kill' && flat(s.at, h) <= reach(s) && (!best || flat(s.at, h) < flat(best.at, h))) best = s;
     return best;
+  }
+
+  /**
+   * Are a task's creatures those she hunts anyway round a place: a pack of its kinds of her level (as her hunts choose
+   * them: not under AUTOBATTLE.stay.low levels, not over BOT.dare), within AUTOBATTLE.stay.near m of it and within the
+   * task's round? @param {any} q @param {{x:number, z:number}} at
+   */
+  hunted(q, at) {
+    const sim = this.sim, W = sim.world, h = sim.hero, place = q.near && placeOf(W, q.near);
+    if (!q.kill) return true;
+    return (W.packs || []).some(p => q.kill.includes(p.kind) && p.y === undefined && !p.dummy && !p.test && !bossPack(p) && sees(sim, p.tier) && p.lv >= h.lvl - AUTOBATTLE.stay.low && p.lv <= h.lvl + BOT.dare && flat(p, at) < AUTOBATTLE.stay.near && (!place || flat(p, place) < q.r) && landOpen(sim, p.x, p.z));
   }
 
   /** Her focus's step; null: it is done or gone (the director ends it), or she cannot do it (given up, said). @param {Focus} f */

@@ -41,8 +41,10 @@ const TOLD = {
   surge: 'dash', push: 'purge', // Лерони's (kinetic.js): her flight at a creature, the wave of her push (stand-ins until she has her own)
   noMana: 'click', noFoe: 'click', noSwap: 'click', class: 'click',
   chest: 'item', // (a chest opened, chests.js: a thing's sound until it has one of its own)
-  card: 'card', item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl', petGrew: 'tamed', // (it has grown up, pet.js: as a taming won)
-  cube: 'card', enchanted: 'petLvl', enchantFail: 'tameFail', // (enchanting, enchant.js: the cube's like a card's, the anvil's like a level won or a try lost)
+  // (a card or a cube taken from the ground is heard as it reaches her, by its rarity: `took`, from loot-fx.js; their
+  // news, `card` and `cube`, would be heard twice, and online a moment later)
+  item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl', petGrew: 'tamed', // (it has grown up, pet.js: as a taming won)
+  enchanted: 'petLvl', enchantFail: 'tameFail', // (enchanting, enchant.js: the anvil's like a level won or a try lost)
   raid: 'raid', raidOpen: 'guardBreak', died: 'fall',
   runDown: 'heavy', tramHit: 'heavy', // (her car into a person of the street: peds.js; into a tram: trams.js)
   dive: 'dash', slam: 'featSlam', // her plunge (aerial.js): the dive, the ground struck as she lands
@@ -50,9 +52,14 @@ const TOLD = {
   feat: e => (e.sort === 'howl' ? FEAT.howl : 'featWarn'),
   featGo: e => (e.sort === 'howl' ? '' : FEAT[e.sort]),
 };
-// a thing, a card, a cube that lands out of its arc (shared/drops.js), by its tier 1..5: the rarer, the brighter and the
-// louder (stand-ins of the sounds there are, until the owner brings a landing sound a tier: drop1..5)
-const LAND = ['', 'card', 'card', 'item', 'petLvl', 'tamed'], LAND_LOUD = [0, 0.35, 0.5, 0.7, 0.9, 1];
+// a thing, a card, a cube that lands out of its arc (shared/drops.js), and one that reaches her as she takes it
+// (client/loot-fx.js), by its tier 1..5: [its file, how loud, how high it is played (its speed: 2 is an octave
+// up)], one or two at once. The rarer, the louder, the richer and the deeper: a common thing ticks, a blue one chimes,
+// a gold one rings out over a swell. Stand-ins of the sounds there are until the owner brings her own (the old
+// stand-ins, `item`, `card`, `petLvl`, are takes of hiss, all but silent): `crit`'s high ping played low, `tamed`'s
+// chime, `renew`'s shimmer, `raise`'s swell.
+const LAND = [[], [['crit', 0.2, 0.55]], [['crit', 0.28, 0.66]], [['tamed', 0.42, 1.5]], [['tamed', 0.55, 1.26]], [['tamed', 0.7, 1.05], ['renew', 0.35, 0.9]]];
+const TOOK = [[], [['crit', 0.3, 0.74]], [['crit', 0.38, 0.86]], [['tamed', 0.55, 1.36], ['renew', 0.3, 1.25]], [['tamed', 0.7, 1.14], ['renew', 0.4, 1.05]], [['tamed', 0.9, 0.92], ['raise', 0.75, 1]]];
 const FEAT = { leap: 'featLeap', charge: 'featCharge', slam: 'featSlam', blink: 'featBlink', howl: 'featHowl' };
 const QUIVER = { fire: 'quiverFire', ice: 'quiverIce', venom: 'quiverVenom' }; // her quiver's new element: a flame, a crackle of ice, a hiss
 // How loud a sound is among the others (1 where it has no line): what comes with every click of hers is quieter than
@@ -72,7 +79,7 @@ const SPELL = new Set(['lunge', 'storm', 'phantom']);
 // What is heard all the time in a place, by how deep she is in it: a long file played round and round, each round
 // coming in over `fade` s as the one before goes out; and now and then, `every` s apart, one of its calls.
 const AIR = { forestAir: { fade: 1.5, vol: 0.8, calls: ['forestBird1', 'forestBird2', 'forestPecker'], every: [5, 14], callVol: 0.5, from: 0.3 } };
-const FILES = [...new Set([...Object.values(TOLD).filter(v => typeof v === 'string'), ...Object.values(FEAT), ...Object.values(QUIVER), 'grace', 'heal', 'wardBreak', 'featWarn', 'aimed', 'pierce', 'bow', ...Object.values(BLOW), ...SPELL, 'crit', 'die', 'swing', 'swingHeavy', 'jump', 'dash', 'hurt', 'door', 'wanted', ...Object.keys(AIR), ...Object.values(AIR).flatMap(a => a.calls)])];
+const FILES = [...new Set([...Object.values(TOLD).filter(v => typeof v === 'string'), ...[...LAND, ...TOOK].flatMap(row => row.map(l => l[0])), ...Object.values(FEAT), ...Object.values(QUIVER), 'grace', 'heal', 'wardBreak', 'featWarn', 'aimed', 'pierce', 'bow', ...Object.values(BLOW), ...SPELL, 'crit', 'die', 'swing', 'swingHeavy', 'jump', 'dash', 'hurt', 'door', 'wanted', ...Object.keys(AIR), ...Object.values(AIR).flatMap(a => a.calls)])];
 
 /**
  * Where a recording's sound begins and how many times louder it is to be played (SOUND.fit).
@@ -150,8 +157,8 @@ export class Sound {
     return !this.mute;
   }
 
-  /** A sound, `vol` times as loud as it is (0..1). */
-  play(name, vol = 1) {
+  /** A sound, `vol` times as loud as it is (0..1), `rate` times as fast (and as high). */
+  play(name, vol = 1, rate = 1) {
     if (!(vol > 0)) return;
     this.played.push(name);
     if (this.played.length > SOUND.keep) this.played.shift();
@@ -163,7 +170,7 @@ export class Sound {
     const src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), F = this.fits.get(name) || { from: 0, gain: 1 };
     const loud = vol * F.gain * (LOUD[name] ?? 1), long = LONG[name];
     src.buffer = clip;
-    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * SOUND.bend;
+    src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * SOUND.bend);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(loud, now + SOUND.fit.soft);
     if (long) {
@@ -227,8 +234,14 @@ export class Sound {
     for (const d of D.list) {
       if (d.id <= this.landed || sim.tick - d.at < fly) continue;
       this.landed = d.id;
-      this.play(LAND[d.tier], LAND_LOUD[d.tier] * (1 - Math.hypot(d.x - h.x, d.z - h.z) / SOUND.far));
+      const near = 1 - Math.hypot(d.x - h.x, d.z - h.z) / SOUND.far;
+      for (const [name, vol, rate] of LAND[d.tier]) this.play(name, vol * near, rate);
     }
+  }
+
+  /** A thing, a card, a cube of a tier 1..5 has just reached her (client/loot-fx.js). */
+  took(tier) {
+    for (const [name, vol, rate] of TOOK[tier]) this.play(name, vol, rate);
   }
 
   // the blows that landed after the number `seen`: the further from her, the quieter

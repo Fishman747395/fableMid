@@ -1,6 +1,6 @@
 // The others, as her blows see them: the game online (server/room.js; the page: client/link.js).
 // A game online is a game of the arena: every player has her own Sim, as in the game alone, with nobody else in it
-// (no street, no pets, no invasions: they come online later; her car she calls with C: garage.js). The other players, and the room's creatures (herd.js:
+// (no street, no pets, no invasions: they come online later; her car she calls with C: garage.js; what a kill leaves her lies in it, hers alone: loot.js). The other players, and the room's creatures (herd.js:
 // one world of them for everybody), are put into it as bodies: `Rivals` takes the place of the creatures
 // (sim.monsters), so her bow and her spells find them in `near` and strike them through `damage`, as they do a
 // creature of the game alone, and none of them has to know of players or of a server.
@@ -180,7 +180,8 @@ export function arena(sim) {
   openClasses(sim, NET.classes);
   sim.levels = true;
   sim.noob.solo = false; // (the trainee island's lessons of things, cards and pets are passed over online: noob.js)
-  sim.quests.side.gifts = false; // (her side tasks give no card and no thing online: none is kept there yet)
+  sim.drops.on = true; // (what a kill leaves her lies on the ground, as alone: the room shares the kill out, server/room.js)
+  sim.quests.side.late = sim.loot.enchant.late = true; // (a task's gift and a try at the anvil are luck: the room's to give, her key only asks)
   return sim;
 }
 

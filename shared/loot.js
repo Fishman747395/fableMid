@@ -9,7 +9,9 @@
 // why: config/bestiary.js LOOT.
 // In the game alone a kill's card and thing fall to the ground by the body (drops.js): a card is hers when she walks
 // over it, a thing she picks up into her bag (`pick`), and from the bag she wears it, takes it off or throws it down
-// (`act`: the page asks through her input, the Sim does it). Online, and in a bare Sim, they are hers at once, as before.
+// (`act`: the page asks through her input, the Sim does it). Online the same, in her game on the server (the room
+// shares a kill out to each who struck the creature: server/room.js; her page is sent what lies and what she has).
+// In a bare Sim they are hers at once.
 import { rng } from './noise.js';
 import { SLASH, MANA } from './config/core.js';
 import { FIGHT, LOOT, SLOTS, AFFIX, TIER, TIERS, SPECIES, CARDS, DROPS } from './config/bestiary.js';
@@ -77,6 +79,8 @@ export class Loot {
     /** What she carries and does not wear, in the order of her bag's cells (DROPS.bag at most). @type {Item[]} */
     this.bag = [];
     this.pity = 0; // what a run of drops under blue has added to the share of blue
+    /** The luck of what a kill leaves, when it is not her blade's stream (online the room gives every visit its own: from the map's seed every visit would begin with the same drops). @type {(() => number) | null} */
+    this.fate = null;
     this.bonus = noBonus(); // what the things she wears give her, summed
     this.enchant = new Enchant(sim); // her cubes, and the smith's anvil (the game alone)
   }
@@ -101,17 +105,17 @@ export class Loot {
   drop(m) {
     this.sim.book.fell(m);
     if (this.sim.pet.tames(m)) return void this.sim.book.tamed(m); // (it bore her mark and luck tamed it: it rises as her pet, and leaves nothing)
-    const ti = tierIndex(m.tier), D = this.sim.drops.on ? this.sim.drops : null; // (alone: on the ground by the body)
-    if (m.boss || this.random() < CARDS.drop[ti] * (1 + this.bonus.card)) {
+    const ti = tierIndex(m.tier), D = this.sim.drops.on ? this.sim.drops : null, R = this.fate || this.random; // (D: on the ground by the body)
+    if (m.boss || R() < CARDS.drop[ti] * (1 + this.bonus.card)) {
       const kind = m.boss ? m.kind : this.cardOf(m);
       D ? D.card(kind, m) : this.card(kind);
     }
-    this.enchant.drop(m); // (a cube now and then: alone only)
+    this.enchant.drop(m); // (a cube now and then: where drops lie on the ground)
     let it = null;
     // (one of a den, a dungeon's: oftener, and its colour as from the tier over its own, as an elite's: DEN.pay)
     const elite = (m.grade || 0) >= LOOT.elite, up = Math.max(elite ? 1 : 0, m.dun ? DEN.pay.up : 0);
-    if (m.boss) it = this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1))), TIER[m.tier].lv);
-    else if (this.random() < LOOT.item[ti] * (m.dun ? DEN.pay.drop : 1) || elite) it = this.roll(this.tier(Math.min(4, ti + up)), TIER[m.tier].lv);
+    if (m.boss) it = this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1), R)), TIER[m.tier].lv, R);
+    else if (R() < LOOT.item[ti] * (m.dun ? DEN.pay.drop : 1) || elite) it = this.roll(this.tier(Math.min(4, ti + up), R), TIER[m.tier].lv, R);
     if (it) D ? D.item(it, m) : this.take(it);
   }
 
@@ -139,8 +143,8 @@ export class Loot {
   }
 
   // the colour of a drop from a creature of a tier (0..4: D..S). Under blue, the next is a little likelier blue.
-  tier(ti) {
-    const r = this.random(), gold = LOOT.gold[ti], red = gold + LOOT.red[ti], blue = red + LOOT.blue[ti] + this.pity, green = blue + LOOT.green[ti];
+  tier(ti, R = this.random) {
+    const r = R(), gold = LOOT.gold[ti], red = gold + LOOT.red[ti], blue = red + LOOT.blue[ti] + this.pity, green = blue + LOOT.green[ti];
     const tier = r < gold ? 5 : r < red ? 4 : r < blue ? 3 : r < green ? 2 : 1;
     this.pity = tier >= 3 ? 0 : this.pity + LOOT.pity;
     return tier;

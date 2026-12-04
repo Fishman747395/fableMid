@@ -1,0 +1,12 @@
+preset high
+nothing (the frame as it is)                       shaders 0 programs 0 | pictures 0 buffers 0 | 20 frames, 59 draw calls a frame
+every thing's model asked for (far off; they come) shaders 0 programs 0 | pictures 114 buffers 270 | 123 frames, 584 draw calls a frame
+...they go (the ground bare again)                 shaders 0 programs 0 | pictures 0 buffers 0 | 30 frames, 59 draw calls a frame
+nothing on the ground (a frame's cost)             shaders 0 programs 0 | pictures 0 buffers 0 | 10 frames, 59 draw calls a frame
+a kill's burst: 30 drops, every slot and rarity, cards, cubes shaders 0 programs 0 | pictures 0 buffers 0 | 70 frames, 529 draw calls a frame
+the 30 lying (a frame's cost)                      shaders 0 programs 0 | pictures 0 buffers 0 | 10 frames, 565 draw calls a frame
+  draw calls of 30 drops lying: 506
+a blue thing picked up (F)                         shaders 0 programs 0 | pictures 3 buffers 0 | 50 frames, 566 draw calls a frame
+a gold thing picked up (F): the fanfare            shaders 0 programs 0 | pictures 3 buffers 0 | 70 frames, 566 draw calls a frame
+a green card and a red cube walked over            shaders 0 programs 0 | pictures 0 buffers 0 | 50 frames, 597 draw calls a frame
+nothing on the ground again                        shaders 0 programs 0 | pictures 0 buffers 0 | 30 frames, 59 draw calls a frame

@@ -6,6 +6,7 @@
 export const DRILL = {
   quay: 12, // m inland of the landward end of Тихая Гавань's pier: where the game begins and she rises, looking inland at the line (no pier there: where the map's start is)
   car: 5, // m to her right of the spawn: her car waits there
+  fisher: [3, -4], // m [ahead, to her right] of the spawn: the Old Fisherman (LORE.md) stands on the quay, the first she meets (W.questPlaces 'quay')
   ahead: 22, // m from the spawn to the line, along her look
   from: 48, way: 4, // m to her right of straight ahead the line begins (it runs to her left: the whole of it within a player's sight of her, NET.sight); m either side of straight ahead left clear of a dummy's round (her way inland)
   gap: 4, // m between two dummies' rounds
