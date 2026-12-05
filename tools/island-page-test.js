@@ -410,6 +410,13 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
   input.held.add('KeyW');
   for (let i = 0; i < 300 && !talk.on; i++) t = await runFrames(1, 1000 / 60, t);
   assert.ok(talk.on && sim.quests.now?.id === 'wolves', 'walking up to the elder did not end her task and begin the talk');
+  {
+    // a task of kills says where the nearest of its creatures are: the side of the world and the metres (the map marks the same pack)
+    const { wayTo } = await import('../client/quest-view.js'), goal = sim.quests.target();
+    assert.ok(wayTo({ x: 0, z: 900 }, { x: 0, z: 0 }) === ' · ближайшие к югу, 900 м' && wayTo({ x: -500, z: -500 }, { x: 0, z: 0 }) === ' · ближайшие к северо-западу, 710 м' && wayTo({ x: 300, z: 0 }, { x: 0, z: 0 }).includes('к востоку') && wayTo({ x: 20, z: 0 }, { x: 0, z: 0 }) === '' && wayTo(null, h) === '', 'the way to a task\'s creatures is worded wrong');
+    t = await runFrames(2, 1000 / 60, t);
+    assert.ok(goal && $('quest').innerHTML.includes('Убей волков вокруг города: 0 из 15' + wayTo(goal, h)) && wayTo(goal, h), `the task of the wolves does not say the way (${$('quest').innerHTML.slice(0, 120)})`);
+  }
   const mats = new Set();
   scene.traverse(o => o.material && [].concat(o.material).forEach(m => mats.add(m)));
   const newMats = () => {
@@ -533,5 +540,64 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
 assert.doesNotThrow(() => game.worldMap.update(sim, true, 0.1, false));
 await runFrames(30, 1000 / 60, t);
 console.log('  ok  the world\'s map opens over the island');
+
+// The farm zone (client/map-zone.js): painted on the map with the brush it is the auto-battle's at once (on, or turned
+// on later), a stroke more and the eraser too; it is kept in this browser under the map's name and is there after a
+// reload; a spoiled record is no zone; «Стереть всё»: the auto-battle's usual life again
+{
+  const { worldMap, farm, auto } = game, G = game.sim, h = G.hero;
+  const { fromScreen } = await import('../client/world-map.js'), { MapZone, ZONE } = await import('../client/map-zone.js');
+  const frame = async (n = 1) => { for (let i = 0; i < n; i++) (worldMap.update(G, true, 0.016, false), (t = await runFrames(1, 1000 / 60, t))); };
+  Object.assign(h, { inCar: false, dead: 0, x: G.world.start.x, z: G.world.start.z, y: G.world.groundAt(G.world.start.x, G.world.start.z), vx: 0, vz: 0, vy: 0 });
+  worldMap.shown(true);
+  input.map = input.onMap = true; // (M: the map is open, the mouse is its own)
+  await frame(2);
+  assert.ok(worldMap.zone === farm && !farm.bar.hidden && !farm.tool && !farm.stamps.length && localStorage.getItem(ZONE.key + 'island') === null, 'the island\'s map has no farm zone\'s bar, or a zone nobody painted');
+  const v0 = { ...worldMap.view }, stroke = async pts => {
+    worldMap.press(...pts[0]);
+    for (const p of pts.slice(1)) worldMap.move(...p);
+    await frame();
+    worldMap.release();
+    await frame();
+  };
+  // (the brush: a stroke of three points; the map stays under it)
+  farm.pick('brush');
+  await stroke([[420, 300], [480, 300], [540, 340]]);
+  const n1 = farm.stamps.length, [ax, az] = fromScreen(v0, 420, 300), kept = () => JSON.parse(localStorage.getItem(ZONE.key + 'island'));
+  assert.ok(n1 >= 4 && Math.hypot(farm.stamps[0].x - ax, farm.stamps[0].z - az) < 2 && farm.stamps.every(c => c.r === farm.stamps[0].r && c.r >= 12), `the brush's stroke: ${JSON.stringify(farm.stamps)}`);
+  assert.ok(worldMap.follow && Math.abs(worldMap.view.cx - v0.cx) < 1e-6 && Math.abs(worldMap.view.cz - v0.cz) < 1e-6 && kept().length === n1, 'the stroke dragged the map, or the zone is not kept');
+  // (the auto-battle turned on: the zone is its own, it says so; the map open and the strokes leave it on)
+  await auto.start();
+  await frame(3);
+  // (the zone is painted round the quay, where nothing of hers stands since the drill line went to its own yard: she
+  // takes the zone and may say once that it holds nothing for her; the zone's own lines only)
+  const said = () => game.auto.bot.notes.map(o => o.kind).filter(k => k !== 'zoneNone').join(',');
+  assert.ok(auto.on && auto.bot.zone && auto.bot.zone.Z.c.length === n1 && auto.bot.status().zone && said() === 'zone', `the auto-battle did not take the zone painted: ${auto.bot.zone && auto.bot.zone.Z.c.length} rounds of ${n1}, said «${said()}»`);
+  assert.ok(document.getElementById('auto').textContent.includes('зон'), `the auto-battle's line with a zone: «${document.getElementById('auto').textContent}»`);
+  await stroke([[540, 340], [600, 400]]);
+  const n2 = farm.stamps.length;
+  assert.ok(n2 > n1 && auto.on && auto.bot.zone.Z.c.length === n2 && kept().length === n2 && said() === 'zone', `a stroke more: ${n2} rounds, the auto-battle's ${auto.bot.zone.Z.c.length}, said «${said()}»`);
+  // (the eraser over the stroke's beginning)
+  farm.pick('eraser');
+  await stroke([[420, 300], [450, 300]]);
+  const n3 = farm.stamps.length;
+  assert.ok(farm.tool === 'eraser' && n3 < n2 && n3 > 0 && auto.bot.zone.Z.c.length === n3 && !auto.bot.zone.Z.has(ax, az) && kept().length === n3, `the eraser left ${n3} rounds of ${n2}`);
+  // (the page loaded again: the zone is there, on this map only; a spoiled record: none, and no error)
+  const again = new MapZone(/** @type {any} */ ({ view: worldMap.view }), 'island'), other = new MapZone(/** @type {any} */ ({ view: worldMap.view }), 'noob');
+  assert.deepEqual(again.stamps, farm.stamps, 'the zone is not there after a reload');
+  assert.equal(other.stamps.length, 0, 'the island\'s zone is on another map');
+  localStorage.setItem(ZONE.key + 'mine', '{"x":[1,2');
+  assert.equal(new MapZone(/** @type {any} */ ({ view: worldMap.view }), 'mine').stamps.length, 0);
+  // («Стереть всё»: no zone, the usual auto-battle; the map shut: the tool let go)
+  farm.clear();
+  await frame(2);
+  assert.ok(!farm.stamps.length && auto.on && !auto.bot.zone && said().endsWith('zoneOff') && kept().length === 0, `«Стереть всё»: ${farm.stamps.length} rounds left, the auto-battle said «${said()}»`);
+  farm.pick('brush');
+  worldMap.shown(false);
+  input.map = input.onMap = false;
+  assert.ok(!farm.tool && farm.bar.hidden, 'the map shut with the brush still chosen');
+  auto.off('');
+  console.log(`  ok  the farm zone: the brush paints ${n1} rounds and the map stays, the auto-battle takes them (and ${n2} after a stroke more, ${n3} after the eraser), kept for this map and there after a reload; «Стереть всё»: its usual life`);
+}
 console.log('\nall passed');
 process.exit(0);

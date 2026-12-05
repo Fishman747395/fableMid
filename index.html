@@ -48,6 +48,8 @@
   .lootcall i { display: block; color: #fff; font-size: 13px; font-style: normal; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
   .lootcall b { display: block; font-size: 30px; font-weight: 800; }
   .lootcall.t5 b { font-size: 36px; }
+  .lootcall.lvl b { font-size: 60px; line-height: 1; }
+  .lootcall.lvl i { font-size: 16px; }
   .lootcall.t5 i::before { content: '★ '; }
   .lootcall.t5 i::after { content: ' ★'; }
   .lootglow { inset: 0; opacity: 0; }
@@ -65,7 +67,8 @@
   #hp { left: 16px; bottom: 32px; width: 260px; height: 20px; border-radius: 6px; background: #0009; overflow: hidden; }
   #mp { left: 16px; bottom: 18px; width: 260px; height: 10px; border-radius: 5px; background: #0009; overflow: hidden; }
   #mpFill { height: 100%; width: 100%; background: linear-gradient(#5aa6ff, #2a62c4); }
-  #spells { left: 50%; bottom: 18px; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: #0008; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* (between the bars on the left and the counters on the right: a long line folds, it never lies over her health) */
+  #spells { left: 50%; bottom: 18px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: max(300px, calc(100vw - 620px)); padding: 4px 12px; border-radius: 8px; background: #0008; font-size: 14px; text-align: center; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
   #hpFill { height: 100%; width: 100%; background: linear-gradient(#e5484d, #b3262b); }
   /* her level (client/progress-hud.js): her rank in its tier's colour, her level, the experience to the next */
   #lvl { left: 16px; bottom: 56px; width: 260px; display: flex; align-items: center; gap: 6px; }
@@ -204,6 +207,11 @@
   #panel .credit { margin: auto 0 0; padding-top: 12px; font-size: 12px; color: #8fa8a5; } /* (the real cities are OpenStreetMap's: its licence, ODbL, asks it be said where they are seen) */
   body:has(#start:not([hidden])) #keys { left: calc(min(460px, 92vw) + 20px); } /* (the keys' help, clear of the panel) */
   body.menu #keys { visibility: hidden; } /* (in the menu the world is seen clear, and what is new; the keys' help is the pause's) */
+  /* a new heroine's first load, and a load on her way (the ship, a portal): one line over the clear world (client/menu.js `go`) */
+  body.go #start { background: none; }
+  body.go #panel { left: 50%; top: auto; bottom: 24%; width: auto; transform: translateX(-50%); padding: 16px 36px; overflow: visible; border: 1px solid #7ff3e6; border-radius: 14px; background: #050b0dd9; box-shadow: 0 0 32px #7ff3e640; }
+  body.go #panel > :not(#startText), body.go #keys, body.go #dev { display: none; }
+  body.go #startText { font-size: 24px; font-weight: 600; color: #e9fbf8; white-space: nowrap; }
   body.menu #hud { visibility: hidden; } /* (while she chooses whom she plays: the menu and the world, nothing of the game's lines) */
   /* what is new (index.html: a line a change worth telling the players), over the world while she chooses */
   #whatsNew { position: absolute; right: 24px; top: 84px; width: 340px; box-sizing: border-box; padding: 18px 20px 10px; border-radius: 14px; background: #08161ae6; border: 1px solid #1c3639; text-align: left; cursor: default; }
@@ -229,7 +237,7 @@
   #mode { display: block; padding: 12px 14px; border: 1px solid #1f3a3e; border-radius: 12px; background: #0c1c1f; color: #bffaf2; font-size: 15px; text-align: center; text-decoration: none; } /* (the way to the other game: alone or online) */
   #mode:hover { border-color: #7ff3e6; }
   #dev button { padding: 5px 12px; border: 1px solid #ffffff40; border-radius: 8px; background: #ffffff14; color: #fff; font: inherit; cursor: pointer; }
-  [data-cls][hidden] { display: none; }
+  [data-cls][hidden], [data-if][hidden] { display: none; }
   #classNote { min-height: 20px; margin-top: 8px; font-size: 14px; color: #ffb347; }
   #menu { display: flex; flex-direction: column; gap: 4px; cursor: default; } /* (the game's menu: client/menu.js; its first line is what she most likely wants) */
   #menu button { box-sizing: border-box; width: 100%; padding: 11px 14px; border: 1px solid transparent; border-radius: 10px; background: none; color: #e9fbf8; font: inherit; text-align: left; cursor: pointer; }
@@ -336,6 +344,7 @@
   body.phone .lootcall i { font-size: 10px; }
   body.phone .lootcall b { font-size: 20px; }
   body.phone .lootcall.t5 b { font-size: 24px; }
+  body.phone .lootcall.lvl b { font-size: 34px; }
   body.phone #thing { right: auto; left: 50%; top: 6px; transform: none; width: 190px; max-height: calc(100% - 150px); overflow: hidden; padding: 6px 10px; font-size: 11px; }
   body.phone #thing .name { font-size: 13px; }
   body.phone #thing .model { height: 80px; }
@@ -406,7 +415,7 @@
   <div id="hint" hidden></div>
   <div id="ride" hidden><b id="rideText"></b><i><span id="rideFill"></span></i></div>
   <div id="speed" hidden><b>0</b> км/ч</div>
-  <div id="fps"></div>
+  <div id="fps" hidden></div><!-- (kept for the layout's rules; the frame counter is the settings' tick «FPS»: client/gfx.js) -->
   <div id="details" hidden></div>
   <div id="net" hidden></div>
   <div id="players" hidden></div>
@@ -444,10 +453,10 @@
     <span data-cls="warlock">Чернокнижник: ЛКМ — стрела тьмы (по проклятому бьёт сильнее) · ПКМ — проклятие агонии (враг в прицеле теряет здоровье 10 с) · E — вытягивание жизни (нить к врагу лечит тебя) · R — чума (переходит на соседа, когда носитель падёт) · 1 — руна оцепенения под ноги (оглушит подошедших) · 2 — сон (до первого удара; проклятия не будят) · 3 — дань крови (здоровье в ману) · 4 — жатва (все проклятия срабатывают разом)<br></span>
     <span data-cls="kinetic">Лерони: ЛКМ — световой меч (три подряд — серия, третий тяжёлый) · ПКМ — бросок к врагу в прицеле с ударом · E — телекинетический толчок (отбрасывает всех перед тобой). Цвет меча — на карточке героя<br></span>
     В машине: W/S — газ и тормоз · A/D — руль · Пробел — ручник · F — выйти · Esc — пауза · M — карта (тащи мышью, колёсико — масштаб) · N — звук<br>
-    C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с) · онлайн машины игроков сталкиваются, сбитый машиной получает урон<br>
-    P — PvP (только онлайн): включается сразу, выключается через 10 с; игроки ранят друг друга (удары, стрелы, машины), только когда PvP включён у обоих<br>
+    C — призвать свою машину (встаёт рядом, носом туда, куда ты смотришь; раз в 5 с)<span data-if="online"> · онлайн машины игроков сталкиваются, сбитый машиной получает урон</span><br>
+    <span data-if="online">P — PvP: включается сразу, выключается через 10 с; игроки ранят друг друга (удары, стрелы, машины), только когда PvP включён у обоих<br></span>
     Монстры: T — приручить (нужна карта его вида: 3 с стоя, потом убей его) · средняя кнопка мыши или Ctrl+ЛКМ — приказ питомцу (по врагу — атакуй, по земле — иди туда) · I — сумка, карты, бестиарий; F — подобрать вещь (карты подбираются сами) · J — журнал<br>
-    B — автобой: охотится на месте 15 минут и переезжает, делает задания (задание в журнале — «▶ Автобой»); подземелья, боссы и события — только сама; любая клавиша или клик — управление обратно
+    <span data-if="isle">B — автобой: охотится на месте 15 минут и переезжает, делает задания (задание в журнале — «▶ Автобой»); подземелья, боссы и события — только сама; любая клавиша или клик — управление обратно</span>
   </div>
 </div>
 <div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p id="startText">Загрузка…</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p></div><div id="classes" hidden></div>

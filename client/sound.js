@@ -40,7 +40,6 @@ const TOLD = {
   purge: 'purge', raised: 'raise', haven: 'haven', kept: 'grace', whole: 'click', noFallen: 'click',
   surge: 'dash', push: 'purge', // Лерони's (kinetic.js): her flight at a creature, the wave of her push (stand-ins until she has her own)
   noMana: 'click', noFoe: 'click', noSwap: 'click', class: 'click',
-  chest: 'item', // (a chest opened, chests.js: a thing's sound until it has one of its own)
   // (a card or a cube taken from the ground is heard as it reaches her, by its rarity: `took`, from loot-fx.js; their
   // news, `card` and `cube`, would be heard twice, and online a moment later)
   item: 'item', tamed: 'tamed', tameFail: 'tameFail', petLvl: 'petLvl', petGrew: 'tamed', // (it has grown up, pet.js: as a taming won)
@@ -51,6 +50,16 @@ const TOLD = {
   // a creature's trick (feats.js), heard from where it is: a growl as it is wound up (a howl is its own), then the trick
   feat: e => (e.sort === 'howl' ? FEAT.howl : 'featWarn'),
   featGo: e => (e.sort === 'howl' ? '' : FEAT[e.sort]),
+};
+// winning (a level, a lesson learnt, a task done, a chest opened): chords of the sounds there are, played higher or
+// lower as LAND and TOOK below do ([its file, how loud, how high]); none has a file of its own until the owner brings one
+const WON = {
+  lvlUp: [['tamed', 0.8, 0.84], ['raise', 0.6, 1.12]],
+  noobDone: [['tamed', 0.45, 1.5]],
+  questDone: [['tamed', 0.75, 1], ['renew', 0.4, 1.12]],
+  sideDone: [['tamed', 0.6, 1.2]],
+  chest: [['raise', 0.5, 1.3], ['crit', 0.3, 0.7]],
+  noobChest: [['raise', 0.5, 1.3], ['crit', 0.3, 0.7]],
 };
 // a thing, a card, a cube that lands out of its arc (shared/drops.js), and one that reaches her as she takes it
 // (client/loot-fx.js), by its tier 1..5: [its file, how loud, how high it is played (its speed: 2 is an octave
@@ -225,6 +234,7 @@ export class Sound {
       const s = TOLD[e.kind];
       const name = typeof s === 'function' ? s(e) : s;
       if (name) this.play(name, e.x === undefined ? 1 : 1 - Math.hypot(e.x - h.x, e.z - h.z) / SOUND.far);
+      for (const [file, vol, rate] of WON[e.kind] || []) this.play(file, vol, rate);
     }
   }
 

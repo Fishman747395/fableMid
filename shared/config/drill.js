@@ -1,5 +1,7 @@
-// The drill line on the island (shared/island-drill.js): every kind of creature as a dummy, in a row on the shore by
-// Тихая Гавань's quay, where the game begins and she rises. A dummy stands, strikes nobody, falls under her blows
+// The drill line on the island (shared/island-drill.js): every kind of creature as a dummy, in a row on its own yard
+// (`yard`) along the shore from Тихая Гавань's quay, where the game begins and she rises: off her way inland and out
+// of her first look, so that what a newcomer first sees of the big island is a harbour, not a row of every creature
+// the game keeps for later. A dummy stands, strikes nobody, falls under her blows
 // and stands again; it gives nothing (no experience, things, cards, tasks): a thing a bot could beat for ever must be
 // worth nothing (VISION.md, pillar 6). Seen by every level: it is a dummy, not a creature of a tier she has not opened.
 // Units: metres, seconds.
@@ -7,8 +9,9 @@ export const DRILL = {
   quay: 12, // m inland of the landward end of Тихая Гавань's pier: where the game begins and she rises, looking inland at the line (no pier there: where the map's start is)
   car: 5, // m to her right of the spawn: her car waits there
   fisher: [3, -4], // m [ahead, to her right] of the spawn: the Old Fisherman (LORE.md) stands on the quay, the first she meets (W.questPlaces 'quay')
-  ahead: 22, // m from the spawn to the line, along her look
-  from: 48, way: 4, // m to her right of straight ahead the line begins (it runs to her left: the whole of it within a player's sight of her, NET.sight); m either side of straight ahead left clear of a dummy's round (her way inland)
+  yard: { ahead: 250, right: -600 }, // m from the spawn to the yard's gate, along her look and to her right: who stands at the gate sees the line as she saw it from the quay. Where no road and no place of a task is within 200 m (measured over the coast: nearer the quay the field stood 38 m from a stop's inn, on the way between the first tasks, and its dragons met a newcomer there)
+  ahead: 22, // m from the yard's gate to the line, along the look inland
+  from: 48, way: 4, // m to the right of straight ahead the line begins (it runs to the left: the whole of it within a player's sight from the gate, NET.sight); m either side of straight ahead left clear of a dummy's round (the way through it)
   gap: 4, // m between two dummies' rounds
   back: 3, // s from a dummy's fall to its standing again, whole
   wake: 400, // m: a dummy lives (is drawn, takes blows) while somebody is this near (the big dragon is seen from afar)

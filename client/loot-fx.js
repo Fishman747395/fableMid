@@ -7,6 +7,9 @@
 //   a moment (hero-wear.js), and in the stead of the small line a bigger one on the screen: what it is, and its name;
 // - gold, the rarest: a fanfare: the edges of the screen glow gold for 0.6 s and the camera is pushed in a little
 //   along its own look and back (where she aims stays where it is: nothing turns, nothing fights her mouse).
+// The same moment is made for what comes to her with no drop taken from the ground: a blue or rarer thing out of a
+// chest (it goes straight into her bag, or onto her: shared/chests.js), and a level won (a red thing's moment in the
+// level's gold; with a new spell or a new rank, a gold thing's): the Sim's events `chest`, `noobChest`, `lvlUp`.
 // The Sim never waits for any of it: the page draws it while the game goes on. It decides nothing, keeps nothing, and
 // makes nothing to draw of its own: the star and the rings are juice-fx.js's (made once, given to the video card as
 // the page begins), the glow is her materials' own (hero-wear.js), the lines are the page's. Its numbers are the
@@ -29,6 +32,7 @@ export const MOMENT = {
   call: { life: [0, 0, 0, 2.2, 2.6, 3.4], pop: 0.2, popK: 1.8, fade: 0.25 },
   edge: { from: 5, time: 0.6, see: 0.75, rise: 0.2 }, // the screen's edges glow: from this tier; s; how strong; the share of its time it comes in
   nudge: { from: 5, time: 1, m: 0.5, rise: 0.3 }, // the camera pushed in along its look and back: from this tier; s; m at most; the share of its time it comes in
+  level: { color: '#ffd76a', tier: 4, big: 5 }, // a level won: its colour (the feed's own for it); the moment of which tier it is; with a new spell or rank
 };
 // what the bigger line calls it (its colour's word, in the CSS's capitals; a gold one between stars: index.html)
 const CALL = {
@@ -73,6 +77,7 @@ export class LootFx {
     this.v = new THREE.Vector3();
     /** The moments begun so far, by tier (the page's test and the pictures). */
     this.count = [0, 0, 0, 0, 0, 0];
+    this.heard = -1; // the last event of the Sim taken up
   }
 
   // a drop has just reached her
@@ -88,20 +93,49 @@ export class LootFx {
       line.el.style.color = color;
       return;
     }
-    this.juice.ring(W, o.x, o.feet, o.z, M.wave.r[tier], M.wave.look, color);
-    if (tier >= M.edge.from) this.juice.ring(W, o.x, o.feet, o.z, M.wave.r[tier], M.wave.inner, color);
+    this.moment(tier, color, CALL[d.what][tier], nameOf(d), o.x, o.feet, o.z, W);
+  }
+
+  /**
+   * A moment of a tier from blue (3..5) round her feet: the ring wave, her glow, the bigger line (`head`, then
+   * `name`) in `color` (`cls`: a class more for the line, the style sheet's: a level's number is bigger); the rarest:
+   * the screen's edges and the camera's push too.
+   */
+  moment(tier, color, head, name, x, feet, z, W, cls = '') {
+    const M = MOMENT;
+    this.juice.ring(W, x, feet, z, M.wave.r[tier], M.wave.look, color);
+    if (tier >= M.edge.from) this.juice.ring(W, x, feet, z, M.wave.r[tier], M.wave.inner, color);
     this.glow = { tier, age: 0 };
     const C = this.call;
     Object.assign(C, { age: 0, life: M.call.life[tier] });
-    C.head.textContent = CALL[d.what][tier];
-    C.name.textContent = nameOf(d);
+    C.head.textContent = head;
+    C.name.textContent = name;
     C.el.style.color = color;
-    C.el.className = `lootcall t${tier}`;
+    C.el.className = `lootcall t${tier}${cls}`;
     if (tier >= M.edge.from) {
       Object.assign(this.edge, { age: 0, live: true });
       this.edge.el.style.background = `radial-gradient(ellipse closest-side, #0000 74%, ${color} 135%)`; // (only the edges: the middle, where she is, clear)
     }
     if (tier >= M.nudge.from) Object.assign(this.nudge, { age: 0, live: true });
+  }
+
+  // what came to her with no drop taken: the rarest thing of a chest, from blue; a level won
+  told(sim, at) {
+    const M = MOMENT, W = sim.world;
+    for (const e of sim.events) {
+      if (e.n <= this.heard) continue;
+      if (e.kind === 'lvlUp') {
+        const big = e.rank || (e.spells && e.spells.length);
+        this.moment(big ? M.level.big : M.level.tier, M.level.color, 'Новый уровень', `${e.lvl}${e.spells && e.spells.length ? ' · новое заклинание' : e.rank ? ` · ранг ${e.rank}` : ''}`, at.x, at.y, at.z, W, ' lvl');
+      } else if (e.kind === 'chest' || e.kind === 'noobChest') {
+        const best = (e.kind === 'chest' ? e.got : [{ what: 'item', ...e }]).filter(g => g.what === 'item' && g.tier >= M.rare).sort((a, b) => b.tier - a.tier)[0];
+        if (!best) continue;
+        this.count[best.tier]++;
+        this.sound.took(best.tier);
+        this.moment(best.tier, LOOT.colors[best.tier], CALL.item[best.tier], best.name, at.x, at.y, at.z, W);
+      }
+    }
+    this.heard = sim.told;
   }
 
   /**
@@ -114,6 +148,8 @@ export class LootFx {
   update(sim, camera, at, moved, wear = null) {
     const M = MOMENT;
     for (const o of this.drops.took) this.begin(o, sim.world);
+    if (this.heard < 0) this.heard = sim.told; // (what was told before the page's first frame is no moment)
+    this.told(sim, at);
     // the +name lines: they pop in over her head, rise and go out; two at once one over the other
     let k = 0;
     for (const l of this.lines) {

@@ -11,9 +11,18 @@ import { PEOPLE, TO, CHAT, EARLY, FULL, SIDE_TEXT } from './side-words.js';
 // what each task says: its title, and its line (got: how many felled; far: m to the place); the map's cards name a task by its title (client/map-cards.js)
 export const TEXT = {
   hope: { title: 'Дорога в Надежду', line: ({ far }) => `Добеги до города Надежды и поговори со старостой на площади${far ? ` · ${far} м` : ''}` },
-  wolves: { title: 'Пятнадцать волков', line: ({ got, of }) => `Убей волков вокруг города: ${got} из ${of}` },
-  orcs: { title: 'Орки Южных лугов', line: ({ got, of }) => `Убей орков на Южных лугах: ${got} из ${of}` },
+  wolves: { title: 'Пятнадцать волков', line: ({ got, of, way }) => `Убей волков вокруг города: ${got} из ${of}${way}` },
+  orcs: { title: 'Орки Южных лугов', line: ({ got, of, way }) => `Убей орков на Южных лугах: ${got} из ${of}${way}` },
 };
+// where the nearest of a task's creatures are: the side of the world (x is east, z is south) and the metres, from `near` m on
+const WAY = { near: 60, sides: ['к югу', 'к юго-востоку', 'к востоку', 'к северо-востоку', 'к северу', 'к северо-западу', 'к западу', 'к юго-западу'] };
+/** « · ближайшие к югу, 900 м» to a place from her, or '' (none, or she is there). @param {{x:number, z:number} | null} goal @param {{x:number, z:number}} h */
+export function wayTo(goal, h) {
+  const far = goal ? Math.hypot(goal.x - h.x, goal.z - h.z) : 0;
+  if (far < WAY.near) return '';
+  const side = WAY.sides[((Math.round(Math.atan2(goal.x - h.x, goal.z - h.z) / (Math.PI / 4)) % 8) + 8) % 8];
+  return ` · ближайшие ${side}, ${Math.round(far / 10) * 10} м`;
+}
 // the talks: after a task is done, who says what (LORE.md): 'her', or a person of the place (config/quests.js NPCS)
 const NAMES = { her: 'Героиня', ...PEOPLE };
 export const TALKS = {
@@ -75,9 +84,9 @@ export class QuestView {
     const Q = this.sim.quests, q = Q.now, t = q && TEXT[q.id];
     let text = '';
     if (t) {
-      const goal = q.go && Q.target(), h = this.sim.hero;
-      const far = goal ? Math.round(Math.hypot(goal.x - h.x, goal.z - h.z) / 10) * 10 : 0;
-      text = `<b>${t.title}</b>${t.line({ got: Q.got, of: q.n || 0, far })}`;
+      const goal = Q.target(), h = this.sim.hero; // (a task of kills: the nearest pack of its kinds, as the map marks it)
+      const far = goal && q.go ? Math.round(Math.hypot(goal.x - h.x, goal.z - h.z) / 10) * 10 : 0;
+      text = `<b>${t.title}</b>${t.line({ got: Q.got, of: q.n || 0, far, way: q.kill ? wayTo(goal, h) : '' })}`;
     }
     for (const s of Q.side.open() ? Q.side.on : []) {
       const st = SIDE_TEXT[s.id], sq = Q.side.task(s.id);

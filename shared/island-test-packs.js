@@ -20,7 +20,7 @@ export function testKinds() {
 export function testPacks(W) {
   const T = TEST_PACKS;
   if (!T.on || !W.begin) return;
-  const at = W.begin, fx = sin(at.yaw), fz = cos(at.yaw), rx = -cos(at.yaw), rz = sin(at.yaw); // (her look; her right)
+  const at = W.drill.gate, fx = sin(at.yaw), fz = cos(at.yaw), rx = -cos(at.yaw), rz = sin(at.yaw); // (the yard's gate: the look inland from it; its right)
   const list = testKinds();
   // (room as a pack of the land has: no wall that stops a creature within its spread and stroll, island-packs.js)
   // (and none on the place by the road where a risen heroine and her car stand, W.start: a pack there held her in its midst)

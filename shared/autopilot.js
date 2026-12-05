@@ -69,6 +69,9 @@ export class Autopilot extends Player {
     /** @type {string[]} the places she came to last, the newest last */
     this.recent = [];
     this.areas = areasOf(sim.world);
+    this.picks = new Map(); // a drop's key → her tries at it on her hunts (A.loot.tries: let be)
+    /** @type {{key: string, best: number, since: number} | null} her last metres to a drop or a chest (reach) */
+    this.closing = null;
     this.empty = new Map(); // a pack's place (its place in W.packs) → the step until which it is not chosen again
     this.ignore = new Map(); // a creature's number → the step until which it is let be (out of her reach)
     this.seen = sim.told; // the events read
@@ -152,6 +155,8 @@ export class Autopilot extends Player {
     if ((this.mode === 'rest' || h.hp < max * BOT.rest[0]) && h.hp < max * BOT.rest[1]) return void ((this.mode = 'rest'), (this.inp = { ...NO_INPUT, aim: h.yaw }));
     this.mode = 'go';
     const act = /** @type {Act} */ (this.act);
+    const ripe = (act.kind === 'hunt' || act.kind === 'task') && this.ripe();
+    if (ripe) return this.reach(ripe, this.picks);
     if (act.kind === 'hunt') this.hunt(act);
     else if (act.kind === 'loot') this.loot(act);
     else if (act.kind === 'drive') this.toCar(act);
@@ -249,19 +254,49 @@ export class Autopilot extends Player {
     const sim = this.sim, h = sim.hero;
     a.tried = a.tried || new Map();
     const list = [
-      ...sim.drops.list.filter(d => !sim.drops.flying(d) && Math.abs(d.y - h.y) < DROPS.up).map(d => ({ x: d.x, z: d.z, key: 'd' + d.id, reach: d.what === 'item' ? DROPS.reach : DROPS.walk, far: A.loot.far })),
+      ...sim.drops.list.filter(d => !sim.drops.flying(d) && Math.abs(d.y - h.y) < DROPS.up && this.lain(d)).map(d => ({ x: d.x, z: d.z, key: 'd' + d.id, reach: d.what === 'item' ? DROPS.reach : DROPS.walk, far: A.loot.far })),
       ...sim.chests.list.filter(c => Math.abs(c.y - h.y) < CHESTS.up).map(c => ({ x: c.x, z: c.z, key: 'c' + c.id, reach: CHESTS.reach, far: A.loot.chest })),
     ].filter(t => flat(t, h) < t.far && (a.tried.get(t.key) || 0) < A.loot.tries);
     if (!list.length) return void ((a.done = true), (this.inp = NO_INPUT));
-    const t = list.reduce((b, o) => (flat(o, h) < flat(b, h) ? o : b)), by = !!(sim.drops.near() || sim.chests.near());
-    if (!by && flat(t, h) > t.reach * 0.5) {
+    this.reach(list.reduce((b, o) => (flat(o, h) < flat(b, h) ? o : b)), a.tried);
+  }
+  // to a drop or a chest `t`, and F by it (`tried`: its key → her tries at it)
+  reach(t, tried) {
+    const sim = this.sim, h = sim.hero, by = !!(sim.drops.near() || sim.chests.near()), d = flat(t, h);
+    if (!by && d > t.reach * 0.5) {
+      // (her last metres straight: her ways' squares are coarser than that, and their end beside a thing 3 m off
+      // read as «she cannot come there», so she let the thing be at her feet; not nearer for a while: let be)
+      if (d < A.loot.close) {
+        const c = this.closing;
+        if (!c || c.key !== t.key || d < c.best - 0.1) this.closing = { key: t.key, best: d, since: this.n };
+        else if ((this.n - c.since) * TICK > A.loot.stuck) return void (tried.set(t.key, A.loot.tries), (this.inp = NO_INPUT));
+        const aim = Math.atan2(t.x - h.x, t.z - h.z);
+        return void (this.inp = { ...NO_INPUT, mx: Math.sin(aim), mz: Math.cos(aim), aim });
+      }
       this.toward(t, t.reach * 0.4);
-      if (this.blind) a.tried.set(t.key, A.loot.tries); // (where she cannot come: let be)
+      if (this.blind) tried.set(t.key, A.loot.tries); // (where she cannot come: let be)
       return;
     }
-    a.tried.set(t.key, (a.tried.get(t.key) || 0) + 1);
+    tried.set(t.key, (tried.get(t.key) || 0) + 1);
     // (F only when there is a thing or a chest to take: else F would get her into her car, if it stands by)
     this.inp = { ...NO_INPUT, aim: h.yaw, use: by };
+  }
+  // has drop `d` lain its while (A.loot.ripe: its own whole seconds, by its number)? (a hand does not grab it as it falls)
+  lain(d) {
+    const [r0, r1] = A.loot.ripe;
+    return (this.sim.tick - d.at) * TICK >= r0 + (d.id % (r1 - r0 + 1));
+  }
+  // the nearest drop that has lain its while (A.loot.ripe) within A.loot.back m and is not let be, or null
+  ripe() {
+    const sim = this.sim, h = sim.hero;
+    let best = null;
+    for (const d of sim.drops.list) {
+      const key = 'd' + d.id;
+      if (!this.lain(d) || Math.abs(d.y - h.y) >= DROPS.up || (this.picks.get(key) || 0) >= A.loot.tries) continue;
+      const t = { x: d.x, z: d.z, key, reach: d.what === 'item' ? DROPS.reach : DROPS.walk };
+      if (flat(t, h) < A.loot.back && (!best || flat(t, h) < flat(best, h))) best = t;
+    }
+    return best;
   }
 
   // ---- a stroll: through a town's streets, walking

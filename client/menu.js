@@ -22,6 +22,7 @@ import { CLASSES } from '../shared/config/classes.js';
 import { isTouch } from './phone.js';
 
 const CHOSEN = 'gtamidfable.chosen'; // (sessionStorage: chosen in this tab)
+const GO = 'gtamidfable.go'; // (sessionStorage: this load is a new heroine's first: she goes straight into play)
 const PHONE = isTouch(); // (a phone has no mouse and no keys: its lines say a tap, and the keys' names go)
 const T = {
   wallet: ['Продолжить героем кошелька', 'Твой герой хранится на сервере по кошельку'],
@@ -63,7 +64,24 @@ const session = {
       sessionStorage.removeItem(CHOSEN);
     } catch {}
   },
+  // (a new game loads the page again: the word that this load is its first is left for it, and taken once)
+  go: () => {
+    try {
+      sessionStorage.setItem(GO, '1');
+    } catch {}
+  },
+  went: () => {
+    try {
+      const was = sessionStorage.getItem(GO) === '1';
+      sessionStorage.removeItem(GO);
+      return was;
+    } catch {
+      return false;
+    }
+  },
 };
+// the page was loaded by a way between the maps (the ship, a portal: client/map-way.js)
+const arrived = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('at');
 
 // a click inside the menu is not a click into the game (the start screen takes the mouse on a click)
 const quiet = el => (el.addEventListener('click', e => e.stopPropagation()), el);
@@ -98,9 +116,16 @@ export class Menu {
     this.own = document.createElement('div'); // (the settings' own lines: the sound, the language, back)
     /** What the pause's lines do: the game's own deeds (`give`). @type {Record<string, () => void> | null} */
     this.acts = null;
+    /**
+     * She is on her way into play: a new heroine's first load, or a load in the middle of her way (the ship, a
+     * portal). The start screen is then one line, «click to play», over the clear world (a browser gives the mouse
+     * only at a click), never «Пауза» with its menu and the keys' help; once she plays, it is the pause's again.
+     */
+    this.go = false;
     settings.append(...panels, this.own);
-    if (session.get()) this.choose(online ? playsAs() || 'guest' : '');
+    if (session.get()) (this.go = session.went() || arrived()), this.choose(online ? playsAs() || 'guest' : '');
     else this.show();
+    document.body.classList.toggle('go', this.go);
   }
 
   /** The first screen: whom she plays. */
@@ -109,10 +134,10 @@ export class Menu {
     if (this.online) {
       items.push(signedIn() ? button(T.wallet, () => this.choose('wallet')) : button(T.walletIn, e => this.signIn(/** @type {HTMLButtonElement} */ (e.currentTarget))));
       if (hadGuest() && playsAs() !== 'wallet') items.push(button(T.guest, () => this.choose('guest')));
-      items.push(this.twice(T.newGuest, T.sure, hadGuest(), () => (newGuest(), this.choose('guest'))));
+      items.push(this.twice(T.newGuest, T.sure, hadGuest(), () => (newGuest(), (this.go = true), document.body.classList.add('go'), this.choose('guest'))));
     } else {
       if (hasSave()) items.push(button(T.solo, () => this.choose('')));
-      items.push(this.twice(T.newSolo, T.sureSolo, hasSave(), () => (startAnew(), session.set(), location.assign(freshAddress()))));
+      items.push(this.twice(T.newSolo, T.sureSolo, hasSave(), () => (startAnew(), session.set(), session.go(), location.assign(freshAddress()))));
     }
     items.push(button(T.pick, () => document.body.classList.toggle('pick')), button(T.settings, () => this.openSettings()));
     const token = button(T.token, null);
@@ -164,6 +189,13 @@ export class Menu {
     this.el.hidden = false; // (chosen before this load, the first screen was never shown: its place is the pause's lines now)
     this.pause();
     this.resolve();
+  }
+
+  /** She plays: from now on the start screen is the pause's (its menu, the keys' help). */
+  played() {
+    if (!this.go) return;
+    this.go = false;
+    document.body.classList.remove('go');
   }
 
   /**

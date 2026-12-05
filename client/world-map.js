@@ -10,6 +10,8 @@
 // back when the map shuts; the game runs on). The left button drags it (the world's point under the cursor follows
 // the cursor), the wheel zooms smoothly to the point under the cursor, + and − by the steps of MAP.zoom, Space or the
 // middle button bring it back to her; a mark under the cursor gives a small card of what it is (client/map-cards.js).
+// The farm zone of her auto-battle is painted on it (client/map-zone.js: with its brush or eraser chosen, the left
+// button paints and the map is not dragged).
 // A real city (Warsaw on the old map: shared/home.js) lies past the world's edge and is a picture of its own
 // (map-paint.js paintCity). Only the pictures the view reaches are painted.
 // Where nothing can be drawn (the page's test in Node) everything is still worked out, and nothing is shown.
@@ -133,6 +135,8 @@ export class WorldMap {
     /** @type {{title:string, lines:string[]}|null} */
     this.card = null;
     this.cost = 0; // ms its last frame took while open (tools/headless/map-shots.mjs reads it)
+    /** The farm zone's tool (client/map-zone.js puts itself here), or null. @type {import('./map-zone.js').MapZone | null} */
+    this.zone = null;
     this.listen();
   }
 
@@ -142,7 +146,8 @@ export class WorldMap {
     const el = this.el;
     el.addEventListener('pointerdown', e => {
       e.preventDefault(); // (the middle button would start the page's own scrolling)
-      if (e.button === 0) this.press(e.clientX, e.clientY);
+      // (a second finger with the zone's brush chosen is a pinch's, not a stroke's: client/touch.js)
+      if (e.button === 0 && (e.isPrimary !== false || !this.zone || !this.zone.tool)) this.press(e.clientX, e.clientY);
       else if (e.button === 1) this.home();
     });
     // (the button let go out of the window sends no mouseup here: the next move tells it)
@@ -169,13 +174,15 @@ export class WorldMap {
   press(x, y) {
     const [gx, gz] = fromScreen(this.view, x, y);
     this.grab = true;
-    this.pin = { gx, gz, px: x, py: y };
     this.mouse = { x, y };
+    if (this.zone && this.zone.press(x, y)) return void (this.pin = null); // (the zone's brush or eraser: a stroke, no drag)
+    this.pin = { gx, gz, px: x, py: y };
   }
 
   /** The cursor is at a point: it drags the map if the button is held (the point it took follows it), else it points. */
   move(x, y) {
     this.mouse = { x, y };
+    if (this.grab && this.zone && this.zone.move(x, y)) return;
     if (!this.grab || !this.pin || (x === this.pin.px && y === this.pin.py)) return;
     this.follow = false;
     this.pin.px = x;
@@ -185,6 +192,7 @@ export class WorldMap {
   /** The left button let go. (A zoom that eases still keeps its point under the cursor.) */
   release() {
     this.grab = false;
+    this.zone?.release();
   }
 
   /** Back to her: the map follows her again. */
@@ -263,6 +271,7 @@ export class WorldMap {
       else if (seen.includes('world')) lay(this.world, -W.edge, -W.edge, 2 * W.edge);
       for (const m of W.realCities || []) if (seen.includes(m.id)) lay(this.cities.get(m.id), m.x0, m.z0, 2 * m.half);
       this.rim(g, v);
+      this.zone?.draw(g, v, r);
       this.drawPlaces(g, v);
       this.drawMarks(g, v);
       this.names(g, v);
@@ -290,6 +299,7 @@ export class WorldMap {
     document.body.classList.toggle('map-open', open);
     this.grab = false;
     this.mouse = this.hot = this.card = null;
+    this.zone?.shown(open);
     if (open) this.home();
   }
 
@@ -306,7 +316,8 @@ export class WorldMap {
   // the mark under the cursor (the nearest within MAP.hover px that has a card), and its card
   point(sim, v) {
     this.hot = this.card = null;
-    if (this.mouse && !this.grab) {
+    const tool = !!(this.zone && this.zone.tool); // (the zone's brush: no card under it, its own round at the cursor)
+    if (this.mouse && !this.grab && !tool) {
       let best = MAP.hover;
       const near = m => {
         const [sx, sy] = toScreen(v, m.x, m.z), d = Math.hypot(sx - this.mouse.x, sy - this.mouse.y);
@@ -317,7 +328,7 @@ export class WorldMap {
       for (const p of this.places) if (this.drawn(p)) near(p);
       for (const m of this.marks) near(m);
     }
-    const cursor = this.grab ? 'grabbing' : this.hot ? 'pointer' : 'grab';
+    const cursor = tool ? 'crosshair' : this.grab ? 'grabbing' : this.hot ? 'pointer' : 'grab';
     if (this.el.style.cursor !== cursor) this.el.style.cursor = cursor;
   }
 

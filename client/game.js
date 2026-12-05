@@ -23,7 +23,7 @@ import { islandHaze, HAZE, HAZE_PAINT } from './island-haze.js';
 import { Terrain } from './terrain.js';
 import { TreesView, treePics } from './trees.js';
 import { ForestView, PIC as FLOOR_PIC } from './forest.js';
-import { Gfx, PRESETS } from './gfx.js';
+import { Gfx, PRESETS, firstGfx } from './gfx.js';
 import { Atmosphere } from './atmosphere.js';
 import { Weather } from './weather.js';
 import { chosenLook, mountLooks, clockAt } from './look.js';
@@ -76,6 +76,7 @@ import { TalkScene } from './talk-scene.js';
 import { Intro } from './intro.js';
 import { JournalView } from './journal.js';
 import { AutoView } from './autobattle.js';
+import { MapZone } from './map-zone.js';
 import { NpcViews } from './npc-view.js';
 import { HopeVillage } from './hope-village.js';
 import { isDeveloper, devLine } from './dev.js';
@@ -111,7 +112,7 @@ const BUDGET = { land: 5, city: 4 };
 // builds the tiles by her at once and a further one every sixth time it is asked (a tile is a long frame); asked this
 // many times, it has built every tile in sight (36 of them on the highest graphics) before the first picture
 const CITY_ASKS = 300;
-const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: isTouch() ? 'Нажми на мир, чтобы играть' : 'Пауза', online: 'Меню · онлайн игра идёт дальше', menu: 'Как будешь играть?', again: isTouch() ? 'Нажми на экран, чтобы снова управлять' : 'Кликни в окно игры, чтобы снова управлять' };
+const TEXT = { world: 'Строю мир…', scene: 'Рисую карту…', city: 'Строю город…', models: 'Загружаю модели…', play: isTouch() ? 'Нажми на мир, чтобы играть' : 'Пауза', go: isTouch() ? 'Нажми, чтобы играть' : 'Кликни, чтобы играть', online: 'Меню · онлайн игра идёт дальше', menu: 'Как будешь играть?', again: isTouch() ? 'Нажми на экран, чтобы снова управлять' : 'Кликни в окно игры, чтобы снова управлять' };
 
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
 const QUIET = { update() {}, setQuality() {} }; // (a drawer of the old map's on the island: nothing to draw)
@@ -127,7 +128,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const say = async key => (splashStep(key, TEXT[key]), hud.start(TEXT[key]), await nextFrame(), await nextFrame());
   const landed = inFlight(mapName()); // (come through a portal from the other map: the flight goes on while the map is built, client/map-way.js)
   // the look of the picture (client/look.js), before anything is built: it words the shaders every material gets
-  const atmo = new Atmosphere(chosenLook());
+  const atmo = new Atmosphere(chosenLook(undefined, undefined, firstGfx(renderer))); // (none chosen: the look of her graphics preset)
   if (mapName() !== 'world') islandHaze(undefined, atmo.look.paint ? HAZE_PAINT : HAZE); // (the island's haze lies low: worded into the shaders after the look's, before any is built)
   mountLooks(document.getElementById('look'), atmo.key);
   // the menu (client/menu.js): whom she plays and the settings, chosen while the world is built; online she joins the
@@ -309,7 +310,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const pilot = pilotComing ? new (await pilotComing).Pilot({ sim, net, input, cam, talk, sound, hud: /** @type {HTMLElement} */ (document.getElementById('hud')) }) : null;
   const worldMap = new WorldMap(document.getElementById('map'), W); // the map of the world, M
   const touch = touchComing ? new (await touchComing).Touch({ sim, input, cam, talk, journal, worldMap }) : null; // (a phone: fingers give the keys)
-  const auto = pilot ? null : new AutoView({ sim, net, input, cam, hud, journal, touch }); // the auto-battle: B, a phone's «Ещё»; a task pressed in the journal (client/autobattle.js)
+  const farm = new MapZone(worldMap, mapName()); // the auto-battle's farm zone, painted on the map (client/map-zone.js)
+  const auto = pilot ? null : new AutoView({ sim, net, input, cam, hud, journal, touch, farm }); // the auto-battle: B, a phone's «Ещё»; a task pressed in the journal (client/autobattle.js)
   for (const first of ['pointerdown', 'keydown', 'touchend']) addEventListener(first, () => sound.wake()); // (a finger lets the sound be heard only as it is lifted)
   addEventListener('keydown', e => e.code === 'KeyN' && !e.repeat && !e.ctrlKey && input.locked && hud.note(sound.toggle() ? 'Звук включён' : 'Звук выключен'));
   // the step the day's hour is of: the room's online (as her page draws the others, and on to now), the Sim's alone
@@ -341,8 +343,9 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (net && wasPlaying && !playing) hud.note(TEXT.again);
     wasPlaying = playing;
     played = played || playing;
+    if (playing) menu.played(); // (a new heroine, or one off the ship, has clicked into the game: the start screen is the pause's from now on)
     // (online, after Esc the menu comes back over the game, which plays on: input.paused)
-    hud.start(!menu.done ? TEXT.menu : (net && net.wait) || (playing || (net && played && !input.paused) ? '' : net ? TEXT.online : TEXT.play));
+    hud.start(!menu.done ? TEXT.menu : (net && net.wait) || (playing || (net && played && !input.paused) ? '' : menu.go ? TEXT.go : net ? TEXT.online : TEXT.play));
     classPick.update(!playing, dt);
     // (online the game does not stand while she is on the start screen: the others play on, and so does her game,
     // with no key pressed; what the server said since the last frame puts it right first)
@@ -416,7 +419,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     lootFx.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z }, moved, things && things.wear);
     chestsView.update(sim, { x: hero.x, y: heroView.y, z: hero.z }, camera.position, moved, t);
     roadView.update(sim);
-    chestFeed.update(sim, dt);
+    chestFeed.update(sim);
     enchantFx.update(sim, camera.position, dt, t);
     juice.update(sim, camera, { x: hero.x, y: heroView.y, z: hero.z, yaw: hero.yaw }, dt, moved);
     if (bossFx) bossFx.update(moved);
@@ -507,7 +510,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream };
+  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, farm, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream };
   Object.assign(window, { game });
   return game;
 }

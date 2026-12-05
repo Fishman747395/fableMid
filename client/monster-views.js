@@ -24,7 +24,9 @@ let Flames = null;
 import('./wisp-fx.js').then(m => (Flames = m), () => {});
 
 const DRAW = 170; // m from the camera: the creatures nearer than this are drawn
-const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45 }; // a creature's health over its head: m wide, high, over it; shown from this near
+// a creature's health over its head: m wide, high, over it; shown from this near, and not nearer the camera than
+// `close` m (her pet stands between her and the camera: its bar there was a green slab across the picture's foot)
+const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45, close: 4 };
 const LOOK = {
   follow: 22, // a second: how fast the picture takes the Sim's place
   step: 9, swing: 0.7, // its legs: rad of a step's turn for each m walked; rad they swing
@@ -236,7 +238,8 @@ class BeastView {
     if (this.spin) this.spin.rotation.y = t * 2.4;
 
     // its health over its head, when it is not whole or in a fight, from near
-    const show = !lies && !flies && (m.hp < m.max || m.foe || this.mark) && Math.hypot(eye.x - A.x, eye.z - A.z) < BAR.near * Math.max(1, (m.k || 1) / 2);
+    const far = Math.hypot(eye.x - A.x, eye.z - A.z);
+    const show = !lies && !flies && (m.hp < m.max || m.foe || this.mark) && far < BAR.near * Math.max(1, (m.k || 1) / 2) && far > BAR.close;
     this.back.visible = this.bar.visible = !!show;
     if (show) {
       const w = BAR.w * Math.max(1, m.r * 1.4), y = (m.h + (S.float || 0) * (m.k || 1)) + BAR.over, part = Math.max(0, m.hp / m.max);

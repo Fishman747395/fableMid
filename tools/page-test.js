@@ -38,6 +38,24 @@ const { sim, input, carViews, cam } = game;
 assert.ok(!game.menu.done && !document.getElementById('menu').hidden, 'the menu is not on the start screen, or the game may be played before she chose');
 game.menu.choose('');
 assert.ok(game.menu.done, 'her choice in the menu does not let the game be played');
+// a new heroine's first load (the word «Создать героя» left for it), and a load on her way (?at=: the ship, a portal):
+// the start screen is «click to play», not the pause; once she plays, and at a plain reload, it is the pause's
+{
+  const { Menu } = await import('../client/menu.js');
+  const kept = new Map([['gtamidfable.chosen', '1'], ['gtamidfable.go', '1']]), was = globalThis.sessionStorage, search = location.search;
+  globalThis.sessionStorage = /** @type {any} */ ({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: k => void kept.delete(k) });
+  const make = () => new Menu(document.createElement('div'), document.createElement('div'), [], { online: false });
+  const first = make();
+  assert.ok(first.done && first.go && !kept.has('gtamidfable.go'), 'a new heroine\'s first load is the pause, or the word of it is kept for the next load');
+  first.played();
+  assert.ok(!first.go && !make().go, 'once she plays, or at a plain reload, the start screen is still «click to play»');
+  location.search = '?map=island&at=ship';
+  assert.ok(make().go, 'off the ship she lands on the pause');
+  location.search = search;
+  globalThis.sessionStorage = was;
+  document.body.classList.remove('go');
+  game.menu.played();
+}
 // the pause's menu (Esc lets the mouse go): its lines; the map opened from it is over the game, and its Esc comes back to the pause
 {
   // (the page's test DOM keeps no children: the lines are caught as the menu lays them out)
@@ -215,6 +233,14 @@ sim.monsters.damage(orc, 1e9, 'hero');
 t = await runFrames(90, 16, t); // (and the kill's sparks and number are gone: the blow's part below counts its own)
 assert.ok(sim.pet.it && monsterViews.views.has('pet') && !monsterViews.views.has(orc.id) && !('orc' in sim.loot.cards) && !tameFx.circle.visible && !tameFx.sign.visible, 'tamed, the creature is not drawn as her pet, its card is not spent, or its mark is still drawn');
 assert.ok(text('pet').startsWith('Орк · ур. 1') && hud.lines.some(l => l.text.startsWith('Приручено: Орк')), `the pet's line says «${text('pet')}»`);
+// (her pet's health is not drawn by the camera: it stands between her and the camera, and its bar there lay across the picture's foot)
+{
+  // (its view drawn for a camera 12 m and 1.5 m from it: nothing of the Sim is moved)
+  const p = sim.pet.it, v = monsterViews.views.get('pet'), hurt = { ...p, hp: p.max / 2 };
+  const seen = far => (v.update(hurt, false, { x: p.x + far, y: p.y + 2, z: p.z }, 0, 0, sim.world), v.bar.visible);
+  const far = seen(12), near = seen(1.5);
+  assert.ok(far && !near, `her pet's health: 12 m from the camera ${far ? 'shown' : 'hidden'}, 1.5 m from it ${near ? 'shown' : 'hidden'}`);
+}
 // an order (the middle button, or Ctrl + the left one): the ray from the camera meets the ground before her, the pet is sent there; Tab lists her things
 input.pressed.add('Order');
 t = await runFrames(3, 16, t);
@@ -254,7 +280,10 @@ console.log(`  ok  the creatures: drawn, named, tamed with a card and T, ordered
   assert.ok(v.core.material.color.getHex() !== 0 && v.core.material === dropsView.mats[3].core && v.ring.material === dropsView.mats[3].ring && v.tilt.visible && v.base.visible, 'the beam is not of its tier\'s colour, or no ring of its colour lies round it');
   // (the things of the ground and of the moment of a pickup were made as the page began, and given to the video card
   // in the frames of its heat: every place's ring and flash among the places drawn then; the moment draws juice-fx.js's)
-  assert.ok(dropsView.slots.every(o => o.ring.parent === o.tilt && o.tilt.parent === o.lit && o.flash.parent === o.lit && dropsView.things.includes(o.lit) && o.lit.parent === game.glow.root && o.lit.children.every(c => !c.frustumCulled)), 'a drop\'s ring or flash was not made with the page, among what is drawn in its heat');
+  assert.ok(dropsView.slots.every(o => o.ring.parent === o.tilt && o.tilt.parent === o.lit && o.flash.parent === o.soft && dropsView.things.includes(o.lit) && dropsView.things.includes(o.soft) && o.lit.parent === game.glow.root && [...o.lit.children, ...o.soft.children].every(c => !c.frustumCulled)), 'a drop\'s ring or flash was not made with the page, among what is drawn in its heat');
+  // (the flash where it lands and the soft light under it are laid over the picture in its tier's colour, never added
+  // nor among what glows: added light on a bright meadow whites out the thing and her)
+  assert.ok(dropsView.slots.every(o => [o.flash, o.base].every(q => q.parent === o.soft && q.material.blending === THREE.NormalBlending)) && v.base.material.opacity < 0.5, 'a drop\'s flash or its soft light is added to the picture');
   assert.ok(game.lootFx && game.lootFx.lines.length > 0 && game.lootFx.call.el && game.lootFx.edge.el && game.juice.rings.length && game.juice.things.includes(game.juice.rings[0].mesh), 'the moment of a pickup has no lines, no bigger line, no glow of the screen\'s edges, or juice-fx.js\'s rings');
   assert.ok(text('hint').startsWith('F — подобрать: ') && text('hint').endsWith('(красная)'), `by a thing, the screen says «${text('hint')}»`);
   // the things' module has come after the start (client/things.js): the thing's card is by it, with what it gives and
@@ -438,6 +467,14 @@ console.log('  ok  the look of a blow: the trail, the sparks, the number, the sh
 {
   const { juice, kills, heroView } = game, killsEl = document.getElementById('kills');
   assert.ok(kills.n === killsWas + 1 && !killsEl.hidden && kills.num.textContent === String(killsWas + 1) && juice.stars.some(o => o.left > 0 || o.mesh.visible), `the kill is not counted (${kills.n}), or her blow left no star`);
+  // (a star is never wider than a share of its way from the camera: a creature felled by the camera does not white the picture out)
+  {
+    const { JUICE } = await import('../client/juice-fx.js'), far = 1.5;
+    juice.star(camera.position.x, camera.position.y, camera.position.z - far, JUICE.star.size.crit, JUICE.cyan);
+    t = await runFrames(6, 16, t);
+    const star = juice.stars.find(o => o.left > 0 && Math.abs(o.mesh.position.distanceTo(camera.position) - far) < 1);
+    assert.ok(star && star.mesh.scale.x <= far * JUICE.star.most * 1.3 + 0.5 && star.mesh.scale.x < JUICE.star.size.crit / 2 && star.mesh.material.opacity <= JUICE.star.see, `a star ${far} m from the camera is ${star && star.mesh.scale.x.toFixed(2)} m across`);
+  }
   t = await runFrames(40, 16, t);
   const wolf = sim.monsters.add('wolf', h.x, h.z + 3, { home: { x: h.x, z: h.z + 3 }, hp: 50 });
   wolf.dmg = 0;
@@ -482,7 +519,7 @@ console.log('  ok  the look of a blow: the trail, the sparks, the number, the sh
   const { setLevel } = await import('../shared/progress.js'), { MAX_LEVEL } = await import('../shared/config/progress.js');
   setLevel(sim, 1);
   t = await runFrames(1, 16, t);
-  assert.ok(sim.levels && text('lvlRank') === 'D' && text('lvlText') === 'Ур. 1' && /^0 \/ \d+$/.test(text('xpText')) && text('spells').includes('E Вихрь (ур. 3)'), `her level is not on the screen: «${text('lvlRank')} ${text('lvlText')} ${text('xpText')}», «${text('spells')}»`);
+  assert.ok(sim.levels && text('lvlRank') === 'D' && text('lvlText') === 'Ур. 1' && /^0 \/ \d+$/.test(text('xpText')) && !text('spells').includes('Вихрь') && text('spells').startsWith('ПКМ Выпад'), `her level is not on the screen: «${text('lvlRank')} ${text('lvlText')} ${text('xpText')}», «${text('spells')}»`);
   input.pressed.add('KeyE');
   t = await runFrames(2, 16, t);
   assert.ok(!h.spell && hud.lines.some(l => l.text === '«Вихрь» откроется на уровне 3'), 'a spell her level has not opened was cast, or she was not told why not');
@@ -492,6 +529,36 @@ console.log('  ok  the look of a blow: the trail, the sparks, the number, the sh
   console.log('  ok  her level on the screen: rank, level, experience; a spell not opened yet is not cast; the developer\'s level');
 }
 
+// a level won and a rare thing out of a chest are moments on her, as a rare drop taken is, and winning is heard
+{
+  const { lootFx, juice, sound } = game, heard = () => ((sound.played.length = 0), 0); // (the last sounds are a short list that forgets: begun anew before each)
+  let n = heard();
+  sim.tell('lvlUp', { lvl: 7, rank: '', tier: '', spells: [] });
+  t = await runFrames(2, 16, t);
+  assert.ok(lootFx.call.life > 0 && lootFx.call.head.textContent === 'Новый уровень' && lootFx.call.name.textContent === '7' && lootFx.glow.tier === 4 && juice.rings.some(r => r.left > 0), 'a level won is no moment on her');
+  assert.ok(sound.played.slice(n).includes('tamed') && sound.played.slice(n).includes('raise'), `a level won is not heard (${sound.played.slice(n)})`);
+  const red = lootFx.count[4];
+  n = heard();
+  sim.tell('noobChest', { name: 'Забрало ужаса', tier: 4 });
+  sim.tell('noobDone', { q: 'chest' });
+  t = await runFrames(2, 16, t);
+  assert.ok(lootFx.count[4] === red + 1 && lootFx.call.name.textContent === 'Забрало ужаса' && lootFx.call.head.textContent === 'Красная вещь', 'a red thing out of a chest has no moment');
+  assert.ok(sound.played.slice(n).filter(k => k === 'tamed').length >= 2 && sound.played.slice(n).includes('raise'), `a chest opened or a lesson learnt is not heard (${sound.played.slice(n)})`);
+  sim.tell('noobChest', { name: 'Стальной клинок', tier: 1 });
+  t = await runFrames(2, 16, t);
+  assert.ok(lootFx.call.name.textContent === 'Забрало ужаса', 'a common thing out of a chest is called as a rare one');
+}
+// the news: an empty record read is no news; her pet's levels are one line, the newest
+{
+  sim.tell('loaded', { things: 0, cards: 0, pet: '', lvl: 0 });
+  for (const lvl of [2, 3, 4]) sim.tell('petLvl', { lvl });
+  t = await runFrames(2, 16, t);
+  const pets = hud.lines.filter(l => l.text.startsWith('Питомец: уровень'));
+  assert.ok(!hud.lines.some(l => l.text.startsWith('Сохранение')) && pets.length === 1 && pets[0].text === 'Питомец: уровень 4', `the news: ${hud.lines.map(l => l.text).join(' | ')}`);
+  sim.tell('loaded', { things: 2, cards: 1, pet: '', lvl: 0 });
+  t = await runFrames(2, 16, t);
+  assert.ok(hud.lines.some(l => l.text === 'Сохранение загружено: вещей 2, видов карт 1'), 'a record with things in it is read without a word');
+}
 // her spells and her dash: the keys reach the Sim; the screen shows her mana and what is not ready yet; the storm's
 // trail goes round her; with no mana she is told so
 const troll = sim.monsters.add('yeti', h.x, h.z + 5, { home: { x: h.x, z: h.z + 5 }, hp: 100 }), mpBar = document.getElementById('mpFill');
@@ -1183,6 +1250,29 @@ console.log(`  ok  an invasion: ${monsterViews.views.size} creatures drawn, the 
   assert.ok(!worldMap.card || worldMap.hot.k !== 'pack', 'a card stays with the cursor off the pack');
   worldMap.camps.delete(homeKey(stands.x, stands.z));
   sim.monsters.packs = packs;
+  // the farm zone's tools on the map (client/map-zone.js): with none chosen the map is dragged as above; with the brush
+  // a stroke paints the zone and the map stays where it is; it is kept under this map's name (the auto-battle's part,
+  // on the island's page: tools/island-page-test.js)
+  {
+    const { farm } = game, { ZONE } = await import('../client/map-zone.js');
+    worldMap.home();
+    t = await runFrames(2, 16, t);
+    const v0 = { ...worldMap.view };
+    assert.ok(worldMap.zone === farm && !farm.tool && !farm.bar.hidden && !farm.stamps.length, 'the map has no farm zone\'s bar, or a zone before any was painted');
+    farm.pick('brush');
+    worldMap.press(300, 250);
+    worldMap.move(380, 300);
+    t = await runFrames(1, 16, t);
+    worldMap.release();
+    t = await runFrames(1, 16, t);
+    const [x0, z0] = fromScreen(v0, 300, 250), [x1, z1] = fromScreen(v0, 380, 300), kept = JSON.parse(localStorage.getItem(ZONE.key + 'world'));
+    assert.ok(farm.stamps.length >= 3 && Math.hypot(farm.stamps[0].x - x0, farm.stamps[0].z - z0) < 2 && Math.hypot(farm.stamps.at(-1).x - x1, farm.stamps.at(-1).z - z1) < farm.stamps.at(-1).r, `a stroke of the brush laid ${farm.stamps.length} rounds, not from where it began to where it ended`);
+    assert.ok(worldMap.follow && worldMap.view.cx === v0.cx && worldMap.view.cz === v0.cz && !input.pressed.size, 'the brush\'s stroke dragged the map, or was a key of hers');
+    assert.ok(kept.length === farm.stamps.length && kept[0][0] === farm.stamps[0].x && worldMap.el.style.cursor === 'crosshair', 'the zone painted is not kept, or the cursor is not the brush\'s');
+    farm.clear();
+    farm.pick('brush'); // (let go: the map is dragged again)
+    assert.ok(!farm.stamps.length && !farm.tool && localStorage.getItem(ZONE.key + 'world') === '[]', '«Стереть всё» left a zone');
+  }
   // M again: the mouse is asked back for the game at once (a key may ask for it), and meanwhile the game is played on
   input.toggleMap();
   assert.ok(asks === 1 && !input.map && input.back && input.playing, 'M did not ask the mouse back for the game');

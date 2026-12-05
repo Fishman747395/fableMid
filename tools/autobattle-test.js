@@ -11,13 +11,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TICK } from '../shared/config/core.js';
+import { TICK, SPELLS } from '../shared/config/core.js';
 import { ISLE } from '../shared/config/island.js';
 import { LANDS } from '../shared/config/worldgen.js';
 import { QUESTS } from '../shared/config/quests.js';
 import { LESSONS, NOOB } from '../shared/config/noob.js';
 import { AUTOPILOT } from '../shared/config/autopilot.js';
 import { AUTOBATTLE as B } from '../shared/config/autobattle.js';
+import { DROPS } from '../shared/config/bestiary.js';
 import { buildIsland } from '../shared/island.js';
 import { buildNoob } from '../shared/noob-island.js';
 import { buildMine } from '../shared/mine-map.js';
@@ -27,6 +28,7 @@ import { need, sees, setLevel } from '../shared/progress.js';
 import { packInput, readInput } from '../shared/protocol.js';
 import { Autopilot } from '../shared/autopilot.js';
 import { AutoBattle } from '../shared/autobattle.js';
+import { Zone, stamp, erase, readZone, packZone } from '../shared/farm-zone.js';
 import { SafeWays, guard, landGuard, handsOnly, bossPack, landOf, landOpen, ringNear, ringsOf, routeOpen, villaNear } from '../shared/autobattle-safe.js';
 import { nearestRoad, route } from '../shared/autopilot-drive.js';
 import { placeOf } from '../shared/quest-places.js';
@@ -258,6 +260,33 @@ test('an hour of a new heroine: mostly hunting (the owner: she hits creatures mo
   assert.ok(b2.act.to || b2.act.done, 'a drive begun at the wheel has no place');
 });
 
+test('what her kills leave: let lie its 5-10 s, then picked up, gone back for if she has run on; none left at her feet', () => {
+  // (the owner: in 7 levels not one thing picked up; a drop lies DROPS.life s and a hunt as long, and her ways' end beside
+  // a drop 2-3 m off read as «she cannot come there»: 15 minutes measured, 0 things picked up before, 90-96 % of drops after)
+  const sim = heroine('archer', { lvl: 8 }), bot = new AutoBattle(sim), seen = new Map(), [r0] = AUTOPILOT.loot.ripe;
+  let gone = 0, taken = 0;
+  const early = [], ages = [];
+  play(sim, bot, 15 * 60, () => {
+    const now = new Set(sim.drops.list.map(d => d.id));
+    for (const d of sim.drops.list) if (!seen.has(d.id)) seen.set(d.id, { at: d.at, what: d.what });
+    for (const [id, s] of seen) {
+      if (now.has(id) || s.out) continue;
+      s.out = true;
+      gone++;
+      const lain = (sim.tick - s.at) * TICK;
+      if (lain < DROPS.life - 1) taken++;
+      if (s.what !== 'item' || lain >= DROPS.life - 1) continue;
+      ages.push(lain);
+      // (a thing lying beside a ripe one goes with it at the one F: 4.8 s measured; never as it falls)
+      if (lain < r0 / 2) early.push(lain.toFixed(1));
+    }
+  });
+  assert.ok(gone >= 10 && taken / gone >= 0.8, `of ${gone} drops gone, ${taken} picked up`);
+  const mid = ages.sort((a, b) => a - b)[ages.length >> 1];
+  assert.ok(!early.length && mid >= r0, `things picked up as they fell: ${early.join(', ')} s; half sooner than ${mid.toFixed(1)} s`);
+  console.log(`      (15 minutes: ${taken} of ${gone} drops picked up; things ${ages.length}, half within ${mid.toFixed(1)} s)`);
+});
+
 test('the town\'s bounties: taken only in a stay whose packs of her level are their creatures, and only by their giver; handed in by him, or within a walk as her stay ends; no time left for errands: none', () => {
   const sim = heroine('blade'), bot = new AutoBattle(sim), S = sim.quests.side, T = bot.tasks, sq = placeOf(W, 'hope-square'), far = { x: sq.x + 3000, z: sq.z };
   sim.quests.i = 1; // (past the elder)
@@ -348,6 +377,146 @@ test('online: the auto-battle plays a page\'s game against the room (the island,
   assert.ok(p.sim.quests.i >= 1 && link.sim.quests.i === p.sim.quests.i, `her main task online: the room's ${p.sim.quests.i}, her page's ${link.sim.quests.i}`);
   assert.ok(Math.hypot(link.sim.hero.x - p.sim.hero.x, link.sim.hero.z - p.sim.hero.z) < 1, 'her page and the room have her in two places');
   console.log(`      (online, 8 min: ${R.kills} kills, level ${p.sim.hero.lvl}, main task ${p.sim.quests.i}, side handed in ${p.sim.quests.side.done.length}; ${far.toFixed(0)} m from where she came in)`);
+});
+
+// ---------------------------------------------------------------- the farm zone (shared/farm-zone.js, autobattle-zone.js)
+const K = B.zone;
+// m a place is out of a zone (0: in it)
+const outOf = (Z, b) => Math.max(0, Math.min(...Z.c.map(c => flat(c, b) - c.r)));
+// the place with the most packs she may fight (levels lvl - 3 .. lvl + 1) within `r` m of it, 300..2500 m from her
+function farmAt(sim, r) {
+  const h = sim.hero, ok = p => p.y === undefined && !bossPack(p) && !p.dummy && !p.test && sees(sim, p.tier) && p.lv <= h.lvl + 1 && p.lv >= h.lvl - 3;
+  let best = null, bn = 0;
+  for (const p of sim.world.packs) {
+    if (!ok(p) || flat(p, h) > 2500 || flat(p, h) < 300) continue;
+    const n = sim.world.packs.filter(q => ok(q) && flat(p, q) < r).length;
+    if (n > bn) (bn = n), (best = p);
+  }
+  return { x: Math.round(best.x), z: Math.round(best.z), r, packs: bn };
+}
+/**
+ * A play with a zone, watched: from her first step in it, where every step of hers is and where every creature is as
+ * her blow lands on it. A step out of the zone is hers to make only as she runs for her life or lies fallen, and until
+ * she is back in after that (`free`); any other is counted (`out`, the furthest `far` m).
+ */
+function farm(sim, bot, secs) {
+  const Z = bot.zone.Z, h = sim.hero, M = sim.monsters, deal = M.damage.bind(M);
+  const got = { at: -1, in: 0, out: 0, far: 0, free: 0, blows: 0, wide: 0, reach: 0, kinds: {} };
+  let ev = sim.told, free = false;
+  M.damage = (m, dmg, by, ...more) => {
+    if (by === 'hero' && got.at >= 0 && !free) {
+      const d = Math.max(0, outOf(Z, m) - m.r);
+      got.blows++;
+      if (d > K.reach) got.wide++;
+      got.reach = Math.max(got.reach, d);
+    }
+    return deal(m, dmg, by, ...more);
+  };
+  play(sim, bot, secs, () => {
+    const d = outOf(Z, h);
+    if (got.at < 0 && !d) got.at = bot.secs;
+    if (h.dead || bot.mode === 'flee') free = true;
+    else if (!d) free = false;
+    if (got.at >= 0) d ? (free ? got.free++ : (got.out++, (got.far = Math.max(got.far, d)))) : got.in++;
+    for (const e of sim.events) if (e.n > ev) got.kinds[e.kind] = (got.kinds[e.kind] || 0) + 1;
+    ev = sim.told;
+  });
+  M.damage = deal;
+  return got;
+}
+const TASKS = ['sideNew', 'sideDone', 'questDone', 'questNew', 'ride', 'mapWay'];
+
+test('the farm zone\'s rounds: the brush lays few (a stroke over itself adds none), the eraser rubs out what it reaches, a spoiled record gives no zone, rounds apart are patches', () => {
+  const list = [];
+  for (let x = 0; x <= 400; x += 3) stamp(list, x, 0, 30);
+  const n = list.length;
+  for (let x = 400; x >= 0; x -= 3) stamp(list, x, 2, 30); // (back along the same stroke)
+  assert.ok(n >= 400 / (30 * K.thin) - 1 && n <= 400 / (30 * K.thin) + 2 && list.length === n, `a stroke of 400 m with a brush of 30 m: ${n} rounds, ${list.length} after it was gone over again`);
+  const tiny = [], huge = [];
+  assert.ok(stamp(tiny, 0, 0, 1) && tiny[0].r === K.r[0] && stamp(huge, 0, 0, 9999) && huge[0].r === K.r[1] && readZone([[0, 0, 1]])[0].r === K.r[0] && readZone([[0, 0, 9999]])[0].r === K.r[1], 'a round is not kept within its sizes');
+  const full = [];
+  for (let i = 0; i < K.most + 50; i++) stamp(full, i * 1000, 0, 20);
+  assert.equal(full.length, K.most, 'a zone of more rounds than a map may have');
+  // (the eraser across the stroke's middle: a gap, two patches)
+  const Z0 = new Zone(list);
+  assert.ok(Z0.patches === 1 && Z0.has(200, 20) && !Z0.has(200, 40) && Z0.has(200, 34, 5) && !Z0.has(200, 28, -5) && Z0.patchAt(-100, 0) === -1, 'a stroke is not one patch, or a place is taken for in or out of it wrongly');
+  assert.ok(erase(list, 200, 0, 30) >= 3, 'the eraser rubbed nothing out');
+  const Z1 = new Zone(list);
+  assert.ok(Z1.patches === 2 && !Z1.has(200, 0) && Z1.patchAt(20, 0) !== Z1.patchAt(380, 0) && Z1.near(0, 500, Z1.patchAt(380, 0))[0].x > 200, `rubbed through, the stroke is ${Z1.patches} patches`);
+  // (kept and read back: the same; anything else: no zone, never an error)
+  assert.deepEqual(readZone(JSON.parse(JSON.stringify(packZone(list)))), list);
+  for (const bad of [null, 5, 'x', {}, [[1, 2]], [[1, 2, 'a']], [[1, 2, NaN]], [[1, 2, -3]], [null], [[Infinity, 0, 5]]]) assert.deepEqual(readZone(bad), [], `a spoiled record gave a zone: ${JSON.stringify(bad)}`);
+  assert.equal(readZone(Array.from({ length: K.most * 2 }, (_, i) => [i, i, 20])).length, K.most);
+});
+
+test('a farm zone round packs of her level: she comes to it and, 22 game minutes on, has not left it, has struck only creatures in it, has taken and handed in no task, made no stay and no drive from it; her loot picked up', () => {
+  const said = [];
+  for (const cls of ['blade', 'archer']) {
+    const sim = heroine(cls, { lvl: 8 }), bot = new AutoBattle(sim), at = farmAt(sim, 150), i0 = sim.quests.i, h = sim.hero;
+    // (she begins 70 m out of it, east: between the harbour and it lies the developer's test field, whose
+    // dragons no heroine of level 8 walks through; config/test-packs.js: off before players come)
+    const ways = new SafeWays(W), from = [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ x: at.x + 220 * Math.cos(k * Math.PI / 4), z: at.z + 220 * Math.sin(k * Math.PI / 4) })).find(p => ways.free(Math.round(p.x / 2), Math.round(p.z / 2)) && !W.packs.some(q => q.test && flat(q, p) < 250));
+    Object.assign(h, { x: from.x, z: from.z, y: W.surfaceAt(from.x, from.z) + 0.05 });
+    assert.ok(at.packs >= 5 && flat(h, at) > at.r + 30, `the place taken for a farm has ${at.packs} packs of her level; she begins ${flat(h, at).toFixed(0)} m from its middle`);
+    bot.setZone([at]);
+    const got = farm(sim, bot, 22 * 60), R = bot.report(), mins = (bot.secs - got.at) / 60, steps = got.in + got.out + got.free;
+    assert.ok(got.at >= 0 && got.at < 3 * 60, `the ${cls} did not come to her zone in three minutes`);
+    // (out of it only by a creature's throw or a spell's last step, a metre or two, and straight back)
+    assert.ok(got.out / steps < 0.005 && got.far <= K.back, `the ${cls} left her zone: ${got.out} steps of ${steps}, ${got.far.toFixed(1)} m at the most`);
+    // (a creature struck out of it: by what strikes round her, standing at its edge; never one she went out for)
+    assert.ok(got.blows >= 100 && got.wide / got.blows < 0.03 && got.reach <= K.reach + SPELLS.storm.r + 2, `the ${cls} struck creatures out of her zone: ${got.wide} blows of ${got.blows}, the furthest ${got.reach.toFixed(1)} m out`);
+    assert.ok(!TASKS.some(k => got.kinds[k]) && sim.quests.i === i0 && !sim.quests.side.on.length, `the ${cls} took a task, a drive or a way with a zone set: ${JSON.stringify(got.kinds)}`);
+    assert.ok(R.stays.length === 0 && R.counts.moves <= 1 && !R.t.task && !R.t.lesson && R.kills >= 40 * (mins / 20), `the ${cls} in her zone: ${R.kills} kills in ${mins.toFixed(0)} min, stays ${R.stays.length}, drives ${R.counts.moves}, s by activity ${JSON.stringify(R.t)}`);
+    assert.ok((got.kinds.got || 0) + (got.kinds.card || 0) + (got.kinds.cube || 0) >= 10 && R.stalls.lost === 0, `the ${cls} picked up ${JSON.stringify(got.kinds)}; stalls she did not get out of: ${R.stalls.lost}`);
+    assert.deepEqual(bot.notes.map(o => o.kind).filter(k => k !== 'fell'), ['zone']);
+    said.push(`the ${cls}: in it after ${got.at.toFixed(0)} s, then ${mins.toFixed(1)} min: ${(100 * got.in / steps).toFixed(2)} % of her steps in it (out ${got.out}, ${got.far.toFixed(1)} m at the most; running for her life or fallen ${got.free}), ${got.blows} blows, ${got.wide} on a creature over ${K.reach} m out (the furthest ${got.reach.toFixed(1)} m), ${R.kills} kills, level 8 → ${R.lvl}, ${R.deaths} falls`);
+  }
+  console.log(`      (a round of 150 m; ${said.join('; ')})`);
+});
+
+test('a farm zone with nothing she can fight: she says so once, stays in it and strikes nothing; a task pressed in the journal is refused while a zone is set; the zone cleared: her usual life again (a stay, her tasks)', () => {
+  // (the square of Город Надежды: no pack within 100 m)
+  const sq = placeOf(W, 'hope-square'), sim = heroine('blade', { at: sq }), bot = new AutoBattle(sim, { talks: true }), h = sim.hero;
+  assert.ok(!W.packs.some(p => flat(p, sq) < 100), 'the town\'s square is not what it is taken for');
+  for (let n = 0; n < 10; n++) sim.step(NO_INPUT); // (come to the square, her first task is done by that: the Sim's, before the zone)
+  bot.setZone([{ x: Math.round(sq.x), z: Math.round(sq.z), r: 40 }]);
+  const got = farm(sim, bot, 6 * 60), none = bot.notes.filter(o => o.kind === 'zoneNone').length;
+  assert.ok(got.at >= 0 && got.out === 0 && got.blows === 0 && none === 1 && !TASKS.some(k => got.kinds[k]), `an empty zone: in it after ${got.at} s, ${got.out} steps out of it, ${got.blows} blows, said ${none} times, ${JSON.stringify(got.kinds)}`);
+  assert.equal(bot.status().zone, true);
+  assert.ok(bot.press({ kind: 'main', id: 'hope' }) === 'zone' && !bot.focus, 'a task pressed with a zone set is taken');
+  // (cleared: said, and she lives as ever)
+  bot.setZone([]);
+  assert.ok(!bot.zone && bot.notes.at(-1).kind === 'zoneOff' && !bot.status().zone, 'the zone cleared is still hers');
+  let tasks = 0, seen = sim.told;
+  play(sim, bot, 8 * 60, () => void ((tasks += told(sim, seen, ['sideNew', 'questDone']).length), (seen = sim.told)));
+  assert.ok(tasks >= 1 && bot.stays.length >= 1 && bot.ways === bot.safe && outOf(new Zone([{ x: sq.x, z: sq.z, r: 40 }]), h) > 0, `the zone cleared, 8 minutes: ${tasks} tasks taken or done, ${bot.stays.length} stays, she is ${flat(h, sq).toFixed(0)} m from the square`);
+  bot.setZone(null);
+  assert.equal(bot.notes.at(-1).kind, 'zoneOff', 'no zone cleared again is said again');
+  console.log(`      (the town's square, 6 min: said once, ${got.in} steps in it, none out; cleared: ${tasks} tasks taken or done and ${bot.stays.length} stays in 8 min)`);
+});
+
+test('a farm zone on the trainee island: the meadow\'s wisps hunted, never out of it, no lesson played by her, never the ship; they come back while she waits out of their sight', () => {
+  const sim = new Sim(buildNoob()), P = sim.world.packs.filter(p => p.layer === 'meadow');
+  sim.levels = true;
+  sim.drops.on = true;
+  setClass(sim, 'archer');
+  const mid = { x: Math.round(P.reduce((s, p) => s + p.x, 0) / P.length), z: Math.round(P.reduce((s, p) => s + p.z, 0) / P.length), r: 110 };
+  assert.ok(P.length >= 3 && P.every(p => flat(p, mid) < 50), 'the meadow\'s packs are not what they are taken for');
+  const bot = new AutoBattle(sim, { talks: true });
+  bot.setZone([mid]);
+  const got = farm(sim, bot, 12 * 60), R = bot.report(), most = P.reduce((n, p) => n + p.size, 0);
+  assert.ok(got.at >= 0 && got.out === 0 && got.wide === 0 && !R.t.lesson && !got.kinds.mapWay && !sim.noob.gone, `the trainee island: in it after ${got.at} s, ${got.out} steps out, ${got.wide} blows out, s by activity ${JSON.stringify(R.t)}`);
+  assert.ok(R.kills > most * 2, `the meadow's ${most} wisps did not come back: ${R.kills} kills in 12 minutes`);
+  assert.ok(!bot.notes.some(o => o.kind === 'cant' || o.kind === 'zoneNone' || o.kind === 'zoneSmall'), `she said: ${bot.notes.map(o => o.kind).join(', ')}`);
+  // (a zone too small for that, 45 m round one pack: its fallen are never out of her sight; she says so, once, and waits in it)
+  const s2 = new Sim(sim.world);
+  s2.levels = true;
+  setClass(s2, 'archer');
+  const b2 = new AutoBattle(s2);
+  b2.setZone([{ x: Math.round(P[0].x), z: Math.round(P[0].z), r: 45 }]);
+  const g2 = farm(s2, b2, 8 * 60), small = b2.notes.filter(o => o.kind === 'zoneSmall').length;
+  assert.ok(g2.at >= 0 && g2.out === 0 && b2.kills >= P[0].size && small === 1 && b2.act.kind === 'idle', `a zone of 45 m: ${b2.kills} kills, ${g2.out} steps out, «too small» said ${small} times, she is at «${b2.act.kind}»`);
+  console.log(`      (Росток, a round of 110 m on the meadow, 12 min: ${R.kills} kills (${most} wisps stand there at a time), level ${R.lvl}; ${got.in} steps in it, none out; a round of 45 m: ${b2.kills} kills, then «the zone is small», once)`);
 });
 
 test('the same game every time: the same keys, the same report', () => {

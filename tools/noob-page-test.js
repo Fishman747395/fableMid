@@ -42,11 +42,35 @@ t = await runFrames(30, 16, t);
 const goal = sim.noob.target(), mark = named('noob-mark');
 assert.ok(!box.hidden && box.innerHTML.includes(NOOB.name) && box.innerHTML.includes(`1/${LESSONS.length}`) && box.innerHTML.includes('WASD'), `her lesson is not on the screen: «${box.innerHTML}»`);
 assert.ok(mark.visible && Math.hypot(mark.position.x - goal.x, mark.position.z - goal.z) < 0.01, 'the marker is not where the lesson leads');
+// (its pillar leads her from afar and is gone by the place: it does not stand on what she strikes there)
+{
+  const pillar = () => mark.children[0].material.opacity, was = { x: h.x, z: h.z, y: h.y };
+  assert.ok(Math.hypot(goal.x - h.x, goal.z - h.z) > 30 && pillar() > 0.4, `from afar the marker's pillar is ${pillar().toFixed(2)} seen`);
+  Object.assign(h, { x: goal.x + 6, z: goal.z, y: W.groundAt(goal.x + 6, goal.z) });
+  t = await runFrames(2, 16, t);
+  assert.ok(sim.noob.target() === goal ? pillar() === 0 && mark.children[1].material.opacity > 0.2 : true, `6 m from the place the marker's pillar is ${pillar().toFixed(2)} seen`);
+  Object.assign(h, was);
+}
 // she comes to the yard: the next lesson's words
 Object.assign(h, { x: goal.x, z: goal.z, y: W.groundAt(goal.x, goal.z) });
 t = await runFrames(30, 16, t);
 assert.ok(sim.noob.now.id === 'strike' && box.innerHTML.includes(`2/${LESSONS.length}`) && box.innerHTML.includes('0 из 3'), `the second lesson is not on the screen: «${box.innerHTML}»`);
 console.log('  ok  her lesson is on the screen with its keys, the marker where it leads; a lesson learnt, the next one\'s words');
+
+// the island's boss has his own bar while she fights him: his name and his health, gone when he is whole and lets her be
+{
+  const P = W.noob.places.boss, bar = document.getElementById('boss'), text = document.getElementById('bossText'), was = { x: h.x, z: h.z, y: h.y };
+  Object.assign(h, { x: P.x + 8, z: P.z, y: W.groundAt(P.x + 8, P.z) });
+  t = await runFrames(4, 16, t);
+  const boss = sim.monsters.near.find(m => W.bossName(m));
+  assert.ok(boss && boss.max > 3000 && bar.hidden, `the boss is not on his hill with a long fight's health (${boss && boss.max}), or his bar is shown before the fight`);
+  sim.monsters.damage(boss, 100, 'hero', false, 'cut');
+  t = await runFrames(2, 16, t);
+  assert.ok(!bar.hidden && text.textContent === `${NOOB.boss} · ${Math.ceil(boss.hp)} / ${boss.max}`, `the boss struck has no bar of his own: «${text.textContent}»`);
+  Object.assign(h, was);
+  t = await runFrames(2, 16, t);
+  console.log(`  ok  ${NOOB.boss} has his own bar while she fights him (${boss.max} health)`);
+}
 
 // the lessons done: F on the pier is offered, the ship sails (the camera leaves her for it), then the page goes on to the big island
 Object.assign(h, { lvl: NOOB.done, xp: 0, x: W.noob.pier.mid.x, z: W.noob.pier.mid.z, y: W.floorAt(W.noob.pier.mid.x, W.noob.pier.mid.z, 1e9) });

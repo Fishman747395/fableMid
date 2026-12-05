@@ -1,9 +1,12 @@
 // What came out of a chest she opened, as a list on the right of the screen: the chest's rarity, then each thing by
 // its name in its colour, each line for a few seconds (the newest at the bottom). It reads the Sim's word of an
 // opening (shared/chests.js give: the event `chest`); it decides nothing and keeps nothing between visits.
+// A line's seconds are the game's own (its steps), not the frames': a list that came while the page drew nothing (a
+// tab not looked at) has gone by the time she looks again, not minutes later.
 import { LOOT } from '../shared/config/bestiary.js';
 import { CHESTS } from '../shared/config/chests.js';
 import { ENCHANT } from '../shared/config/enchant.js';
+import { TICK } from '../shared/config/core.js';
 
 const FEED = { lines: 9, each: 6, gap: 0.12 }; // lines at most; s a line stays; s between two lines of one chest coming
 const XP = '#ffd76a';
@@ -24,12 +27,15 @@ export class ChestFeed {
   constructor(el, sim) {
     this.el = el;
     this.seen = sim.told;
+    this.tick = sim.tick; // the game's step the lines were last aged at
     /** The lines shown and to come. @type {{text:string, color:string, head:boolean, wait:number, left:number, row:HTMLElement | null}[]} */
     this.lines = [];
   }
 
-  /** @param {import('../shared/sim.js').Sim} sim @param {number} dt  s of the frame */
-  update(sim, dt) {
+  /** @param {import('../shared/sim.js').Sim} sim */
+  update(sim) {
+    const dt = Math.max(0, sim.tick - this.tick) * TICK; // (online her game is stepped back and on again: never less than nothing)
+    this.tick = sim.tick;
     for (const e of sim.events) {
       if (e.n <= this.seen || e.kind !== 'chest') continue;
       const lines = [{ text: CHEST_NAMES[e.rare], color: chestColor(e.rare), head: true }, ...e.got.map(g => ({ ...gotLine(g), head: false }))];

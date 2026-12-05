@@ -24,7 +24,6 @@ const HINTS = { enter: 'F — сесть в машину', exit: 'F — выйт
 const pickHint = d => `F — подобрать: ${itemName(/** @type {import('../shared/loot.js').Item} */ (d.item))} (${LOOT.tiers[d.tier]})`;
 // what the police's news says (shared/police.js Police.news), and for how long, s
 const NEWS = { wanted: 'Розыск! Уходи от полиции', lost: 'Ушла от погони', busted: 'Арестована' }, NEWS_FOR = 4;
-const FPS_EVERY = 0.5; // s between two readings of the frame counter
 const FEED = { lines: 6, each: 7 }; // the news of the creatures: how many lines at most, s a line stays
 export const KEY_NAMES = ['ПКМ', 'E', 'R', '1', '2', '3', '4']; // the keys of a class's spells, in the order of its list (config/classes.js CLASSES)
 /** A pet's forms in words, small to huge (the bag's window). */
@@ -125,7 +124,8 @@ const SAY = {
   ride: () => 'Машина рядом: F — сесть за руль',
   rideWait: e => `Машину можно призвать снова через ${e.s} с`,
   rideNoRoom: () => 'Здесь машине нет места: отойди от стен и машин и нажми C ещё раз',
-  loaded: e => `Сохранение загружено: вещей ${e.things}, видов карт ${e.cards}${e.pet ? `, питомец ${e.pet} ур. ${e.lvl}` : ''}`,
+  // (a record with nothing in it is no news: a new heroine's first line is her lesson's)
+  loaded: e => (e.things || e.cards || e.pet ? `Сохранение загружено: вещей ${e.things}, видов карт ${e.cards}${e.pet ? `, питомец ${e.pet} ур. ${e.lvl}` : ''}` : ''),
   rose: e => `Возродилась: ${e.place}`,
   // the taming (shared/pet.js): a card of a kind, T by a creature of it, a cast standing, then the kill decides
   tameNone: () => `Некого приручать: подойди к монстру ближе ${PET.tame.r} м`,
@@ -207,6 +207,7 @@ const SAY = {
   enchantFail: e => `Заточка не удалась: кубы сгорели, вещь осталась +${e.en}`,
 };
 // the things' news told in their tier's colour
+const ONE_LINE = new Set(['petLvl']); // the news that write over their own last line while it is on the screen
 const IN_COLOR = new Set(['item', 'lies', 'got', 'wore', 'cube', 'enchanted']);
 const pct = v => Math.round(v * 100) + '%';
 // a card of a tier in the colour of a thing as rare (C green, B blue, A red, S gold); D as any line
@@ -226,8 +227,6 @@ export class Hud {
     // (P alone: there is no PvP, and she is told so; online P is one of her keys: rivals.js stepPvp)
     globalThis.addEventListener?.('keydown', e => e.code === 'KeyP' && !e.repeat && !this.arena && !(e.target instanceof HTMLInputElement) && this.note('PvP есть только в онлайне'));
     this.shown = new Map(); // element → the text it shows now
-    this.frames = 0;
-    this.time = 0;
     this.news = null; // the police's news being shown, and for how much longer
     this.newsLeft = 0;
     this.seen = 0; // the number of the last event of the creatures taken into the feed
@@ -268,8 +267,17 @@ export class Hud {
   feed(sim, dt) {
     for (const e of sim.events) {
       if (e.n <= this.seen || !SAY[e.kind] || (e.kind === 'item' && !e.worn && e.tier < LOOT.told)) continue; // (a common thing she left lying is no news)
-      window.REC?.note('монстры', SAY[e.kind](e)); // (the F8 log: client/rec.js)
-      this.lines.push({ text: SAY[e.kind](e), color: IN_COLOR.has(e.kind) && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind === 'card' ? cardColor(e.tier) : e.kind.startsWith('raid') ? '#ffb347' : e.kind === 'lvlUp' ? '#ffd76a' : '', left: FEED.each });
+      const text = SAY[e.kind](e);
+      if (!text) continue;
+      window.REC?.note('монстры', text); // (the F8 log: client/rec.js)
+      // (her pet grows a level a few kills in its first fights: the line that says so is written over, not added to,
+      // so that seven of them do not push what she herself did out of the feed)
+      const same = ONE_LINE.has(e.kind) && this.lines.find(l => l.kind === e.kind);
+      if (same) {
+        Object.assign(same, { text, left: FEED.each });
+        continue;
+      }
+      this.lines.push({ kind: e.kind, text, color: IN_COLOR.has(e.kind) && e.tier >= LOOT.told ? LOOT.colors[e.tier] : e.kind === 'card' ? cardColor(e.tier) : e.kind.startsWith('raid') ? '#ffb347' : e.kind === 'lvlUp' ? '#ffd76a' : '', left: FEED.each });
     }
     this.seen = sim.told;
     for (const l of this.lines) l.left -= dt;
@@ -352,11 +360,11 @@ export class Hud {
     this.show(el.dead, h.dead ? `Ты пала. Возрождение на площади через ${Math.ceil(h.dead)} с` : '');
     // her mana; her spells and her dash: the s until each is ready again, or that the mana is short
     this.fill(el.mpFill, h.mp / sim.loot.mpMax);
-    // (a spell her level has not opened yet: from which level it is hers; shared/progress.js)
-    const ready = (key, name, cd, mp, at = 1) => `${key} ${name}${at > h.lvl ? ` (ур. ${at})` : cd > 0 ? ' ' + cd.toFixed(cd < 10 ? 1 : 0) : mp > h.mp ? ' (мана)' : ''}`;
+    const ready = (key, name, cd, mp) => `${key} ${name}${cd > 0 ? ' ' + cd.toFixed(cd < 10 ? 1 : 0) : mp > h.mp ? ' (мана)' : ''}`;
     // (her class's spells by their keys, then the dash, then her class: C changes it; online C calls her car)
     const name = k => (k === 'quiver' ? `${SPELL_NAMES[k]}: ${QUIVER[ARCHER.quiver.kinds[h.quiver]]}` : SPELL_NAMES[k]);
-    const spells = spellsOf(h).map((k, i) => ready(KEY_NAMES[i], name(k), h.cds[k] || 0, spellOf(k).mp || 0, sim.levels ? spellLevel(h, k) : 1));
+    // (a spell her level has not opened is not on the line: it says what she can press now; pressed, its key says from which level)
+    const spells = spellsOf(h).map((k, i) => (sim.levels && spellLevel(h, k) > h.lvl ? '' : ready(KEY_NAMES[i], name(k), h.cds[k] || 0, spellOf(k).mp || 0))).filter(Boolean);
     // (and what holds on her for a while: the assassin unseen, her daggers poisoned; the healer's shield, renewal and
     // sanctuary; the warlock's curses, thread and rune)
     const K = sim.warlock;
@@ -376,7 +384,10 @@ export class Hud {
     // the daily boss in her arena (shared/daily-fight.js), else the invasion's leader
     const F = sim.daily && sim.daily.fight, D = F && F.won < 0 ? sim.daily.bossBy(F.id) : null;
     const R = sim.raid.on;
-    el.boss.hidden = !R && !(D && !D.dead);
+    // (else a named one of the map that she fights: Росток's boss, a villa's)
+    const W = sim.world, N = !R && !(D && !D.dead) && W.bossName ? sim.monsters.near.find(m => !m.dead && !m.gone && (m.foe || m.hp < m.max) && W.bossName(m)) : null;
+    el.boss.hidden = !R && !(D && !D.dead) && !N;
+    if (N) (this.fill(el.bossFill, N.hp / N.max), this.show(el.bossText, `${W.bossName(N)} · ${Math.ceil(N.hp)} / ${N.max}`));
     if (D && !D.dead) {
       this.fill(el.bossFill, D.hp / D.max);
       this.show(el.bossText, `Босс дня: ${bossOf(F.key).name} · ${Math.ceil(D.hp)} / ${D.max} · ${D.open > 0 ? `ОГЛУШЁН ${Math.ceil(D.open)} с` : `защита ${Math.ceil(D.guard)}/${RAID.guard.max}`} · осталось ${Math.ceil(F.left)} с`);
@@ -396,11 +407,5 @@ export class Hud {
     else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || beastOf(foe.kind, foe.sub).name} [${foe.tier}]${foe.grade === LEAD ? ' · элита' : ''}${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${foe === sim.pet.mark ? ' · метка приручения' : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
     this.feed(sim, dt);
 
-    this.frames++;
-    this.time += dt;
-    if (this.time >= FPS_EVERY) {
-      this.show(el.fps, `${Math.round(this.frames / this.time)} FPS`);
-      this.frames = this.time = 0;
-    }
   }
 }

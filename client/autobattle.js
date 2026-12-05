@@ -7,6 +7,8 @@
 // pauses: it takes her back too). A task pressed in the journal (client/journal.js) turns it on, on that task (MID's
 // quest focus); pressed again, the usual auto-battle. It plays while the tab is open, the mouse captured or not; online
 // its keys go to the room as anyone's. Off by default; never on the stream bot's page (?bot: client/autopilot.js).
+// A farm zone painted on the map (client/map-zone.js) is handed to its play as it begins and whenever it changes: with
+// one it only hunts there (shared/autobattle-zone.js).
 import { NO_INPUT } from '../shared/sim.js';
 import { turnTo } from '../shared/hero.js';
 import { CAM } from './camera.js';
@@ -31,10 +33,11 @@ export class AutoView {
   /**
    * @param {{sim:import('../shared/sim.js').Sim, net:import('./online.js').Online | null, input:import('./input.js').Input,
    *   cam:import('./camera.js').FollowCam, hud:{note:(text:string)=>void}, journal:import('./journal.js').JournalView,
-   *   touch:import('./touch.js').Touch | null}} g
+   *   touch:import('./touch.js').Touch | null, farm?:import('./map-zone.js').MapZone | null}} g
    */
-  constructor({ sim, net, input, cam, hud, journal, touch }) {
-    Object.assign(this, { sim, net, input, cam, hud });
+  constructor({ sim, net, input, cam, hud, journal, touch, farm = null }) {
+    Object.assign(this, { sim, net, input, cam, hud, farm });
+    if (farm) farm.onChange = stamps => this.bot && this.bot.setZone(stamps);
     this.on = false; // turned on (its play may still be on its way: `bot`)
     /** @type {import('../shared/autobattle.js').AutoBattle | null} */
     this.bot = null;
@@ -87,6 +90,7 @@ export class AutoView {
     this.words = words;
     if (!this.on) return false; // (taken back while it came)
     this.bot = new AutoBattle(this.sim);
+    if (this.farm) this.bot.setZone(this.farm.stamps);
     this.heard = 0;
     window.REC?.note('автобой', 'включён');
     return true;

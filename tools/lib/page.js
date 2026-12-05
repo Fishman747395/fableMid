@@ -48,7 +48,9 @@ const byId = new Map();
 export const frames = [];
 /** What the page asked the window to tell it (its `addEventListener`): a kind → the listeners. A test calls them. */
 export const windowTold = {};
-const store = new Map([['gtamid.lang', 'ru']]); // (the page's language is the game's own: Russian)
+// (the page's language is the game's own: Russian; its look is the plain one, as a browser's that chose it: what
+// the page tests count was counted in it, and a test of another look asks for it by the address)
+const store = new Map([['gtamid.lang', 'ru'], ['gtamidfable.look', 'low']]);
 Object.assign(globalThis, {
   window: globalThis,
   self: globalThis, // (three.js's loader of models asks it for URL, to hand a model's own picture to an <img>)

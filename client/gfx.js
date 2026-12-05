@@ -45,12 +45,18 @@ function guess(renderer) {
   }
 }
 
+/** The preset this browser begins with: the one it kept, else a guess by its video card (the look follows it: look.js). */
+export function firstGfx(renderer) {
+  const saved = get(KEY);
+  return Object.hasOwn(PRESETS, saved || '') ? /** @type {string} */ (saved) : guess(renderer);
+}
+
 export class Gfx {
   constructor(renderer, sun) {
     this.renderer = renderer;
     this.sun = sun;
     const saved = get(KEY);
-    this.key = PRESETS[saved] ? saved : guess(renderer);
+    this.key = firstGfx(renderer);
     this.auto = !PRESETS[saved] && get(AUTO) !== 'done';
     this.showFps = get(FPSK) === '1';
     this.pace = new FramePace(Number(get(PACEK)) || 1); // «Кадры»: drawn in every n-th refresh (client/frame-pace.js)

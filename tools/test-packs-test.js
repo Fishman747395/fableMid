@@ -11,13 +11,13 @@ import { SPECIES } from '../shared/config/bestiary.js';
 const field = W.packs.filter(p => p.layer === 'test');
 const name = d => d.kind + (d.sub ? '/' + d.sub : '');
 
-test('every kind and sort has its pack in the field, by where the game begins, on dry ground off the road, apart', () => {
+test('every kind and sort has its pack in the field, before the drill yard\'s gate, on dry ground off the road, apart', () => {
   assert.ok(TEST_PACKS.on, 'the test field is switched off (config/test-packs.js): this test is for when it is on');
   const want = testKinds().map(name), have = field.map(name);
   assert.deepEqual(have, want, `the field has ${have.join(' ')}`);
   for (const p of field) {
-    const far = flat(p, W.begin), g = W.groundAt(p.x, p.z);
-    assert.ok(far < 250, `${name(p)} stands ${far.toFixed(0)} m from where the game begins`);
+    const far = flat(p, W.drill.gate), g = W.groundAt(p.x, p.z);
+    assert.ok(far < 250, `${name(p)} stands ${far.toFixed(0)} m from the yard's gate`);
     assert.ok(W.roadClear(p.x, p.z, TEST_PACKS.room) && !(W.waterAt(p.x, p.z) > g - 0.3), `${name(p)} stands on a road or in water`);
     assert.ok(p.tier === TEST_PACKS.tier && p.lv === TEST_PACKS.lv && p.size === TEST_PACKS.size, `${name(p)}: tier ${p.tier}, level ${p.lv}, ${p.size} of them`);
     // (never on the place by the port's road where she rises and her car waits: a pack there held her in its midst)

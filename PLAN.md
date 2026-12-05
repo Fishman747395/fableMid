@@ -2200,3 +2200,17 @@ their experience; two heroes together not measured (no two-bot run online yet); 
   the run's (no step into the cut); a creature's flinch on the run (it flinches only standing; chasing, it rocks
   whole); the other kinds' chase pace was not measured one by one (the cap is common); not seen on a real video
   card or by the owner: headless Chrome only.
+
+## The first 30 minutes (4 Dec; the owner: «make a new player's first half hour feel like candy»)
+
+`FRICTION.md`: a first-time-user review in pictures (`tools/headless/first30.mjs`), 44 frictions, the ten to fix
+first, and §6 «After»: what each became, with a before/after pair (`tools/headless/out/first30-after/ba-*.jpg`).
+- **Built:** a new browser's look by its graphics preset; a kill does not white the picture out; the film shows
+  МИД's spire; a new heroine and one off the ship go straight into play; the drill line and the test field on a yard
+  650 m from the quay; no creature's bar by the camera; a spell line of her own spells; winning is heard (chords of
+  the sounds there are: `sound.js WON`) and a level or a rare thing out of a chest is a moment (`loot-fx.js told`);
+  Росток's lessons a short run apart (970 m on foot, was 2470), skeletons for the first hunt, Старый Гром a fight of
+  twenty seconds with his own bar (`hud.js`: any named one of `W.bossName`); a task of kills says the way.
+- **Not built:** the thing's card on the screen for a rare drop worn by itself; 50 orcs (the owner's call); music,
+  steps, ambience (files the owner brings); the townspeople's models, the wood's trunks, the sailing, the tent and the
+  camera (FRICTION.md §4 «next»).

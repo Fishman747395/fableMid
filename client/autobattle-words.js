@@ -12,11 +12,17 @@ export const SAY = {
   away: 'Автобой: рядом босс — ухожу, его только сама',
   focusOff: 'Автобой: задание отпущено, дальше обычный автобой',
   dungeon: 'В подземелье автобой не ходит: только сама',
+  // (the farm zone painted on the map: shared/autobattle-zone.js)
+  zone: 'Автобой: фарм только в зоне с карты — без заданий и переездов',
+  zoneOff: 'Автобой: зона стёрта, дальше обычный автобой',
+  zoneNone: 'Автобой: в зоне нет существ тебе по силам — жду здесь',
+  zoneSmall: 'Автобой: зона мала — существа возвращаются, только когда ты далеко от их места; закрась пошире',
+  zoneWay: 'Автобой: не нашла дороги в зону — пробую ещё; подойди ближе сама',
 };
 // why a task is left (shared/autobattle-tasks.js giveUp; the lessons by hand: shared/autobattle.js BY_HAND)
 export const WHY = {
   way: 'не нашла туда дороги', land: 'эта земля ещё закрыта', ring: 'это у портала', window: 'это делается в окне — сама',
-  boss: 'это босс — только сама', map: 'это путь на другую карту — сама', none: 'нужных тварей рядом нет', sort: 'такое автобой не умеет', gone: 'этого задания уже нет',
+  zone: 'сейчас только фарм в зоне: сотри её на карте', boss: 'это босс — только сама', map: 'это путь на другую карту — сама', none: 'нужных тварей рядом нет', sort: 'такое автобой не умеет', gone: 'этого задания уже нет',
 };
 
 /** A task's title, by its key ('main:wolves', 'side:goat', 'lesson:wear', 'spec:way'). */
@@ -34,6 +40,7 @@ export function lineOf(s) {
   if (s.mode === 'dead') return 'Автобой: жду, пока ты встанешь';
   if (s.act === 'lesson') return `Автобой: урок «${titleOf('lesson:' + s.lesson)}»`;
   if (s.step) return s.step.offer ? `Автобой: беру задание «${titleOf(s.step.key)}»` : s.step.hand ? `Автобой: сдаю задание «${titleOf(s.step.key)}»` : `Автобой: задание «${titleOf(s.step.key)}»`;
+  if (s.zone) return s.act === 'drive' ? 'Автобой: еду в зону фарма' : s.act === 'walk' ? 'Автобой: иду на место в зоне фарма' : s.act === 'idle' ? 'Автобой: в зоне пусто, жду' : s.mode === 'flee' ? 'Автобой: отступаю' : 'Автобой: фарм в зоне';
   if (s.act === 'drive') return s.to ? `Автобой: еду к месту «${s.to}»` : 'Автобой: выбираю, куда ехать';
   if (s.act === 'walk') return `Автобой: иду к месту «${s.to}»`;
   if (s.act === 'idle') return 'Автобой: тут пусто, жду';

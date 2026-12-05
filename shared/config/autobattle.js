@@ -43,4 +43,16 @@ export const AUTOBATTLE = {
   away: 45, // m: a creature only a hand fights (a boss, an event's) after her: she goes this far away from it
   idle: 30, // s she waits where there is nothing for her (no pack round her, nowhere to go) before she looks again
   roll: 5, // s at most her car rolls on, slow, when it has stopped by a ring (she gets out clear of it)
+  // the farm zone, painted on the map of the world (client/map-zone.js; shared/farm-zone.js, autobattle-zone.js): the
+  // brush's stamps are rounds of `r` m (the least, the most), `most` of them a map; a stamp is not laid where a round as
+  // big (`cover` of it at least) already has its middle within `thin` of that round's radius; the eraser rubs out a
+  // round it reaches `rub` of the way into; two rounds are one patch when they lie `join` m over each other.
+  // With a zone she only hunts in it: a creature within `reach` m of it (and its own body) is hers to fight; her walk
+  // is looked at `look` m on (and as far as her run would carry her yet) and never takes her over its edge, within
+  // `carry` m of the edge nothing carries her (a dash, a roll, a jump, the spells `carried`); her ways' squares within `ways` m of it are hers (her body may stand at the
+  // very edge); come in from outside, she is in when `in` m inside;
+  // thrown out of it at a hunt, within `back` m of it she steps straight back in. From a creature after her that stands outside she
+  // steps `lure` m back (it comes in). Nothing left of hers: she waits `wait` s where the packs' places are `off` m
+  // more than their sight away (MON.far: a fallen pack is back only out of her sight)
+  zone: { r: [12, 300], most: 600, thin: 0.4, cover: 0.8, rub: 0.5, join: 4, reach: 2, look: 0.6, carry: 14, carried: ['lunge', 'leap', 'phantom'], ways: 3.6, in: 3, back: 8, lure: 25, wait: 20, off: 12 },
 };

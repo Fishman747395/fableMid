@@ -9,7 +9,7 @@
 import { QUESTS } from '../shared/config/quests.js';
 import { handTo, isReady } from '../shared/side-quests.js';
 import { specOf, mayChoose } from '../shared/spec.js';
-import { TEXT } from './quest-view.js';
+import { TEXT, wayTo } from './quest-view.js';
 import { SIDE_TEXT, PEOPLE, TO } from './side-words.js';
 import { NOTES_TEXT, QUEST_STORY, JOURNAL } from './lore-words.js';
 
@@ -132,8 +132,8 @@ export class JournalView {
       if (!t) continue;
       let line = '', d = { cls: '', btn: '' };
       if (now) {
-        const goal = q.go && Q.target(), far = goal ? Math.round(Math.hypot(goal.x - h.x, goal.z - h.z) / 10) * 10 : 0;
-        line = `<em>${t.line({ got: Q.got, of: q.n || 0, far })}</em>`;
+        const goal = Q.target(), far = goal && q.go ? Math.round(Math.hypot(goal.x - h.x, goal.z - h.z) / 10) * 10 : 0;
+        line = `<em>${t.line({ got: Q.got, of: q.n || 0, far, way: q.kill ? wayTo(goal, h) : '' })}</em>`;
         d = mark('main:' + q.id);
       }
       out.push(`<div class="entry${now ? ' now' : ' done'}${d.cls}"><b>${t.title}</b><small>${now ? J.now : J.done}</small>${d.btn}<p>${QUEST_STORY[q.id] || ''}</p>${line}</div>`);

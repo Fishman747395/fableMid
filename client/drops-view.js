@@ -39,11 +39,13 @@ export const LOOK = {
   thing: { size: 2.4, card: [0.3, 0.42], cube: 0.22, up: 0.9, bob: 0.08, beat: 3, spin: 1.8, cardSpin: 2.8 }, // a shape's scale ×; m: a card's size, a cube's edge; m over the ground, m up and down, rad/s (a card turns quicker: its face flashes)
   arc: { h: 2.2, tumble: 11 }, // m its arc rises over the straight line from the body; rad/s it tumbles in the air
   hop: { h: 0.25, time: 0.22 }, // m it bounces up once as it lands, s the bounce lasts
-  flash: { size: [0, 1.3, 1.6, 2.1, 2.7, 3.5], time: 0.3, see: 0.95 }, // the flash where it lands: m across at its widest, s, how bright
+  // the flash where it lands: m across at its widest, by tier; s; how well seen. Its tier's colour laid over the
+  // picture, never added (added light on a bright meadow is a white disc that hides her and the thing)
+  flash: { size: [0, 0.7, 0.9, 1.3, 1.7, 2.2], time: 0.3, see: 0.6 },
   // the ring on the ground round it: m across; how fast it turns (rad/s); m over the floor; as it lands it falls in from
   // `from` times its size in `time` s
   ring: { size: [0, 1.25, 1.45, 1.8, 2.2, 2.9], spin: [0, 0.3, 0.4, 0.6, 0.8, 1.1], up: 0.15, from: 2.4, time: 0.35 },
-  base: { size: [0, 1.1, 1.3, 1.6, 2, 2.6], far: [0, 0, 0, 0.008, 0.012, 0.018], up: 0.12, see: 0.7 }, // the soft light under it: m across (m a metre of distance at least), m over the ground
+  base: { size: [0, 1.1, 1.3, 1.6, 2, 2.6], far: [0, 0, 0, 0.008, 0.012, 0.018], up: 0.12, see: 0.45 }, // the soft light under it: m across (m a metre of distance at least), m over the ground; laid over, as the flash
   model: { size: [1.8, 1.05, 1.2, 1.0, 0.85, 1.1], lean: [0.35, 0, 0, 0, 0, 0] }, // a thing's model, by its slot: m its longest side as it lies (bigger than in the hand: read from afar), rad it leans
   shape: { metal: 0.25, rough: 0.45, glow: 0.35 }, // the shapes' paint: their tier's colour, a little of it their own light (seen in the shade)
   // m from her within which its name shows over it (the rarer, the further); names at most; m over the thing; px a
@@ -150,7 +152,7 @@ export class DropsView {
       core: beamMat(t, L.beam.see), halo: beamMat(t, L.beam.haloSee[t]),
       gem: new THREE.MeshBasicMaterial({ color: bright(C[t]) }),
       card: new THREE.MeshBasicMaterial({ color: color(t).lerp(new THREE.Color(0xffffff), 0.35), side: THREE.DoubleSide }),
-      base: new THREE.SpriteMaterial({ map: dot, color: color(t), transparent: true, opacity: L.base.see, depthWrite: false, blending: THREE.AdditiveBlending }),
+      base: new THREE.SpriteMaterial({ map: dot, color: color(t), transparent: true, opacity: L.base.see, depthWrite: false }),
       shape: new THREE.MeshStandardMaterial({ color: color(t), metalness: L.shape.metal, roughness: L.shape.rough, emissive: color(t), emissiveIntensity: L.shape.glow }),
       // (pulled towards the camera a little: the land drawn is not quite the floor the Sim knows, and a ring a few cm
       // over it would sink into it here and there)
@@ -168,7 +170,7 @@ export class DropsView {
     for (let i = 0; i < L.pool; i++) {
       const core = beam(m.core), halo = beam(m.halo), card = new THREE.Mesh(cardShape, m.card), cube = new THREE.Mesh(cubeShape, m.gem), base = new THREE.Sprite(m.base);
       // (its flash's own paint: two drops landing together are at two ages of their flash)
-      const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: bright(C[1]), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: color(1), transparent: true, opacity: 0, depthWrite: false }));
       const ring = new THREE.Mesh(flat, m.ring), tilt = new THREE.Group().add(ring); // (tilt: the ground's slope; the ring turns in it)
       ring.renderOrder = 1;
       tilt.position.y = L.ring.up;
@@ -180,7 +182,8 @@ export class DropsView {
       base.scale.setScalar(L.base.size[1]);
       base.position.y = L.base.up;
       flash.position.y = L.thing.up;
-      const lit = new THREE.Group().add(core, card, cube, base, flash, tilt), soft = new THREE.Group().add(halo, ...shapes);
+      // (the flash and the soft light are of the scene, not of what glows: the glow would add them to the picture again)
+      const lit = new THREE.Group().add(core, card, cube, tilt), soft = new THREE.Group().add(halo, base, flash, ...shapes);
       root.add(free(lit));
       scene.add(free(soft));
       lit.visible = soft.visible = false;
@@ -241,7 +244,7 @@ export class DropsView {
     s.card.material = M.card;
     s.base.material = M.base;
     s.ring.material = M.ring;
-    s.flash.material.color.copy(this.paint[d.tier - 1]);
+    s.flash.material.color.set(LOOT.colors[d.tier]);
     s.shapes.forEach((g, slot) => {
       g.visible = d.what === 'item' && !!d.item && d.item.slot === slot;
       if (g.visible) g.material = M.shape;

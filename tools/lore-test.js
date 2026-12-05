@@ -13,6 +13,7 @@ import { setLevel } from '../shared/progress.js';
 import { saveOf, loadSave } from '../shared/save.js';
 import { NOTES_TEXT, INTRO } from '../client/lore-words.js';
 import { Intro } from '../client/intro.js';
+import { ISLE } from '../shared/config/island.js';
 import { W, test, run, beast } from './lib/isle.js';
 
 const copy = x => JSON.parse(JSON.stringify(x)); // (as the browser keeps it)
@@ -146,6 +147,19 @@ test('the opening film: 6..10 lines, each shot over the ground and looking somew
     assert.ok(L.text.length > 10 && L.name === '', `the line ${i}: no text, or a speaker's name for the narrator`);
   }
   assert.ok(Math.hypot(film[0].shot.at.x - film[0].shot.from.x, film[0].shot.at.z - film[0].shot.from.z) > 5000, 'the film does not begin on МИД\'s spire far off');
+  // the spire's shots show the spire: what they aim at is on it (not the sky over its top), and no land stands between
+  // the camera and it, at either end of the camera's way (a hill by the village hid it; the aim stood over its top)
+  const P = ISLE.spire, foot = W.surfaceAt(P.x, P.z);
+  const spire = film.filter(L => Math.hypot(L.shot.at.x - P.x, L.shot.at.z - P.z) < 1);
+  assert.ok(spire.length >= 2, 'no shot of the spire');
+  for (const { shot } of spire) {
+    assert.ok(shot.at.y > foot + P.top * 0.3 && shot.at.y < foot + P.top, `a spire's shot aims at ${Math.round(shot.at.y - foot)} m of its ${P.top}`);
+    for (const c of [shot.from, shot.to])
+      for (let k = 0.002; k < 0.98; k += 0.002) {
+        const x = c.x + (shot.at.x - c.x) * k, z = c.z + (shot.at.z - c.z) * k, y = c.y + (shot.at.y - c.y) * k;
+        assert.ok(y > W.surfaceAt(x, z) + 5, `the land hides the spire ${Math.round(k * Math.hypot(shot.at.x - c.x, shot.at.z - c.z))} m from the camera`);
+      }
+  }
   const last = film.at(-1).shot;
   assert.ok(Math.hypot(last.at.x - h.x, last.at.z - h.z) < 0.01 && Math.hypot(last.to.x - h.x, last.to.z - h.z) < 4, 'the film does not end on her');
 });

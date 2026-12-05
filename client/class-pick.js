@@ -6,6 +6,7 @@
 import { CLASSES, CLASS_KEYS } from '../shared/config/classes.js';
 import { pickClass, classesOf } from '../shared/classes.js';
 import { SABERS, saberNow, setSaber } from './saber.js';
+import { isOnline } from './which-game.js';
 
 // what a class is, in a line
 const ROLE = {
@@ -32,7 +33,7 @@ export class ClassPick {
     this.sim = sim;
     this.left = 0; // s the refusal is still shown
     this.said = REFUSED; // what the refusal says
-    this.open = ''; // the classes she may be, as they were last shown
+    this.helped = ''; // the class the keys' help was last fitted to
     /** A class's key → its card. @type {Map<string, HTMLButtonElement>} */
     this.cards = new Map(CLASS_KEYS.map(cls => {
       const card = document.createElement('button'), name = document.createElement('b'), role = document.createElement('span'), soon = document.createElement('i');
@@ -94,10 +95,12 @@ export class ClassPick {
       const lit = cls === this.sim.hero.cls ? 'on' : open.includes(cls) ? '' : 'soon';
       if (card.className !== lit) card.className = lit;
     }
-    // (the keys' help: only the lines of the classes she may be)
-    if (this.open !== open.join()) {
-      this.open = open.join();
-      for (const line of document.querySelectorAll('[data-cls]')) line.hidden = !open.includes(/** @type {any} */ (line).dataset.cls);
+    // (the keys' help: only her class's line, and only what this game has: PvP online, the auto-battle off the trainee island)
+    if (this.helped !== this.sim.hero.cls) {
+      this.helped = this.sim.hero.cls;
+      const has = { online: isOnline(), isle: !this.sim.world.noob };
+      for (const line of /** @type {any} */ (document.querySelectorAll('[data-cls]'))) line.hidden = line.dataset.cls !== this.helped;
+      for (const line of /** @type {any} */ (document.querySelectorAll('[data-if]'))) line.hidden = !has[line.dataset.if];
     }
     const said = this.left > 0 ? this.said : '';
     if (this.note.textContent !== said) this.note.textContent = said;

@@ -16,8 +16,11 @@ import { lay } from './monster-views.js';
 
 // (the picture's own numbers, not the game's)
 export const JUICE = {
-  // a star burst: rays a star, s it lives, s it takes to open, rad/s it turns; m across by what the blow was
-  star: { n: 10, rays: 12, life: 0.24, open: 0.06, spin: 1.2, size: { light: 1.1, heavy: 2.4, crit: 2.8, spell: 2.2, slam: 3, fell: 2.6 } },
+  // a star burst: rays a star, s it lives, s it takes to open, rad/s it turns; m across by what the blow was;
+  // `most`: m of a star for each metre it is from the camera at most (one by the camera never fills the picture: a
+  // creature felled between her and the camera whited out a quarter of it); `tone`: its paint × this (its own
+  // colour, not white: glow.js `bright` is 1.6), `see`: how well seen
+  star: { n: 10, rays: 12, life: 0.24, open: 0.06, spin: 1.2, size: { light: 1.1, heavy: 2.4, crit: 2.8, spell: 2.2, slam: 3, fell: 2.6 }, most: 0.13, tone: 1, see: 0.85 },
   // its paint: a heavy blow's, a plain one's (gold); a critical one's and a spell's (cyan, white)
   gold: 0xffc04a, pale: 0xffe7b0, cyan: 0x7fe6ff,
   // a shock ring on the ground: s it lives, its band's width (a share of its radius); m from and to, how well seen:
@@ -143,7 +146,7 @@ export class JuiceFx {
     const s = this.stars.find(o => o.left <= 0) || this.stars[0];
     Object.assign(s, { left: JUICE.star.life, size, turn: Math.random() * Math.PI * 2 });
     s.mesh.position.set(x, y, z);
-    s.mesh.material.color.copy(bright(color));
+    s.mesh.material.color.copy(bright(color, JUICE.star.tone));
   }
 
   // a shock ring on the ground; `r` m: the scale of its widening (JUICE.ring.slam, lift, land); its paint pale, or a
@@ -226,8 +229,8 @@ export class JuiceFx {
       const age = 1 - s.left / J.star.life, open = clamp01((J.star.life - s.left) / J.star.open);
       s.mesh.quaternion.copy(camera.quaternion);
       s.mesh.rotateZ(s.turn + age * J.star.spin);
-      s.mesh.scale.setScalar(s.size * (0.35 + 0.65 * open) * (1 + age * 0.25));
-      s.mesh.material.opacity = 1 - age * age;
+      s.mesh.scale.setScalar(Math.min(s.size, s.mesh.position.distanceTo(eye) * J.star.most) * (0.35 + 0.65 * open) * (1 + age * 0.25));
+      s.mesh.material.opacity = J.star.see * (1 - age * age);
       s.left = Math.max(0, s.left - moved);
     }
     // the rings widen and fade, lying as the ground lies

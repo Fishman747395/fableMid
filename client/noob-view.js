@@ -12,8 +12,10 @@ import { NOOB, LESSONS } from '../shared/config/noob.js';
 import { nameSprite } from './dungeon-scene.js';
 import { LESSON_TEXT } from './noob-words.js';
 
-// the marker: m its pillar's radius and height, its ring's; the pillar's and the ring's share seen
-const MARK = { r: 0.22, h: 46, ring: 2.4, c: 0xffc94a, a: 0.5, ringA: 0.75 };
+// the marker: m its pillar's radius and height, its ring's; the pillar's and the ring's share seen; `near`: m from
+// her within which the pillar is gone, and from which it is whole (it leads her from afar; by the place it would
+// stand on what she strikes and hide it); the ring by her: this share of itself
+const MARK = { r: 0.22, h: 46, ring: 2.4, c: 0xffc94a, a: 0.5, ringA: 0.75, near: [9, 24], ringNear: 0.4 };
 // the chest: m (its box, its lid), its wood and its iron
 const CHEST = { w: 1.6, d: 1.05, h: 0.8, lid: 0.36, wood: 0x7a4a22, iron: 0xd8b24a, open: -1.9 };
 // the ship (m): its length, half width, the deck's height over the sea at its middle, the keel under it; the masts
@@ -118,6 +120,8 @@ export class NoobView {
     ring.position.y = 0.25;
     this.mark = new THREE.Group();
     this.mark.add(pillar, ring);
+    this.pillar = pillar;
+    this.ring = ring;
     this.mark.name = 'noob-mark';
     this.mark.traverse(o => (o.frustumCulled = false)); // (it jumps from place to place: far-cull.js would hide it by where it stood)
     // the chest, its front to the place's middle
@@ -198,6 +202,11 @@ export class NoobView {
     const open = i > chestAt || i < 0 ? CHEST.open : 0;
     this.lid.rotation.x += (open - this.lid.rotation.x) * Math.min(1, dt * 6);
     this.mark.visible = !!goal;
+    if (goal) {
+      const h = sim.hero, k = Math.min(1, Math.max(0, (Math.hypot(goal.x - h.x, goal.z - h.z) - MARK.near[0]) / (MARK.near[1] - MARK.near[0])));
+      this.pillar.material.opacity = MARK.a * k;
+      this.ring.material.opacity = MARK.ringA * (MARK.ringNear + (1 - MARK.ringNear) * k);
+    }
     if (goal) this.mark.position.set(goal.x, sim.world.groundAt(goal.x, goal.z) > sim.world.sea ? sim.world.groundAt(goal.x, goal.z) : sim.world.sea + 0.5, goal.z);
     let text = '';
     const words = l && LESSON_TEXT[l.id];

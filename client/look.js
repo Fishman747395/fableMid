@@ -287,19 +287,23 @@ export const LOOKS = {
     paint: { ...PAINT, clouds: { ...PAINT.clouds, count: 30 }, grass: { ...PAINT.grass, near: 24, far: 90, per: [8, 1.5] }, weather: { ...WEATHER, rain: { ...WEATHER.rain, drops: 6500 } } } },
 };
 export const LOOK_ORDER = ['low', 'medium', 'high', 'ultra'];
-export const LOOK_DEFAULT = 'low';
+export const LOOK_DEFAULT = 'low'; // (with nothing known of the video card: a test, a page with no storage and no guess)
+// The look a browser that chose none gets, by its graphics preset (client/gfx.js: kept, or guessed by the video
+// card): the painted looks are the game as it is meant to be seen, `low` only what a weak card can draw.
+export const LOOK_OF_GFX = { low: 'low', mid: 'medium', high: 'high', ultra: 'ultra' };
 
 const KEY = 'gtamidfable.look';
 
 /**
  * The look this page is drawn in: the address's `?look=` (a test's, a headless picture's: not kept), else what this
- * browser chose, else `low`.
+ * browser chose, else the look of its graphics preset (`LOOK_OF_GFX`), else `low`.
  * @param {string} [search]  the address's query @param {{getItem(k:string):string|null}} [store]
+ * @param {string} [gfx]  this browser's graphics preset (client/gfx.js firstGfx)
  */
-export function chosenLook(search = location.search, store = safeStore()) {
+export function chosenLook(search = location.search, store = safeStore(), gfx = '') {
   const asked = new URLSearchParams(search).get('look'), kept = store.getItem(KEY);
   const is = k => LOOK_ORDER.includes(k); // (not LOOKS[k]: «toString» is a word of every object)
-  return is(asked) ? asked : is(kept) ? kept : LOOK_DEFAULT;
+  return is(asked) ? asked : is(kept) ? kept : (Object.hasOwn(LOOK_OF_GFX, gfx) && LOOK_OF_GFX[gfx]) || LOOK_DEFAULT;
 }
 
 // (a browser may refuse the page its storage: then nothing is kept, and the look is `low`)

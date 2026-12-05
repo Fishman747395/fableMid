@@ -18,23 +18,25 @@ export const NOOB = {
   sea: { slope: 0.05, deep: 40 }, // the bottom falls this steep from the shore, to this deep
   edge: 1150, // m from the middle each way: the world's edge (all sea out there)
   // the boss's hill, in the north: a round rise with a level top
-  hill: { at: [3.3, 0.6], r: 150, h: 16, top: 30 }, // at: [its bearing, its share of the way from the middle to the shore]
+  hill: { at: [2.92, 0.62], r: 150, h: 16, top: 30 }, // at: [its bearing, its share of the way from the middle to the shore]
   // the wood: the forest's share (0..1) by a wide noise, none within `clear` m of a place or `road` m of the road
   wood: { wave: 300, from: 0.5, k: 1.7, shore: 110, road: 16 },
   // ---- the road for the car's lesson: a ring, a dirt lane, at this share of the way to the shore; a point every `step` m,
   // its height the land's own, evened over `even` points either way
   road: { name: 'Кольцо', share: 0.5, step: 12, even: 5 },
-  // ---- the places, each at [a bearing, a share of the way from the middle to the shore]; r: m kept clear round it
+  // ---- the places, each at [a bearing, a share of the way from the middle to the shore]; r: m kept clear round it.
+  // A lesson's place is a short run from the last one's (100 to 250 m: she plays, she does not commute); the one long
+  // way, from the glade round to the camp of the stronger ones, is the car's lesson.
   places: {
     camp: { at: [0.9, 0.86], r: 26 }, // where she lands: tents, a fire, crates on the south-east beach
     yard: { at: [0.95, 0.68], r: 20 }, // the training yard: dummies inside a fence
-    meadow: { at: [0.25, 0.72], r: 46 }, // the weak creatures
-    chest: { at: [-0.35, 0.8], r: 12 }, // a chest by an old wall
-    glade: { at: [-0.95, 0.74], r: 40 }, // the ones to tame
-    garage: { at: [-1.25, 0.56], r: 10 }, // by the road: a sign and a lamp where the way from the glade meets it
+    meadow: { at: [0.62, 0.66], r: 46 }, // the weak creatures
+    chest: { at: [0.38, 0.74], r: 12 }, // a chest by an old wall
+    glade: { at: [0.12, 0.62], r: 40 }, // the ones to tame
+    garage: { at: [-0.06, 0.53], r: 10 }, // by the road: a sign and a lamp where the way from the glade meets it
     den: { at: [2.45, 0.74], r: 44 }, // the camp of the stronger ones
-    boss: { at: [3.3, 0.6], r: 30 }, // the hill's top
-    pier: { at: [1.62, 0.9], r: 22 }, // the pier and the ship, on the east shore
+    boss: { at: [2.92, 0.62], r: 30 }, // the hill's top
+    pier: { at: [3.2, 0.9], r: 22 }, // the pier and the ship, on the north shore under the boss's hill
   },
   start: { off: [0, -6], car: 5 }, // where she comes into the world: m [to the camp's right, ahead] of its middle; her car this far to her right
   // ---- the creatures (packs of W.packs; a lesson asks for fewer than its place has: a fallen pack is back only out of
@@ -43,10 +45,10 @@ export const NOOB = {
   packs: {
     worth: 0.25, back: 14,
     yard: [['wolf', -5, 0], ['orc', 0, 2], ['skeleton', 5, 0]], // the dummies: [kind, m to the yard's right, ahead]
-    meadow: { kind: 'wispRed', lv: 1, n: 4, size: 3, hp: 0.7, dmg: 0.4, ring: 24 }, // n packs round the place, `ring` m from its middle
+    meadow: { kind: 'skeleton', lv: 1, n: 4, size: 3, hp: 0.7, dmg: 0.4, ring: 24, band: true }, // n packs round the place, `ring` m from its middle; band: struck, the whole pack comes at her (her first hunt is seen close)
     glade: { kind: 'wolf', lv: 1, n: 2, size: 2, hp: 0.5, dmg: 0.4, ring: 18 },
     den: { kind: 'orc', lv: 3, n: 4, size: 3, hp: 1, dmg: 0.6, ring: 16 },
-    boss: { kind: 'yeti', lv: 5, k: 1.2, hp: 0.8, dmg: 0.5, grade: 2, back: 40 }, // k: times its kind's size; grade: a seasoned one (config/dungeon.js GRADES: four times the health)
+    boss: { kind: 'yeti', lv: 5, k: 1.2, hp: 3, dmg: 0.2, grade: 2, back: 40 }, // k: times its kind's size; grade: a seasoned one (config/dungeon.js GRADES: four times the health); hp, dmg: a fight of some twenty seconds for the archer (up to 55 s for the slowest class) that fells no class of level 4
   },
   boss: 'Старый Гром', // the boss's own name
   // ---- the ship (client/noob-ship.js draws it; its deck is no floor: she boards with F from the pier)

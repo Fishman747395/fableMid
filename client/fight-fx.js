@@ -17,7 +17,9 @@ export const FX = {
   // sparks: how many a blow throws (a critical one, one that fells: more), m/s, s they live, how fast they fall, m
   // across (a soft round dot: its bright middle is a third of that); back: how much of their way is back at whoever
   // struck; y: m over her feet those of a rush are left
-  sparks: { max: 900, hit: 20, crit: 44, fell: 64, speed: [2.5, 9], life: [0.25, 0.6], g: 13, size: 0.42, back: 0.7, low: 0.5, y: 1.1 },
+  // `close`: m from the camera within which a spark is not seen, and from which it is whole (a dot of 0.4 m a metre
+  // from the camera is a blot across the picture: a blow by the camera washed it out)
+  sparks: { max: 900, hit: 20, crit: 44, fell: 64, speed: [2.5, 9], life: [0.25, 0.6], g: 13, size: 0.42, back: 0.7, low: 0.5, y: 1.1, close: [2, 5] },
   colors: { hero: [0xffb347, 0xfff1c8, 0xff7a2a], crit: [0xffe066, 0xffffff, 0xffb347], pet: [0x8ff0b0, 0xffffff, 0x46c36f], rush: [0xbfe4ff, 0xffffff, 0x7fc4ff] },
   heavy: { shake: 0.6, stop: 0.09, sparks: 44 }, // the third cut of a chain, the lunge, the phantom rush: a harder shake, a longer stillness, more sparks
   rush: 4, // sparks a frame she leaves behind, carried by a dash or the lunge
@@ -26,13 +28,15 @@ export const FX = {
   // second, m of the most, how fast it trembles
   shake: { hit: 0.35, crit: 0.6, fell: 0.55, boss: 0.2, hurt: 0.6, fade: 2.2, m: 0.22, rate: 37 },
   stop: { hit: 0.05, crit: 0.1, fell: 0.08, most: 0.12 }, // s the creatures' picture stands at a blow
-  ring: { n: 6, life: 0.5, grow: 3.4, color: 0xffd08a }, // where a creature fell: s, m it widens by
-  flash: { crit: 0.3, fade: 3.5 }, // the screen at a critical blow: how white, how fast it goes a second
+  // where a creature fell: s, m it widens by, how well seen; a thin band in a middle tone (a wide pale one over a
+  // bright meadow is a white arc across the picture)
+  ring: { n: 6, life: 0.5, grow: 1.6, color: 0xd9a441, see: 0.55, band: 0.12 },
+  flash: { crit: 0.1, fade: 3.5 }, // the screen at a critical blow: how white (a blink: more whitens a day's meadow whole), how fast it goes a second
 };
 
 const pick = l => l[Math.floor(Math.random() * l.length)];
 const between = r => r[0] + Math.random() * (r[1] - r[0]);
-const ringShape = new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2);
+const ringShape = new THREE.RingGeometry(1 - FX.ring.band, 1, 40).rotateX(-Math.PI / 2);
 
 
 export class FightFx {
@@ -140,7 +144,7 @@ export class FightFx {
    * @param {number} dt  s of this frame (0: the game is paused)
    */
   update(sim, camera, at, dt) {
-    const h = sim.hero, S = FX.sparks;
+    const h = sim.hero, S = FX.sparks, eye = camera.position;
     this.clock += dt;
     this.stop = Math.max(0, this.stop - dt);
 
@@ -158,7 +162,7 @@ export class FightFx {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.z += s.vz * dt;
-      const k = s.life / s.max;
+      const far = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z), k = (s.life / s.max) * Math.min(1, Math.max(0, (far - S.close[0]) / (S.close[1] - S.close[0])));
       this.pos.setXYZ(n, s.x, s.y, s.z);
       this.col.setXYZW(n, s.r, s.g, s.b, k);
       this.sparks[n++] = s;
@@ -178,7 +182,7 @@ export class FightFx {
       r.left -= dt;
       const age = 1 - Math.max(0, r.left) / FX.ring.life;
       r.mesh.scale.setScalar(r.r + age * FX.ring.grow);
-      r.mesh.material.opacity = (1 - age) * 0.9;
+      r.mesh.material.opacity = (1 - age) * FX.ring.see;
     }
 
     // the flash goes; the camera shakes by the square of what is left (small blows hardly, big ones much)

@@ -14,7 +14,9 @@ import { Room } from '../server/room.js';
 import { QUESTS } from '../shared/config/quests.js';
 import { W, test, run, flat } from './lib/isle.js';
 
-const D = W.drill.list;
+const D = W.drill.list, G = W.drill.gate; // (the dummies; the yard's gate, off her way inland)
+/** She is put at the yard's gate, before the line. */
+const toGate = sim => (Object.assign(sim.hero, { x: G.x, z: G.z, y: W.surfaceAt(G.x, G.z) }), sim.step(NO_INPUT), sim);
 /** A game at level 1 (her level counts: what she earns, the tiers she sees), standing where the game begins. */
 function begun() {
   const sim = new Sim(W);
@@ -27,7 +29,7 @@ const steps = (sim, s) => {
   for (let i = 0; i < Math.round(s * 60); i++) sim.step(NO_INPUT);
 };
 
-test('the line: every kind once, weakest first, then the dragons of levels 1, 40 and 100 (small, as they are, as big as an aeroplane); each on free dry ground off the road, apart, facing where the game begins', () => {
+test('the line: every kind once, weakest first, then the dragons of levels 1, 40 and 100 (small, as they are, as big as an aeroplane); each on free dry ground off the road, apart, facing the yard\'s gate', () => {
   const kinds = Object.keys(SPECIES).filter(k => k !== 'dragon');
   assert.deepEqual(D.slice(0, kinds.length).map(d => d.kind).sort(), kinds.sort());
   assert.deepEqual(D.slice(kinds.length).map(d => [d.kind, d.lv, d.k]), DRILL.dragons.map(d => ['dragon', d.lv, d.k]));
@@ -36,11 +38,11 @@ test('the line: every kind once, weakest first, then the dragons of levels 1, 40
     const r = SPECIES[d.kind].r * d.k, g = W.groundAt(d.x, d.z);
     assert.ok(isFree(W, d.x, d.z, r, g) && W.roadClear(d.x, d.z, r) && W.waterAt(d.x, d.z) <= g, `${d.kind} ${d.lv}: not on free dry ground off the road`);
     if (i) assert.ok(flat(d, D[i - 1]) >= r + SPECIES[D[i - 1].kind].r * D[i - 1].k + DRILL.gap - 0.01, `${d.kind} ${d.lv}: stands in the one before it`);
-    assert.ok(flat({ x: d.x + Math.sin(d.yaw), z: d.z + Math.cos(d.yaw) }, W.begin) < flat(d, W.begin), `${d.kind} ${d.lv}: it does not face where the game begins`);
+    assert.ok(flat({ x: d.x + Math.sin(d.yaw), z: d.z + Math.cos(d.yaw) }, G) < flat(d, G), `${d.kind} ${d.lv}: it does not face the yard's gate`);
   });
 });
 
-test('where the game begins and she rises: by the line, looking at it, her car on her right; a new heroine is not put out of the town', () => {
+test('where the game begins and she rises: on the quay, her car on her right, the line on its yard out of her first look and off her way to Hope; a new heroine is not put out of the town', () => {
   const sim = begun(), h = sim.hero, S = startOf(W), c = carStartOf(W);
   // on Тихая Гавань's quay: DRILL.quay m inland of its pier's landward end (and what room she needs), looking inland
   const pier = W.kits.sets.find(k => k.kind === 'pier' && k.at === 'harbour'), out = [[0, 1], [1, 0], [0, -1], [-1, 0]][pier.q], half = KITS.things.pier.w[1];
@@ -49,14 +51,23 @@ test('where the game begins and she rises: by the line, looking at it, her car o
   assert.ok(Math.sin(S.yaw) * out[0] + Math.cos(S.yaw) * out[1] < -0.9, 'she does not look inland from the quay');
   assert.ok(flat(h, S) < 0.5, `she came into the world ${flat(h, S).toFixed(1)} m from it`);
   assert.ok(flat(sim.car, c) < 0.5 && flat(c, S) < DRILL.car + 6, 'her car does not wait by her');
-  assert.ok(D.every(d => flat(d, S) >= DRILL.ahead - 1 && flat(d, S) < 200), 'the line is not before her');
+  assert.ok(D.every(d => flat(d, G) >= DRILL.ahead - 1 && flat(d, G) < 200), 'the line is not before the yard\'s gate');
+  // (what a newcomer first sees of the island is the harbour: no dummy and no pack of the test field stands within
+  // her first look, 60° either side of it (or lives there: none within DRILL.wake of her), nor within 150 m of her,
+  // nor by her straight way to Hope)
+  const hope = W.sites.find(s => s.key === 'hope'), way = { x: hope.x - S.x, z: hope.z - S.z }, len = Math.hypot(way.x, way.z);
+  for (const p of [...D, ...W.packs.filter(q => q.test)]) {
+    const dx = p.x - S.x, dz = p.z - S.z, far = Math.hypot(dx, dz), off = Math.acos((dx * Math.sin(S.yaw) + dz * Math.cos(S.yaw)) / far) * 180 / Math.PI;
+    const t = Math.max(0, Math.min(1, (dx * way.x + dz * way.z) / (len * len))), aside = Math.hypot(dx - way.x * t, dz - way.z * t);
+    assert.ok(far > 150 && (off > 60 || far > DRILL.wake) && aside > 150, `${p.kind}: ${far.toFixed(0)} m from where the game begins, ${off.toFixed(0)}° off her look, ${aside.toFixed(0)} m from her way to Hope`);
+  }
   // (she rises by it after a fall near it: the start's own place rises her there, island-places.js)
   const up = riseOf(W, S.x + 20, S.z + 20);
   assert.ok(flat(up, S) < 0.5, `she rises ${flat(up, S).toFixed(0)} m from where the game begins`);
 });
 
 test('a dummy strikes nobody and stands where it is: by an orc for 10 s she takes nothing; a heavy blow does not throw it', () => {
-  const sim = begun(), h = sim.hero, orc = dummies(sim).find(m => m.kind === 'orc');
+  const sim = toGate(begun()), h = sim.hero, orc = dummies(sim).find(m => m.kind === 'orc');
   Object.assign(h, { x: orc.x + orc.r + 0.6, z: orc.z, y: W.surfaceAt(orc.x + orc.r + 0.6, orc.z) });
   const hp = h.hp, at = { x: orc.x, z: orc.z };
   sim.monsters.damage(orc, 1, 'hero', true, 'heavy');
@@ -66,7 +77,7 @@ test('a dummy strikes nobody and stands where it is: by an orc for 10 s she take
 });
 
 test(`a dummy falls under her blows and stands again ${DRILL.back} s after, where it stood, whole; it gives nothing: no experience, no thing, no card`, () => {
-  const sim = begun(), h = sim.hero, wolf = dummies(sim).find(m => m.kind === 'wolf'), at = { x: wolf.x, z: wolf.z };
+  const sim = toGate(begun()), h = sim.hero, wolf = dummies(sim).find(m => m.kind === 'wolf'), at = { x: wolf.x, z: wolf.z };
   const xp = h.xp, cards = JSON.stringify(sim.loot.cards);
   assert.ok(sim.monsters.damage(wolf, 1e6, 'hero', false, 'slash') === wolf.max && wolf.dead, 'the blow did not fell it');
   let t = 0;
@@ -79,7 +90,7 @@ test(`a dummy falls under her blows and stands again ${DRILL.back} s after, wher
 });
 
 test('every level sees every dummy, the dragon of level 100 too, and they are as strong as their level: at level 1 the big dragon is all but unbreakable', () => {
-  const sim = begun(), seen = dummies(sim);
+  const sim = toGate(begun()), seen = dummies(sim);
   assert.equal(sim.hero.lvl, 1);
   assert.equal(seen.length, D.length, `she sees ${seen.length} of ${D.length} dummies`);
   const dragons = seen.filter(m => m.kind === 'dragon').sort((a, b) => a.lv - b.lv);
@@ -91,6 +102,7 @@ test('every level sees every dummy, the dragon of level 100 too, and they are as
 test('online: the room\'s herd has the line, a player of level 1 is sent every dummy with its own size and health, and one felled is no kill of hers', () => {
   const room = new Room(W), p = room.join(() => {});
   assert.ok(flat(p.sim.hero, W.begin) < 3, 'a player does not come in where the game begins');
+  Object.assign(p.sim.hero, { x: G.x, z: G.z, y: W.surfaceAt(G.x, G.z) }); // (she has walked to the yard)
   for (let i = 0; i < 3; i++) room.step();
   // (every dummy within her sight, NET.sight: the far end of the line comes as she comes nearer, as every creature does)
   const h = p.sim.hero, sent = room.herd.seen(h, room.tick, 1).filter(m => m.dummy);

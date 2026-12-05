@@ -15,8 +15,13 @@ export const AUTOPILOT = {
   // `near` m round a place: its creatures are hers to fight; `empty` s at a place with nobody to fight and she gives it
   // up, not chosen again for `rest` s
   hunt: { secs: 150, kills: 10, far: 450, roam: 1200, near: 32, empty: 8, rest: 240 },
-  // her loot after a hunt: `secs` at most; what a kill left within `far` m, a chest within `chest` m; F `tries` times at one
-  loot: { secs: 40, far: 30, chest: 80, tries: 4 },
+  // her loot after a hunt: `secs` at most; what a kill left within `far` m, a chest within `chest` m; F `tries` times at one.
+  // On a hunt or a task's walk, between fights, what a kill left within `back` m is gone back for once it has lain `ripe` s
+  // (each drop its own whole seconds in [ripe[0], ripe[1]], by its number): a drop lies DROPS.life s and a hunt lasts as
+  // long, so what the first kills left was gone before the hunt was over and its loot came (the owner saw none picked
+  // up); and in those seconds she has run on to the next creature, up to 100 m
+  // Her last `close` m to it straight (her ways' squares see no nearer); not nearer for `stuck` s: let be.
+  loot: { secs: 40, far: 30, chest: 80, tries: 4, ripe: [5, 10], back: 120, close: 6, stuck: 3 },
   // a stroll through a town she came to: `secs` at most, through `points` places of its streets, walking
   stroll: { secs: 70, points: 6 },
   quest: { secs: 180 }, // s at most to walk to whom her task sends her to (the elder of Hope)

@@ -1,5 +1,5 @@
 # not for GitHub: installed packages, copies before big edits, what waits to be deleted
-node_modules/
+node_modules
 backups/
 _to_delete/
 *.log

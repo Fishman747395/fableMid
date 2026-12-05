@@ -1,0 +1,559 @@
+[real] the game was built in 84.5 s (a local server, a software video card)
+[menu] Создать героя | Новая игра с первого уровня | Выбрать героя | Клинок, лучник и другие классы | Настройки | Графика, вид, тряска, звук, язык | Токеномика | Скоро
+[after create] {"quest":"РОСТОК · 1/12 · ПЕРВЫЕ ШАГИ Добеги до площадки с манекенами, она к северо-западу. WASD — идти, Shift — бег, мышь — осмотреться · 110 м","lvl":"D Ур. 1 0 / 36","xpText":"0 / 36","hpText":"500 / 500","feed":"Сохранение загружено: вещей 0, видов карт 0","startText":"Пауза","at":{"x":419,"z":334,"lvl":1,"hp":500,"inCar":false,"tick":0,"lesson":"walk","q":"","near":0,"drops":0,"bag":0}}
+[classes] no class cards shown
+[settings] look kept: null gfx mid
+[continue] the mouse captured by the click: true
+[playing] true start shown: false
+[noob] driver: NoobPlayer · {"x":419,"z":334,"lvl":1,"hp":500,"inCar":false,"tick":19,"lesson":"walk","q":"","near":3,"drops":0,"bag":0}
+[00:11] xp {"tick":607,"xp":9}
+[00:11] noobDone {"tick":608,"q":"walk"}
+[00:11] noobNew {"tick":608,"q":"strike"}
+[00:21] loose {"tick":1233,"arrow":"arrow"}
+[00:21] loose {"tick":1267,"arrow":"arrow"}
+[00:21] xp {"tick":1286,"xp":9}
+[00:21] noobDone {"tick":1287,"q":"strike"}
+[00:21] noobNew {"tick":1287,"q":"spell"}
+[00:21] loose {"tick":1301,"arrow":"arrow"}
+[00:28] aim {"tick":1770}
+[00:28] xp {"tick":1770,"xp":9}
+[00:28] noobDone {"tick":1771,"q":"spell"}
+[00:28] noobNew {"tick":1771,"q":"dash"}
+[00:34] loose {"tick":1835,"arrow":"aimed"}
+[00:36] xp {"tick":2256,"xp":9}
+[00:36] lvlUp {"tick":2256,"lvl":2,"rank":"","tier":"","spells":[]}
+[00:36] noobDone {"tick":2257,"q":"dash"}
+[00:36] noobNew {"tick":2257,"q":"hunt"}
+[01:10] aim {"tick":4380}
+[01:16] loose {"tick":4445,"arrow":"aimed"}
+[01:16] loose {"tick":4446,"arrow":"pierce"}
+[01:16] xp {"tick":4465,"xp":3}
+[01:16] noobGot {"tick":4465,"q":"hunt","got":1,"of":8}
+[01:16] xp {"tick":4468,"xp":3}
+[01:16] noobGot {"tick":4468,"q":"hunt","got":2,"of":8}
+[01:16] xp {"tick":4469,"xp":3}
+[01:16] noobGot {"tick":4469,"q":"hunt","got":3,"of":8}
+[01:16] loose {"tick":4629,"arrow":"arrow"}
+[01:16] xp {"tick":4661,"xp":3}
+[01:16] noobGot {"tick":4661,"q":"hunt","got":4,"of":8}
+[01:16] loose {"tick":4663,"arrow":"arrow"}
+[01:16] loose {"tick":4697,"arrow":"arrow"}
+[01:16] loose {"tick":4731,"arrow":"arrow"}
+[01:19] aim {"tick":4746}
+[01:19] xp {"tick":4749,"xp":3}
+[01:19] noobGot {"tick":4749,"q":"hunt","got":5,"of":8}
+[01:19] loose {"tick":4811,"arrow":"aimed"}
+[01:19] xp {"tick":4815,"xp":3}
+[01:19] noobGot {"tick":4815,"q":"hunt","got":6,"of":8}
+[01:19] loose {"tick":4826,"arrow":"arrow"}
+[01:19] cube {"tick":4921,"tier":1,"has":1}
+[01:21] loose {"tick":4941,"arrow":"arrow"}
+[01:21] loose {"tick":4975,"arrow":"arrow"}
+[01:21] xp {"tick":5008,"xp":3}
+[01:21] noobGot {"tick":5008,"q":"hunt","got":7,"of":8}
+[01:21] loose {"tick":5009,"arrow":"arrow"}
+[01:21] xp {"tick":5038,"xp":3}
+[01:21] xp {"tick":5038,"xp":13}
+[01:21] noobDone {"tick":5038,"q":"hunt"}
+[01:21] noobNew {"tick":5038,"q":"chest"}
+[01:27] loose {"tick":5043,"arrow":"arrow"}
+[01:27] xp {"tick":5067,"xp":3}
+[02:02] noobChest {"tick":7518,"name":"Стальной клинок собирателя","tier":2}
+[02:02] xp {"tick":7518,"xp":16}
+[02:02] noobDone {"tick":7518,"q":"chest"}
+[02:02] noobNew {"tick":7518,"q":"wear"}
+[02:10] wore {"tick":8004,"name":"Стальной клинок собирателя","tier":2}
+[02:10] xp {"tick":8004,"xp":19}
+[02:10] lvlUp {"tick":8004,"lvl":3,"rank":"","tier":"","spells":["rain"]}
+[02:10] noobDone {"tick":8005,"q":"wear"}
+[02:10] noobNew {"tick":8005,"q":"pet"}
+[02:10] card {"tick":8005,"name":"Волк","tier":"D","has":1}
+[02:10] card {"tick":8005,"name":"Волк","tier":"D","has":2}
+[02:10] card {"tick":8005,"name":"Волк","tier":"D","has":3}
+[02:10] noobCards {"tick":8005,"name":"Волк"}
+[02:51] tameCast {"tick":10566,"name":"Волк","s":3}
+[02:55] tameMark {"tick":10747,"name":"Волк","chance":0.6}
+[02:55] loose {"tick":10773,"arrow":"arrow"}
+[02:55] loose {"tick":10807,"arrow":"arrow"}
+[02:55] xp {"tick":10807,"xp":2}
+[02:55] loose {"tick":10841,"arrow":"arrow"}
+[02:55] loose {"tick":10875,"arrow":"arrow"}
+[02:55] tamed {"tick":10875,"name":"Волк","pet":"Волк"}
+[02:55] xp {"tick":10875,"xp":2}
+[02:55] xp {"tick":10875,"xp":43}
+[02:56] noobDone {"tick":10876,"q":"pet"}
+[02:56] noobNew {"tick":10876,"q":"drive"}
+[03:04] ride {"tick":11418}
+[04:00] road {"tick":14850,"what":"begin","of":"wounded","x":-127.65845452801608,"z":-283.90552791946857}
+[04:24] xp {"tick":16261,"xp":35}
+[04:24] noobDone {"tick":16262,"q":"drive"}
+[04:24] noobNew {"tick":16262,"q":"camp"}
+[04:38] rain {"tick":17124}
+[04:39] loose {"tick":17148,"arrow":"pierce"}
+[04:39] loose {"tick":17163,"arrow":"arrow"}
+[04:39] loose {"tick":17197,"arrow":"arrow"}
+[04:39] petLvl {"tick":17204,"lvl":2}
+[04:39] petLvl {"tick":17204,"lvl":3}
+[04:39] xp {"tick":17204,"xp":4}
+[04:39] noobGot {"tick":17204,"q":"camp","got":1,"of":10}
+[04:40] loose {"tick":17231,"arrow":"arrow"}
+[04:40] loose {"tick":17265,"arrow":"arrow"}
+[04:40] petLvl {"tick":17266,"lvl":4}
+[04:40] xp {"tick":17266,"xp":4}
+[04:40] noobGot {"tick":17266,"q":"camp","got":2,"of":10}
+[04:43] loose {"tick":17299,"arrow":"arrow"}
+[04:43] xp {"tick":17306,"xp":4}
+[04:43] noobGot {"tick":17306,"q":"camp","got":3,"of":10}
+[04:43] loose {"tick":17343,"arrow":"arrow"}
+[04:43] loose {"tick":17377,"arrow":"arrow"}
+[04:43] loose {"tick":17411,"arrow":"arrow"}
+[04:43] petLvl {"tick":17433,"lvl":5}
+[04:43] xp {"tick":17433,"xp":4}
+[04:43] noobGot {"tick":17433,"q":"camp","got":4,"of":10}
+[04:44] loose {"tick":17445,"arrow":"arrow"}
+[04:44] aim {"tick":17448}
+[04:44] loose {"tick":17513,"arrow":"aimed"}
+[04:44] petLvl {"tick":17518,"lvl":6}
+[04:44] xp {"tick":17518,"xp":4}
+[04:44] noobGot {"tick":17518,"q":"camp","got":5,"of":10}
+[04:48] loose {"tick":17528,"arrow":"arrow"}
+[04:48] loose {"tick":17562,"arrow":"arrow"}
+[04:48] loose {"tick":17596,"arrow":"arrow"}
+[04:48] loose {"tick":17630,"arrow":"arrow"}
+[04:48] xp {"tick":17630,"xp":4}
+[04:48] noobGot {"tick":17630,"q":"camp","got":6,"of":10}
+[04:48] loose {"tick":17703,"arrow":"arrow"}
+[04:48] loose {"tick":17737,"arrow":"arrow"}
+[04:48] loose {"tick":17771,"arrow":"arrow"}
+[04:48] rain {"tick":17790}
+[04:48] petLvl {"tick":17791,"lvl":7}
+[04:48] xp {"tick":17791,"xp":4}
+[04:48] noobGot {"tick":17791,"q":"camp","got":7,"of":10}
+[04:52] loose {"tick":17805,"arrow":"arrow"}
+[04:52] loose {"tick":17839,"arrow":"arrow"}
+[04:52] feat {"tick":17869,"sort":"charge","x":299.3118479757869,"z":-384.9296722940379}
+[04:52] loose {"tick":17873,"arrow":"arrow"}
+[04:52] roll {"tick":17874,"side":-1}
+[04:52] xp {"tick":17902,"xp":4}
+[04:52] noobGot {"tick":17902,"q":"camp","got":8,"of":10}
+[04:52] featGo {"tick":17911,"sort":"charge","x":299.3118479757869,"z":-384.9296722940379}
+[04:52] loose {"tick":17961,"arrow":"arrow"}
+[04:52] loose {"tick":17995,"arrow":"arrow"}
+[04:52] loose {"tick":18029,"arrow":"arrow"}
+[04:52] xp {"tick":18030,"xp":4}
+[04:52] lvlUp {"tick":18030,"lvl":4,"rank":"","tier":"","spells":[]}
+[04:52] noobGot {"tick":18030,"q":"camp","got":9,"of":10}
+[04:54] aim {"tick":18090}
+[04:54] loose {"tick":18155,"arrow":"aimed"}
+[04:54] loose {"tick":18170,"arrow":"arrow"}
+[04:54] petLvl {"tick":18175,"lvl":8}
+[04:54] xp {"tick":18175,"xp":3}
+[04:54] xp {"tick":18175,"xp":63}
+[04:54] noobDone {"tick":18175,"q":"camp"}
+[04:54] noobNew {"tick":18175,"q":"boss"}
+[05:02] loose {"tick":18675,"arrow":"arrow"}
+[05:08] loose {"tick":18709,"arrow":"arrow"}
+[05:08] loose {"tick":18743,"arrow":"arrow"}
+[05:08] loose {"tick":18777,"arrow":"arrow"}
+[05:08] xp {"tick":18777,"xp":3}
+[05:35] loose {"tick":20676,"arrow":"pierce"}
+[05:38] aim {"tick":20682}
+[05:38] loose {"tick":20747,"arrow":"aimed"}
+[05:38] loose {"tick":20762,"arrow":"arrow"}
+[05:38] loose {"tick":20796,"arrow":"arrow"}
+[05:38] loose {"tick":20830,"arrow":"arrow"}
+[05:38] xp {"tick":20853,"xp":76}
+[05:38] xp {"tick":20853,"xp":20}
+[05:38] lvlUp {"tick":20853,"lvl":5,"rank":"","tier":"","spells":[]}
+[05:38] noobDone {"tick":20853,"q":"boss"}
+[05:38] noobNew {"tick":20853,"q":"ship"}
+[05:44] loose {"tick":20864,"arrow":"arrow"}
+[07:29] mapWay {"tick":27576,"name":"Корабль в Тихую Гавань","map":"island","key":"ship"}
+[07:29] Росток ended by: sail
+[real] the island after the ship: ?map=island&at=ship
+[arrive] {"startText":"Как будешь играть?","at":{"x":1257,"z":4020,"lvl":5,"hp":580,"inCar":false,"tick":0,"lesson":"","q":"0/0","near":0,"drops":0,"bag":0}}
+[isle] driver: AutoBattle · {"x":1257,"z":4020,"lvl":5,"hp":580,"inCar":false,"tick":19,"lesson":"","q":"0/0","near":40,"drops":0,"bag":0}
+[07:35] the film: begins
+[07:35] film line 1/8 narrator: «Был обычный мир. Варшава, Минск, МИД: пробки, кофе, работа.»
+[07:40] film line 2/8 narrator: «Потом из-под земли полезли монстры. Во многих городах сразу.»
+[07:44] film line 3/8 narrator: «Их выгнали отовсюду. Кроме МИДа.»
+[07:48] film line 4/8 narrator: «В МИДе сидит их главарь: Бейн, Ночной кошмар. При нём шесть всадников огня.»
+[07:53] film line 5/8 narrator: «Теперь к МИДу идут все, кому нужна сила, слава или просто драка.»
+[07:57] film line 6/8 narrator: «Тебя сюда выдернул Зов. Ты пока новичок, а до сотого уровня далеко.»
+[08:02] film line 7/8 narrator: «Ближе всех — Город Надежды. Там староста, он любит объяснять, что творится.»
+[08:06] film line 8/8 narrator: «Беги в Надежду. Бейн пока о тебе не слышал.»
+[08:12] the Old Fisherman is 10 m from where she lands
+[08:12] lore {"tick":390,"note":"cars"}
+[08:12] lore {"tick":510,"note":"orcs"}
+[08:12] lore {"tick":540,"note":"wolves"}
+[08:17] petLvl {"tick":836,"lvl":9}
+[08:17] xp {"tick":836,"xp":7}
+[08:21] xp {"tick":1034,"xp":7}
+[08:25] feat {"tick":1120,"sort":"charge","x":1323.3947643896954,"z":3931.3041204371125}
+[08:25] featGo {"tick":1162,"sort":"charge","x":1323.3947643896954,"z":3931.3041204371125}
+[08:28] feat {"tick":1354,"sort":"charge","x":1327.1430948114862,"z":3926.2547338345366}
+[08:28] featGo {"tick":1396,"sort":"charge","x":1327.1430948114862,"z":3926.2547338345366}
+[08:28] feat {"tick":1474,"sort":"leap","x":1346.7144066819396,"z":3923.787276001406}
+[08:28] featGo {"tick":1507,"sort":"leap","x":1346.7144066819396,"z":3923.787276001406}
+[08:30] died {"tick":1666}
+[08:30] xpLost {"tick":1666,"xp":14}
+[08:34] petDown {"tick":1866}
+[08:34] rose {"tick":1907,"place":"Тихая Гавань"}
+[08:35] sideChat {"tick":1962,"by":"oldfisher","early":1}
+[08:35] talk0 line 1/7 oldfisher: «о, залетела. Марфа опять новеньких привезла))»
+[08:40] talk0 line 2/7 oldfisher: «я Рыбак. крч слушай, Бейн сидит в МИДе уже сто лет»
+[08:44] talk0 line 3/7 oldfisher: «кто-то должен встать мид. соу это ты»
+[08:48] talk0 line 4/7 her: «А сам чего не встанешь?»
+[08:53] talk0 line 5/7 oldfisher: «я своё отстоял. щас рыбачу + думаю + немного лудирую»
+[08:57] talk0 line 6/7 oldfisher: «иди по Тракту в Надежду, там староста. он объяснит, он любит объяснять»
+[09:02] talk0 line 7/7 oldfisher: «и это. в моё время в мид пешком ходили. рыба не клюёт, Бейн не уходит»
+[09:12] loose {"tick":2623,"arrow":"pierce"}
+[09:16] aim {"tick":2629}
+[09:16] loose {"tick":2694,"arrow":"aimed"}
+[09:16] loose {"tick":2709,"arrow":"arrow"}
+[09:16] rain {"tick":2713}
+[09:16] loose {"tick":2743,"arrow":"arrow"}
+[09:16] xp {"tick":2748,"xp":7}
+[09:16] loose {"tick":2777,"arrow":"arrow"}
+[09:16] loose {"tick":2811,"arrow":"arrow"}
+[09:16] xp {"tick":2823,"xp":7}
+[09:16] ride {"tick":2929}
+[09:21] xp {"tick":3027,"xp":7}
+[09:21] xp {"tick":3042,"xp":7}
+[09:41] road {"tick":4500,"what":"begin","of":"ambush","x":949.8298659787305,"z":3554.429888738992}
+[09:54] lore {"tick":5250,"note":"ford"}
+[10:45] lore {"tick":8370,"note":"hope"}
+[10:52] questDone {"tick":8772,"q":"hope"}
+[10:52] questNew {"tick":8772,"q":"wolves"}
+[10:52] talk1 line 1/9 elder: «Ещё одна. Сорок третья за месяц. Имя потом, сперва слушай.»
+[10:57] talk1 line 2/9 her: «Говорят, ты тут всем объясняешь, что творится.»
+[11:01] talk1 line 3/9 elder: «Люблю это дело. Из-под земли полезли монстры: в Варшаве, в Минске, в МИДе.»
+[11:05] talk1 line 4/9 elder: «Варшаву и Минск отбили. МИД — нет. Там сидит Бейн, Ночной кошмар.»
+[11:10] talk1 line 5/9 elder: «При нём шесть всадников огня. Все, кого видишь вокруг, идут туда за славой.»
+[11:14] talk1 line 6/9 elder: «Сбивайся с ними в отряды. Быстрее, веселее, и мне меньше вычёркивать.»
+[11:19] talk1 line 7/9 elder: «Но пока ты новичок. Вокруг города волки: убей пятнадцать, потом поговорим.»
+[11:23] talk1 line 8/9 her: «Пятнадцать. Хорошо, что не пятьдесят.»
+[11:27] talk1 line 9/9 elder: «Пятьдесят — это орки. Это потом.»
+[11:32] lore {"tick":8790,"note":"elder"}
+[11:32] lore {"tick":8790,"note":"cities"}
+[11:32] lore {"tick":8790,"note":"mid"}
+[11:32] lore {"tick":8790,"note":"bane"}
+[11:40] sideNew {"tick":9669,"q":"goat","by":"goatwife"}
+[11:41] talk2 line 1/4 goatwife: «Белка опять сбежала! Бубенец последний раз звенел у хижины пастуха.»
+[11:45] talk2 line 2/4 goatwife: «Хижина на юго-востоке, метров семьсот. Там скелеты шастают, я туда ни ногой.»
+[11:49] talk2 line 3/4 her: «А я, значит, ногой.»
+[11:54] talk2 line 4/4 goatwife: «Ты ж с оружием! Принеси хоть бубенец, я над ним поплачу.»
+[12:06] sideNew {"tick":10347,"q":"shoes","by":"smith"}
+[12:06] talk3 line 1/3 smith: «Эй, новенькая! Руки свободны? Мирон подковы заказал, а горн без меня остынет.»
+[12:11] talk3 line 2/3 smith: «Отнеси ему. Подковы первый сорт: уронишь — перекую об твою голову.»
+[12:15] talk3 line 3/3 her: «Давай. Голова мне ещё пригодится.»
+[12:25] sideDone {"tick":10864,"q":"shoes","by":"farmer"}
+[12:25] xp {"tick":10864,"xp":65}
+[12:26] talk4 line 1/2 farmer: «Подковы от Демида? Мерин третий день босой. Сколько с меня?»
+[12:30] talk4 line 2/2 farmer: «Нисколько? Вот и славно. Слушай, раз ты такая добрая, есть беда побольше.»
+[12:35] talk5 line 1/3 farmer: «Волки повадились к овцам. Двоих ночью утащили, днём сидят у опушки, смотрят.»
+[12:40] talk5 line 2/3 farmer: «Убей трёх, остальные поймут. Плачу картой волка — сам в них не разбираюсь.»
+[12:44] talk5 line 3/3 her: «Три волка за карту, которую ты не понял. Щедро.»
+[12:49] sideNew {"tick":10992,"q":"sheep","by":"farmer"}
+[12:57] sideNew {"tick":11707,"q":"toy","by":"child"}
+[12:58] talk6 line 1/4 child: «Тётя! Я лошадку потеряла. Деревянную, папа вырезал. У неё одно ухо.»
+[13:02] talk6 line 2/4 child: «Мы в сквере играли, у горки. Мама позвала, я убежала, а она осталась.»
+[13:06] talk6 line 3/4 her: «Найду. А второе ухо где?»
+[13:11] talk6 line 4/4 child: «Козы съели. Тётя Агафья сказала, это к добру.»
+[13:16] talk7 line 1/4 child: «Ты настоящая героиня? Я нарисовала капитана Веру, как она бьёт волков!»
+[13:20] talk7 line 2/4 child: «Отнеси ей. Она всё время хмурая, я боюсь к ней подходить.»
+[13:25] talk7 line 3/4 her: «Отнесу. А почему у неё шесть рук?»
+[13:29] talk7 line 4/4 child: «Чтобы больше волков бить!»
+[13:34] sideNew {"tick":11905,"q":"h-note","by":"child"}
+[13:35] sideGot {"tick":12181,"q":"toy","got":1,"of":1}
+[13:35] sideReady {"tick":12181,"q":"toy"}
+[13:36] sideDone {"tick":12289,"q":"toy","by":"child"}
+[13:36] xp {"tick":12289,"xp":76}
+[13:37] talk8 line 1/2 child: «Лошадка! С одним ухом! Это она!»
+[13:41] talk8 line 2/2 child: «Вырасту — стану как ты. И лошадь у меня будет настоящая, с двумя ушами.»
+[13:50] sideDone {"tick":12687,"q":"h-note","by":"warden"}
+[13:50] xp {"tick":12687,"xp":43}
+[13:50] talk9 line 1/2 warden: «Это я? С шестью руками? Хм. Похоже.»
+[13:55] talk9 line 2/2 warden: «Скажи Асе, повешу в дозорной. Над столом, чтоб враги боялись.»
+[14:02] road {"tick":13020,"what":"begin","of":"wreck","x":151.2724616899408,"z":3063.9055022922457}
+[14:35] sideNew {"tick":15011,"q":"st-flour1","by":"miller1"}
+[14:36] talk10 line 1/3 miller1: «Ты на колёсах? Двор ждёт муку, а у моей телеги ось треснула.»
+[14:40] talk10 line 2/3 miller1: «Отвези мешок. Тебе по пути, мне выручка, им хлеб.»
+[14:44] talk10 line 3/3 her: «Клади в багажник.»
+[14:49] talk11 line 1/3 miller1: «Старики говорят: пока стоит каменный круг, ветер крутит крылья. Чушь, конечно.»
+[14:54] talk11 line 2/3 miller1: «Но съезди глянь, стоят ли камни. Мне от жерновов не отойти.»
+[14:58] talk11 line 3/3 her: «Чушь, но проверить надо. Понимаю.»
+[15:03] sideNew {"tick":15175,"q":"st-circle1","by":"miller1"}
+[15:51] sideGot {"tick":18290,"q":"goat","got":1,"of":1}
+[15:51] sideReady {"tick":18290,"q":"goat"}
+[16:05] rain {"tick":19124}
+[16:05] loose {"tick":19130,"arrow":"pierce"}
+[16:05] xp {"tick":19136,"xp":36}
+[16:05] lvlUp {"tick":19136,"lvl":6,"rank":"","tier":"","spells":[]}
+[16:10] loose {"tick":19173,"arrow":"arrow"}
+[16:10] loose {"tick":19223,"arrow":"arrow"}
+[16:10] loose {"tick":19257,"arrow":"arrow"}
+[16:10] loose {"tick":19291,"arrow":"arrow"}
+[16:10] xp {"tick":19292,"xp":36}
+[16:18] cube {"tick":19978,"tier":1,"has":2}
+[16:44] aim {"tick":21440}
+[16:44] loose {"tick":21505,"arrow":"aimed"}
+[16:44] loose {"tick":21520,"arrow":"arrow"}
+[16:44] petLvl {"tick":21526,"lvl":10}
+[16:44] petSkill {"tick":21526,"name":"Вызов"}
+[16:44] xp {"tick":21526,"xp":16}
+[16:44] sideGot {"tick":21526,"q":"sheep","got":1,"of":3}
+[16:44] questGot {"tick":21526,"q":"wolves","got":1,"of":15}
+[17:08] aim {"tick":22862}
+[17:08] loose {"tick":22927,"arrow":"aimed"}
+[17:08] loose {"tick":22942,"arrow":"arrow"}
+[17:08] xp {"tick":22948,"xp":20}
+[17:08] sideGot {"tick":22948,"q":"sheep","got":2,"of":3}
+[17:08] questGot {"tick":22948,"q":"wolves","got":2,"of":15}
+[17:08] loose {"tick":22976,"arrow":"arrow"}
+[17:08] loose {"tick":23010,"arrow":"arrow"}
+[17:08] xp {"tick":23033,"xp":20}
+[17:08] sideReady {"tick":23033,"q":"sheep","got":3,"of":3}
+[17:08] questGot {"tick":23033,"q":"wolves","got":3,"of":15}
+[17:14] loose {"tick":23044,"arrow":"arrow"}
+[17:18] cube {"tick":23611,"tier":1,"has":3}
+[17:29] aim {"tick":24278}
+[17:30] loose {"tick":24343,"arrow":"aimed"}
+[17:30] loose {"tick":24358,"arrow":"arrow"}
+[17:30] petLvl {"tick":24365,"lvl":11}
+[17:30] xp {"tick":24365,"xp":16}
+[17:30] questGot {"tick":24365,"q":"wolves","got":4,"of":15}
+[17:42] cube {"tick":25088,"tier":1,"has":4}
+[17:55] aim {"tick":25874}
+[18:01] loose {"tick":25939,"arrow":"aimed"}
+[18:07] feat {"tick":26375,"sort":"howl","x":355.49076980951605,"z":3189.231817049507}
+[18:07] featGo {"tick":26423,"sort":"howl","x":357.7539699737615,"z":3190.463254113058}
+[18:07] howl {"tick":26423,"name":"Волк"}
+[18:21] rain {"tick":27464}
+[18:27] loose {"tick":27470,"arrow":"pierce"}
+[18:27] xp {"tick":27476,"xp":36}
+[18:27] xp {"tick":27477,"xp":36}
+[18:55] sideNew {"tick":29564,"q":"door","by":"innkeeper"}
+[18:56] talk12 line 1/4 innkeeper: «Каждый второй герой спрашивает, где Казематы крепости. А я не знаю. Обидно.»
+[19:00] talk12 line 2/4 innkeeper: «Найди вход — начну продавать дорогу. По кружке за раз.»
+[19:05] talk12 line 3/4 her: «А мне с этого что?»
+[19:09] talk12 line 4/4 innkeeper: «Опыт. Говорят, он дороже пива. Я не проверяла.»
+[20:18] sideDone {"tick":33698,"q":"st-flour1","by":"host1"}
+[20:18] xp {"tick":33698,"xp":137}
+[20:18] lvlUp {"tick":33698,"lvl":7,"rank":"","tier":"","spells":[]}
+[20:19] talk13 line 1/2 host1: «Мука! Гости есть, хлеба не было. Теперь будет.»
+[20:23] talk13 line 2/2 host1: «Мельнице поклон. А ты заходи утром на свежий хлеб, за полцены.»
+[20:52] loose {"tick":35332,"arrow":"pierce"}
+[20:58] aim {"tick":35338}
+[20:58] xp {"tick":35355,"xp":18}
+[20:58] questGot {"tick":35355,"q":"wolves","got":5,"of":15}
+[20:58] loose {"tick":35403,"arrow":"aimed"}
+[20:58] xp {"tick":35417,"xp":18}
+[20:58] questGot {"tick":35417,"q":"wolves","got":6,"of":15}
+[20:58] loose {"tick":35418,"arrow":"arrow"}
+[21:24] aim {"tick":36946}
+[21:24] loose {"tick":37011,"arrow":"aimed"}
+[21:24] feat {"tick":37115,"sort":"blink","x":973.9391973655181,"z":3640.880761882595}
+[21:24] featGo {"tick":37143,"sort":"blink","x":973.9391973655181,"z":3640.880761882595}
+[21:30] feat {"tick":37472,"sort":"charge","x":939.7697108818843,"z":3676.6573127044203}
+[21:30] featGo {"tick":37514,"sort":"charge","x":939.8536547389666,"z":3676.3369620076537}
+[21:38] aim {"tick":38104}
+[21:39] loose {"tick":38169,"arrow":"aimed"}
+[21:39] loose {"tick":38170,"arrow":"pierce"}
+[21:39] petLvl {"tick":38189,"lvl":12}
+[21:39] xp {"tick":38189,"xp":21}
+[21:39] questGot {"tick":38189,"q":"wolves","got":7,"of":15}
+[21:45] loose {"tick":38218,"arrow":"arrow"}
+[21:45] loose {"tick":38252,"arrow":"arrow"}
+[21:45] loose {"tick":38286,"arrow":"arrow"}
+[21:45] loose {"tick":38320,"arrow":"arrow"}
+[21:45] loose {"tick":38354,"arrow":"arrow"}
+[21:45] loose {"tick":38388,"arrow":"arrow"}
+[21:45] loose {"tick":38422,"arrow":"arrow"}
+[21:45] loose {"tick":38456,"arrow":"arrow"}
+[21:45] aim {"tick":38470}
+[21:45] xp {"tick":38503,"xp":85}
+[21:45] questGot {"tick":38503,"q":"wolves","got":8,"of":15}
+[21:45] loose {"tick":38535,"arrow":"aimed"}
+[21:51] cube {"tick":38590,"tier":1,"has":5}
+[21:57] got {"tick":38938,"name":"Серебряное кольцо укротителя","tier":2,"worn":true}
+[22:09] loose {"tick":39994,"arrow":"pierce"}
+[22:14] aim {"tick":40000}
+[22:14] loose {"tick":40065,"arrow":"aimed"}
+[22:14] loose {"tick":40080,"arrow":"arrow"}
+[22:14] loose {"tick":40114,"arrow":"arrow"}
+[22:14] loose {"tick":40148,"arrow":"arrow"}
+[22:14] xp {"tick":40177,"xp":85}
+[22:14] loose {"tick":40182,"arrow":"arrow"}
+[22:14] loose {"tick":40237,"arrow":"arrow"}
+[22:14] loose {"tick":40271,"arrow":"arrow"}
+[22:14] loose {"tick":40305,"arrow":"arrow"}
+[22:14] loose {"tick":40339,"arrow":"arrow"}
+[22:20] xp {"tick":40364,"xp":21}
+[22:20] loose {"tick":40373,"arrow":"arrow"}
+[22:25] got {"tick":40720,"name":"Быстрые сапоги тролля","tier":2,"worn":true}
+[22:25] card {"tick":41004,"name":"Спрут","tier":"D","has":1}
+[22:26] cube {"tick":41040,"tier":1,"has":6}
+[22:30] aim {"tick":41266}
+[22:30] loose {"tick":41331,"arrow":"aimed"}
+[22:30] loose {"tick":41346,"arrow":"arrow"}
+[22:30] xp {"tick":41352,"xp":18}
+[22:30] lvlUp {"tick":41352,"lvl":8,"rank":"","tier":"","spells":[]}
+[22:31] loose {"tick":41380,"arrow":"arrow"}
+[22:31] loose {"tick":41414,"arrow":"arrow"}
+[22:31] petLvl {"tick":41435,"lvl":13}
+[22:31] xp {"tick":41435,"xp":16}
+[22:37] loose {"tick":41448,"arrow":"arrow"}
+[22:37] loose {"tick":41482,"arrow":"arrow"}
+[22:37] rain {"tick":41506}
+[22:37] loose {"tick":41512,"arrow":"pierce"}
+[22:37] feat {"tick":41517,"sort":"charge","x":960.5498722341008,"z":3627.045969292454}
+[22:37] roll {"tick":41518,"side":-1}
+[22:37] xp {"tick":41518,"xp":16}
+[22:37] xp {"tick":41521,"xp":16}
+[22:38] card {"tick":41855,"name":"Красный огонёк","tier":"D","has":1}
+[22:44] card {"tick":41895,"name":"Синий огонёк","tier":"D","has":1}
+[23:03] xp {"tick":43372,"xp":57}
+[23:03] got {"tick":43372,"name":"Забрало ужаса собирателя","tier":4,"worn":true}
+[23:03] cube {"tick":43372,"tier":2,"has":1}
+[23:03] card {"tick":43372,"name":"Спрут","tier":"D","has":2}
+[23:03] chest {"tick":43372,"id":8860672,"rare":1,"x":857.542992050649,"y":11.555354475599582,"z":3513.8795133608382,"got":[{"what":"xp","v":57},{"what":"item","name":"Забрало ужаса собирателя",
+[23:48] aim {"tick":45802}
+[23:48] loose {"tick":45867,"arrow":"aimed"}
+[23:48] loose {"tick":45882,"arrow":"arrow"}
+[23:48] xp {"tick":45885,"xp":23}
+[23:48] questGot {"tick":45885,"q":"wolves","got":9,"of":15}
+[23:48] loose {"tick":45886,"arrow":"pierce"}
+[23:48] loose {"tick":45916,"arrow":"arrow"}
+[23:48] loose {"tick":45950,"arrow":"arrow"}
+[23:48] xp {"tick":45970,"xp":91}
+[23:48] questGot {"tick":45970,"q":"wolves","got":10,"of":15}
+[23:48] loose {"tick":45984,"arrow":"arrow"}
+[23:53] card {"tick":46410,"name":"Волк","tier":"D","has":3}
+[23:59] got {"tick":46486,"name":"Железный шлем силы","tier":2,"worn":false}
+[24:20] loose {"tick":48052,"arrow":"pierce"}
+[24:20] aim {"tick":48058}
+[24:20] petLvl {"tick":48058,"lvl":14}
+[24:20] xp {"tick":48058,"xp":33}
+[24:26] xp {"tick":48062,"xp":33}
+[24:26] loose {"tick":48123,"arrow":"aimed"}
+[24:36] feat {"tick":49017,"sort":"charge","x":518.3891748073903,"z":3158.1558047888143}
+[24:38] roll {"tick":49018,"side":1}
+[24:38] loose {"tick":49039,"arrow":"arrow"}
+[24:38] aim {"tick":49042}
+[24:38] featGo {"tick":49059,"sort":"charge","x":518.3891748073903,"z":3158.1558047888143}
+[24:38] loose {"tick":49107,"arrow":"aimed"}
+[24:38] card {"tick":49181,"name":"Синий огонёк","tier":"D","has":2}
+[24:48] road {"tick":49800,"what":"begin","of":"wounded","x":334.6854866829346,"z":3128.0265073896476}
+[24:55] aim {"tick":50236}
+[24:58] loose {"tick":50301,"arrow":"aimed"}
+[24:58] xp {"tick":50301,"xp":33}
+[24:58] questGot {"tick":50301,"q":"wolves","got":11,"of":15}
+[24:58] rain {"tick":50302}
+[24:58] loose {"tick":50308,"arrow":"pierce"}
+[24:58] xp {"tick":50314,"xp":33}
+[24:58] questGot {"tick":50314,"q":"wolves","got":12,"of":15}
+[24:58] loose {"tick":50350,"arrow":"arrow"}
+[24:58] loose {"tick":50384,"arrow":"arrow"}
+[24:58] xp {"tick":50392,"xp":130}
+[24:58] lvlUp {"tick":50392,"lvl":9,"rank":"","tier":"","spells":[]}
+[24:58] questGot {"tick":50392,"q":"wolves","got":13,"of":15}
+[25:04] card {"tick":50404,"name":"Волк","tier":"D","has":4}
+[25:10] aim {"tick":51124}
+[25:12] loose {"tick":51189,"arrow":"aimed"}
+[25:12] loose {"tick":51204,"arrow":"arrow"}
+[25:12] xp {"tick":51209,"xp":14}
+[25:12] questGot {"tick":51209,"q":"wolves","got":14,"of":15}
+[25:12] loose {"tick":51238,"arrow":"arrow"}
+[25:12] loose {"tick":51272,"arrow":"arrow"}
+[25:12] petLvl {"tick":51294,"lvl":15}
+[25:12] petSkill {"tick":51294,"name":"Рваный укус"}
+[25:12] xp {"tick":51294,"xp":14}
+[25:12] questDone {"tick":51294,"q":"wolves"}
+[25:12] questNew {"tick":51294,"q":"orcs"}
+[25:18] loose {"tick":51306,"arrow":"arrow"}
+[25:24] card {"tick":51692,"name":"Волк","tier":"D","has":5}
+[25:54] aim {"tick":53800}
+[25:59] loose {"tick":53865,"arrow":"aimed"}
+[25:59] loose {"tick":53880,"arrow":"arrow"}
+[25:59] xp {"tick":53886,"xp":14}
+[25:59] loose {"tick":53914,"arrow":"arrow"}
+[25:59] loose {"tick":53948,"arrow":"arrow"}
+[25:59] xp {"tick":53970,"xp":14}
+[25:59] loose {"tick":53982,"arrow":"arrow"}
+[27:17] aim {"tick":58846}
+[27:23] loose {"tick":58911,"arrow":"aimed"}
+[27:29] feat {"tick":59378,"sort":"charge","x":681.2569112794939,"z":3687.8047962945147}
+[27:29] featGo {"tick":59420,"sort":"charge","x":680.9373181469339,"z":3687.850934795376}
+[27:35] aim {"tick":59746}
+[27:35] loose {"tick":59811,"arrow":"aimed"}
+[27:35] loose {"tick":59830,"arrow":"pierce"}
+[27:35] xp {"tick":59830,"xp":17}
+[27:35] loose {"tick":59845,"arrow":"arrow"}
+[27:35] loose {"tick":59879,"arrow":"arrow"}
+[27:35] loose {"tick":59913,"arrow":"arrow"}
+[27:40] xp {"tick":59938,"xp":68}
+[27:40] loose {"tick":59947,"arrow":"arrow"}
+[27:46] got {"tick":60460,"name":"Стоптанные сапоги вожака","tier":1,"worn":false}
+[28:02] loose {"tick":61594,"arrow":"pierce"}
+[28:08] aim {"tick":61600}
+[28:08] xp {"tick":61617,"xp":17}
+[28:08] loose {"tick":61665,"arrow":"aimed"}
+[28:08] loose {"tick":61680,"arrow":"arrow"}
+[28:08] loose {"tick":61714,"arrow":"arrow"}
+[28:08] loose {"tick":61748,"arrow":"arrow"}
+[28:08] xp {"tick":61774,"xp":68}
+[28:08] loose {"tick":61782,"arrow":"arrow"}
+[28:12] card {"tick":62205,"name":"Красный огонёк","tier":"D","has":2}
+[28:18] got {"tick":62206,"name":"Стальной клинок быка","tier":2,"worn":false}
+[28:18] got {"tick":62404,"name":"Быстрые сапоги укротителя","tier":2,"worn":false}
+[28:19] aim {"tick":62590}
+[28:19] loose {"tick":62655,"arrow":"aimed"}
+[28:19] loose {"tick":62670,"arrow":"arrow"}
+[28:19] petLvl {"tick":62677,"lvl":16}
+[28:19] xp {"tick":62677,"xp":14}
+[28:25] loose {"tick":62704,"arrow":"arrow"}
+[28:25] loose {"tick":62738,"arrow":"arrow"}
+[28:25] xp {"tick":62759,"xp":14}
+[28:25] rain {"tick":62770}
+[28:25] xp {"tick":62787,"xp":14}
+[28:25] loose {"tick":62806,"arrow":"arrow"}
+[28:25] xp {"tick":62819,"xp":14}
+[28:35] loose {"tick":63664,"arrow":"pierce"}
+[28:41] aim {"tick":63670}
+[28:41] xp {"tick":63687,"xp":14}
+[28:41] loose {"tick":63735,"arrow":"aimed"}
+[28:49] aim {"tick":64498}
+[28:55] loose {"tick":64563,"arrow":"aimed"}
+[28:55] loose {"tick":64578,"arrow":"arrow"}
+[28:55] loose {"tick":64612,"arrow":"arrow"}
+[28:55] xp {"tick":64615,"xp":55}
+[29:01] got {"tick":65050,"name":"Кожаный шлем быка","tier":1,"worn":false}
+[29:10] aim {"tick":65800}
+[29:16] loose {"tick":65865,"arrow":"aimed"}
+[29:16] loose {"tick":65880,"arrow":"arrow"}
+[29:16] xp {"tick":65886,"xp":14}
+[29:16] loose {"tick":65941,"arrow":"arrow"}
+[29:16] loose {"tick":66097,"arrow":"arrow"}
+[29:16] loose {"tick":66131,"arrow":"arrow"}
+[29:18] loose {"tick":66165,"arrow":"arrow"}
+[29:18] aim {"tick":66226}
+[29:18] loose {"tick":66291,"arrow":"aimed"}
+[29:18] petLvl {"tick":66292,"lvl":17}
+[29:18] xp {"tick":66292,"xp":14}
+[29:24] loose {"tick":66306,"arrow":"arrow"}
+[29:55] aim {"tick":68548}
+[29:57] loose {"tick":68613,"arrow":"aimed"}
+[29:57] loose {"tick":68614,"arrow":"pierce"}
+[29:57] xp {"tick":68634,"xp":17}
+[29:57] lvlUp {"tick":68634,"lvl":10,"rank":"","tier":"","spells":["trap"]}
+[29:57] specReady {"tick":68634,"cls":"archer"}
+[29:57] xp {"tick":68637,"xp":15}
+[29:57] xp {"tick":68638,"xp":15}
+[29:57] lore {"tick":68640,"note":"riders"}
+[29:57] lore {"tick":68640,"note":"agents"}
+[30:05] card {"tick":69123,"name":"Синий огонёк","tier":"D","has":3}
+[30:05] the big island ended by: time
+[ui bag] Сумка Карты питомцев Бестиарий I или Esc — закрыть НАДЕТО ⚔ ур. 3 ⛑ ур. 7 ⛨ Доспех ≫ ур. 10 ◯ ур. 10 ✧ Амулет СУМКА 5 / 30 ⛑ ур. 10 ≫ ур. 10 ⚔ ур. 10 ≫ ур. 10 ⛑ ур. 10 Наведи на вещь, чтобы увидеть её Двойной щелчок — надеть или снять
+[ui journal] Журнал Задания Мир ГЛАВНЫЕ ЗАДАНИЯ Смена классаСейчас▶ Автобой Ты достигла 10-го уровня: поговори со старостой Надежды и выбери свой путь. Орки Южных луговСейчас▶ Автобой Волки позади. Теперь орки Южных лугов, пятьдесят. Староста не мелочится. Убей орков на Южных лугах: 0 из 50 Пятнадцать волковВыполнено Староста записал меня в книгу и велел начать с волков. Пятнадцать, вокруг города. Дорога в НадеждуВыполнено Зов выдернул меня в этот мир. Ближе всех — Город Надежды: там староста объяснит, что тут творится. ПОБОЧНЫЕ ЗАДАНИЯ Где Белка?Тётка Агафья▶ Автобой Белка опять сбежала! Бубенец последний раз звенел у хижины пастуха. Отнеси бубенец тётке Агафье Волки у овчарниДядька Мирон▶ Автобой Волки
+[ui map] 

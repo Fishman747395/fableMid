@@ -16,7 +16,9 @@
 //   - never what only a hand does (shared/autobattle-safe.js): no dungeon, no boss (one after her: she goes away from
 //     it), no villa, no event (the road's happenings: fought off only when they come at her), no ring that takes her
 //     elsewhere, no land whose tier her level has not opened; after a fall she hunts elsewhere, and dares no stronger
-//     pack for a while.
+//     pack for a while;
+//   - with a farm zone painted on the map (`setZone`; shared/autobattle-zone.js): only the hunt in it, and her loot; no
+//     stay, no move, no task, no lesson, and never out of it.
 // What it says (`notes`) and what it is at (`status`) the page words. No luck and no clock: the same game gives the
 // same keys, step for step.
 import { NO_INPUT } from './sim.js';
@@ -31,6 +33,7 @@ import { NoobPlayer } from './noob-player.js';
 import { killXp, sees } from './progress.js';
 import { SafeWays, guard, landGuard, handsOnly, bossPack, landOf, landOpen, ringNear, routeOpen, villaNear } from './autobattle-safe.js';
 import { Tasks, keyOf } from './autobattle-tasks.js';
+import { farmOf, zoneFoe, zoneIn, zoneKeys, zoneLure, zoneNext, zoneWays } from './autobattle-zone.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -78,6 +81,9 @@ export class AutoBattle extends Autopilot {
   constructor(sim, o = {}) {
     super(sim, o);
     this.ways = new SafeWays(sim.world, (x, z) => landOpen(sim, x, z));
+    this.safe = this.ways; // her ways over the whole map (with a farm zone, inside it, `ways` are the zone's)
+    /** @type {import('./autobattle-zone.js').Farm | null} the farm zone painted on the map: she hunts only in it */
+    this.zone = null;
     this.tasks = new Tasks(sim);
     /** @type {Place[]} */
     this.places = placesOf(sim.world);
@@ -115,13 +121,28 @@ export class AutoBattle extends Autopilot {
     if (this.notes.length > 20) this.notes.shift();
   }
 
+  /**
+   * The farm zone the player painted on the map (the brush's rounds, m; none or null: no zone, her usual life): from
+   * now she hunts only in it. What she was at is left. @param {import('./farm-zone.js').Stamp[] | null} stamps
+   */
+  setZone(stamps) {
+    const had = !!this.zone;
+    this.zone = farmOf(this.sim, stamps);
+    if (!had && !this.zone) return;
+    this.endStay('zone');
+    this.focus = this.want = this.act = null;
+    if (had !== !!this.zone) this.say(had ? 'zoneOff' : 'zone'); // (painted on: not said again at every stroke)
+  }
+
   /** Her keys for this step (once a step, before the game steps), made safe. @returns {import('./sim.js').Input} */
   take() {
-    const l = this.lesson();
+    const l = this.zone ? null : this.lesson();
+    if (this.zone) zoneWays(this);
+    else if (this.ways !== this.safe) (this.ways = this.safe), (this.way = null);
     if (!l) {
       // (back from the lessons: the watchdog's marks anew, she has not been standing all that while)
       if (this.act && this.act.kind === 'lesson') (this.act.done = true), (this.mark = this.now()), (this.marks = [this.mark]);
-      return landGuard(this.sim, guard(this.sim, super.take()));
+      return zoneKeys(this, landGuard(this.sim, guard(this.sim, super.take())));
     }
     if (!this.act || this.act.kind !== 'lesson') this.begin('lesson', { secs: Infinity, lesson: l.id });
     this.act.lesson = l.id;
@@ -142,6 +163,7 @@ export class AutoBattle extends Autopilot {
 
   /** A task pressed in the journal: she does it (pressed again: she stops). Returns why she cannot ('' she will). */
   press(f) {
+    if (this.zone) return 'zone'; // (only the farm while a zone is painted)
     if (this.focus && keyOf(this.focus) === keyOf(f)) return (this.focus = this.want = null), this.say('focusOff', { task: keyOf(f) }), '';
     this.tasks.skip.delete(keyOf(f)); // (pressed: tried anew, whatever this run gave up)
     this.focus = f;
@@ -174,6 +196,7 @@ export class AutoBattle extends Autopilot {
         this.goal = { x: ring.x + Math.sin(a) * d, z: ring.z + Math.cos(a) * d };
         return this.toward(this.goal, 2);
       }
+      if (this.zone && zoneLure(this)) return;
     }
     super.decide();
   }
@@ -188,6 +211,7 @@ export class AutoBattle extends Autopilot {
   foes() {
     const sim = this.sim, w = this.want;
     return super.foes().filter(m => {
+      if (this.zone && !zoneFoe(this, m)) return false;
       const hand = handsOnly(sim, m);
       if (hand && !(hand === 'event' && this.after(m))) return false;
       return !w || this.after(m) || (/** @type {string[]} */ (w.kinds).includes(m.kind) && flat(m, w.at) < /** @type {number} */ (w.r) + A.hunt.near);
@@ -198,10 +222,11 @@ export class AutoBattle extends Autopilot {
   read() {
     const sim = this.sim, h = sim.hero;
     for (const e of sim.events) {
-      if (e.n > this.seen && e.kind === 'lvlUp' && e.tier) this.ways.chunks.clear(); // (a tier opened: its lands are no walls to her now)
+      if (e.n > this.seen && e.kind === 'lvlUp' && e.tier) this.safe.chunks.clear(), this.zone && this.zone.ways.chunks.clear(); // (a tier opened: its lands are no walls to her now)
       if (e.n <= this.seen || e.kind !== 'died') continue;
       this.fell = { x: h.x, z: h.z, until: this.n + steps(B.fell.rest) };
       if (this.focus) this.say('focusDied', { task: keyOf(this.focus) }), (this.focus = this.want = null);
+      if (this.zone) this.fell = null; // (her zone is where she hunts, fallen there or not)
       if (this.stay && flat(this.stay, h) < B.fell.r) this.endStay('fell');
       if (this.act) this.act.done = true;
       this.say('fell');
@@ -220,6 +245,7 @@ export class AutoBattle extends Autopilot {
   /** The next activity: her loot after a hunt, her focus, a task, her stay's hunts, a move. */
   next() {
     const sim = this.sim, h = sim.hero, a = this.act, was = a ? a.kind : '';
+    if (this.zone) return zoneNext(this);
     this.heard();
     if (a && a.step && (was === 'drive' || was === 'walk')) {
       // (a drive to a task's place, come there or not: the rest on foot, if it is near enough; else given up)
@@ -251,6 +277,7 @@ export class AutoBattle extends Autopilot {
     this.last = this.act ? this.act.kind : '';
     this.act = { kind, from: this.n, until: this.n + steps(more.secs ?? S[kind] ?? 60), done: false, k0: this.kills, ...more };
     this.way = this.goal = null;
+    if (this.zone) zoneWays(this); // (a walk over to another patch of her zone: her ways are the whole map's)
     if (kind === 'drive') this.counts.moves++;
     this.log(`${this.clock} ${kind}${more.step ? ' ' + more.step.key : ''} (lvl ${this.sim.hero.lvl}, ${Math.round(this.sim.hero.x)}, ${Math.round(this.sim.hero.z)})`);
   }
@@ -336,6 +363,14 @@ export class AutoBattle extends Autopilot {
     if (a.kind === 'idle') return void (this.inp = { ...NO_INPUT, aim: this.sim.hero.yaw });
     super.quest(a);
   }
+  // what a kill left out of her zone is let lie (she would not come to it)
+  lain(d) {
+    return super.lain(d) && (!this.zone || !this.zone.Z.has(this.sim.hero.x, this.sim.hero.z) || this.zone.Z.has(d.x, d.z, B.zone.reach));
+  }
+  // (with a zone she never drives away from a stall: she sweeps again)
+  unstick(level) {
+    super.unstick(this.zone ? Math.min(level, 2) : level);
+  }
   // the watchdog: standing with nothing to do (no pack round her, nowhere to go) is no stall
   watch() {
     if (this.act && this.act.kind === 'idle') return void ((this.mark = this.now()), (this.marks = [this.mark]), (this.stall = null));
@@ -376,7 +411,7 @@ export class AutoBattle extends Autopilot {
   // on foot to a place
   walkTo(a) {
     const h = this.sim.hero;
-    if (flat(h, a.to) <= a.near) return void ((a.arrived = true), (a.done = true), this.counts.walks++, (this.inp = NO_INPUT));
+    if (flat(h, a.to) <= a.near || (this.zone && zoneIn(this, a))) return void ((a.arrived = true), (a.done = true), this.counts.walks++, (this.inp = NO_INPUT));
     this.toward(a.to, a.near * 0.8);
     if (this.blind) a.done = true;
   }
@@ -396,25 +431,32 @@ export class AutoBattle extends Autopilot {
   }
 
   // ---------------------------------------------------------------- where she hunts, where she goes
+  // May a pack's place be hunted: of her level's tiers, no stronger than she dares, round her stay's place (with a farm
+  // zone: in it, wherever), and none of what she never does (pickSpot's words)
+  /** @returns {(p:any) => boolean} */
+  fitOf() {
+    const sim = this.sim, h = sim.hero, W = sim.world, S = this.stay || h, w = this.want, ev = sim.roadEvents.it, Z = this.zone;
+    const fell = this.fell && this.n < this.fell.until ? this.fell : null, dare = fell ? 0 : BOT.dare;
+    const near = Z ? Infinity : /** @type {any} */ (S).wide ? A.hunt.roam : B.stay.near;
+    return p => p.y === undefined && !bossPack(p) && !p.dummy && !p.test && sees(sim, p.tier) && p.lv <= h.lvl + dare && flat(p, S) < near && landOpen(sim, p.x, p.z) && !ringNear(W, p.x, p.z, 2) && !villaNear(W, p.x, p.z, A.hunt.near) &&
+      !(fell && flat(p, fell) < B.fell.r) && !(ev && ev.won < 0 && flat(p, ev) < 120) && (!w || (/** @type {string[]} */ (w.kinds).includes(p.kind) && flat(p, w.at) < /** @type {number} */ (w.r)));
+  }
   // the pack's place worth the most to her round her stay's place: its experience for the way there, her tasks' kinds
   // the more; none only a hand fights, none in a land not open to her, by a ring, by where she fell of late, at the
   // road's happening, none stronger than she dares (after a fall: than her own level)
+  /** @returns {{x:number, z:number, i:number} | null} */
   pickSpot() {
-    const sim = this.sim, h = sim.hero, W = sim.world, P = W.packs, S = this.stay || h, w = this.want, ev = sim.roadEvents.it;
-    const fell = this.fell && this.n < this.fell.until ? this.fell : null, dare = fell ? 0 : BOT.dare, wants = this.tasks.kinds();
-    const near = /** @type {any} */ (S).wide ? A.hunt.roam : B.stay.near;
-    const fit = p => p.y === undefined && !bossPack(p) && !p.dummy && !p.test && sees(sim, p.tier) && p.lv <= h.lvl + dare && flat(p, S) < near && landOpen(sim, p.x, p.z) && !ringNear(W, p.x, p.z, 2) && !villaNear(W, p.x, p.z, A.hunt.near) &&
-      !(fell && flat(p, fell) < B.fell.r) && !(ev && ev.won < 0 && flat(p, ev) < 120) && (!w || (/** @type {string[]} */ (w.kinds).includes(p.kind) && flat(p, w.at) < /** @type {number} */ (w.r)));
+    const h = this.sim.hero, P = this.sim.world.packs, S = this.stay || h, w = this.want, Z = this.zone, fit = this.fitOf(), wants = Z ? [] : this.tasks.kinds();
     const task = p => wants.some(k => k.kinds.includes(p.kind) && (k.r === undefined || flat(p, /** @type {any} */ (k)) < k.r));
     // (a place with no pack of her level is outgrown: only her tasks' there, or she moves on; nowhere else to go: any)
-    const band = P.some(p => fit(p) && p.lv >= h.lvl - B.stay.low), low = band ? h.lvl - B.stay.low : 0, any = !!w || !!(/** @type {any} */ (S).wide);
+    const band = P.some(p => fit(p) && p.lv >= h.lvl - B.stay.low), low = band ? h.lvl - B.stay.low : 0, any = !!w || !!(/** @type {any} */ (S).wide) || !!Z;
     // (every pack of hers round the place given up of late: one she is out of the sight of, its fallen are back by then:
     // a fallen pack stands again only out of her sight, monsters.js live)
     for (const again of [false, true]) {
       let best = null, bs = 0;
       for (let i = 0; i < P.length; i++) {
         const p = P[i];
-        if (!fit(p) || ((this.empty.get(i) || 0) > this.n && !(again && flat(p, h) > MON.far + 10))) continue;
+        if ((Z && !Z.mine.has(i)) || !fit(p) || ((this.empty.get(i) || 0) > this.n && !(again && flat(p, h) > MON.far + 10))) continue;
         const t = task(p);
         if ((p.lv < low || !band) && !t && !any) continue;
         const score = (killXp(h.lvl, p) * (t ? BOT.quest : 1)) / ((flat(p, h) * 1.2) / HERO.run + 25);
@@ -463,7 +505,7 @@ export class AutoBattle extends Autopilot {
     return {
       act: a ? a.kind : '', mode: h.dead ? 'dead' : h.inCar ? 'drive' : this.mode, left: this.stay ? Math.max(0, (this.stay.until - this.n) * TICK) : 0, place: this.stay ? this.stay.label || this.stay.name : '',
       to: a && a.to ? a.to.label || a.to.name : '', step: a && a.step ? { kind: a.step.kind, key: a.step.key, task: a.step.task, offer: !!a.step.offer, hand: a.step.kind === 'talk' && !a.step.offer } : this.want ? { kind: 'kill', key: this.want.key, task: this.want.task, offer: false, hand: false } : null,
-      lesson: a && a.kind === 'lesson' ? a.lesson : '', focus: this.focus ? keyOf(this.focus) : '',
+      lesson: a && a.kind === 'lesson' ? a.lesson : '', focus: this.focus ? keyOf(this.focus) : '', zone: !!this.zone,
     };
   }
 

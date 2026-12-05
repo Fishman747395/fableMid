@@ -109,6 +109,11 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   assert.equal(chosenLook('?look=ultra', store({ 'gtamidfable.look': 'high' })), 'ultra');
   assert.equal(chosenLook('?look=best', store({ 'gtamidfable.look': 'toString' })), 'low');
   assert.equal(chosenLook('?online', store({ 'gtamidfable.look': 'constructor' })), 'low');
+  // a browser that chose none gets the look of its graphics preset: the painted one for a real card, `low` for a weak one; her choice stays hers
+  assert.deepEqual(['low', 'mid', 'high', 'ultra'].map(g => chosenLook('', store(), g)), ['low', 'medium', 'high', 'ultra']);
+  assert.equal(chosenLook('', store({ 'gtamidfable.look': 'low' }), 'high'), 'low', 'a strong card took away the look she chose');
+  assert.equal(chosenLook('?look=low', store(), 'mid'), 'low');
+  assert.equal(chosenLook('', store(), 'toString'), 'low');
   // the row on the start screen: a click keeps the choice and loads the page anew; a click on the look it has does nothing
   const kept = store(), buttons = LOOK_ORDER.map(k => ({ dataset: { k }, onclick: null })), went = [];
   const el = { innerHTML: '', onclick: null, querySelectorAll: () => buttons };
