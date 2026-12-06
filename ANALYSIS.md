@@ -123,6 +123,12 @@ past it; 58 upgrades (the aim: 1 an hour). Tried and taken back: (b) a thing of 
 danger past 50 came of it, and a new heroine's hunting fell to 63 % of her hour); (a) `MON_GROW.dmg` 0.045 (it felled
 her, dressed, at 26 in `hunt-pace-test`). Past level 52 is open.
 
+**After (6 Dec, morning).** `MON_GROW.late` {from 50, dmg 0.01}: a creature's blow 1 % more a level from the 50th.
+The same 10 h from level 20: minutes under half her health at levels 51-56, 5 / 1 / 0 / 0 a game hour → 12 / 14 / 5 / 6,
+two falls (at 50 and 53), level 56 instead of 57. Tried: 0.015 (17 / 14 / 3 / 6), 0.03 (15 / 10 / 15 / 18), 0.06. Tasks
+handed in a game hour at levels 40-55 are still 0-3 (6-8 at 46-49): the far towns' side tasks are used up as she
+outgrows them; untouched.
+
 ### 4. Loot has nowhere to go: no coin, no trader, no salvage, a bag of 30
 **Problem.** No currency, nobody buys or sells. The hand threw away 98.9 %. The auto-battle never opens the bag: full
 at minute 59.5; then 36 of 232 things in 6 h, 1028 F presses at a full bag, 27 better things left lying, the same six

@@ -336,7 +336,7 @@ test('the lands have packs of their own: young ones of her level as she arrives 
   // the zone's: only in its lands, out of the young ones' ring, their kinds the land's, no wall within a pack's spread and stroll
   for (const p of zone) {
     assert.ok(p.city in Z.lands && flat(p, home) > F.ring[1] && ofLand(LANDS.find(L => L.key === p.city), p.kind, p.sub), `a ${p.kind} of the zone in ${p.city}, ${flat(p, home).toFixed(0)} m from the village`);
-    // (a trunk or a post is no wall to a creature, monsters.js outOfWalls: island-packs.js room asks for walls as it does)
+    // (a trunk or a post is no wall to a creature, monster-walk.js outOfWalls: island-packs.js room asks for walls as it does)
     assert.ok(!W.col.resolve({ x: p.x, z: p.z }, WILDS.clear + 0.5, -Infinity, true), `a wall by the home of a ${p.kind} of the zone`);
   }
   // a pack near wherever she stands on the zone's open land: points every 200 m, the nearest pack's home (before: ~800 m apart)

@@ -10,7 +10,7 @@
 //                           page's haze and light thicken by it, so there is no line anywhere
 //   W.forest.open(x, z, pad)  is this the forest's open ground, `pad` m clear of a road (the page's fallen leaves)
 //   W.col                   answers with these trunks too: to her and to a car a trunk is a wall as high as the sky,
-//                           a creature goes through it as through every trunk and post (`small`: monsters.js outOfWalls)
+//                           a creature goes through it as through every trunk and post (`small`: monster-walk.js outOfWalls)
 // No tree stands on a road or within a car's width of its edge, in a village, an arena, a camp, a lot by the road,
 // a river, on a cliff, or nearer to a wall or to one of the map's own trees than she needs to pass.
 // Plain functions of the world: no DOM, no three.js, no Math.random, no clock.

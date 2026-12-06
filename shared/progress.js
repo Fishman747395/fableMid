@@ -41,7 +41,7 @@ export const grow = (lvl, k) => 1 + ((lvl || 1) - 1) * GROW[k];
 /** A creature's health and blow at its level, times its kind's. @param {string} tier @param {number} lv */
 export const monGrow = (tier, lv) => {
   const at = lv || BANDS[tier][0], over = Math.max(0, at - BANDS[tier][0]);
-  return { hp: (1 + over * MON_GROW.hp) * (1 + (at - 1) * MON_GROW.worn), dmg: 1 + over * MON_GROW.dmg };
+  return { hp: (1 + over * MON_GROW.hp) * (1 + (at - 1) * MON_GROW.worn), dmg: (1 + over * MON_GROW.dmg) * (1 + Math.max(0, at - MON_GROW.late.from) * MON_GROW.late.dmg) };
 };
 
 /** A level in a tier's band, the share `f` of the way up it (0: its first). @param {string} tier @param {number} f */

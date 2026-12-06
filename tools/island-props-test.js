@@ -14,7 +14,7 @@ import { ISLE } from '../shared/config/island.js';
 import { PEAK, LAND, LANDS, MID } from '../shared/config/worldgen.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { floorAt } from '../shared/map.js';
-import { walk } from '../shared/monsters.js';
+import { walk } from '../shared/monster-walk.js';
 import { buildIsland } from '../shared/island.js';
 import { wallOf } from '../shared/island-props.js';
 

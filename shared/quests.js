@@ -20,6 +20,15 @@ import { HopeFolk } from './hope-folk.js';
 import { Journal } from './journal.js';
 import { offerWays } from './spec.js';
 
+const WALKS = 'walks';
+const SPOTS = new WeakMap(); // (a map → its people's spots, in NPCS's order: worked out once, not the game's state)
+/** Each person of NPCS and his spot on this map (npcAt: null, none), or WALKS: he walks (hope-folk.js). @param W @returns {[string, any][]} */
+const spotsOf = W => {
+  let out = SPOTS.get(W);
+  if (!out) SPOTS.set(W, (out = Object.keys(NPCS).map(key => [key, NPCS[key].walk ? WALKS : npcAt(W, key)])));
+  return out;
+};
+
 export { spotOf, npcAt } from './quest-places.js'; // (where the people of the places stand: quest-places.js)
 
 const GOT = 1e6; // the most creatures of a task a record may say she has felled (more is no record the game wrote)
@@ -101,9 +110,11 @@ export class Quests {
     if (!this.on()) return;
     const h = this.sim.hero;
     if (!h.inCar)
-      for (const key in NPCS) {
-        const n = this.who(key);
-        if (n && Math.abs(n.y - h.y) < HERO.h) outOfCircle(h, HERO.r, n, n.r); // (his spot has room round him: no wall to be pushed into)
+      for (const [key, spot] of spotsOf(this.sim.world)) {
+        // (a person who stands: his spot, worked out once a map; one who walks: where he is now. Only one by her is asked
+        // more: the far towns' people are many, and this is every step of every player's game)
+        const n = spot === WALKS ? this.who(key) : spot;
+        if (n && Math.abs(n.x - h.x) < n.r + HERO.r && Math.abs(n.z - h.z) < n.r + HERO.r && Math.abs(n.y - h.y) < HERO.h) outOfCircle(h, HERO.r, n, n.r); // (his spot has room round him: no wall to be pushed into)
       }
     this.side.step();
     this.journal.step();

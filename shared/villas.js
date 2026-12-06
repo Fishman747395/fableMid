@@ -16,7 +16,7 @@
 //   W.storeyOf(b)     the storey a body is on in a villa (0..), -1: in none
 //   W.wayTo(m, to)    where a body goes next to get to another one: that one itself, or a place on the way to it
 //                     through the villa's door and up or down its stairs (villa-ways.js; a creature goes straight at
-//                     its foe and slides along a wall, monsters.js goTo: that finds no door and no stair)
+//                     its foe and slides along a wall, monster-walk.js goTo: that finds no door and no stair)
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock; the villas' luck is their own stream.
 import { VILLA, VILLAS } from './config/villa.js';
 import { LANDS } from './config/worldgen.js';

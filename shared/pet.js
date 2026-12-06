@@ -14,7 +14,8 @@ import { rng } from './noise.js';
 import { PET, SPECIES, TIER, MON, CARDS } from './config/bestiary.js';
 import { floorAt, freeSpot } from './map.js';
 import { turnTo } from './hero.js';
-import { goTo, tierIndex } from './monsters.js';
+import { tierIndex } from './monsters.js';
+import { goTo } from './monster-walk.js';
 import { KITS, PETS } from './config/pets.js';
 import { giftsOf, ownOf, readyOf, attackOf, cast, plain, tick } from './pet-skills.js';
 import { specK } from './spec.js';
@@ -59,7 +60,7 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
  * @property {ReturnType<typeof ownOf>} own  what its passive skills give it (pet-skills.js ownOf), as of its level
  * @property {{kind:string, r:number, tick:number} | null} fx  the last skill it used, for the page to show: its type, how wide, the step
  * @property {boolean} moving
- * @property {number} stuck  its way round a wall (monsters.js goTo): stuck, gain, detour, side
+ * @property {number} stuck  its way round a wall (monster-walk.js goTo): stuck, gain, detour, side
  * @property {number} gain
  * @property {number} detour
  * @property {number} side

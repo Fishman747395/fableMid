@@ -4,10 +4,10 @@
 // many times more (KNOCK in config/bestiary.js).
 // A rule of the Sim, called by monsters.js `damage` (online the room's herd inherits it: every player sees the
 // creature fly and land where the room has it). No luck is taken. It goes as it walks: in pieces no longer than its
-// radius, stopped by a wall of the land and pushed out of the walls (monsters.js walk), its feet on the floor under
+// radius, stopped by a wall of the land and pushed out of the walls (monster-walk.js walk), its feet on the floor under
 // it; in the air its height is the world's (`knock.y`), and it lands on whatever floor is under it, never under one.
 import { KNOCK } from './config/bestiary.js';
-import { walk } from './monsters.js';
+import { walk } from './monster-walk.js';
 import { stopFeat } from './feats.js';
 
 /**

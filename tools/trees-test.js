@@ -8,7 +8,7 @@ import { CITY_TREES } from '../shared/config/city-trees.js';
 import { isFree } from '../shared/map.js';
 import { buildMap } from '../shared/old-map.js';
 import { carCircles } from '../shared/car.js';
-import { walk } from '../shared/monsters.js';
+import { walk } from '../shared/monster-walk.js';
 import { LANDS } from '../shared/config/worldgen.js';
 import { wearOf, dressOf, rimOf } from '../client/tree-wear.js';
 import { W, test, run, play, until, input, alone, stand, go, FIELD } from './lib/creatures.js';

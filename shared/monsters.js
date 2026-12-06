@@ -14,7 +14,7 @@ import { rng } from './noise.js';
 import { HERO, SLASH } from './config/core.js';
 import { CAR_SHAPE } from './config/vehicles.js';
 import { MON, SPECIES, TIER, TIERS, FIGHT, RAID, AIL, FEATS } from './config/bestiary.js';
-import { floorAt, footWall, freeSpot } from './map.js';
+import { floorAt, freeSpot } from './map.js';
 import { turnTo } from './hero.js';
 import { carCircles } from './car.js';
 import { hurtHero, healHero } from './life.js';
@@ -26,6 +26,9 @@ import { densOf, openDen, denHome, inDungeon } from './dungeons.js';
 import { knock, knocked } from './knock.js';
 import { sameStorey } from './storeys.js';
 import { beastOf, mixOf } from './subs.js';
+import { goTo } from './monster-walk.js';
+import { apartAll, nearPacks } from './monster-space.js';
+
 
 /**
  * @typedef {Object} Mon  a creature
@@ -137,66 +140,6 @@ function levelPacks(packs) {
     const lo = Math.min(...g.map(p => p.out)), hi = Math.max(...g.map(p => p.out));
     for (const p of g) p.lv = bandLevel(p.tier, hi > lo ? (p.out - lo) / (hi - lo) : 0);
   }
-}
-
-// A creature out of the walls. What is small (a post, a lamp, a trunk) is no wall to it: it goes through. With them
-// as walls a crowd wedges itself in the gap between a lamp and a house's corner and stands there for good.
-function outOfWalls(W, m) {
-  W.col.resolve(m, m.r, m.y + HERO.step, true);
-  W.clampEdge(m);
-}
-
-/**
- * One step of a body's walk along (dx, dz) (a unit way), `step` m: stopped by a wall of the land (it slides along it
- * if it can), pushed out of the walls (outOfWalls), its feet on the floor. Returns how far it got.
- * @param W  the map @param {{x:number, y:number, z:number, r:number, yaw:number}} m
- */
-export function walk(W, m, dx, dz, step, turn) {
-  const ox = m.x, oz = m.z;
-  m.yaw += clamp(turnTo(m.yaw, Math.atan2(dx, dz)), -turn, turn);
-  m.x += dx * step;
-  m.z += dz * step;
-  const wall = (x, z) => footWall(W, ox, oz, x, z, m.y, false);
-  if (wall(m.x, m.z)) {
-    if (!wall(m.x, oz)) m.z = oz;
-    else if (!wall(ox, m.z)) m.x = ox;
-    else (m.x = ox), (m.z = oz);
-  }
-  outOfWalls(W, m);
-  if (wall(m.x, m.z)) (m.x = ox), (m.z = oz);
-  m.y = floorAt(W, m.x, m.z, m.y);
-  return Math.hypot(m.x - ox, m.z - oz);
-}
-
-// is a creature's way along (dx, dz) free of walls for `far` m? (What is small, or low enough to step onto, is no wall to it.)
-function clearWay(W, m, dx, dz, far) {
-  for (let s = 0.5; s <= far; s += 0.5) if (W.col.blocked(m.x + dx * s, m.z + dz * s, true, m.y + HERO.step)) return false;
-  return true;
-}
-
-/**
- * A body goes towards a place at v m/s. Getting no nearer to it for a moment (a wall in its way, a crowd wedged in a
- * gap), it goes round: aside of its way, one way round, sliding along the wall, until the way to the place is clear
- * for a few metres; that way round not doing in `detour` s, the other way.
- * @param W  the map @param {{x:number, y:number, z:number, r:number, yaw:number, stuck:number, gain:number, detour:number, side:number, moving:boolean}} m
- */
-export function goTo(W, m, tx, tz, v, dt) {
-  let dx = tx - m.x, dz = tz - m.z;
-  const d = Math.hypot(dx, dz) || 1e-6, step = Math.min(d, v * dt), look = Math.min(d, MON.look);
-  dx /= d;
-  dz /= d;
-  if (m.detour > 0) {
-    m.gain = Infinity;
-    if ((m.detour -= dt) <= 0) m.side = -m.side;
-    else if (clearWay(W, m, dx, dz, look)) m.detour = 0;
-    else {
-      const c = Math.cos(MON.round * m.side), s = Math.sin(MON.round * m.side);
-      [dx, dz] = [dx * c - dz * s, dx * s + dz * c];
-    }
-  } else if (d < m.gain - 0.1) (m.gain = d), (m.stuck = 0);
-  else if ((m.stuck += dt) > MON.stuck) (m.detour = MON.detour), (m.stuck = 0);
-  walk(W, m, dx, dz, step, MON.turn * dt);
-  m.moving = true;
 }
 
 export class Monsters {
@@ -406,7 +349,8 @@ export class Monsters {
   step(dt) {
     const near = this.near, dens = this.awake(dt);
     near.length = 0;
-    for (const p of this.packs) this.live(p, dt, near);
+    const look = this.looked();
+    for (let i = 0; i < this.packs.length; i++) if (look[i] || this.packs[i].wait > 0) this.live(this.packs[i], dt, near);
     for (const den of dens) for (const p of den.packs) this.live(p, dt, near);
     for (const m of this.loose) near.push(m);
     for (const m of near) this.stepOne(m, dt);
@@ -484,6 +428,16 @@ export class Monsters {
 
   // Does a pack live this step (she is near, and her level has opened its tier), and is its place in her sight (a
   // fallen pack is not back before her eyes)? Online the room's creatures ask it of every player (herd.js).
+  /** Who wakes the packs: where each stands (online: the players, herd.js). @returns {{x:number, z:number}[]} */
+  eyes() {
+    return [this.sim.hero];
+  }
+
+  // the packs within a wake of somebody who wakes them, this step: a mark by each one's place in `packs` (monster-space.js)
+  looked() {
+    return nearPacks(this.packs, this.eyes());
+  }
+
   wakes(p) {
     const h = this.sim.hero;
     const far = p.wake || MON.wake; // (a pack inside a house lives only while somebody is by the house)
@@ -683,23 +637,9 @@ export class Monsters {
     });
   }
 
-  // no two creatures stand in one place: those that overlap move apart
+  // no two creatures stand in one place: those that overlap move apart (monster-space.js)
   apart() {
-    const L = this.near, W = this.sim.world;
-    for (let i = 0; i < L.length; i++)
-      for (let j = i + 1; j < L.length; j++) {
-        const a = L[i], b = L[j], reach = (a.r + b.r) * 0.8;
-        if (a.dead || b.dead || Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) continue;
-        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-        if (d >= reach || d < 1e-6) continue;
-        const push = (reach - d) / 2 / d;
-        a.x -= dx * push;
-        a.z -= dz * push;
-        b.x += dx * push;
-        b.z += dz * push;
-        outOfWalls(W, a); // (never into a wall)
-        outOfWalls(W, b);
-      }
+    apartAll(this.near, this.sim.world);
   }
 
   // her car, going, hurts what is in its way (the harder the faster)

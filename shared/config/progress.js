@@ -56,7 +56,11 @@ export const BANDS = /** @type {const} */ ({ D: [1, 20], C: [15, 40], B: [30, 55
  * felled it in a second or two and nothing could hurt her; tools/hunt-pace-test.js holds it). Its blow knows nothing
  * of her gear: what she wears is her answer to how many of them come at once (ISLE.packs).
  */
-export const MON_GROW = { hp: 0.04, dmg: 0.03, worn: 0.02 };
+// late: from level `from`, a creature's blow `dmg` more for each level over it: there she wears gold of the 75th level
+// found by the 50th, and nothing fell her under half her health (ANALYSIS.md shortcoming 3). 10 h of the auto-battle
+// from level 20 (a hand at her bag), minutes a game hour under half her health at levels 51-56: none 5, 1, 0, 0;
+// 0.01 12, 14, 5, 6 and two falls; 0.015 17, 14, 3, 6; 0.03 15, 10, 15, 18 (the aim 3-9: 5-15 %)
+export const MON_GROW = { hp: 0.04, dmg: 0.03, worn: 0.02, late: { from: 50, dmg: 0.01 } };
 
 /** The developer's keys for her level (client/progress-hud.js): one level, or `jump` with Shift. */
 export const DEV_LEVEL = { jump: 10 };

@@ -10,6 +10,23 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The room quicker, room.js and monsters.js split, the others' things seen (6 Dec, morning): the owner's «делай твой порядок + рефакторинг», «6 да»
+- **The room's step** (a full room of 16 among the island's packs, `island-places-test`, red since wave 1): ~5.7 →
+  ~4.1 ms on this 2.3 GHz core (back to back, three runs each). Where it went (a profile of the steps alone): every
+  pair of 414 creatures kept apart (85 000 a step) → only the pairs that may touch (`monster-space.js apartAll`, the
+  same order); every pack of 6 266 asked of each of 16 players → a grid of the packs (`nearPacks`); a creature's place
+  a step kept as a new object → the oldest reused (`herd.js` trails); each player's game asked all 414 for those in
+  her sight → the cells round her (`sightGrid`); every person of the far towns asked for his spot every step of every
+  game → worked out once a map (`quests.js spotsOf`). No rule changed: the creature, fight, pet, online tests green.
+- **Split, no behaviour change:** `server/snapshot.js` (what she is sent) out of `room.js` (675 → 573 lines);
+  `shared/monster-walk.js` (a body's walk, goTo) and `monster-space.js` out of `monsters.js` (848 → 728).
+- **The others' things seen online** (TODO stage 1, item 3; PROTOCOL 28): another's armour and weapon tiers go in
+  `them` (`wr`) when they change; her page draws them as on the heroine (`hero-wear.js WearFx`: the glow, the colour,
+  the halo). Bag, cards, cubes and the drops online were already there (PROTOCOL 25, 26). Not looked at in a browser.
+- **Danger past level 50** (ANALYSIS.md shortcoming 3): `MON_GROW.late` {from 50, dmg 0.01}, a blow 1 % more a level
+  from the 50th; 10 h from level 20: minutes under half her health at 51-56 from 5/1/0/0 a game hour to 12/14/5/6, two
+  falls. Single runs, noisy (0.015 and 0.03 measured too: ANALYSIS.md).
+
 ## The auto-battle while she is away, and the others only near her (6 Dec, night): the owner played it on mid.now
 - **What he saw:** his heroine ran to the wolves and away, past them three times, then 600 m for a new task. The cause
   was the pause: the mouse let go as he went to another window paused the page, a pause took the hero back (the

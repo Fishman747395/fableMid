@@ -285,8 +285,8 @@ export class Link {
     for (const k of /** @type {const} */ (['worn', 'bag', 'cubes', 'drops', 'found'])) if (s.me[k]) /** @type {any} */ (B)[k] = s.me[k];
     for (const k in s.me.cards || {}) s.me.cards[k] === null ? delete B.cards[k] : (B.cards[k] = s.me.cards[k]); // (her cards: the kinds that changed; null: none of it left)
     const them = s.them.map(w => {
-      const o = T.get(w.id) || { id: w.id, name: '', max: 1, hero: {}, archer: {}, car: null, pv: 0, bot: 0 };
-      const e = { id: w.id, name: w.name ?? o.name, max: w.max ?? o.max, hero: { ...o.hero, ...w.hero }, archer: { ...o.archer, ...w.archer }, car: 'car' in w ? w.car : o.car, pv: w.pv ?? o.pv, bot: w.bot ?? o.bot, ev: w.ev || [] };
+      const o = T.get(w.id) || { id: w.id, name: '', max: 1, hero: {}, archer: {}, car: null, pv: 0, bot: 0, wr: [0, 0] };
+      const e = { id: w.id, name: w.name ?? o.name, max: w.max ?? o.max, hero: { ...o.hero, ...w.hero }, archer: { ...o.archer, ...w.archer }, car: 'car' in w ? w.car : o.car, pv: w.pv ?? o.pv, bot: w.bot ?? o.bot, wr: w.wr || o.wr, ev: w.ev || [] };
       if (w.archer.arrows) e.archer.arrows = w.archer.arrows.map(readArrow);
       T.set(w.id, e);
       return e;
@@ -416,6 +416,7 @@ export class Link {
       v.max = o.max;
       v.pv = o.pv === 1;
       v.bot = o.bot === 1;
+      v.wr = o.wr; // (her armour's and weapon's tiers: what shows on her, client/hero-wear.js)
       v.view.hero = blendHero(ta.hero, tb.hero, f);
       const shots = later(ta.archer, s), V = v.view.archer;
       v.view.archer = V ? { arrows: keep(V.arrows, shots.arrows, sameShot), traps: keep(V.traps, shots.traps, samePlace), rains: keep(V.rains, shots.rains, samePlace) } : shots;

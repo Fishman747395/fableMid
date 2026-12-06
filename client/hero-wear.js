@@ -62,6 +62,7 @@ export class WearFx {
   update(sim, at, t, eye) {
     if (this.warm > 0) return void heat([this.aura], --this.warm > 0);
     const rig = this.heroView.rig, L = WEAR, breath = 1 + Math.sin(t * L.breath.beat) * L.breath.share; // (never `W`: that is the map's name, tools/map-asks-test.js)
+    if (!rig) return; // (her model not come yet: another's, online)
     let M = this.mats.get(rig);
     if (!M) this.mats.set(rig, (M = matsOf(rig)));
     const w = (this.now = wearOf(sim.loot.worn)), F = this.flash;

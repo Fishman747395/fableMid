@@ -620,7 +620,9 @@ test('the leader felled, the invasion is won: its card and a thing, blue at leas
 test('every kind of leader, as huge as it is, comes to its blow on a circle (its circle is wider than its own reach)', () => {
   for (const kind in SPECIES) {
     const sim = alone(), h = stand(sim, X0, Z0), S = SPECIES[kind], k = (RAID.tall * HERO.h) / S.h;
-    const boss = sim.monsters.add(kind, X0 + S.r * k + 3, Z0, { raid: true, boss: true, k, hp: RAID.hp, dmg: RAID.dmg });
+    // (its blow at half a leader's: a dragon of the 60th level (MON_GROW.late) deals her more than her 500 in one step,
+    // and one fallen is no foe to wind a blow up at; the circle's rule is what is tried here, not her health)
+    const boss = sim.monsters.add(kind, X0 + S.r * k + 3, Z0, { raid: true, boss: true, k, hp: RAID.hp, dmg: RAID.dmg / 2 });
     assert.ok(until(sim, RAID.slam.cd + 6, () => ((h.hp = FIGHT.hp), boss.slam >= 0)), `a leader ${kind} never wound up its blow on a circle`);
     assert.ok(flat(h, boss) < slamR(boss) + HERO.r, `a leader ${kind} wound it up with her out of the circle`);
   }

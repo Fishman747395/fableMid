@@ -113,7 +113,7 @@ test('size is danger: a creature of a form is made that many times its kind\'s s
       assert.equal(m.tier, B.tier);
       assert.equal(m.lv, BANDS[B.tier][0]);
       assert.equal(m.max, Math.round(B.hp * monGrow(B.tier, m.lv).hp)); // (of its tier's first level: the health of that level, MON_GROW.worn)
-      assert.ok(near(m.dmg, B.dmg, 1e-9));
+      assert.ok(near(m.dmg, B.dmg * monGrow(B.tier, m.lv).dmg, 1e-9)); // (its tier's first level: the S tier's 60th past MON_GROW.late.from)
       if (sub) assert.equal(m.sub, sub);
       else assert.ok(!('sub' in m));
       if (was) assert.ok(m.h > was.h && m.r > was.r && m.max > was.max && m.dmg > was.dmg, `${B.name} is not bigger and stronger than the form before it`);

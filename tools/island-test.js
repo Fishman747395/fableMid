@@ -544,6 +544,7 @@ test('she walks across the rift\'s bridge on its deck and does not fall; under i
   assert.deepEqual(bridges.map(d => d.kind).sort(), ['rift'], 'the plan\'s bridge is not the deck of the map');
   for (const D of bridges) {
     const T = W.roads[D.ri], t = T.tan[D.i0], [x0, z0] = T.pts[D.i0], sim = gameAt(x0 - t[0] * 30, z0 - t[1] * 30, 0), h = sim.hero;
+    sim.monsters.packs = []; // (no creature on her way: the deck is what is tried here, not a fight; the rift's packs are of level 50 and more)
     let over = 0, on = 0, k = D.i0;
     for (let i = 0; i < ((T.len[D.i1] - T.len[D.i0]) / 4 + 60) / TICK && k <= D.i1; i++) {
       const b = T.pts[k], to = Math.atan2(b[0] - h.x, b[1] - h.z);
@@ -564,6 +565,7 @@ test('she walks across the rift\'s bridge on its deck and does not fall; under i
   let m = 1;
   for (let i = 1; i < B.pts.length - 1; i++) if (B.deck[i] && B.hs[i] - W.groundAt(B.pts[i][0], B.pts[i][1]) > B.hs[m] - W.groundAt(B.pts[m][0], B.pts[m][1])) m = i;
   const [mx, mz] = B.pts[m], nx = -B.tan[m][1], nz = B.tan[m][0], s2 = gameAt(mx - nx * 40, mz - nz * 40, 0), g = s2.hero, way = Math.atan2(nx, nz);
+  s2.monsters.packs = [];
   assert.ok(B.hs[m] - W.groundAt(mx, mz) > 100, 'the rift\'s bridge is not high over the rift');
   let under = false;
   for (let i = 0; i < 40 / TICK && (g.x - mx) * nx + (g.z - mz) * nz < 40; i++) {

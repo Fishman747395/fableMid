@@ -45,13 +45,15 @@ test('a pack of the island is as many as its tier says and back as soon (ISLE.pa
   for (const t of Object.keys(TIER)) assert.ok(P.respawn[t] <= 120, `tier ${t} is back only after ${P.respawn[t]} s`);
 });
 
-test('a creature knows of her gear: for each of its levels it has MON_GROW.worn more health, whatever its tier; its blow grows only within its tier\'s band', () => {
+test('a creature knows of her gear: for each of its levels it has MON_GROW.worn more health, whatever its tier; its blow grows within its tier\'s band, and from MON_GROW.late.from on by MON_GROW.late.dmg a level more', () => {
   assert.deepEqual(monGrow('D', 1), { hp: 1, dmg: 1 });
   assert.deepEqual(monGrow('B', undefined), monGrow('B', BANDS.B[0]));
   for (const [tier, lv] of [['D', 12], ['C', 26], ['B', 30], ['B', 50], ['A', 60], ['S', 100]]) {
     const over = lv - BANDS[tier][0], G = monGrow(tier, lv);
     assert.ok(Math.abs(G.hp - (1 + over * MON_GROW.hp) * (1 + (lv - 1) * MON_GROW.worn)) < 1e-9, `${tier} ${lv}: health x${G.hp}`);
-    assert.ok(Math.abs(G.dmg - (1 + over * MON_GROW.dmg)) < 1e-9, `${tier} ${lv}: blow x${G.dmg}`);
+    const late = 1 + Math.max(0, lv - MON_GROW.late.from) * MON_GROW.late.dmg;
+    assert.ok(Math.abs(G.dmg - (1 + over * MON_GROW.dmg) * late) < 1e-9, `${tier} ${lv}: blow x${G.dmg}`);
+    assert.ok(lv > MON_GROW.late.from || late === 1, `${tier} ${lv}: the late growth before its level`);
   }
   // (her things give her blow about as much again as her levels do by 60: the creatures' health keeps up with a part of it)
   assert.ok(MON_GROW.worn >= GROW.dmg / 2 && MON_GROW.worn <= GROW.dmg, `MON_GROW.worn ${MON_GROW.worn}`);

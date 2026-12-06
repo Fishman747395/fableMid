@@ -1,5 +1,5 @@
 // The ways through a villa (config/villa.js; shared/villas.js W.wayTo): a creature goes straight at its foe and slides
-// along a wall (monsters.js goTo), which finds no door and no stair. So the villa's own ground is known here as
+// along a wall (monster-walk.js goTo), which finds no door and no stair. So the villa's own ground is known here as
 // squares: where a body can stand in and round it, on each of its floors and on every tread of its stairs (asked of
 // the very boxes the Sim walks between: villa-parts.js), and which square is a step from which. From the square a
 // goal is in, how far every other square is (a flood over the squares, kept for the last few goals: every creature

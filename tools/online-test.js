@@ -1073,6 +1073,25 @@ function botRoom(clock = { ms: 0 }) {
 // (the player's arrow at the bot, a step of the room after another until it has flown)
 const shootBot = (room, ps, A, B) => steps(room, ps, 40, (j, i) => (j === 1 && i === 0 ? shoot(A, B) : NO_INPUT));
 
+test('what another wears shows on her (her armour\'s glow, her weapon\'s colour): its tiers in `them` (`wr`) as she comes into sight and when they change, never else; her page keeps them', () => {
+  const { room, ps, got } = roomOf(2), [A, B] = ps, snaps = () => got[0].filter(m => m.t === 's');
+  put(A.sim.hero, X0, Z0);
+  put(B.sim.hero, X0 + 10, Z0, -EAST);
+  const worn = B.sim.loot.worn;
+  worn[2] = { slot: 2, tier: 4, lv: 30, v: 1, af: [] };
+  worn[0] = { slot: 0, tier: 3, lv: 30, v: 1, af: [] };
+  steps(room, ps, NET.snap * 3);
+  const wr = snaps().flatMap(m => m.them.filter(o => o.wr).map(o => o.wr));
+  assert.deepEqual(wr, [[4, 3]], `her worn tiers were sent ${JSON.stringify(wr)}`);
+  worn[0] = { slot: 0, tier: 5, lv: 50, v: 1, af: [] };
+  steps(room, ps, NET.snap);
+  assert.deepEqual(snaps().at(-1).them[0].wr, [4, 5], 'a new weapon is not sent');
+  const link = new Link(new Sim(W), () => {});
+  for (const m of got[0]) link.take(JSON.parse(JSON.stringify(m)));
+  link.draw(TICK);
+  assert.deepEqual(link.theirs.get(B.id).wr, [4, 5], 'her page does not keep what the other wears');
+});
+
 test('the bot of the stream is known by its record (its key\'s, listed in BOT_IDS): its name, «бот» to the others once, its PvP on from its first snapshot whatever it presses', () => {
   const { room, ps, got, bot, pl } = botRoom();
   assert.ok(bot.bot && !pl.bot && bot.name === AUTOPILOT.name && /^Игрок \d+$/.test(pl.name), 'the bot is not known, or the player is taken for it');

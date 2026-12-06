@@ -9,7 +9,7 @@ import { buildWorld } from '../shared/world.js';
 import { buildDecor } from '../shared/gta/decor.js';
 import { carCircles, forwardSpeed } from '../shared/car.js';
 import { newDriver, lanePt, speedOf } from '../shared/traffic.js';
-import { walk } from '../shared/monsters.js';
+import { walk } from '../shared/monster-walk.js';
 import { W, test, run, play, until, input, alone, stand, go, FIELD } from './lib/creatures.js';
 
 // ---- the places of the map the tests are played at ----

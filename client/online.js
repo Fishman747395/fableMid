@@ -8,6 +8,7 @@ import { Link } from './link.js';
 import { PROTOCOL } from '../shared/protocol.js';
 import { HeroView } from './views.js';
 import { ArcherFx } from './archer-fx.js';
+import { WearFx } from './hero-wear.js';
 import { playerKey, sessionToPlay } from './dev.js';
 import { mapName } from './island.js';
 
@@ -145,10 +146,13 @@ export class Online {
         S.hud.append(tag);
         const had = new Set(S.glow.root.children), fx = new ArcherFx(S.glow.root, o.view, hero), added = S.glow.root.children.filter(c => !had.has(c));
         S.gfx.add(fx);
-        this.drawn.set(id, (d = { hero, fx, added, tag, name, fill, heard: { told: o.view.told, struck: o.view.monsters.struck } }));
+        const wear = new WearFx(S.scene, hero); // (what she wears shows on her, as on the heroine: her armour's glow, her weapon's colour)
+        this.drawn.set(id, (d = { hero, fx, wear, added, tag, name, fill, heard: { told: o.view.told, struck: o.view.monsters.struck } }));
       }
       d.hero.update(o.view.hero, o.at, dt);
       d.fx.update(o.view, { x: o.at.x, y: d.hero.y, z: o.at.z, yaw: o.at.yaw }, dt, camera);
+      const [armor, weapon] = o.wr || [0, 0];
+      d.wear.update({ loot: { worn: [weapon ? { tier: weapon } : null, null, armor ? { tier: armor } : null] }, hero: o.view.hero }, { x: o.at.x, y: d.hero.y, z: o.at.z }, performance.now() / 1000, camera.position);
       S.sound.other(o.view, d.heard, me);
       // her name and health over her head (not behind the camera, not too far)
       const p = this.p.set(o.at.x, d.hero.y + HERO.h + TAG.up, o.at.z), far = Math.hypot(o.at.x - camera.position.x, o.at.z - camera.position.z);
@@ -171,6 +175,7 @@ export class Online {
     for (const [id, d] of this.drawn) {
       if (L.others.has(id)) continue;
       for (const R of d.hero.all) S.scene.remove(R.root);
+      S.scene.remove(d.wear.aura);
       S.glow.root.remove(...d.added);
       d.tag.remove();
       this.drawn.delete(id);

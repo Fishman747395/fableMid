@@ -21,17 +21,17 @@ Within a stage, newest first.
 
 ## Stage 1. Every kill is a loot moment (pillar 1, first)
 1. ~~A thing bursts out of the creature in an arc, lies as its own shape turning, the beam of its rarity, a sound by
-   rarity, its name near~~ — built 26 Nov, alone only (`PLAN.md`). Left of it: the owner's landing sounds `drop1..5`;
-   drops on the ground online (the room decides whose a thing is: `PROTOCOL` + 1, the owner's yes).
+   rarity, its name near~~ — built 26 Nov (`PLAN.md`); online since PROTOCOL 25 (each her own, the room decides whose:
+   `me.drops`). Left of it: the owner's landing sounds `drop1..5`.
 2. ~~A thing's card: its 3D model, its numbers, better or worse than what she wears~~ — built 29 Nov (`PLAN.md`
    «Stage 1, items 2–4»): by a thing on the ground and in her bag.
 3. ~~Things seen on her: the glow of her armour, her weapon's rarity on what she holds~~ — built 29 Nov. Left: wings
-   or a cloak (a mesh on her bones), the other slots on her, the others' things seen online (`PROTOCOL` + 1, the
-   owner's yes).
+   or a cloak (a mesh on her bones), the other slots on her. ~~The others' things seen online~~ — built 6 Dec
+   (PROTOCOL 28: her armour's glow and her weapon's colour on another, `wr`).
 4. ~~The models: 6 slots × 5 rarities by `tools/blender/items.py`~~ — built 29 Nov, in the place of the stand-in
    shapes. Left: the owner's look at them; a weapon's model a class (now every class's is a blade).
-5. ~~Things kept on the server, in her record~~ — what she wears, built 27 Nov (`PLAN.md`). Left for when they come
-   online: her bag, her cards and cubes (online today a kill's thing is worn or left, cards are not used, cubes are alone-only).
+5. ~~Things kept on the server, in her record~~ — what she wears, built 27 Nov (`PLAN.md`); her bag, cards, cubes and
+   bestiary online since PROTOCOL 25, salvage and locks since 26.
 
 ## Stage 2. Hunt, don't commute (pillar 2)
 1. A density map: a bot measures from every point she can reach the seconds to the nearest thing worth stopping for:

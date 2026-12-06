@@ -12,7 +12,7 @@
 //               x1, z1, y0, y1, house}]: every box, m over its level (the page draws them: client/town-view.js)}
 // The town is a place of the map (island.js: W.placeBy, W.zoneAt 'village' there): no forest, kit, thing of the land
 // or pack of the land's stands in it; its own packs are laid here. Its creatures keep to the ground storeys and the
-// streets (a creature goes straight at its foe and slides along walls: monsters.js goTo); its floors above, its roofs
+// streets (a creature goes straight at its foe and slides along walls: monster-walk.js goTo); its floors above, its roofs
 // and its chests are hers. Plain functions of the map: no DOM, no three.js, no Math.random, no clock; its luck is a
 // stream of its own (W.seed ^ SALT).
 import { TOWN as T } from './config/town.js';

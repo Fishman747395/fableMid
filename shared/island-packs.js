@@ -110,7 +110,7 @@ export function zonePacks(W, G) {
     return false;
   };
   // (a low wall too: a fallen trunk down the slope from it; but no tree's trunk nor a post: what is small is no wall
-  // to a creature, monsters.js outOfWalls, and with the trunks counted the forest land had half the packs of the others)
+  // to a creature, monster-walk.js outOfWalls, and with the trunks counted the forest land had half the packs of the others)
   const room = (x, z) => free(x, z) && !W.col.resolve({ x, z }, WILDS.clear + 0.5, -Infinity, true) && !byThing(x, z);
   // (the places' lots, and the town of Hope's round: hope-town.js)
   const lots = W.hopeTown ? [...W.sites, { x: W.hopeTown.x, z: W.hopeTown.z, r: W.hopeTown.r }] : W.sites;

@@ -20,6 +20,8 @@ import { opens } from './progress.js';
 import { sameStorey } from './storeys.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const SEEN = []; // (seen()'s scratch: not the room's state)
+const GRID = new WeakMap(); // (a herd → its creatures by cells, sightGrid(): not the room's state)
 // what the Sim's systems are asked by the creatures of the game alone, and are not online (no pets, no drops, no invasions)
 const NONE = { it: null, hidden: () => false, gain() {}, hurt() {}, drop() {}, fell() {} };
 
@@ -73,6 +75,11 @@ export class Herd extends Monsters {
     return false;
   }
 
+  /** Who wakes the packs: the players. */
+  eyes() {
+    return this.players.map(o => o.sim.hero);
+  }
+
   watched(p) {
     for (let i = 0; i < this.players.length; i++) if (flat(p, this.players[i].sim.hero) <= (p.far || MON.far)) return true;
     return false;
@@ -107,7 +114,9 @@ export class Herd extends Monsters {
     if ((m.foe && !held) || m.back || (!m.foe && m.stand !== null)) return (m.back = m.back || !!m.foe), (m.foe = null);
     let best = null, bd = aggro;
     for (const o of this.players) {
-      const h = o.sim.hero, d = flat(m, h);
+      const h = o.sim.hero;
+      if (Math.abs(h.x - m.x) >= bd || Math.abs(h.z - m.z) >= bd) continue; // (further than the nearest yet on one axis: no nearer; asked of every creature of a room every step)
+      const d = flat(m, h);
       if (fit(h) && h.unseen <= 0 && d < bd && Math.abs(h.y - m.y) < MON.level * 2 && sameStorey(this.host.world, m, h)) (bd = d), (best = o);
     }
     if (best) return (m.foe = best.id), best.sim.hero;
@@ -138,8 +147,10 @@ export class Herd extends Monsters {
     for (const m of this.near) {
       let t = this.trails.get(m.id);
       if (!t) this.trails.set(m.id, (t = []));
-      t.push({ k, x: m.x, y: m.y, z: m.z });
-      if (t.length > NET.rewind + 1) t.shift();
+      // (the oldest place let go is the newest's: a place a creature a step was garbage enough to be a tenth of the step)
+      const at = t.length > NET.rewind ? /** @type {{k:number, x:number, y:number, z:number}} */ (t.shift()) : { k: 0, x: 0, y: 0, z: 0 };
+      (at.k = k), (at.x = m.x), (at.y = m.y), (at.z = m.z);
+      t.push(at);
     }
     // (the trails of those gone, and of the packs nobody is near any more: a creature with none is where it is; and
     // who struck those)
@@ -150,6 +161,23 @@ export class Herd extends Monsters {
     }
   }
 
+  // The living creatures by cells of NET.sight m (their places in `near`): made once a list of them (after the herd's
+  // step, or when it has changed), so that each player's game asks only the cells round her, not all of them
+  // (sixteen players by four hundred creatures, every step). A creature thrown between two steps stays in its cell:
+  // the cells round her are three of NET.sight wide.
+  sightGrid() {
+    const L = this.near;
+    const was = GRID.get(this);
+    if (was && was.of === L && was.n === L.length && was.k === this.host.tick) return was.cells;
+    const cells = new Map();
+    L.forEach((m, i) => {
+      const key = Math.floor(m.x / NET.sight) * 65536 + Math.floor(m.z / NET.sight);
+      (cells.get(key) || cells.set(key, []).get(key)).push(i);
+    });
+    GRID.set(this, { of: L, n: L.length, k: this.host.tick, cells });
+    return cells;
+  }
+
   /**
    * The creatures within NET.sight of a place, as bodies for a player's game: each where it was at the room's step
    * `k` (where her page drew it: the room's lag compensation, as for the players), as it is now otherwise. Only those
@@ -157,8 +185,12 @@ export class Herd extends Monsters {
    * @param {{x:number, z:number}} at @param {number} k @param {number} [lvl] @returns {Beast[]}
    */
   seen(at, k, lvl = Infinity) {
-    const out = [];
-    for (const m of this.near) {
+    const out = [], L = this.near, G = this.sightGrid(), cx = Math.floor(at.x / NET.sight), cz = Math.floor(at.z / NET.sight), I = SEEN;
+    I.length = 0;
+    for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) for (const i of G.get(x * 65536 + z) || []) I.push(i);
+    I.sort((a, b) => a - b); // (in the order of `near`, as every player's game had them)
+    for (const n of I) {
+      const m = L[n];
       if (Math.abs(m.x - at.x) > NET.sight || Math.abs(m.z - at.z) > NET.sight || !(m.dummy || opens(lvl, m.tier))) continue;
       const t = this.trails.get(m.id);
       let i = t ? t.length - 1 : -1;
