@@ -67,8 +67,12 @@
   #hp { left: 16px; bottom: 32px; width: 260px; height: 20px; border-radius: 6px; background: #0009; overflow: hidden; }
   #mp { left: 16px; bottom: 18px; width: 260px; height: 10px; border-radius: 5px; background: #0009; overflow: hidden; }
   #mpFill { height: 100%; width: 100%; background: linear-gradient(#5aa6ff, #2a62c4); }
-  /* (between the bars on the left and the counters on the right: a long line folds, it never lies over her health) */
-  #spells { left: 50%; bottom: 18px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: max(300px, calc(100vw - 620px)); padding: 4px 12px; border-radius: 8px; background: #0008; font-size: 14px; text-align: center; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+  /* the auto-battle's button (client/autobattle.js): beside her bars, as tall as both, lit while it plays; the mouse is captured while she plays, so it is clicked when the cursor is free (the bag, the journal) and B works always */
+  #autoBtn { left: 288px; bottom: 18px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #ffffff33; background: #0009; color: #e8f0f8; font: 600 14px system-ui, sans-serif; white-space: nowrap; cursor: pointer; pointer-events: auto; }
+  #autoBtn:hover { border-color: #ffffff77; }
+  #autoBtn.on { background: #2f6fb6; border-color: #6aa8ee; color: #fff; }
+  /* (between the bars and the auto-battle's button on the left and the counters on the right: a long line folds, it never lies over them) */
+  #spells { left: 50%; bottom: 18px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: max(300px, calc(100vw - 840px)); padding: 4px 12px; border-radius: 8px; background: #0008; font-size: 14px; text-align: center; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
   #hpFill { height: 100%; width: 100%; background: linear-gradient(#e5484d, #b3262b); }
   /* her level (client/progress-hud.js): her rank in its tier's colour, her level, the experience to the next */
   #lvl { left: 16px; bottom: 56px; width: 260px; display: flex; align-items: center; gap: 6px; }
@@ -118,6 +122,10 @@
   #inv .cell i.en { position: absolute; top: 2px; right: 4px; font-style: normal; font-weight: 700; font-size: 12px; color: #ffe27a; text-shadow: 0 0 4px #000; }
   #inv .cubes { margin-bottom: 8px; } #inv .cubes .cube { margin-right: 10px; font-weight: 700; } #inv .card .note { margin-top: 6px; font-size: 11px; opacity: .7; }
   #inv .card button.off { background: #555; cursor: default; }
+  #inv .cell i.lk { position: absolute; top: 1px; left: 3px; font-style: normal; font-size: 11px; }
+  #inv .salv { margin-top: 10px; max-width: 410px; } #inv .salv button { font: inherit; font-size: 12px; margin: 0 5px 4px 0; padding: 3px 9px; color: #cfe0f2; background: #ffffff14; border: 1px solid #ffffff33; border-radius: 6px; cursor: pointer; }
+  #inv .salv button.on { color: #fff; background: #ffffff30; border-width: 2px; } #inv .salv button.go { color: #fff; background: #8a3434; border-color: #8a3434; } #inv .salv button.go.off { background: #555; border-color: #555; cursor: default; }
+  #inv .salv .note { font-size: 11px; opacity: .75; }
   /* a thing's card (client/item-card.js): by a thing on the ground, at the right, clear of the fight; .model: its turning 3D model */
   #thing { right: 26px; top: 50%; transform: translateY(-50%); width: 214px; padding: 8px 12px 10px; border-radius: 10px; background: #0b1220d9; border: 1px solid #ffffff22; font-size: 13px; line-height: 1.35; }
   #thing .name { font-size: 15px; font-weight: 700; } #thing h4 { margin: 6px 0 2px; font-size: 11px; letter-spacing: 1px; color: #9fb6cf; font-weight: 600; }
@@ -186,6 +194,9 @@
   @keyframes splash-pulse { to { transform: scale(1.3); } }
   #splash .title { text-align: center; }
   .world { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 6px; text-transform: uppercase; color: #7ff3e6; }
+  /* the game's site and stage under its name, on the splash and in the menu */
+  .beta { align-self: flex-start; display: inline-block; margin: 6px 0 0; padding: 5px 12px; border: 1px solid #ffd76a88; border-radius: 6px; font: 800 13px/1 system-ui, sans-serif; letter-spacing: 5px; color: #ffd76a; }
+  #splash .beta { margin-top: 14px; }
   #splash h1 { margin: 4px 0 0; font: 700 96px/1 'Cormorant Garamond', Georgia, serif; letter-spacing: 14px; }
   #splash .load { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(560px, 86vw); }
   #splashText { margin: 0; font-size: 18px; color: #cfe9e5; }
@@ -313,7 +324,7 @@
   /* the HUD on a phone: smaller, the keys' lines gone (the buttons say what waits), out of the thumbs' way and of a notch */
   body.phone { overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; } /* (a finger scrolls a panel, never zooms the page: no double tap, no pinch) */
   body.phone #view, body.phone #map { touch-action: none; }
-  body.phone #keys, body.phone #spells { display: none; }
+  body.phone #keys, body.phone #spells, body.phone #autoBtn { display: none; } /* (a phone's auto-battle is in «Ещё»: client/touch.js) */
   body.phone #hp, body.phone #mp, body.phone #lvl { width: 180px; left: calc(16px + env(safe-area-inset-left)); }
   body.phone #pet, body.phone #feed { left: calc(16px + env(safe-area-inset-left)); }
   body.phone #feed { bottom: 112px; max-width: 36%; font-size: 12px; line-height: 1.4; }
@@ -380,7 +391,7 @@
   body.phone:not(.menu) #menu button:first-child { grid-column: 1 / -1; }
   body.phone:not(.menu) #menu button:not(:first-child) { padding: 6px 10px; }
   body.phone:not(.menu) #menu button:not(:first-child) span { font-size: 11px; line-height: 1.25; }
-  body.phone:not(.menu) #panel .world { display: none; } /* (the pause: the name smaller, its lines all on a small phone's screen) */
+  body.phone:not(.menu) #panel .world, body.phone:not(.menu) #panel .beta { display: none; } /* (the pause: the name smaller, its lines all on a small phone's screen) */
   body.phone:not(.menu) #panel h1 { font-size: 30px; letter-spacing: 4px; }
   body.phone:not(.menu) #menu button:not(:first-child) b { font-size: 14px; }
   body.phone #mode { padding: 8px 10px; font-size: 13px; }
@@ -440,6 +451,7 @@
   <div id="lvl"><b id="lvlRank">D</b><span id="lvlText"></span><div id="xp"><div id="xpFill"></div><div id="xpText"></div></div><i id="xpGain" hidden></i></div>
   <div id="hp"><div id="hpFill"></div><div id="hpText"></div></div>
   <div id="mp"><div id="mpFill"></div></div>
+  <button id="autoBtn" type="button" data-if="isle" tabindex="-1">Автобой (B)</button>
   <div id="spells" hidden></div>
   <div id="inv" hidden></div>
   <div id="thing" hidden></div>
@@ -459,13 +471,13 @@
     <span data-if="isle">B — автобой: охотится на месте 15 минут и переезжает, делает задания (задание в журнале — «▶ Автобой»); подземелья, боссы и события — только сама; любая клавиша или клик — управление обратно</span>
   </div>
 </div>
-<div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p id="startText">Загрузка…</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p></div><div id="classes" hidden></div>
+<div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p class="beta">MID.NOW OPEN BETA</p><p id="startText">Загрузка…</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p></div><div id="classes" hidden></div>
 <aside id="whatsNew"><h2>Что нового</h2><ul>
 <li><b>Порталы в Минск и Варшаву</b>Стоят у Города Надежды: подойди и нажми F.</li>
 <li><b>Минск и Варшава онлайн</b>Через портал ты попадаешь в город вместе с другими игроками.</li>
 <li><b>Полёт сквозь портал</b>Пока строится город, ты летишь по тоннелю.</li>
 </ul></aside><div id="dev"></div></div>
-<div id="splash" role="status"><div class="ring" aria-hidden="true"><div class="swirl"></div><div class="core"></div></div><div class="title"><p class="world">Мир MID</p><h1>FABLE</h1></div><div class="load"><p id="splashText">Загружаю игру…</p><div class="bar" aria-hidden="true"><div id="splashFill"></div></div><ol><li data-step="code" class="now">Код игры</li><li data-step="world">Мир</li><li data-step="scene">Карта мира</li><li data-step="models">Модели героев</li></ol></div><p class="tip">Совет: чем ближе к МИДу, тем темнее мир и сильнее монстры</p></div>
+<div id="splash" role="status"><div class="ring" aria-hidden="true"><div class="swirl"></div><div class="core"></div></div><div class="title"><p class="world">Мир MID</p><h1>FABLE</h1><p class="beta">MID.NOW OPEN BETA</p></div><div class="load"><p id="splashText">Загружаю игру…</p><div class="bar" aria-hidden="true"><div id="splashFill"></div></div><ol><li data-step="code" class="now">Код игры</li><li data-step="world">Мир</li><li data-step="scene">Карта мира</li><li data-step="models">Модели героев</li></ol></div><p class="tip">Совет: чем ближе к МИДу, тем темнее мир и сильнее монстры</p></div>
 
 <!-- __BUILD__ is put in by serve.js: the code's own name (buildOf: its files as they are). The same code keeps its
      address, and the browser keeps it between visits without asking; changed code has a new address, so no browser

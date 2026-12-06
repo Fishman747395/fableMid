@@ -7,12 +7,14 @@
 import { QUESTS } from '../shared/config/quests.js';
 import { handTo, isReady } from '../shared/side-quests.js';
 import { PEOPLE, TO, CHAT, EARLY, FULL, SIDE_TEXT } from './side-words.js';
+import { TOWN_MAIN, TOWN_TALKS } from './town-words.js';
 
 // what each task says: its title, and its line (got: how many felled; far: m to the place); the map's cards name a task by its title (client/map-cards.js)
 export const TEXT = {
   hope: { title: 'Дорога в Надежду', line: ({ far }) => `Добеги до города Надежды и поговори со старостой на площади${far ? ` · ${far} м` : ''}` },
   wolves: { title: 'Пятнадцать волков', line: ({ got, of, way }) => `Убей волков вокруг города: ${got} из ${of}${way}` },
   orcs: { title: 'Орки Южных лугов', line: ({ got, of, way }) => `Убей орков на Южных лугах: ${got} из ${of}${way}` },
+  ...TOWN_MAIN, // (past the orcs: the far towns' chapters, client/town-words.js)
 };
 // where the nearest of a task's creatures are: the side of the world (x is east, z is south) and the metres, from `near` m on
 const WAY = { near: 60, sides: ['к югу', 'к юго-востоку', 'к востоку', 'к северо-востоку', 'к северу', 'к северо-западу', 'к западу', 'к юго-западу'] };
@@ -37,6 +39,7 @@ export const TALKS = {
     ['her', 'Пятнадцать. Хорошо, что не пятьдесят.'],
     ['elder', 'Пятьдесят — это орки. Это потом.'],
   ],
+  ...TOWN_TALKS, // (each far town's commandant as she comes: client/town-words.js)
 };
 
 // a talk's lines as talk-scene.js plays them
@@ -48,6 +51,8 @@ export class QuestView {
     this.sim = sim;
     this.hud = hud;
     this.talk = talk;
+    /** Is the auto-battle playing her? (game.js gives it: client/autobattle.js `on`) Then a side task's talk is no scene. */
+    this.auto = () => false;
     this.box = document.getElementById('quest');
     this.seen = 0; // (the first task is given before this is made: its news is still to tell)
     this.text = '';
@@ -63,7 +68,9 @@ export class QuestView {
     if (!npc) return;
     const talk = e.kind === 'sideNew' ? st && st.offer : e.kind === 'sideDone' ? st && st.done : e.kind === 'sideWait' ? st && st.wait
       : e.kind === 'sideFull' ? [[e.by, FULL]] : e.kind === 'sideChat' ? (Array.isArray(CHAT[e.by]) ? CHAT[e.by] : [[e.by, e.early && e.by !== 'elder' ? EARLY : CHAT[e.by]]]) : null; // (a talk of his own: before the elder too)
-    if (talk) this.talk.play(lines(talk.filter(l => l[1])), npc);
+    // (while the auto-battle plays, a side task's talk is no scene: it takes one task after another from one person, a
+    // scene each, and she looked as if she talked to him again and again; what was said is in the news above)
+    if (talk && !this.auto()) this.talk.play(lines(talk.filter(l => l[1])), npc);
   }
 
   update() {
@@ -88,6 +95,9 @@ export class QuestView {
       const far = goal && q.go ? Math.round(Math.hypot(goal.x - h.x, goal.z - h.z) / 10) * 10 : 0;
       text = `<b>${t.title}</b>${t.line({ got: Q.got, of: q.n || 0, far, way: q.kill ? wayTo(goal, h) : '' })}`;
     }
+    // (the next chapter waits for her level: config/quests.js lv)
+    const later = !t && Q.waits, lt = later && TEXT[later.id];
+    if (lt) text = `<b>${lt.title}</b>Следующая глава — с ${later.lv} уровня`;
     for (const s of Q.side.open() ? Q.side.on : []) {
       const st = SIDE_TEXT[s.id], sq = Q.side.task(s.id);
       const ready = isReady(sq, s.got), line = ready && sq.kill ? `Вернись к ${TO[handTo(sq)]}` : st && st.line({ got: s.got, of: sq.n || 1, ready });

@@ -14,14 +14,14 @@ export const AUTOPILOT = {
   // up to `roam` m when she has driven much of late);
   // `near` m round a place: its creatures are hers to fight; `empty` s at a place with nobody to fight and she gives it
   // up, not chosen again for `rest` s
-  hunt: { secs: 150, kills: 10, far: 450, roam: 1200, near: 32, empty: 8, rest: 240 },
+  hunt: { secs: 150, kills: 10, far: 450, roam: 1200, near: 32, empty: 8, rest: 240, seen: 90 }, // seen: m: a pack's place this near her with nobody alive by it is no place to go to (she sees it is empty; under MON.wake and NET.sight: her game knows its creatures)
   // her loot after a hunt: `secs` at most; what a kill left within `far` m, a chest within `chest` m; F `tries` times at one.
   // On a hunt or a task's walk, between fights, what a kill left within `back` m is gone back for once it has lain `ripe` s
   // (each drop its own whole seconds in [ripe[0], ripe[1]], by its number): a drop lies DROPS.life s and a hunt lasts as
   // long, so what the first kills left was gone before the hunt was over and its loot came (the owner saw none picked
   // up); and in those seconds she has run on to the next creature, up to 100 m
   // Her last `close` m to it straight (her ways' squares see no nearer); not nearer for `stuck` s: let be.
-  loot: { secs: 40, far: 30, chest: 80, tries: 4, ripe: [5, 10], back: 120, close: 6, stuck: 3 },
+  loot: { secs: 40, far: 30, chest: 80, tries: 4, ripe: [1, 3], back: 120, close: 6, stuck: 3 },
   // a stroll through a town she came to: `secs` at most, through `points` places of its streets, walking
   stroll: { secs: 70, points: 6 },
   quest: { secs: 180 }, // s at most to walk to whom her task sends her to (the elder of Hope)
@@ -38,7 +38,7 @@ export const AUTOPILOT = {
   // not get out of, and it all begins again. ignore: s the creatures she could not reach are let be; back: s at most
   // she walks her way out (autopilot.js wayOut: out of a wall's square, of a house whose door her ways do not see);
   // sweep: s she tries each of the eight ways round her, s she then goes the one that took her furthest
-  watch: { after: 12, moved: 3, abandon: 24, away: 40, most: 90, ignore: 60, back: 10, sweep: [0.6, 2] },
+  watch: { after: 12, moved: 3, abandon: 24, away: 40, most: 90, ignore: 60, ignoreMost: 3600, dry: 20, back: 10, sweep: [0.6, 2] }, // ignoreMost: s at most one creature is let be (each time it is not reached, twice as long as the last); dry: s of a fight with no blow of hers landed: its creatures are let be
   // the page (client/autopilot.js): loaded again every `reload` h (its memory); out of the room for `lost` s (a lost
   // line, the server restarted): loaded again; a snapshot not come for `quiet` s while in: loaded again
   page: { reload: 6, lost: 20, quiet: 30 },

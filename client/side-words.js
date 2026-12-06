@@ -5,8 +5,10 @@
 // A talk's line: [who, text], who 'her' or a person's key. LORE.md: she is one of many newcomers out to free МИД from
 // Bane, the Nightmare, and his six riders of fire.
 
+import { SMITHS } from '../shared/config/quests.js';
 import { STOP_PEOPLE, STOP_TO, STOP_CHAT, STOP_TEXT } from './stop-words.js';
 import { HOPE_PEOPLE, HOPE_TO, HOPE_CHAT, HOPE_TEXT } from './hope-words.js';
+import { TOWN_PEOPLE, TOWN_TO, TOWN_CHAT, TOWN_TEXT } from './town-words.js';
 
 // the people of the places, by their key (config/quests.js NPCS)
 export const PEOPLE = {
@@ -330,9 +332,14 @@ export const SIDE_TEXT = {
     ],
   },
 };
+// the smiths of the other towns (config/quests.js SMITHS): each his own name, one line for all (as the hosts': no past
+// tense of the speaker's own, a woman and a man say it)
+const SMITH_NAMES = { harbour: ['Кузнец Прохор', 'кузнецу Прохору'], sands: ['Кузнечиха Зарема', 'кузнечихе Зареме'], cove: ['Кузнец Ждан', 'кузнецу Ждану'], steppe: ['Кузнец Айдар', 'кузнецу Айдару'], winter: ['Кузнечиха Варвара', 'кузнечихе Варваре'], refuge: ['Кузнец Тит', 'кузнецу Титу'], bastion: ['Кузнец Борислав', 'кузнецу Бориславу'] };
+const SMITH_CHAT = 'Кубы на наковальню, вещь в руки. Сломать не сломаю — кубы сожгу, это да.';
+for (const k of SMITHS) (PEOPLE[`smith-${k}`] = SMITH_NAMES[k][0]), (TO[`smith-${k}`] = SMITH_NAMES[k][1]), (CHAT[`smith-${k}`] = SMITH_CHAT);
 // the first zone's stops: their hosts', their millers' and their tasks' words (client/stop-words.js)
 // and the people who walk the town of Hope, and their tasks (client/hope-words.js)
-Object.assign(PEOPLE, STOP_PEOPLE, HOPE_PEOPLE);
-Object.assign(TO, STOP_TO, HOPE_TO);
-Object.assign(CHAT, STOP_CHAT, HOPE_CHAT);
-Object.assign(SIDE_TEXT, STOP_TEXT, HOPE_TEXT);
+Object.assign(PEOPLE, STOP_PEOPLE, HOPE_PEOPLE, TOWN_PEOPLE);
+Object.assign(TO, STOP_TO, HOPE_TO, TOWN_TO);
+Object.assign(CHAT, STOP_CHAT, HOPE_CHAT, TOWN_CHAT);
+Object.assign(SIDE_TEXT, STOP_TEXT, HOPE_TEXT, TOWN_TEXT);

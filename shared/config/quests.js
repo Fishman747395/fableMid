@@ -1,15 +1,20 @@
 // Her tasks, one after another (shared/quests.js). The words of each are the page's (client/quest-view.js), never here.
 // go: reach the place of W.sites of this key; who: a person of that place (NPCS) she must walk up to, on foot, within
 // r m of him (no `who`: within r m of the place's middle; a site's r is its lot's: the town's edge); kill: fell n
-// creatures of these kinds, by her own hand or her pet's. These are stand-ins until the lore is written (LORE.md: the
+// creatures of these kinds, by her own hand or her pet's (near: only within r m of that place); lv: it waits until
+// her level is this (a land's creatures exist for her from their tier's level on: progress.js sees). These are stand-ins until the lore is written (LORE.md: the
 // first 20 levels): talk to the elder of Hope, then 15 wolves, then 50 orcs.
 import { STOP_NPCS, STOP_SIDES } from './stop-quests.js';
 import { HOPE_NPCS, HOPE_SIDES } from './hope-quests.js';
+import { TOWN_NPCS, TOWN_SIDES, TOWN_QUESTS } from './town-quests.js';
 
 export const QUESTS = [
   { id: 'hope', go: 'hope', who: 'elder', r: 3 },
   { id: 'wolves', kill: ['wolf'], n: 15 },
   { id: 'orcs', kill: ['orc'], n: 50 },
+  // past the orcs: to each far town's commandant, and the chapter of his land (config/town-quests.js: lv, the level
+  // each waits for; near and r, where its creatures are felled)
+  ...TOWN_QUESTS,
 ];
 // On a map that does not say where the game begins (the island does: Тихая Гавань's quay, island-drill.js) a new
 // heroine first stands this far (m) out of Город Надежды, on the side of the map's start, and faces the town: the
@@ -24,6 +29,7 @@ export const ARRIVE = { far: 400, step: 50, room: 2 };
 // walk: he walks a round of the town of Hope instead (shared/hope-folk.js: where he is, is its word at a step).
 // The elder gives her main tasks (QUESTS); the others give side tasks (SIDES): a person of a place the map does not
 // have stands nowhere and gives nothing.
+/** @type {Record<string, {at:string, room:number, far:number, r:number, off?:number[], walk?:any}>} */
 export const NPCS = {
   elder: { at: 'hope-square', room: 2, far: 16, r: 0.45 }, // (on the square of the town of Hope, before its hall: hope-town.js)
   hunter: { at: 'kit:hunter@hope', room: 1.6, far: 14, r: 0.45 },
@@ -38,6 +44,15 @@ export const NPCS = {
   // the Old Fisherman (LORE.md: the creator's own cameo) on Тихая Гавань's quay, the first she meets: he gives no task, he talks
   oldfisher: { at: 'quay', room: 2, far: 16, r: 0.45 },
 };
+
+// A smith in every town (enchant.js: the anvil of the nearest takes her cubes): beside Hope's own, one by the square of
+// each of these places of W.sites (the towns and the hubs), `smith-<its key>`; they give no task. off: m along the
+// place's road and out from it: clear of where she rises there, of its waystone (waystones.js), of the lot's props and
+// of its houses' doors in every one of these towns (4.5 m at the least, measured)
+export const SMITHS = ['harbour', 'sands', 'cove', 'steppe', 'winter', 'refuge', 'bastion'];
+for (const k of SMITHS) NPCS[`smith-${k}`] = { at: k, off: [13, 14], room: 1.4, far: 16, r: 0.45 };
+/** The keys of all who keep an anvil (NPCS). */
+export const SMITH_KEYS = ['smith', ...SMITHS.map(k => `smith-${k}`)];
 
 // Side tasks (shared/side-quests.js): offered by a person (NPCS) when she walks up to him and presses F, several at
 // once beside her main task. The words of each (its title, its line, its talks) are the page's (client/side-words.js).
@@ -87,6 +102,7 @@ export const SIDES = [
 // reaches; pick: m from her to a thing F picks up; luck: the side tasks' own stream of luck (the things they give)
 export const SIDE = { most: 5, main: 1, talk: 2.8, pick: 2.2, luck: 0x51de0 };
 // the first zone's stops: their hosts, their millers and their tasks (config/stop-quests.js), after all the others;
-// then the people who walk the town of Hope and theirs (config/hope-quests.js: last, so no task before them moves)
-Object.assign(NPCS, STOP_NPCS, HOPE_NPCS);
-SIDES.push(...STOP_SIDES, ...HOPE_SIDES);
+// then the people who walk the town of Hope and theirs (config/hope-quests.js); then the far towns' (config/town-quests.js:
+// last, so no task before them moves)
+Object.assign(NPCS, STOP_NPCS, HOPE_NPCS, TOWN_NPCS);
+SIDES.push(...STOP_SIDES, ...HOPE_SIDES, ...TOWN_SIDES);

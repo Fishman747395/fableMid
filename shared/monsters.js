@@ -101,7 +101,7 @@ import { beastOf, mixOf } from './subs.js';
  *   dungeon's (2 seasoned), 3 a warden, 4 a dungeon's final boss. A dungeon's creature's `home` carries its leash, how near
  *   it notices her, whether it stands, a patrol's way (dungeons.js denHome)
  *
- * @typedef {{x:number, z:number, out:number, city:string, tier:'D'|'C'|'B'|'A'|'S', kind:string, sub?:string, size:number, members:Mon[], wait:number, stand?:number, lv?:number, den?:number, spot?:number, grade?:number, respawn?:number, ward?:number, band?:boolean, lead?:boolean, test?:boolean, far?:number, wake?:number, y?:number, keep?:object, spread?:number, hp?:number, dmg?:number, worth?:number, layer?:string, shot?:string}} Pack
+ * @typedef {{x:number, z:number, out:number, city:string, tier:'D'|'C'|'B'|'A'|'S', kind:string, sub?:string, size:number, members:Mon[], wait:number, stand?:number, lv?:number, den?:number, spot?:number, grade?:number, respawn?:number, ward?:number, band?:boolean, lead?:boolean, test?:boolean, far?:number, wake?:number, y?:number, keep?:object, spread?:number, hp?:number, dmg?:number, worth?:number, layer?:string, shot?:string, open?:boolean}} Pack
  *   out: m from its city's edge (in the city the game is played in: from where she starts); city: its city's id
  *   ('portals': the pack among the airfield's portals; 'start': the one by where she starts; 'show': one of a show,
  *   a pack of one that looks along `stand`); wait: s until it is back (0: it is there); lv: its creatures' level;
@@ -338,24 +338,26 @@ export class Monsters {
     for (let i = 0; i < p.size; i++) {
       const a = this.random() * Math.PI * 2, d = this.random() * (p.spread || MON.spread);
       // (a pack of a house with storeys says the floor it stands on, how strong, how its creatures keep their place: villas.js)
-      p.members.push(this.make(i < shots ? p.shot : p.kind, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, { sub: subOf(i), home: p, lv: p.lv, grade: p.lead && i === shots ? GRADE_LEAD : p.grade, y: p.y, den: p.keep, hp: p.hp, dmg: p.dmg, worth: p.worth, ...(p.test ? { tier: p.tier } : {}) })); // (of the test field: it counts as its pack's tier, island-test-packs.js)
+      p.members.push(this.make(i < shots ? p.shot : p.kind, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, { sub: subOf(i), home: p, lv: p.lv, grade: p.lead && i === shots ? GRADE_LEAD : p.grade, y: p.y, den: p.keep, hp: p.hp, dmg: p.dmg, worth: p.worth, open: p.open, ...(p.test ? { tier: p.tier } : {}) })); // (of the test field: it counts as its pack's tier, island-test-packs.js)
     }
   }
 
   /**
    * A new creature at a place (or the free place nearest to it).
    * @param {string} kind
-   * @param {{sub?:string, home?:{x:number, z:number}, raid?:boolean, boss?:boolean, moves?:string[], k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number, dummy?:boolean, dun?:boolean, tier?:'D'|'C'|'B'|'A'|'S'}} [o]  tier: the tier it counts as (the test field's: island-test-packs.js; else its kind's); k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
+   * @param {{sub?:string, home?:{x:number, z:number}, raid?:boolean, boss?:boolean, moves?:string[], k?:number, hp?:number, dmg?:number, stand?:number, lv?:number, grade?:number, den?:object, y?:number, worth?:number, dummy?:boolean, dun?:boolean, open?:boolean, tier?:'D'|'C'|'B'|'A'|'S'}} [o]  open: its home is stood without a look for walls (a layer of thousands: config/island.js ISLE.packs); tier: the tier it counts as (the test field's: island-test-packs.js; else its kind's); k: its size ×; hp, dmg: its health and blow ×; stand: of the show, looking this way; lv: its level (none: its tier's first); grade: how strong (GRADES); den: what a dungeon's creature carries of its place (dungeons.js denHome)
    * @returns {Mon}
    */
   make(kind, x, z, o = {}) {
     const grade = o.grade || 0, Q = GRADES[grade], W = this.sim.world, S = beastOf(kind, o.sub), k = (o.k || 1) * Q.k * (S.size || 1), r = S.r * k, id = this.nextId++, tier = o.tier || S.tier, lv = o.lv || BANDS[tier][0], G = monGrow(tier, lv);
     const y0 = o.y === undefined ? W.surfaceAt(x, z) : o.y; // (about where its feet are: the ground, or a floor it is said to stand on)
-    const at = freeSpot(W, x, z, r, y0, MON.room) || { x, z }, max = Math.round(S.hp * (o.hp || 1) * G.hp * Q.hp);
+    // (a pack whose home is known to be open ground, `open`: where it is put, on the land; no wall is looked for,
+    // which on the island's thousands of packs would grow every square of the forest as the game is made)
+    const at = o.open ? { x, z } : freeSpot(W, x, z, r, y0, MON.room) || { x, z }, max = Math.round(S.hp * (o.hp || 1) * G.hp * Q.hp);
     // (one of the show takes nothing from the creatures' luck: with the show the others get the numbers they got without it)
     const show = o.stand !== undefined;
     return {
-      id, kind, tier, lv, x: at.x, z: at.z, y: floorAt(W, at.x, at.z, o.y === undefined ? W.surfaceAt(at.x, at.z) : o.y), yaw: show ? o.stand : this.random() * Math.PI * 2,
+      id, kind, tier, lv, x: at.x, z: at.z, y: o.open ? y0 : floorAt(W, at.x, at.z, o.y === undefined ? W.surfaceAt(at.x, at.z) : o.y), yaw: show ? o.stand : this.random() * Math.PI * 2,
       k, r, h: S.h * k, hp: max, max, dmg: S.dmg * (o.dmg || 1) * G.dmg * Q.dmg, range: S.shot ? S.range : S.range * k, speed: S.speed, grade,
       home: o.home ? { x: o.home.x, z: o.home.z, ...(o.y === undefined ? {} : { y: o.y }), ...o.den } : null, foe: null, back: false, stand: show ? o.stand : null, taunt: 0, swing: -1, cd: 0,
       slam: -1, slamCd: RAID.slam.cd / 2, feat: -1, featCd: firstWait(S.feat, id), featAt: null, dash: null, lift: 0, act: '', chain: 0, after: -1, waved: null, turn: 0, knock: null, down: 0, fury: 0, hit: 0, dead: 0, gone: false, to: null, stroll: show ? 0 : this.between(MON.wander.every), stuck: 0, gain: Infinity, detour: 0,

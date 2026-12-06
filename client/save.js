@@ -53,15 +53,15 @@ export class Saver {
     this.wait = EVERY;
   }
 
-  /** The record kept is taken into the game that has just begun. @returns {'none' | 'loaded' | 'bad'} */
-  load() {
+  /** The record kept is taken into the game that has just begun (`stay`: she is not moved to the place it kept: she came through a portal). @returns {'none' | 'loaded' | 'bad'} */
+  load(stay = false) {
     let raw = null, data = null;
     try {
       raw = this.store.getItem(KEY);
       data = raw && JSON.parse(raw);
     } catch {} // (a browser that keeps nothing, a record that is not JSON: seen below)
     if (!raw) return 'none';
-    if (!loadSave(this.sim, data)) return this.write(ASIDE, raw), 'bad';
+    if (!loadSave(this.sim, data, { stay })) return this.write(ASIDE, raw), 'bad';
     this.last = JSON.stringify(saveOf(this.sim));
     return 'loaded';
   }

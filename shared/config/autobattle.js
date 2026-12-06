@@ -8,6 +8,7 @@ export const AUTOBATTLE = {
   // of the place. A place with no pack of her level within `near` m is no place to stay (outgrown: its packs all over
   // `low` levels under hers): she moves on at once
   stay: { secs: 900, near: 600, low: 3 },
+  chapter: { low: 100 }, // levels under hers a main chapter's creatures may be and still be hers to hunt: any (she outgrows a land in an hour and came to its town at 39 for creatures of 18-29: her story must go on; such kills are quick, and the thread catches up with her level)
   // a move to another place, `min` m off at least: by car (the autopilot's drive: AUTOPILOT.drive), or on foot when no
   // car comes (or no road leads there) and the place is within `walk` m. A place whose land's tier her level has not
   // opened is never one, nor a road through such a land (its points looked at every `every` m). A place's worth: its
@@ -39,9 +40,19 @@ export const AUTOBATTLE = {
   // (of her level, within B.stay.near m of where she stays), offered and handed in only within `pass` m of her (she is
   // in the town anyway), at the stay's end within `walk` m
   errands: { share: 0.1, pass: 150 },
+  // her bag (shared/autobattle-bag.js), looked at when she has picked a thing up: a thing better than what she wears
+  // is put on, the rest under the colour the player chose is broken into cubes (ENCHANT.under unless she chose; 0:
+  // nothing is broken); fewer than `room` cells free: the weakest things go too, whatever their colour (a locked
+  // one never); one asking every `every` s, as a hand's
+  bag: { room: 4, every: 0.25 },
+  // the smith: with cubes for a try at a thing she wears and a smith within `far` m of her (on foot), she goes to him,
+  // `again` s after her last visit at the soonest, and tries her things, the least enchanted first, up to +`to`,
+  // while she has `spare` tries' worth of cubes of that colour (the low levels all but always succeed: 1); one try
+  // every `every` s (online the room's answer comes between two); `secs` s at most for the way and the anvil
+  forge: { far: 450, again: 900, to: 10, every: 0.5, secs: 150 },
   lesson: { read: 3 }, // s she stands at a new lesson of the trainee island (its words come on the screen)
   away: 45, // m: a creature only a hand fights (a boss, an event's) after her: she goes this far away from it
-  idle: 30, // s she waits where there is nothing for her (no pack round her, nowhere to go) before she looks again
+  idle: 6, // s she waits where there is nothing for her (no pack round her, nowhere to go) before she looks again (the owner saw her stand: a short look again, not half a minute)
   roll: 5, // s at most her car rolls on, slow, when it has stopped by a ring (she gets out clear of it)
   // the farm zone, painted on the map of the world (client/map-zone.js; shared/farm-zone.js, autobattle-zone.js): the
   // brush's stamps are rounds of `r` m (the least, the most), `most` of them a map; a stamp is not laid where a round as

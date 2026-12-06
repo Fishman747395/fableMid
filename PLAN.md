@@ -2214,3 +2214,44 @@ first, and §6 «After»: what each became, with a before/after pair (`tools/hea
 - **Not built:** the thing's card on the screen for a rare drop worn by itself; 50 orcs (the owner's call); music,
   steps, ambience (files the owner brings); the townspeople's models, the wood's trunks, the sailing, the tent and the
   camera (FRICTION.md §4 «next»).
+
+## Wave 1 of ANALYSIS.md: loot has somewhere to go, and she comes back where she left (5 Dec), PROTOCOL 26
+
+The owner chose «wave 1» of `ANALYSIS.md`; this is its shortcomings 4 and 7, alone and online.
+- **Built:** «Разобрать» (`loot.js act`: `salvage`, `salvageUnder`, `lock`; a thing → cubes of its colour,
+  `ENCHANT.salvage`), in the bag's window and on the wire; a smith in every town (`config/quests.js SMITHS`, the
+  anvil of the nearest: `enchant.js atSmith`); the auto-battle's hand on its bag and at the smith
+  (`shared/autobattle-bag.js`: wears what is better, breaks the rest under the colour chosen, tries what she wears);
+  the place kept (`shared/waystones.js`: the record's `at` is a KEY of `W.sites`, alone and on the server) and a
+  waystone in every town (`found`, the board by F, `{do: 'way'}` in her keys). Numbers before and after:
+  `ANALYSIS.md` items 4 and 7, «After».
+- **Not built:** a coin and a trader (P6: the owner's decision); a model of the stone and of each smith (stand-ins:
+  plain shapes, Демид's look); the stones on the map of the world (M); pets, cards and tasks at the far towns
+  (shortcomings 2 and 3 of the analysis); the auto-battle taking a stone to a far land by itself.
+
+## Wave 2 of ANALYSIS.md: the far towns' tasks and her story past the orcs; the balance by the bots (6 Dec)
+
+The owner chose shortcomings 2 and 3 of `ANALYSIS.md` (the world filled, the balance tuned on it), and before them:
+Росток shut for now, the auto-battle's button, «MID.NOW OPEN BETA».
+- **Built:** `config/town-quests.js`: in each of the seven far towns (Песчаный форпост … лагерь «Рубеж») a commandant
+  and a tracker beside its smith, five side tasks a town from its land's data (fell its creatures round it, find a
+  door or a place of the land, bring a thing from a pack's home, a bounty that comes back, an order for the smith), and
+  her main thread past the orcs: to each town's commandant, then its land's chapter (`QUESTS` `lv`: a chapter waits for
+  her level, the page says «Следующая глава — с N уровня»; `near`, `r`: only kills round its town count). Words:
+  `client/town-words.js` (drafts for the owner), their English in `i18n-fable.js`. The auto-battle takes a chapter
+  when its creatures are of her level or under it (`AUTOBATTLE.chapter`), and tries a main task it gave up again at
+  her next level (it had looped: chosen, given up, chosen again, till the stack ran out). The bot runs from three or
+  more at 40 % health (`BOT.crowd`). The archer's bot takes a creature behind a brow of earth as behind a wall
+  (`archer.js reach`, the land only: she went to it, she never shot the slope). A pack moved out of a glen's trough
+  keeps the zone's spacing. Росток shut (`NOOB.open`): a new heroine begins on the big island at level 5 in white
+  things (`noob.js outfit`, alone and online).
+- **Measured** (`tools/analysis/soak2.mjs --hours 10 --lvl 20 --main 3 --hand`, the archer, the final code): tasks
+  handed in 36 in 10 h from level 20 to 56 (3.6 an hour; by hour 4, 7, 3, 2, 2, 2, 3, 2, 4, 7; the analysis had 9, 2, 0
+  here); her thread at the chapter of Последний бастион by the end; no fall; minutes under half her health 10, 3, 3,
+  8, 2, 8, 8 % at levels 20-52, 0-2 % past it; 58 upgrades.
+- **Not built:** danger past level 52 (0-2 % of minutes under half her health there: `MON_GROW.dmg` 0.045 felled a
+  dressed heroine at 26 in `hunt-pace-test`, so it stays 0.03; a thing of its creature's level and 10 more, never
+  over its tier's, brought none either and cut a new heroine's hunting to 63 % of her hour: taken back); tasks for levels 50-60 (the towns' tasks are used up
+  there); the people's models (stand-ins: the heroes'); a landmark a far land (shortcoming 10, 3D); `PROTOCOL` is
+  not changed (the lists grew at their ends: an old page skips what it does not know).
+

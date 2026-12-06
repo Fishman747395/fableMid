@@ -44,7 +44,7 @@ import { drillLine } from './island-drill.js';
 import { testPacks } from './island-test-packs.js';
 import { courseBy } from './island-course.js';
 import { dailyPlaces } from './daily-arena.js';
-import { packs, zonePacks, evenLevels, elites } from './island-packs.js';
+import { packs, zonePacks, evenLevels, elites, crowds } from './island-packs.js';
 import { settleHope } from './hope-village.js';
 import { settleData } from './settle-places.js';
 import { stopPacks, stopData } from './island-stops.js';
@@ -150,6 +150,7 @@ export function buildIsland(seed = ISLE.seed) {
   zonePacks(W, G); // (the first zone's own packs, round the village and between the generator's: no camp at their homes, so after the dress; the fields along its ways)
   evenLevels(W); // (the crater's packs' levels, spread evenly over them: no band of levels with nothing to hunt)
   elites(W); // (a share of the packs laid so far led by a seasoned one: the hunt's peaks)
+  crowds(W); // (how many stand in each and when it is back: the hunt's pace)
   villaPacks(W, G); // (the villas' crowds, their rooms' packs and bosses: last of the packs, villas.js)
   townPacks(W, G); // (the town's outer blocks' packs, in its streets and houses: after the villas', town.js)
   glenPacks(W, G); // (the glens' small groups along their beds, the nooks' one or two: after every older pack, glens.js)

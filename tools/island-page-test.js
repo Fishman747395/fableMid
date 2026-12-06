@@ -536,6 +536,58 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
   console.log(`  ok  out of the mine and of the six deep dungeons: the camera behind her in the door's mouth sees her, not the dark of the adit`);
 }
 
+// the waystones (shared/waystones.js; client/way-stones.js, way-board.js): a stone stands in every town; by one the
+// screen says F; F: its board as a talk whose last line lists the towns she has stood in; her number takes her there;
+// and the bag's window breaks the things of her bag into cubes («Разобрать», «разобрать всё ниже», the lock)
+{
+  const { talk, input: keys, inventory } = game, G = game.sim, h = G.hero, $ = id => document.getElementById(id);
+  const { stonesOf } = await import('../shared/waystones.js'), { stoneMeshes } = await import('../client/way-stones.js');
+  const stones = stonesOf(W), hope = stones.find(s => s.key === 'hope'), sands = stones.find(s => s.key === 'sands');
+  const meshes = stoneMeshes(W);
+  assert.ok(stones.length >= 8 && meshes.length === stones.length * 4 && meshes.every(o => o.isSprite || (o.geometry.getAttribute('position').count > 0 && Math.abs(o.position.y - W.groundAt(o.position.x, o.position.z)) < 1)), 'the stones are not drawn, each on the ground of its town');
+  for (let i = 0; i < 200 && !game.wayBoard; i++) t = await runFrames(1, 1000 / 60, t); // (its board comes after the game has begun)
+  assert.ok(game.wayBoard, 'the waystones\' board did not come');
+  if (talk.on) talk.key('Escape', false);
+  G.hero.lvl = Math.max(G.hero.lvl, 20);
+  Object.assign(h, { inCar: false, dead: 0, x: hope.x + 2, z: hope.z, y: hope.y, vx: 0, vz: 0, vy: 0, air: false });
+  G.stones.found = ['harbour', 'sands'];
+  keys.locked = true;
+  t = await runFrames(45, 1000 / 60, t);
+  assert.ok(G.stones.found.includes('hope') && $('hint').textContent === 'F — камень пути', `no hint for F by a waystone: «${$('hint').textContent}»`);
+  keys.pressed.add('KeyF');
+  for (let i = 0; i < 120 && !(talk.on && talk.phase === 'talk'); i++) t = await runFrames(1, 1000 / 60, t);
+  assert.ok(talk.on && talk.lines.length === 2 && talk.lines[1].text.includes('Тихая Гавань') && talk.lines[1].text.includes(sands.name) && !talk.lines[1].text.includes(hope.name) && /не найдено городов: \d/.test(talk.lines[1].text), `F by the stone did not show its board: ${JSON.stringify(talk.lines.map(l => l.text))}`);
+  talk.key('Enter', false);
+  for (let i = 0; i < 120 && !talk.asking; i++) t = await runFrames(1, 1000 / 60, t);
+  talk.key('Digit2', false); // (the second town of the list: the towns she may go to, in the stones' order)
+  for (let i = 0; i < 120 && Math.hypot(h.x - hope.x, h.z - hope.z) < 50; i++) t = await runFrames(1, 1000 / 60, t);
+  assert.ok(Math.hypot(h.x - sands.site.rise.x, h.z - sands.site.rise.z) < 3 && !talk.on && G.events.some(e => e.kind === 'wayTook' && e.name === sands.name), `her number did not take her to ${sands.name}: she is ${Math.hypot(h.x - sands.site.rise.x, h.z - sands.site.rise.z).toFixed(0)} m from its rise`);
+  // her bag's window: a thing's buttons, the lock, «разобрать всё ниже»
+  const L = G.loot, T = (slot, tier) => ({ slot, tier, lv: 10, v: 1, af: [] }), cubes = [...L.enchant.cubes];
+  L.bag = [T(0, 1), T(1, 2), T(2, 3), T(3, 4)];
+  keys.toggleBag();
+  keys.locked = false;
+  inventory.show('bag');
+  inventory.sel = { at: 'bag', i: 0 };
+  t = await runFrames(2, 1000 / 60, t);
+  assert.ok(inventory.html.includes('data-do="salvage"') && inventory.html.includes('Запереть') && inventory.html.includes('РАЗОБРАТЬ ВСЁ НИЖЕ') && inventory.html.includes('Разобрать: 2<'), 'the bag\'s window has no salvage button, no lock, or no «разобрать всё ниже» with its count');
+  inventory.ask('lock');
+  t = await runFrames(3, 1000 / 60, t);
+  assert.ok(L.bag[0].lk === 1 && inventory.html.includes('🔒') && inventory.html.includes('Отпереть') && inventory.html.includes('Разобрать: 1<'), 'the lock is not on the thing, or not in the window');
+  inventory.ask('salvageUnder');
+  t = await runFrames(3, 1000 / 60, t);
+  assert.ok(L.bag.length === 3 && L.bag[0].lk && L.enchant.cubes[1] === cubes[1] + 1 && G.events.at(-1).kind === 'salvaged', '«разобрать всё ниже синих» did not break the green thing alone');
+  inventory.sel = { at: 'bag', i: 2 };
+  inventory.ask('salvage');
+  t = await runFrames(3, 1000 / 60, t);
+  assert.ok(L.bag.length === 2 && L.enchant.cubes[3] > cubes[3] && inventory.html.includes(`СУМКА 2 /`), '«Разобрать» did not break the thing chosen');
+  L.bag = [];
+  keys.locked = true; // (the pointer is the game's again: shut so, the game does not stand)
+  keys.shutBag(false);
+  t = await runFrames(2, 1000 / 60, t);
+  console.log(`  ok  the waystones: ${stones.length} stones drawn; by Hope's the hint, F shows the board of the towns found, 2 takes her to ${sands.name}; the bag's window locks a thing, breaks one and «всё ниже синих» into cubes`);
+}
+
 // the map of the world opens, the frames go on with it
 assert.doesNotThrow(() => game.worldMap.update(sim, true, 0.1, false));
 await runFrames(30, 1000 / 60, t);
@@ -598,6 +650,20 @@ console.log('  ok  the world\'s map opens over the island');
   assert.ok(!farm.tool && farm.bar.hidden, 'the map shut with the brush still chosen');
   auto.off('');
   console.log(`  ok  the farm zone: the brush paints ${n1} rounds and the map stays, the auto-battle takes them (and ${n2} after a stroke more, ${n3} after the eraser), kept for this map and there after a reload; «Стереть всё»: its usual life`);
+}
+// a side task's talk while the auto-battle plays: no scene (the owner: she «talked to a person again and again» as it
+// took his tasks one after another, a scene each); without it, the scene as ever
+{
+  const { QuestView } = await import('../client/quest-view.js');
+  const scenes = { n: 0, on: false, play() { this.n++; } }, qv = new QuestView(game.sim, hud, /** @type {any} */ (scenes));
+  const news = { kind: 'sideNew', q: 'goat', by: 'goatwife' };
+  qv.side(news);
+  assert.equal(scenes.n, 1, 'a side task taken by hand played no talk');
+  qv.auto = () => true;
+  qv.side(news);
+  qv.side({ ...news, kind: 'sideDone' });
+  assert.equal(scenes.n, 1, 'a side task taken by the auto-battle played its talk as a scene');
+  console.log('  ok  a side task\'s talk: a scene by hand, none while the auto-battle plays');
 }
 console.log('\nall passed');
 process.exit(0);

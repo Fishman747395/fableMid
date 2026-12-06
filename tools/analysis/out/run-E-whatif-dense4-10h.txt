@@ -1,0 +1,49 @@
+hour  lvl kills/min xp/min fight% go% drive% rest% flee% dead% ran-km drove-km deaths lowHP<50%(min) kinds/h gear(tier/lv x6)                 pet        lands
+ 1.0   22     5.73    278    14   73   12     0    0    0   17.3     7.4      0        0         4   4/10 2/30 2/10 3/21 4/21 3/10      -          meadows 35, desert 21, hope 4
+ 2.0   30     5.45    400    12   50   37     0    0    0    9.5    22.6      0        0         4   4/30 2/30 3/30 3/30 4/21 3/30      -          desert 28, woods 22, meadows 6, hope 4
+ 3.0   38     6.17    845    19   79    1     0    0    0   17.3     0.8      0        0         4   4/30 3/50 3/50 3/50 4/50 4/50      -          tundra 54, desert 6
+ 4.0   42     5.47    718    19   79    0     1    0    0   19.4     0.3      0        0         3   4/50 5/50 3/50 4/50 4/50 4/50      -          tundra 44, ice 16
+ 5.0   45     4.67    629    18   73    9     0    0    0   17.4     5.7      0        0         3   4/50 5/50 3/50 5/50 4/50 4/50      -          swamps 35, tundra 13, ice 11, crags 1
+ 6.0   49     5.00    897    20   79    2     0    0    0   19.8     1.0      0        0         3   4/50 5/50 4/50 5/75 4/75 5/75      -          ice 60
+ 7.0   52     5.22   1004    20   80    0     0    0    0   20.0     0.0      0        0         3   4/50 5/50 4/50 5/75 4/75 5/75      -          ice 60
+ 8.0   54     5.13    931    21   75    3     0    0    0   18.3     2.0      0        0         3   4/50 5/50 4/50 5/75 4/75 5/75      -          ice 59, rim 1
+ 9.0   56     5.40    844    21   79    0     0    0    0   19.4     0.0      0        0         3   4/50 5/50 4/75 5/75 4/75 5/75      -          ice 59, rim 1
+10.0   57     5.15    729    17   83    0     0    0    0   19.6     0.0      0        0         3   5/50 5/50 4/75 5/75 4/75 5/75      -          ice 60
+
+minute each level was reached: 5:1 6:5 7:6 8:9 9:11 10:14 11:17 12:23 13:25 14:28 15:30 16:35 17:41 18:44 19:46 20:49 21:53 22:60 23:63 24:66 25:72 26:90 27:95 28:101 29:114 30:120 31:128 32:133 33:138 34:146 35:153 36:159 37:168 38:177 39:185 40:198 41:211 42:225 43:242 44:266 45:284 46:302 47:318 48:336 49:355 50:373 51:391 52:416 53:441 54:464 55:491 56:522 57:562
+minutes with no kill: 47 of 600; the longest stretch 8 min, ending at minute 109
+
+land      minutes  kills  kills/min  fight%  walk%
+ice           325   1679       5.17      20     79
+tundra        111    603       5.43      19     80
+desert         55    377       6.85      15     68
+meadows        41    202       4.93      11     63
+swamps         35    189       5.40      19     71
+woods          22    125       5.68      14     54
+hope            8     17       2.13       4     46
+rim             2      4       2.00       5     77
+crags           1      7       7.00      30     52
+
+s between two kills: {"p50":3.9,"p75":18.8,"p90":23.6,"p99":63.1,"max":565.6}
+what kills (and chests) left, by colour white..gold: things 187/329/162/43/6  cards (by kind's tier D..S) 329/268/216/87/0  cubes 88/161/125/37/3
+things picked up by colour: 196/321/145/42/5 ; thrown away by the hand: 703 ; «bag full»: 0 times, the first at minute null
+cubes held at the end (white..gold): 116/175/126/40/4 ; cards held: 841 of 16 kinds
+elites felled 229 bosses 0 ; deaths []
+a kill's level less hers: {"0":639,"1":670,"2":470,"3":7,"4":24,"5":3,"8":4,"-1":497,"-2":521,"-3":354,"-4":6,"-12":5,"-5":3}
+
+by land, the kinds felled (share of the land's kills):
+  meadows    201 orc 58%, skeleton 25%, wolf 12%, skeleton:pirate 5%
+  hope        18 wispBlue 50%, wolf 44%, kraken 6%
+  desert     377 salamander 36%, djinn:f1 20%, cerberus:f1 18%, predator 14%, naga:f1 12%
+  woods      125 nightmare 38%, centaur:f1 26%, angel:f1 25%, unicorn 11%
+  tundra     611 wolf:ice 26%, orc:f2 24%, dragon:f1 23%, centaur 16%, skeleton:f2 10%
+  ice       1671 orc:f2 29%, wolf:ice 23%, dragon:f1 20%, cerberus 19%, yeti:snow 9%
+  swamps     192 naga 43%, wispRed:f2 20%, kraken:f2 18%, wispBlue:f2 14%, deathTyrant:f1 5%
+  crags        4 nightmare:f2 50%, dragon:f2 50%
+  rim          4 cerberus 100%
+
+upgrades (a drop better than the best of its slot so far): 50 in all; by hour: h1:21 h2:7 h3:8 h4:4 h5:3 h6:3 h7:2 h9:1 h10:1
+the first drop of each colour that was an upgrade:  green at min 8.7 (lvl 8); blue at min 34.8 (lvl 15); red at min 24.1 (lvl 12); gold at min 209 (lvl 40)
+the last upgrades: min 314.2 lvl 46 slot 4 4/75 | min 322.5 lvl 47 slot 5 5/75 | min 365.7 lvl 49 slot 0 4/50 | min 413.3 lvl 51 slot 4 4/75 | min 526.8 lvl 56 slot 2 4/75 | min 557.1 lvl 56 slot 0 5/50
+tasks handed in by hour: h1:8 h2:1 ; the last at minute 105 of 9
+events told: loose 11142, xp 3266, aim 1539, card 841, got 709, cube 461, rain 392, leap 367, trapSet 296, feat 288, featGo 258, roll 235, lies 211, questGot 63, chest 57, lvlUp 52, wore 50, road 31, lore 14, ride 12, sideNew 9, sideDone 6, questDone 3, sideReady 3, howl 3, questNew 2, sideGot 2, specReady 1

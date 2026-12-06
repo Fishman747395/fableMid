@@ -17,6 +17,7 @@
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock; their luck is their own stream; only
 // + - * / and square roots (and the generator's own sin and cos) go into a place: the page and its server lay the same.
 import { GLENS, NOOKS } from './config/glens.js';
+import { ISLE } from './config/island.js';
 import { LANDS, LAND } from './config/worldgen.js';
 import { SPECIES } from './config/bestiary.js';
 import { viewAt } from './worldgen/index.js';
@@ -253,7 +254,9 @@ export function glenPacks(W, G) {
     const l = hypot(p.x - x, p.z - z) || 1, ux = (p.x - x) / l, uz = (p.z - z) / l;
     for (let far = d; far <= d + 40; far += 8) {
       const px = x + ux * far, pz = z + uz * far;
-      if (ok(px, pz) && W.roadClear(px, pz, 10) && W.zoneAt(px, pz) !== 'village') return void ((p.x = px), (p.z = pz));
+      // (and apart from the other packs as the zone lays them, ISLE.packs.zone.apart: moved, a home stood 58 m from another)
+      const apart = W.packs.every(o => o === p || o.layer !== 'zone' || hypot(o.x - px, o.z - pz) > ISLE.packs.zone.apart);
+      if (ok(px, pz) && W.roadClear(px, pz, 10) && W.zoneAt(px, pz) !== 'village' && apart) return void ((p.x = px), (p.z = pz));
     }
   };
   for (const p of W.packs) {

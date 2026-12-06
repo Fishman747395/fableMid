@@ -260,7 +260,11 @@ test('a car driven off the Tract into the deep forest hits a trunk and does not 
 });
 
 test('she walks 200 m between the trunks deep in the forest: stopped by one she steps round it, never inside one', () => {
-  const sim = gameAt(DEEP.x + 1.2, DEEP.z + 1.2), h = sim.hero, inTrunk = () => treesOf(Math.floor(h.x / VC), Math.floor(h.z / VC)).some(t => Math.abs(t.x - h.x) < t.r && Math.abs(t.z - h.z) < t.r);
+  const sim = gameAt(DEEP.x + 1.2, DEEP.z + 1.2), h = sim.hero;
+  // (the trunks are tried, not the woods' creatures: since their packs grew denser they felled her on the way, and she rose far off)
+  Object.assign(sim.monsters, { packs: [], loose: [] });
+  sim.raid.next = Infinity;
+  const inTrunk = () => treesOf(Math.floor(h.x / VC), Math.floor(h.z / VC)).some(t => Math.abs(t.x - h.x) < t.r && Math.abs(t.z - h.z) < t.r);
   let best = 0, since = 0, aside = 0, turns = 0, i = 0;
   for (; i < 120 / TICK && h.x - DEEP.x < 200; i++) {
     assert.ok(!inTrunk(), `she is inside a trunk after ${(i * TICK).toFixed(1)} s`);

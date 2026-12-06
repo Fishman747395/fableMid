@@ -1,6 +1,7 @@
 // What of her game is kept from one visit to the next: her level and experience, the things she wears and carries,
-// her cards, the bestiary, her pet (its kind, its level, its learning), her class. Not kept: where she is, her health, her stars, the creatures: she comes into the world at the
-// airfield, whole. The page keeps the record in the browser (client/save.js); online the server keeps hers by the
+// her cards, the bestiary, her pet (its kind, its level, its learning), her class, the town of the
+// island she was by and the towns she has found (waystones.js). Not kept: her x and z, her health, her stars, the
+// creatures: she comes into the world in that town (or where the game begins), whole. The page keeps the record in the browser (client/save.js); online the server keeps hers by the
 // player (server/players.js: its words are read by the readers here). A record is checked whole before a word of it is taken, and only what is known is copied out of it: a
 // broken one must never break the game. (No guard against a player who writes her own: until a server keeps the
 // records the game is hers alone.)
@@ -17,6 +18,7 @@ import { readSpec } from './spec.js';
 import { readCubes } from './enchant.js';
 import { ENCHANT } from './config/enchant.js';
 import { readDaily } from './daily.js';
+import { readPlace, readFound } from './waystones.js';
 
 /**
  * The record's form. A change an older reader cannot take is a new number (and a way from the old one here). (Her
@@ -27,13 +29,15 @@ words `bag` and `book`: a record without them carries nothing and has met nobody
  * a record without it has opened no note and not seen the opening film. Her way, chosen at the change of class, came
  * later as the word `spec`: a record without it has chosen none. Enchanting came later as a thing's word `en`
  * (none: not enchanted) and her `cubes`: a record without them has none. The daily boss challenge came later as the
- * word `daily`: a record without it has tried none.)
+ * word `daily`: a record without it has tried none. Where she is came later as the words `at` (the key of the place of
+ * the island she would rise at, never her x and z) and `found` (the towns she has stood in: waystones.js): a record
+ * without them begins where the game begins and has found none. A thing's lock came later as its word `lk`.)
  */
 export const SAVE_V = 1;
 
 /**
  * @typedef {import('./loot.js').Item} Item
- * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, bag:Item[], book:Record<string, [number, number, number]>, lore:{open:string[], intro:boolean}, spec:string, cubes:number[], daily:import('./daily.js').Daily}} Save
+ * @typedef {{v:number, lvl:number, xp:number, cards:Record<string, number>, worn:(Item | null)[], pity:number, pet:{kind:string, lvl:number, xp:number} | null, cls:keyof typeof CLASSES, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, bag:Item[], book:Record<string, [number, number, number]>, lore:{open:string[], intro:boolean}, spec:string, cubes:number[], daily:import('./daily.js').Daily, at:string, found:string[]}} Save
  */
 
 /** The record of her game as it is now. @param {import('./sim.js').Sim} sim @returns {Save} */
@@ -56,11 +60,13 @@ export function saveOf(sim) {
     spec: sim.hero.spec,
     cubes: L.enchant.save(),
     daily: { ...sim.daily.rec },
+    at: sim.stones.place(),
+    found: [...sim.stones.found],
   };
 }
 
 /** A thing's clean copy (nothing of it shared with the thing). @param {Item} it */
-export const copyItem = it => ({ slot: it.slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })), ...(it.en ? { en: it.en } : {}) });
+export const copyItem = it => ({ slot: it.slot, tier: it.tier, lv: it.lv, v: it.v, af: it.af.map(a => ({ k: a.k, v: a.v })), ...(it.en ? { en: it.en } : {}), ...(it.lk ? { lk: /** @type {1} */ (1) } : {}) });
 const num = (x, lo, hi) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
 const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
@@ -75,6 +81,7 @@ function readItem(it, slot) {
   if (!num(it.v, 0, SLOTS[slot].v[it.tier] + ROUND) || !Array.isArray(it.af) || it.af.length > it.tier) return null;
   if (!it.af.every(a => a && has(AFFIX, a.k) && num(a.v, 0, affixMost(a.k, it.tier) + ROUND))) return null;
   if (it.en !== undefined && !int(it.en, 1, ENCHANT.most)) return null; // (enchanted: enchant.js)
+  if (it.lk !== undefined && it.lk !== 1) return null; // (locked: loot.js act 'lock')
   return copyItem(it);
 }
 
@@ -144,17 +151,21 @@ export function readSave(data) {
   const bag = readBag(data.bag), book = readBook(data.book);
   const cubes = readCubes(data.cubes); // (a record kept before enchanting: no cubes)
   const daily = readDaily(data.daily); // (a record kept before the daily boss: none tried)
+  // (a record kept before the waystones: where the game begins, none found; a word of them that is no key is read so
+  // too: where she stands is no possession of hers, and her things are not refused for it)
+  const at = readPlace(data.at) || '', found = readFound(data.found) || [];
   if (!bag || !book || !cubes || !daily) return null;
   if (pet !== null && !(pet && typeof pet === 'object' && has(SPECIES, pet.kind) && int(pet.lvl, 1, PET.maxLvl) && num(pet.xp, 0, 1e9))) return null;
-  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got }, side, bag, book, lore, spec, cubes, daily };
+  return { v: SAVE_V, lvl: level.lvl, xp: level.xp, cards, worn: things, pity, pet: pet && { kind: pet.kind, lvl: pet.lvl, xp: pet.xp }, cls, quest: { i: quest.i, got: quest.got }, side, bag, book, lore, spec, cubes, daily, at, found };
 }
 
 /**
  * A record is taken into a game that has just begun: her things are on her, her cards are hers, her pet is by her,
- * whole. False: the record is not one, and nothing of the game was touched.
- * @param {import('./sim.js').Sim} sim @param {any} data
+ * whole, and she stands in the place it kept (waystones.js; `stay`: where she is, she came through a portal). False:
+ * the record is not one, and nothing of the game was touched.
+ * @param {import('./sim.js').Sim} sim @param {any} data @param {{stay?:boolean}} [o]
  */
-export function loadSave(sim, data) {
+export function loadSave(sim, data, o = {}) {
   const s = readSave(data);
   if (!s) return false;
   const L = sim.loot, P = sim.pet;
@@ -176,6 +187,7 @@ export function loadSave(sim, data) {
   sim.quests.side.load(s.side);
   sim.quests.journal.load(s.lore);
   sim.daily.rec = s.daily;
+  sim.stones.load(s.at, s.found, !o.stay); // (before her pet is put by her)
   P.it = null;
   if (s.pet) {
     // (at her left hand, clear of her: behind her it would stand between her and the camera)

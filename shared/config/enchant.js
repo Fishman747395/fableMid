@@ -1,5 +1,6 @@
-// Enchanting, as in Rappelz (shared/enchant.js): a thing she has goes +1..+10 at the smith Демид of Hope for «кубы
-// заточки» of its own colour, which creatures drop as they drop cards. Each level makes ALL a thing gives (its slot's
+// Enchanting, as in Rappelz (shared/enchant.js): a thing she has goes +1..+10 at a town's smith (Демид of Hope, and
+// one in every town: config/quests.js SMITHS) for «кубы заточки» of its own colour, which creatures drop as they drop
+// cards and which a thing of her bag is broken into («Разобрать»: `salvage`). Each level makes ALL a thing gives (its slot's
 // stat and each of its properties) a share stronger; the higher the level, the likelier a try fails.
 // A failed try spends its cubes and nothing more: the thing keeps its level and is never broken. (In Rappelz a failure
 // could break a thing; here a thing is one drop of luck among few, there is no market to buy another, and losing a
@@ -25,5 +26,11 @@ export const ENCHANT = {
     [0.05, 0.2, 0.4, 0.28, 0.07],
     [0, 0.1, 0.3, 0.4, 0.2],
   ],
+  // «Разобрать» (loot.js act 'salvage'): a thing of her bag becomes so many cubes of its own colour, by its tier 1..5
+  // (a try at the anvil costs 1..4: a thing is worth about one try of its colour; an enchanted one gives no more)
+  salvage: [0, 1, 1, 2, 2, 3],
+  // «разобрать всё ниже»: the colour (a tier 2..5) under which the bag's window and the auto-battle break things at once
+  // unless she chooses another: under blue (the white and the green ones)
+  under: 3,
   colors: ['', 'белый', 'зелёный', 'синий', 'красный', 'золотой'], // a cube's colour by its tier 1..5, in words (LOOT.colors: its paint)
 };

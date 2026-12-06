@@ -8,6 +8,7 @@ import { frames, runFrames } from './lib/page.js';
 import { NOOB, LESSONS } from '../shared/config/noob.js';
 
 document.body.dataset.map = 'island';
+NOOB.open = true; // (the island is shut to new heroines for now: config/noob.js open; its page is tried as when it is open)
 const THREE = await import('three');
 const { startGame } = await import('../client/game.js');
 const { Hud } = await import('../client/hud.js');

@@ -6,6 +6,13 @@
 export const NOOB = {
   name: 'Росток', // the island's name (the UI's: Russian)
   seed: 7,
+  // is a new heroine sent here? false: every game begins on the big island, where the ship would have brought her
+  // (the island stays whole and is reached by its address, ?map=noob; its tests open it for themselves)
+  open: false,
+  // what a new heroine wears while the island is shut (shared/noob.js outfit: she is of level `done` too, as the ship
+  // would have left her): a thing of this tier (1: white) and level in every slot, with no property (the same for
+  // everybody), in the place of the lessons' chest
+  kit: { tier: 1, lv: 5 },
   done: 5, // the level the lessons end at: from it on she begins on the big island, at Тихая Гавань's quay, and the ship sails
   // ---- the land (noob-island.js): a square of `size` m of sea, cells of `cell` m, the island round its middle
   size: 2400, cell: 20,

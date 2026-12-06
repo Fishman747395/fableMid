@@ -10,7 +10,7 @@ import path from 'node:path';
 import { SLASH, MANA } from '../shared/config/core.js';
 import { SPECIES, FIGHT } from '../shared/config/bestiary.js';
 import { CLASSES, SPELL_AT } from '../shared/config/classes.js';
-import { MAX_LEVEL, KILL, DEATH, GROW, RANKS, BANDS } from '../shared/config/progress.js';
+import { MAX_LEVEL, NEED, KILL, DEATH, GROW, RANKS, BANDS } from '../shared/config/progress.js';
 import { need, rankOf, opens, killXp, gainXp, setLevel, spellAt, readProgress, monGrow } from '../shared/progress.js';
 import { setClass } from '../shared/classes.js';
 import { hurtHero } from '../shared/life.js';
@@ -35,11 +35,12 @@ const killsTo = lvl => Array.from({ length: lvl - 1 }, (_, i) => killsAt(i + 1))
 test('each level takes more experience than the last: a few kills a level at first, level 22 in the first evenings, the last levels a long goal', () => {
   for (let lvl = 1; lvl < MAX_LEVEL - 1; lvl++) assert.ok(need(lvl + 1) > need(lvl), `level ${lvl + 1} takes no more than level ${lvl}`);
   assert.equal(need(MAX_LEVEL), 0, 'the last level takes experience to a level that is not');
-  assert.ok(killsAt(1) >= 2 && killsAt(1) <= 4 && killsAt(10) < 25, `the first levels take ${killsAt(1).toFixed(1)} and ${killsAt(10).toFixed(1)} kills`);
-  // (at par, hunting her own level: ~2 kills a minute is 3 hours to rank C)
-  assert.ok(killsTo(22) > 250 && killsTo(22) < 500, `rank C (22) takes ${killsTo(22).toFixed(0)} kills`);
-  assert.ok(killsTo(60) > 2000 && killsTo(60) < 5000, `level 60 takes ${killsTo(60).toFixed(0)} kills`);
-  assert.ok(killsTo(MAX_LEVEL) > 12000 && killsAt(95) > 400 && killsAt(99) > killsAt(90), `level 100 takes ${killsTo(MAX_LEVEL).toFixed(0)} kills, level 95 ${killsAt(95).toFixed(0)}`);
+  // (from the island on a level costs NEED.hunt.k times as much: its fields give that many more kills a minute)
+  assert.ok(killsAt(1) >= 2 && killsAt(1) <= 4 && killsAt(10) < 25 * NEED.hunt.k, `the first levels take ${killsAt(1).toFixed(1)} and ${killsAt(10).toFixed(1)} kills`);
+  // (at par, hunting her own level: ~5 kills a minute over the hour is 2.5 hours to rank C)
+  assert.ok(killsTo(22) > 250 * NEED.hunt.k && killsTo(22) < 500 * NEED.hunt.k, `rank C (22) takes ${killsTo(22).toFixed(0)} kills`);
+  assert.ok(killsTo(60) > 2000 * NEED.hunt.k && killsTo(60) < 5000 * NEED.hunt.k, `level 60 takes ${killsTo(60).toFixed(0)} kills`);
+  assert.ok(killsTo(MAX_LEVEL) > 12000 * NEED.hunt.k && killsAt(95) > 400 && killsAt(99) > killsAt(90), `level 100 takes ${killsTo(MAX_LEVEL).toFixed(0)} kills, level 95 ${killsAt(95).toFixed(0)}`);
   console.log(`      (kills at par: level 2 ${killsTo(2).toFixed(0)}, 10 ${killsTo(10).toFixed(0)}, 22 ${killsTo(22).toFixed(0)}, 45 ${killsTo(45).toFixed(0)}, 60 ${killsTo(60).toFixed(0)}, 90 ${killsTo(90).toFixed(0)}, 100 ${killsTo(100).toFixed(0)})`);
 });
 

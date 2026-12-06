@@ -352,4 +352,47 @@ test('enchanting twice the same: the same cubes, the same levels; the other luck
   assert.equal(JSON.stringify([a.loot.random(), a.loot.deck(), a.random(), a.drops.random()]), JSON.stringify([none.loot.random(), none.loot.deck(), none.random(), none.drops.random()]), 'enchanting shifted the other luck');
 });
 
+// ---- «Разобрать»: a thing of her bag into cubes of its colour (loot.js act; ENCHANT.salvage) ----
+test('salvage: a thing of her bag becomes cubes of its colour; «всё ниже» breaks every one under the colour chosen but a locked one; what she wears is never touched; told once with what it gave; the smiths of every town take the cubes', () => {
+  const sim = alone(), L = sim.loot, C = L.enchant.cubes;
+  sim.drops.on = true;
+  L.worn[0] = thing(0, 1); // (a white blade on her: under every colour, and never broken)
+  L.sum();
+  for (let i = 0; i < 10; i++) L.bag.push(thing(i % 6, 1 + (i % 5))); // (tiers 1 2 3 4 5 1 2 3 4 5)
+  ask(sim, 'salvage', 2); // (the blue one)
+  assert.deepEqual([L.bag.length, [...C]], [9, [0, 0, ENCHANT.salvage[3], 0, 0]], 'a blue thing did not become blue cubes');
+  ask(sim, 'lock', 0); // (the first white one: locked)
+  assert.equal(L.bag[0].lk, 1, 'the thing was not locked');
+  const told = sim.told;
+  ask(sim, 'salvageUnder', ENCHANT.under);
+  assert.deepEqual(L.bag.map(it => it.tier), [1, 4, 5, 3, 4, 5], 'under blue: not the white and the green ones only, or the locked one went');
+  assert.deepEqual([...C], [ENCHANT.salvage[1], 2 * ENCHANT.salvage[2], ENCHANT.salvage[3], 0, 0], 'the cubes are not what the things were worth');
+  const e = sim.events.filter(o => o.n > told);
+  assert.ok(e.length === 1 && e[0].kind === 'salvaged' && e[0].things === 3 && e[0].cubes[1] === 2 * ENCHANT.salvage[2], `not told once, with what it gave: ${JSON.stringify(e)}`);
+  assert.ok(L.worn[0] && L.worn[0].tier === 1, 'what she wears was broken');
+  ask(sim, 'lock', 0); // (free again: it goes with the next)
+  ask(sim, 'salvageUnder', 6);
+  assert.equal(L.bag.length, 0, 'under «all»: something of her bag is left');
+  for (const [what, i] of [['salvage', 0], ['salvage', 99], ['salvageUnder', 1], ['salvageUnder', 7], ['lock', 5]]) ask(sim, what, i); // (asked wrong: nothing, no fall)
+  assert.equal(sim.events.at(-1).kind, 'salvaged', 'an asking of nothing told something');
+  // a locked thing's lock is kept, and a lock the game could not have written spoils the thing
+  L.bag.push({ ...thing(1, 2), lk: 1 });
+  const rec = JSON.parse(JSON.stringify(saveOf(sim))), back = alone();
+  assert.ok(loadSave(back, rec) && back.loot.bag[0].lk === 1 && !readSave({ ...rec, bag: [{ ...rec.bag[0], lk: 2 }] }), 'the lock did not come back, or a spoiled one was taken');
+  // every town and hub of the island has a smith on its lot, and his anvil takes her cubes
+  const towns = W.sites.filter(s => s.kind === 'town' || s.kind === 'hub');
+  assert.ok(towns.length >= 7, 'the island has too few towns');
+  for (const s of towns) {
+    const p = npcAt(W, `smith-${s.key}`);
+    assert.ok(p && flat(p, s) < s.r, `${s.name} has no smith on its lot`);
+    const g = alone(), h = stand(g, p.x + 1.2, p.z);
+    g.drops.on = true;
+    assert.ok(g.loot.enchant.atSmith(), `${s.name}'s smith has no anvil for her`);
+    g.loot.worn[1] = thing(1, 2);
+    g.loot.enchant.cubes[1] = 1;
+    g.step(input({ bag: { do: 'enchantWorn', i: 1 } }));
+    assert.ok(g.loot.worn[1].en === 1 && g.loot.enchant.cubes[1] === 0 && h, `${s.name}'s smith did not enchant her thing`);
+  }
+});
+
 run();

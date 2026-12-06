@@ -112,7 +112,7 @@ test('size is danger: a creature of a form is made that many times its kind\'s s
       assert.ok(near(m.range, S.shot ? S.range : S.range * size, 1e-9), `${B.name}: its reach`);
       assert.equal(m.tier, B.tier);
       assert.equal(m.lv, BANDS[B.tier][0]);
-      assert.equal(m.max, B.hp);
+      assert.equal(m.max, Math.round(B.hp * monGrow(B.tier, m.lv).hp)); // (of its tier's first level: the health of that level, MON_GROW.worn)
       assert.ok(near(m.dmg, B.dmg, 1e-9));
       if (sub) assert.equal(m.sub, sub);
       else assert.ok(!('sub' in m));

@@ -3,7 +3,7 @@
 // what she wears (shared/loot.js: the things a kill or a chest gave her are hers on the server, not only in a browser)
 // and carries, her cards, her cubes of enchanting, her drops' luck (`pity`) and the bestiary (the words `bag`, `cards`,
 // `cubes`, `pity`, `book`: what a kill leaves her online is kept as the browser keeps it alone, shared/save.js)
-// and her daily boss's record (shared/daily.js: the day she last tried, her points), one small JSON file a player in a data folder (DATA in the service's environment; on the
+// and her daily boss's record (shared/daily.js: the day she last tried, her points), the place of the island she was by and the towns she has found (shared/waystones.js: keys of places, never her x and z), one small JSON file a player in a data folder (DATA in the service's environment; on the
 // developer's computer `data/` of the game's folder, which git never takes). The deploy never writes or removes that
 // folder (deploy/deploy.ps1, deploy/setup.sh: tools/deploy-test.js checks it): it is the players' own.
 // Who a player is: the wallet she signed in with (dev-gate.js), or else her browser's own random key. The file's name
@@ -22,8 +22,9 @@ import { readSpec } from '../shared/spec.js';
 import { readWorn, readBag, readCards, readBook, copyItem } from '../shared/save.js';
 import { readCubes } from '../shared/enchant.js';
 import { readDaily } from '../shared/daily.js';
+import { readPlace, readFound } from '../shared/waystones.js';
 
-/** A player's record: her level, her experience, her task, her side tasks, her way, what she wears. @typedef {{lvl:number, xp:number, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, spec?:string, worn?:(import('../shared/loot.js').Item | null)[], bag?:import('../shared/loot.js').Item[], cards?:Record<string, number>, cubes?:number[], pity?:number, book?:Record<string, [number, number, number]>, daily?:import('../shared/daily.js').Daily}} Kept */
+/** A player's record: her level, her experience, her task, her side tasks, her way, what she wears. @typedef {{lvl:number, xp:number, quest:{i:number, got:number}, side:{on:[string, number][], done:string[]}, spec?:string, worn?:(import('../shared/loot.js').Item | null)[], bag?:import('../shared/loot.js').Item[], cards?:Record<string, number>, cubes?:number[], pity?:number, book?:Record<string, [number, number, number]>, daily?:import('../shared/daily.js').Daily, at?:string, found?:string[]}} Kept */
 
 const KEY = /^[A-Za-z0-9_-]{20,64}$/; // what a browser's own key looks like (client/dev.js playerKey); anything else is no key
 
@@ -84,8 +85,9 @@ export class Players {
       };
       const bag = word('bag', readBag), cards = word('cards', readCards), cubes = word('cubes', readCubes), book = word('book', readBook);
       const pity = typeof o.pity === 'number' && o.pity >= 0 && o.pity <= 1 ? o.pity : 0;
+      const at = readPlace(o.at), found = readFound(o.found); // (the place of the island she was by, the towns she has found: a record without them, or with a word of them spoiled, begins where the game begins, with none found)
       const daily = readDaily(o.daily); // (a record without it has tried none; one of it spoiled is read so too: her day is not taken from her for it)
-      if (level) rec = { ...level, quest: readQuest(o.quest) || firstQuest(level.lvl, level.xp), side: readSide(o.side) || noSide(), ...(spec && { spec }), ...(worn && { worn }), ...(bag && { bag }), ...(cards && { cards }), ...(cubes && { cubes }), ...(pity && { pity }), ...(book && { book }), ...(daily && daily.day >= 0 && { daily }) };
+      if (level) rec = { ...level, quest: readQuest(o.quest) || firstQuest(level.lvl, level.xp), side: readSide(o.side) || noSide(), ...(spec && { spec }), ...(worn && { worn }), ...(bag && { bag }), ...(cards && { cards }), ...(cubes && { cubes }), ...(pity && { pity }), ...(book && { book }), ...(daily && daily.day >= 0 && { daily }), ...(at && { at }), ...(found && found.length && { found }) };
     } catch {}
     if (!rec) {
       try {
@@ -100,15 +102,15 @@ export class Players {
    * Her record written (with no task given: none is written, and it is read by her level, as an older record's).
    * What she wears is written only when she wears something (with nothing on: no word, as an older record); so are
    * what she carries, her cards, her cubes, her drops' luck and the bestiary; her daily boss's record only once she
-   * has tried one.
-   * @param {string} id @param {{lvl:number, xp:number, quest?:Kept['quest'], side?:Kept['side'], spec?:string, worn?:Kept['worn'], bag?:Kept['bag'], cards?:Kept['cards'], cubes?:Kept['cubes'], pity?:number, book?:Kept['book'], daily?:Kept['daily']}} rec
+   * has tried one; the place she was by and the towns she has found only when there are any.
+   * @param {string} id @param {{lvl:number, xp:number, quest?:Kept['quest'], side?:Kept['side'], spec?:string, worn?:Kept['worn'], bag?:Kept['bag'], cards?:Kept['cards'], cubes?:Kept['cubes'], pity?:number, book?:Kept['book'], daily?:Kept['daily'], at?:string, found?:string[]}} rec
    */
   write(id, rec) {
     const tmp = this.file(id) + '.tmp', any = o => !!o && Object.keys(o).length > 0;
     // (what a kill left her: each word only when there is something of it)
     const loot = { ...(any(rec.bag) && { bag: /** @type {any[]} */ (rec.bag).map(copyItem) }), ...(any(rec.cards) && { cards: { ...rec.cards } }), ...(rec.cubes && rec.cubes.some(n => n > 0) && { cubes: [...rec.cubes] }), ...(rec.pity && { pity: rec.pity }), ...(any(rec.book) && { book: rec.book }) };
     try {
-      fs.writeFileSync(tmp, JSON.stringify({ v: 1, lvl: rec.lvl, xp: rec.xp, ...(rec.quest && { quest: { i: rec.quest.i, got: rec.quest.got } }), ...(rec.side && { side: { on: rec.side.on.map(([id, got]) => [id, got]), done: [...rec.side.done] } }), ...(rec.spec && { spec: rec.spec }), ...(rec.worn && rec.worn.some(Boolean) && { worn: rec.worn.map(it => it && copyItem(it)) }), ...loot, ...(rec.daily && rec.daily.day >= 0 && { daily: { ...rec.daily } }) }));
+      fs.writeFileSync(tmp, JSON.stringify({ v: 1, lvl: rec.lvl, xp: rec.xp, ...(rec.quest && { quest: { i: rec.quest.i, got: rec.quest.got } }), ...(rec.side && { side: { on: rec.side.on.map(([id, got]) => [id, got]), done: [...rec.side.done] } }), ...(rec.spec && { spec: rec.spec }), ...(rec.worn && rec.worn.some(Boolean) && { worn: rec.worn.map(it => it && copyItem(it)) }), ...loot, ...(rec.daily && rec.daily.day >= 0 && { daily: { ...rec.daily } }), ...(rec.at && { at: rec.at }), ...(rec.found && rec.found.length && { found: [...rec.found] }) }));
       fs.renameSync(tmp, this.file(id));
       this.failed = false;
       return true;

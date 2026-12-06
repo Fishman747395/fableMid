@@ -1,0 +1,37 @@
+hours  lvl  kills/min  xp/min  fight% go% drive% rest% talk% dead%  ran km  drove km  deaths  lands
+  1.0   13      1.77      65     7   54   37    1    1    0    15.4     21.3      0   meadows 41, hope 19  other:flee    0
+  2.0   17      1.80      75     7   56   37    0    0    0    16.4     21.5      0   meadows 50, desert 8, hope 1, woods 1  other:flee    0
+  3.0   20      1.52      84     5   56   37    1    0    0    15.8     22.3      0   meadows 25, desert 21, woods 12, ridge 2  other:flee    0
+  4.0   24      1.80     146     8   55   36    1    0    0    15.7     21.9      0   desert 58, tundra 2  other:flee    0
+  5.0   26      1.25     100     3   60   36    1    0    0    17.5     21.5      0   desert 48, tundra 11, ice 1  other:flee    0
+  6.0   28      1.35      96     3   62   34    0    0    0    17.7     20.6      0   desert 50, tundra 10  other:flee    0
+  7.0   29      1.22      65     2   62   36    0    0    0    17.5     21.4      0   desert 52, tundra 8  other:flee    0
+  8.0   30      1.45      77     6   55   37    2    0    0    16.7     21.9      1   woods 48, swamps 9, pass 2, desert 1  other:flee    0
+  9.0   31      1.70      44     7   44   43    6    0    0    13.7     24.9      2   woods 56, swamps 4  other:flee    1
+ 10.0   31      0.62      35     2   39   58    1    0    0    10.4     35.9      2   woods 32, swamps 28  other:flee    0
+ 11.0   32      1.20     101     4   59   36    1    0    0    17.6     21.7      2   desert 26, woods 13, tundra 12, swamps 6, pass 2, ridge 1  other:flee    0
+ 12.0   33      1.45      67     5   57   37    1    0    0    16.7     23.2      2   woods 26, desert 13, swamps 11, tundra 7, pass 2, ridge 1  other:flee    0
+ 13.0   33      0.30       0     8   85    7    0    0    0     3.4      4.3      2   meadows 56, woods 4  other:flee    0
+ 14.0   33      0.00       0     7   93    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 15.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 16.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 17.0   33      0.00       0     7   93    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 18.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 19.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 20.0   33      0.00       0     7   93    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 21.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 22.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 23.0   33      0.00       0     7   93    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 24.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 25.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 26.0   33      0.00       0     7   93    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 27.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 28.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 29.0   33      0.00       0     7   93    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 30.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 31.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 32.0   33      0.00       0     7   93    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 33.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+ 34.0   33      0.00       0     6   94    0    0    0    0     0.0      0.0      2   meadows 60  other:flee    0
+longest stretch of minutes with no kill: 1328 ending at minute 2064 ; minutes with no kill: 1701 of 2064
+minute each level was reached: 5:1 6:6 7:8 8:19 9:28 10:35 11:45 12:53 13:59 14:72 15:78 16:92 17:109 18:130 19:144 20:163 21:186 22:193 23:213 24:230 25:253 26:276 27:307 28:342 29:391 30:465 31:535 32:618 33:692

@@ -92,7 +92,17 @@ export const ISLE = {
     //   in turn, `size` creatures in turn; `apart` m between two; none within `way` m of her way from where she
     //   arrives to the elder (the first run is to the village), but the first: a lone one nearest to it, under `seen` m
     //   off it (in sight on the way: the next task's promise)
-    zone: { lands: { hope: 190, meadows: 220, desert: 220, woods: 220, tundra: 220, ice: 220, swamps: 220, crags: 220, heart: 200 }, apart: 160, site: 40, tries: 12 }, // (on 90 % of the land a pack within 15 s' run, chests left out: tools/density-bot.js)
+    // The hunt's pace (pillar 2; held by tools/hunt-pace-test.js, measured by tools/analysis/soak2.mjs): a geared
+    // heroine fights a third of her clock and more only when the next pack stands a few seconds' run from the last, so
+    // a home is `apart` m from the next, which is UNDER two leashes (MON.leash): a fight by one pack's home may wake
+    // the next one's (a chained pull: the danger of a field is how many come, not how strong one is).
+    zone: { lands: { hope: 100, meadows: 80, desert: 80, woods: 80, tundra: 80, ice: 80, swamps: 80, crags: 80, heart: 70 }, apart: 60, site: 40, tries: 12 },
+    // size: how many stand in a pack of the island by its tier [least, most] (the generator's and the zone's packs;
+    //   the young ones and the fields say their own), from a stream of its own; respawn: s after the last of a pack
+    //   fell until it is back, by tier (a pack she felled is back before her round of the field is over). The other
+    //   maps keep TIER.pack and TIER.respawn (config/bestiary.js).
+    size: { D: [3, 5], C: [3, 5], B: [2, 3], A: [2, 3], S: [1, 2] },
+    respawn: { D: 60, C: 70, B: 80, A: 90, S: 120 },
     even: ['heart'], // the lands whose packs' levels are spread evenly over the packs in their order towards МИД, not by the metres (island-packs.js evenLevels)
     near: ['hope', 'meadows'], // the lands of the south coast: a pack's level there grows with the way from where the game begins (elsewhere: towards МИД)
     first: { n: 12, ring: [150, 450], step: 25, size: [1, 2], lv: [5, 6], kinds: ['wolf', 'wolf', 'wolf', 'wispBlue', 'wolf', 'wolf', 'wispRed', 'wolf'], way: 45, seen: 120, apart: 110 },
@@ -101,7 +111,7 @@ export const ISLE = {
     //   turn, between `off` m [least, most] off its carriageway's edge (tried `tries` times); `size` creatures in turn;
     //   `apart` m from every other pack (over two aggros: a fight wakes no other), none in the young ones' ring nor in a
     //   place's or a villa's leash; the land's kind there, its level by the same rule
-    fields: { every: 55, off: [12, 40], size: [1, 2, 1, 2, 3], apart: 45, tries: 6 },
+    fields: { every: 30, off: [12, 40], size: [2, 3, 2, 3, 4], apart: 40, tries: 6 },
     // elite: the peaks of the hunt: the share `share` of the island's packs (but those of the layers `skip`: '' the
     //   generator's) is led by a seasoned one (config/dungeon.js LEAD: ×4 health and experience, ×2.5 blow, a third
     //   bigger; loot.js: surely a thing, its colour as from the tier over its own), from a stream of its own

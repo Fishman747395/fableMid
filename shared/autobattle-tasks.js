@@ -41,6 +41,8 @@ export class Tasks {
     this.sim = sim;
     /** The tasks given up for this run, and why ('way', 'land', 'ring', 'window', 'none', 'sort'). @type {Map<string, string>} */
     this.skip = new Map();
+    /** Her level as each was given up (a main task is tried again at her next level: mainStep). @type {Map<string, number>} */
+    this.skipAt = new Map();
     /** What she has found she cannot do, for the page, in turn. @type {{key:string, why:string}[]} */
     this.cant = [];
   }
@@ -48,6 +50,7 @@ export class Tasks {
   giveUp(key, why) {
     if (this.skip.has(key)) return;
     this.skip.set(key, why);
+    this.skipAt.set(key, this.sim.hero.lvl);
     this.cant.push({ key, why });
   }
 
@@ -66,6 +69,10 @@ export class Tasks {
     if (!Q.on()) return null;
     const q = Q.now;
     if (q && q.go) out.push(this.mainStep(q));
+    // (her main thread's chapter of kills, when its creatures round its town are of her level: hunted there, so her
+    // thread leads her on from town to town; out of her level (over it, or AUTOBATTLE.chapter.low under), it waits for
+    // the hand, or her focus)
+    if (q && q.kill && q.near && this.hunted(q, placeOf(sim.world, q.near), AUTOBATTLE.chapter.low)) out.push(this.mainStep(q));
     if (left > 0) {
       if (S.open()) for (const t of S.on) out.push(this.sideStep(t, false));
       // (the people who offer her a task, while she has room for one more)
@@ -78,7 +85,8 @@ export class Tasks {
     const again = s => !s.key.startsWith('main:') && !!(/** @type {{again?: boolean}} */ (S.task(s.task) || {}).again);
     const reach = s => (again(s) ? (over ? T.walk : E.pass) : over ? T.far : T.walk);
     let best = null;
-    for (const s of out) if (s && s.kind !== 'kill' && flat(s.at, h) <= reach(s) && (!best || flat(s.at, h) < flat(best.at, h))) best = s;
+    const mine = s => s.kind !== 'kill' || s.key.startsWith('main:'); // (a side task's kills are her focus's only: a bounty is taken by its stay)
+    for (const s of out) if (s && mine(s) && flat(s.at, h) <= reach(s) && (!best || flat(s.at, h) < flat(best.at, h))) best = s;
     return best;
   }
 
@@ -87,10 +95,10 @@ export class Tasks {
    * them: not under AUTOBATTLE.stay.low levels, not over BOT.dare), within AUTOBATTLE.stay.near m of it and within the
    * task's round? @param {any} q @param {{x:number, z:number}} at
    */
-  hunted(q, at) {
+  hunted(q, at, low = AUTOBATTLE.stay.low) {
     const sim = this.sim, W = sim.world, h = sim.hero, place = q.near && placeOf(W, q.near);
     if (!q.kill) return true;
-    return (W.packs || []).some(p => q.kill.includes(p.kind) && p.y === undefined && !p.dummy && !p.test && !bossPack(p) && sees(sim, p.tier) && p.lv >= h.lvl - AUTOBATTLE.stay.low && p.lv <= h.lvl + BOT.dare && flat(p, at) < AUTOBATTLE.stay.near && (!place || flat(p, place) < q.r) && landOpen(sim, p.x, p.z));
+    return (W.packs || []).some(p => q.kill.includes(p.kind) && p.y === undefined && !p.dummy && !p.test && !bossPack(p) && sees(sim, p.tier) && p.lv >= h.lvl - low && p.lv <= h.lvl + BOT.dare && flat(p, at) < AUTOBATTLE.stay.near && (!place || flat(p, place) < q.r) && landOpen(sim, p.x, p.z));
   }
 
   /** Her focus's step; null: it is done or gone (the director ends it), or she cannot do it (given up, said). @param {Focus} f */
@@ -109,6 +117,12 @@ export class Tasks {
   // her main task's step: to its person (or place); its creatures (a kill: her focus only)
   mainStep(q) {
     const sim = this.sim, key = 'main:' + q.id;
+    // (given up, as a side task is: else she chose it, gave it up and chose it again, without end; but only until her
+    // next level: the way there may go through a land her level opens then, and her main thread must go on)
+    if (this.skip.has(key)) {
+      if (this.skipAt.get(key) === sim.hero.lvl) return null;
+      this.skip.delete(key);
+    }
     if (q.go) {
       const at = (q.who && sim.quests.who(q.who)) || sim.quests.target();
       return at ? this.check({ kind: 'go', key, task: q.id, at, near: q.r * 0.6, press: false, name: q.who || q.go, who: q.who }) : (this.giveUp(key, 'way'), null);

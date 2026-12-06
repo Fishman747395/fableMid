@@ -74,6 +74,8 @@ export class Autopilot extends Player {
     this.closing = null;
     this.empty = new Map(); // a pack's place (its place in W.packs) → the step until which it is not chosen again
     this.ignore = new Map(); // a creature's number → the step until which it is let be (out of her reach)
+    this.letBe = new Map(); // a creature's number → how many times it was let be (each time for longer)
+    this.dry = { struck: 0, n: 0 }; // her blows landed and the step when the fight she is in began or her last blow landed
     this.seen = sim.told; // the events read
     this.hitN = sim.monsters.struck; // the blows read (hers: progress, and the kills)
     this.talkLeft = 0;
@@ -148,13 +150,28 @@ export class Autopilot extends Player {
       this.mode = 'rest';
     }
     if (foes.length) {
-      if (h.hp < max * BOT.flee && foes.some(m => this.after(m))) return this.flee(foes);
+      const after = foes.filter(m => this.after(m)).length, run = after >= BOT.crowd.n ? BOT.crowd.flee : BOT.flee;
+      if (h.hp < max * run && after) return this.flee(foes);
+      // (a fight in which no blow of hers lands for A.watch.dry s is no fight: a wall between her and them, and she
+      // walked up and down by it, which the watchdog takes for getting on; they are let be)
+      if (this.mode !== 'fight' || this.struck !== this.dry.struck) this.dry = { struck: this.struck, n: this.n };
+      else if ((this.n - this.dry.n) * TICK > A.watch.dry) return void (this.leave(foes), (this.dry.n = this.n), (this.mode = 'go'), (this.way = null), (this.inp = { ...NO_INPUT, aim: h.yaw }));
       this.mode = 'fight';
       return this.fight(foes);
     }
-    if ((this.mode === 'rest' || h.hp < max * BOT.rest[0]) && h.hp < max * BOT.rest[1]) return void ((this.mode = 'rest'), (this.inp = { ...NO_INPUT, aim: h.yaw }));
-    this.mode = 'go';
     const act = /** @type {Act} */ (this.act);
+    // (hurt, nobody near: she heals as she goes — the game gives health back out of a fight whether she walks or
+    // stands — so she picks up what lies ripe and, from half her health up (BOT.walk), walks on to her next pack, and
+    // stands only near it; the owner saw her stand five seconds and more between two fights. Under half she stands:
+    // walking on, a pack passed on the way felled her)
+    if ((this.mode === 'rest' || h.hp < max * BOT.rest[0]) && h.hp < max * BOT.rest[1]) {
+      this.mode = 'rest';
+      const ripe = this.ripe();
+      if (ripe) return this.reach(ripe, this.picks);
+      if (act.kind === 'hunt' && h.hp >= max * BOT.walk && (!act.spot || flat(h, act.spot) > A.hunt.near + BOT.shoot)) return this.hunt(act);
+      return void (this.inp = { ...NO_INPUT, aim: h.yaw });
+    }
+    this.mode = 'go';
     const ripe = (act.kind === 'hunt' || act.kind === 'task') && this.ripe();
     if (ripe) return this.reach(ripe, this.picks);
     if (act.kind === 'hunt') this.hunt(act);
@@ -222,6 +239,8 @@ export class Autopilot extends Player {
       a.idle = 0;
       if (!a.spot) return void ((a.done = true), (a.none = true), (this.inp = NO_INPUT));
     }
+    // (come in sight of it and nobody alive stands there: fallen, not back yet; another, at the next look)
+    if (flat(h, a.spot) < A.hunt.seen && !this.sim.monsters.near.some(m => !m.dead && !m.gone && flat(m, a.spot) < A.hunt.near)) return void (this.empty.set(a.spot.i, this.n + steps(A.hunt.rest)), (a.spot = null), (this.inp = { ...NO_INPUT, aim: h.yaw }));
     if (flat(h, a.spot) > A.hunt.near * 0.6) {
       this.toward(a.spot, A.hunt.near * 0.5);
       if (this.blind) this.empty.set(a.spot.i, this.n + steps(A.hunt.rest)), (a.spot = null); // (no way to it: another)
@@ -239,10 +258,13 @@ export class Autopilot extends Player {
     const sim = this.sim, h = sim.hero, q = sim.quests.now, P = sim.world.packs;
     const fit = p => p.y === undefined && !(p.grade >= 3) && !p.dummy && sees(sim, p.tier) && p.lv <= h.lvl + BOT.dare && flat(p, h) < far;
     const low = P.some(p => fit(p) && p.lv >= h.lvl - BOT.low) ? h.lvl - BOT.low : 0;
+    // (a place in her sight with nobody alive by it: its pack has fallen and is not back yet; a hand sees that from afar
+    // and does not run there to wait)
+    const alive = sim.monsters.near.filter(m => !m.dead && !m.gone), bare = p => flat(p, h) < A.hunt.seen && !alive.some(m => flat(m, p) < A.hunt.near);
     let best = null, bs = 0;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], task = !!(q && q.kill && q.kill.includes(p.kind));
-      if (!fit(p) || (p.lv < low && !task) || (this.empty.get(i) || 0) > this.n) continue;
+      if (!fit(p) || (p.lv < low && !task) || (this.empty.get(i) || 0) > this.n || bare(p)) continue;
       const score = (killXp(h.lvl, p) * (task ? BOT.quest : 1)) / ((flat(p, h) * 1.2) / HERO.run + 25);
       if (score > bs) (bs = score), (best = { x: p.x, z: p.z, i });
     }
@@ -557,9 +579,18 @@ export class Autopilot extends Player {
     this.log(`${this.clock} stuck ${Math.round(s)} s (${this.act ? this.act.kind : '-'}, ${this.mode}): level ${level}`);
     this.unstick(level);
   }
+  // creatures she could not reach are let be a while (her fights go round them)
+  leave(foes) {
+    const K = A.watch;
+    for (const m of foes) {
+      const times = this.letBe.get(m.id) || 0;
+      this.letBe.set(m.id, times + 1);
+      this.ignore.set(m.id, this.n + steps(Math.min(K.ignoreMost, K.ignore * 2 ** times)));
+    }
+  }
   /** @param {number} level  1: her way out, her car backed up; 2: what she is at given up, a sweep; 3: her car, and a drive away */
   unstick(level) {
-    const h = this.sim.hero, K = A.watch;
+    const h = this.sim.hero;
     this.way = null;
     this.side = -this.side;
     if (level === 1) {
@@ -570,7 +601,9 @@ export class Autopilot extends Player {
       return;
     }
     // (2: the creatures she fights are let be a while, the hunt's place given up; 3: a drive away from here)
-    for (const m of this.foes()) this.ignore.set(m.id, this.n + steps(K.ignore));
+    // (one let be before and still not reached: twice as long each time, K.ignoreMost s at most: a creature behind a
+    // wall keeps her as its foe for good, and she came back to it every K.ignore s for hours)
+    this.leave(this.foes());
     const a = this.act;
     if (a && a.kind === 'hunt' && a.spot) this.empty.set(a.spot.i, this.n + steps(A.hunt.rest));
     if (level === 2) return void (a && (a.done = true), h.inCar || this.beginSweep());

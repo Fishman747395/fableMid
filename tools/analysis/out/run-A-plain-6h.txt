@@ -1,0 +1,38 @@
+hour  lvl kills/min xp/min fight% go% drive% rest% flee% dead% ran-km drove-km deaths lowHP<50%(min) kinds/h gear(tier/lv x6)                 pet        lands
+ 1.0   16     3.20    125    14   76    8     0    0    0   21.2     5.0      0        2         3   1/10 3/7 3/10 1/10 1/10 3/10       -          meadows 51, hope 6, desert 3
+ 2.0   25     4.03    269    17   76    7     0    0    0   18.3     4.0      0        1         3   1/10 3/7 3/10 1/10 1/10 3/10       -          desert 29, woods 27, meadows 4
+ 3.0   28     2.97    194    11   59   29     1    0    0   14.0    17.2      0        2         3   1/10 3/7 3/10 1/10 1/10 3/10       -          woods 53, meadows 6, hope 1
+ 4.0   31     2.60    224     9   67   24     1    0    0   17.3    14.6      0        0         3   1/10 3/7 3/10 1/10 1/10 3/10       -          woods 33, desert 21, meadows 4, swamps 2
+ 5.0   35     2.40    312    12   80    3     5    0    0   22.0     1.7      0       11         3   1/10 3/7 3/10 1/10 1/10 3/10       -          swamps 43, woods 17
+ 6.0   38     2.63    404    20   61    7    10    1    0   15.1     4.7      0       21         3   1/10 3/7 3/10 1/10 1/10 3/10       -          swamps 60
+
+minute each level was reached: 5:1 7:6 8:11 9:15 10:18 11:24 12:29 13:33 14:41 15:46 16:53 17:61 18:65 19:70 20:77 21:82 22:88 23:99 24:112 25:119 26:129 27:144 28:164 29:187 30:196 31:217 32:248 33:269 34:286 35:299 36:315 37:333 38:351
+minutes with no kill: 68 of 360; the longest stretch 10 min, ending at minute 184
+
+land      minutes  kills  kills/min  fight%  walk%
+woods         130    392       3.02      10     76
+swamps        105    278       2.65      18     67
+meadows        65    180       2.77      12     62
+desert         53    214       4.04      17     69
+hope            7      6       0.86       5     81
+
+s between two kills: {"p50":11.3,"p75":26.3,"p90":39.4,"p99":155.8,"max":682.9}
+what kills (and chests) left, by colour white..gold: things 84/88/53/7/0  cards (by kind's tier D..S) 103/83/27/0/0  cubes 46/56/17/2/0
+things picked up by colour: 20/9/7/0/0 ; thrown away by the hand: 0 ; «bag full»: 1028 times, the first at minute 59.5
+cubes held at the end (white..gold): 52/55/21/3/0 ; cards held: 178 of 13 kinds
+elites felled 99 bosses 0 ; deaths []
+a kill's level less hers: {"0":171,"1":149,"2":152,"3":1,"-1":218,"-2":242,"-3":115,"-9":3,"-4":13,"-5":2,"-6":2,"-12":2}
+
+by land, the kinds felled (share of the land's kills):
+  hope         8 wolf 75%, kraken 25%
+  meadows    179 orc 55%, skeleton 20%, wolf 20%, skeleton:pirate 6%
+  desert     213 naga:f1 23%, djinn:f1 21%, salamander 20%, cerberus:f1 19%, predator 17%
+  woods      393 unicorn 31%, angel:f1 28%, centaur:f1 23%, nightmare 19%
+  tundra       1 centaur 100%
+  swamps     276 naga 61%, kraken:f2 14%, wispRed:f2 11%, wispBlue:f2 11%, deathTyrant:f1 4%
+
+upgrades (a drop better than the best of its slot so far): 41 in all; by hour: h1:14 h2:9 h3:3 h4:5 h5:6 h6:4
+the first drop of each colour that was an upgrade:  green at min 18.2 (lvl 10); blue at min 5.1 (lvl 5); red at min 94.7 (lvl 22); gold never
+the last upgrades: min 285 lvl 33 slot 0 3/50 | min 291 lvl 34 slot 5 3/50 | min 308.5 lvl 35 slot 2 4/50 | min 314.6 lvl 35 slot 2 4/50 | min 325.3 lvl 36 slot 4 3/50 | min 347.4 lvl 37 slot 3 4/50
+tasks handed in by hour: h1:9 h2:2 h3:1 h4:1 ; the last at minute 204 of 13
+events told: loose 5044, xp 1099, bagFull 1028, aim 666, card 178, trapSet 162, leap 152, cube 131, rain 112, feat 107, featGo 92, roll 80, questGot 63, lies 60, road 51, got 36, lvlUp 33, chest 19, ride 15, lore 14, sideNew 11, sideDone 10, sideReady 6, sideGot 4, questDone 3, questNew 2, howl 2, specReady 1

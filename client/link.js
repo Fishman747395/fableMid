@@ -169,7 +169,7 @@ export class Link {
     this.woke = -Infinity; // when her tab was last seen again (ms of the page's clock): a ping sent before is not counted
     /** Her game as the server last said it, whole (a snapshot carries what has changed): put back before her keys are played again. */
     this.base = { hero: {}, archer: { arrows: [], traps: [], rains: [] }, ride: { car: null, ready: 0, loose: [] }, pv: /** @type {import('../shared/protocol.js').PvpWire} */ ([0, 0]),
-      worn: sim.loot.worn, bag: /** @type {import('../shared/loot.js').Item[]} */ ([]), cards: /** @type {Record<string, number>} */ ({}), cubes: [0, 0, 0, 0, 0], drops: /** @type {[number, import('../shared/drops.js').Drop[]]} */ ([1, []]) };
+      worn: sim.loot.worn, bag: /** @type {import('../shared/loot.js').Item[]} */ ([]), cards: /** @type {Record<string, number>} */ ({}), cubes: [0, 0, 0, 0, 0], drops: /** @type {[number, import('../shared/drops.js').Drop[]]} */ ([1, []]), found: /** @type {string[]} */ ([]) };
     /** The others as the server last said them, whole, by their number. @type {Map<number, any>} */
     this.theirs = new Map();
     // what the developer sees of the wire (online.js): the time there and back (smoothed: rtt; the last: ping), the
@@ -271,7 +271,7 @@ export class Link {
     if (s.me.archer) B.archer = s.me.archer;
     if (s.me.ride) B.ride = s.me.ride;
     if (s.me.pv) B.pv = s.me.pv;
-    for (const k of /** @type {const} */ (['worn', 'bag', 'cubes', 'drops'])) if (s.me[k]) /** @type {any} */ (B)[k] = s.me[k];
+    for (const k of /** @type {const} */ (['worn', 'bag', 'cubes', 'drops', 'found'])) if (s.me[k]) /** @type {any} */ (B)[k] = s.me[k];
     for (const k in s.me.cards || {}) s.me.cards[k] === null ? delete B.cards[k] : (B.cards[k] = s.me.cards[k]); // (her cards: the kinds that changed; null: none of it left)
     const them = s.them.map(w => {
       const o = T.get(w.id) || { id: w.id, name: '', max: 1, hero: {}, archer: {}, car: null, pv: 0, bot: 0 };
@@ -313,6 +313,7 @@ export class Link {
     const L = sim.loot, D = sim.drops;
     Object.assign(L, { worn: B.worn, bag: B.bag, cards: B.cards });
     L.enchant.cubes = B.cubes;
+    sim.stones.found = B.found; // (the towns she has stood in: the room's word, her steps since find on)
     [D.next, D.list] = B.drops;
     L.sum();
     for (const k in s.me.book || {}) s.me.book[k] ? (sim.book.kinds[k] = s.me.book[k]) : delete sim.book.kinds[k]; // (the bestiary: the kinds that changed; nothing of it is foreseen)

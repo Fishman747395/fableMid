@@ -12,7 +12,12 @@ import { Sim, NO_INPUT } from '../shared/sim.js';
 import { NOOB, LESSONS } from '../shared/config/noob.js';
 import { ISLE } from '../shared/config/island.js';
 import { TICK, HERO } from '../shared/config/core.js';
-import { reached, beginsOnNoob } from '../shared/noob.js';
+import { reached, beginsOnNoob, outfit } from '../shared/noob.js';
+import { SLOTS } from '../shared/config/bestiary.js';
+import { Players } from '../server/players.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { need, killed } from '../shared/progress.js';
 import { hurtHero } from '../shared/life.js';
 import { startOf, carStartOf, riseOf, isFree } from '../shared/map.js';
@@ -160,7 +165,7 @@ test('where she is among the lessons is her level and experience alone: each mar
     assert.ok(reached({ lvl, xp }, i ? LESSONS[i - 1].to : [1, 0]));
   });
   const sim = begun(3, 20), rec = saveOf(sim);
-  assert.deepEqual(Object.keys(rec).sort(), ['bag', 'book', 'cards', 'cls', 'cubes', 'daily', 'lore', 'lvl', 'pet', 'pity', 'quest', 'side', 'spec', 'v', 'worn', 'xp'], 'a record has a new word');
+  assert.deepEqual(Object.keys(rec).sort(), ['at', 'bag', 'book', 'cards', 'cls', 'cubes', 'daily', 'found', 'lore', 'lvl', 'pet', 'pity', 'quest', 'side', 'spec', 'v', 'worn', 'xp'], 'a record has a new word');
   // (a record of before the island, of level 3, read on the island: she is where her level says; one of level 5 is past them all)
   const back = new Sim(W);
   back.levels = true;
@@ -284,7 +289,12 @@ test('the ship sails only when the lessons are done: F on the pier before does n
   assert.ok(arrivalOf({ portals: [{ map: 'world', key: 'minsk', to: {} }] }, 'ship') === null && wayName('island', 'ship') === NOOB.ship.name);
 });
 
-test('where a game begins: a new heroine (nothing kept, or under level 5) on the trainee island, one of level 5 in Город Надежды; the address\'s own word, the old world and the stream\'s bot are left as they are', async () => {
+test('where a game begins: the trainee island shut, every new game on the big island; open, a new heroine (nothing kept, or under level 5) on it, one of level 5 in Город Надежды; the address\'s own word, the old world and the stream\'s bot are left as they are', async () => {
+  // (shut, the island is nobody's beginning: every new game is on the big island; open, it is the beginning under level 5)
+  const open = NOOB.open;
+  NOOB.open = false;
+  for (const lvl of [undefined, 0, 1, 4, 5, 60]) assert.equal(beginsOnNoob(lvl), false);
+  NOOB.open = true;
   for (let lvl = 1; lvl <= 8; lvl++) assert.equal(beginsOnNoob(lvl), lvl < NOOB.done);
   assert.ok(beginsOnNoob(0) && beginsOnNoob(undefined));
   const kept = {};
@@ -331,6 +341,13 @@ test('where a game begins: a new heroine (nothing kept, or under level 5) on the
   assert.equal(rightMap(1), null);
   globalThis.location = { search: '?online&map=island&at=ship' };
   assert.equal(freshAddress(), './?online');
+  // shut: a new heroine's page, alone or online, is the big island's, and the server's word of level 1 sends her nowhere
+  NOOB.open = false;
+  assert.equal(ask('', undefined), 'island');
+  assert.equal(ask('?online', undefined), 'island');
+  assert.equal(rightMap(1), null);
+  assert.equal(ask('?map=noob', undefined), 'noob');
+  NOOB.open = open;
   delete globalThis.location;
   delete globalThis.document;
   delete globalThis.localStorage;
@@ -364,6 +381,34 @@ test('online: her game on the server judges the lessons by her keys; the lessons
   on.step(NO_INPUT);
   assert.equal(on.noob.now.id, 'drive');
   room.leave(p.id);
+});
+
+test('the island shut: a new heroine on the big island is of the ship\'s level and wears a white thing in every slot, alone and online; one with a record kept, one on the trainee island, or with the island open: nothing', async () => {
+  const BIG = await loadMap('island'), open = NOOB.open, white = L => L.worn.every((it, slot) => it && it.slot === slot && it.tier === NOOB.kit.tier && it.lv === NOOB.kit.lv && it.af.length === 0);
+  NOOB.open = false;
+  const sim = new Sim(BIG), bare = sim.loot.hpMax;
+  assert.ok(outfit(sim) && white(sim.loot) && sim.loot.worn.length === SLOTS.length, 'a new game alone is not dressed in white');
+  assert.equal(sim.hero.lvl, NOOB.done, 'a new game alone does not begin at the level the ship would have left her at');
+  assert.ok(sim.loot.hpMax > bare && sim.hero.hp === sim.loot.hpMax, `her health does not count the helmet: ${bare} -> ${sim.loot.hpMax}`);
+  const worn = JSON.stringify(sim.loot.worn);
+  assert.ok(!outfit(sim) && JSON.stringify(sim.loot.worn) === worn, 'dressed twice');
+  assert.ok(!outfit(new Sim(W)), 'dressed on the trainee island');
+  NOOB.open = true;
+  assert.ok(!outfit(new Sim(BIG)), 'dressed with the island open');
+  NOOB.open = false;
+  // online: the room dresses a player with no record yet, and writes what she wears; she comes back in what she has
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'room-')), room = new Room(BIG, new Players(dir)), id = 'ab'.repeat(32);
+  const p = room.join(() => {}, () => {}, id);
+  assert.ok(p && white(p.sim.loot) && p.sim.hero.lvl === NOOB.done, 'a new player online is not dressed in white, or not of the ship\'s level');
+  p.sim.loot.worn[0] = null;
+  room.leave(p.id);
+  const q = room.join(() => {}, () => {}, id);
+  assert.ok(q && q.sim.loot.worn[0] === null && q.sim.loot.worn[1], 'a player with a record is dressed anew');
+  room.leave(q.id);
+  const none = room.join(() => {}, () => {});
+  assert.ok(none && !none.sim.loot.worn.some(Boolean), 'a game with no record (a test\'s) is dressed');
+  room.leave(none.id);
+  NOOB.open = open;
 });
 
 test('a bot plays it all by the keys, from the landing to the ship: every lesson in its turn, level 5 at the end, no fall, 6 to 20 minutes of a play without a miss', () => {

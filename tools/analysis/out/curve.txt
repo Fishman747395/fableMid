@@ -1,0 +1,38 @@
+lvl need cum land tier xp/kill(same lv) kills/level  heroHP heroBlow archerDPS(shots only)  mob(kind hp dmg dps) TTK(s) mobHitsToKillHer
+  1      36        0 -        D    12      3    500    64    81 Волк 130 12 13/s                  1.6   41.7
+  2      75       36 -        D    13      6    520    66    84 Волк 135 12 14/s                  1.6   42.1
+  3     118      111 -        D    15      8    540    68    86 Волк 140 13 14/s                  1.6   42.5
+  5     217      394 hope     D    18     12    580    72    91 Волк 151 13 15/s                  1.7   43.2
+  8     402     1219 hope     D    23     17    640    77    99 Волк 166 15 16/s                  1.7   44.1
+ 10     554     2096 meadows  D    26     21    680    81   103 Орк 299 25 18/s                   2.9   26.8
+ 12     733     3290 meadows  D    29     25    720    85   108 Орк 317 27 19/s                   2.9   27.1
+ 15    1060     5798 woods    C    43     25    780    91   116 Единорог 520 42 26/s              4.5   18.6
+ 18    1473     9370 woods    C    49     30    840    97   123 Единорог 582 46 29/s              4.7   18.3
+ 20    1804    12475 woods    C    53     34    880   100   128 Единорог 624 48 30/s              4.9   18.2
+ 22    2188    16268 woods    C    57     38    920   104   133 Единорог 666 51 32/s              5.0   18.1
+ 25    2878    23490 woods    C    63     46    980   110   140 Единорог 728 55 34/s              5.2   17.9
+ 30    4408    40729 swamps   B    87     51   1080   120   152 Нага 1100 58 48/s                 7.2   18.6
+ 35    6564    66791 swamps   B    99     66   1180   129   165 Нага 1320 67 56/s                 8.0   17.7
+ 40    9574   105235 swamps   B   111     86   1280   139   177 Нага 1540 75 63/s                 8.7   17.0
+ 45   13747   160913 crags    A   148     93   1380   148   189 Ангел 2100 100 63/s              11.1   13.8
+ 50   19495   240415 crags    A   162    120   1480   158   201 Ангел 2520 115 72/s              12.5   12.9
+ 55   27369   352653 crags    A   176    156   1580   168   213 Ангел 2940 130 81/s              13.8   12.2
+ 60   38106   509650 heart    S   233    164   1680   177   226 Дракон 6500 150 75/s             28.8   11.2
+ 70   72415  1028088 heart    S   268    270   1880   196   250 Дракон 9100 195 98/s             36.4    9.6
+ 80  134807  2002685 heart    S   304    443   2080   216   275 Дракон 11700 240 120/s           42.6    8.7
+ 90  247035  3802149 heart    S   339    729   2280   235   299 Дракон 14300 285 143/s           47.8    8.0
+ 99  421555  6656972 heart    S   370   1139   2460   252   321 Дракон 16640 326 163/s           51.8    7.6
+total xp to 100 7078527
+
+A thing by tier and the level it falls at (always its creature TIER's: D 10, C 30, B 50, A 75, S 100):
+D lv 10 weapon dmg by colour white..gold: 1.9 6.0 21.2 53.6 130.2  helm hp: 21 69 242 595 1439
+C lv 30 weapon dmg by colour white..gold: 3.2 9.1 25.8 61.7 143.4  helm hp: 36 104 295 685 1586
+B lv 50 weapon dmg by colour white..gold: 4.6 12.2 30.5 69.8 156.8  helm hp: 52 140 348 775 1733
+A lv 75 weapon dmg by colour white..gold: 6.3 16.1 36.2 79.9 173.4  helm hp: 71 185 414 888 1916
+S lv 100 weapon dmg by colour white..gold: 8.0 20.0 42.0 90.0 190.0  helm hp: 90 230 480 1000 2100
+her bare blow at 10/20/30/40/60: 81 100 120 139 177  health: 680 880 1080 1280 1680
+tier D: a thing every 12.5 kills; green 1/42 kills, blue 1/417 (before pity), red never, gold never
+tier C: a thing every 8.3 kills; green 1/22 kills, blue 1/119 (before pity), red 1/1667, gold never
+tier B: a thing every 5.6 kills; green 1/12 kills, blue 1/37 (before pity), red 1/185, gold never
+tier A: a thing every 3.4 kills; green 1/8 kills, blue 1/11 (before pity), red 1/34, gold 1/345
+tier S: a thing every 2.5 kills; green 1/8 kills, blue 1/6 (before pity), red 1/10, gold 1/50

@@ -1,0 +1,71 @@
+hour  lvl kills/min xp/min fight% go% drive% rest% flee% dead% ran-km drove-km deaths lowHP<50%(min) kinds/h gear(tier/lv x6)                 pet        lands
+ 1.0   17     3.50    137    15   77    7     0    0    0   21.0     4.0      0        0         3   1/10 3/7 3/10 3/10 2/10 3/10       -          meadows 50, hope 6, desert 4
+ 2.0   25     4.03    265    15   77    8     0    0    0   19.3     4.8      0        0         3   4/30 3/7 3/30 3/10 3/30 3/30       -          desert 28, woods 26, meadows 6
+ 3.0   30     4.68    278    10   84    5     1    0    0   21.1     2.8      0        1         3   4/30 4/30 3/30 3/29 3/30 3/30      -          woods 60
+ 4.0   35     3.23    474    10   88    2     0    0    0   24.9     1.4      0        0         3   4/30 4/30 4/50 4/50 3/50 4/32      -          swamps 53, woods 7
+ 5.0   39     3.65    591    14   80    6     0    0    0   20.3     4.0      0        0         4   4/30 4/30 4/50 4/50 4/50 4/32      -          swamps 60
+ 6.0   43     3.43    566    14   81    5     0    0    0   21.2     3.2      0        0         3   4/50 4/30 4/50 5/50 4/50 4/50      -          swamps 60
+ 7.0   45     2.80    473    11   81    8     0    0    0   23.2     5.0      0        0         4   4/50 4/30 4/50 5/50 4/50 4/50      -          ice 40, swamps 20
+ 8.0   47     2.17    538    12   87    1     0    0    0   26.4     0.6      0        0         3   4/50 5/50 4/50 5/50 4/50 5/50      -          ice 60
+ 9.0   49     3.02    541    13   86    1     0    0    0   25.6     0.5      0        1         3   4/50 5/50 4/75 5/75 5/75 5/50      -          ice 60
+10.0   51     3.20    548    17   82    0     0    0    0   22.7     0.0      0        0         4   5/75 5/50 4/75 5/75 5/75 5/50      -          ice 60
+11.0   52     3.55    588    10   90    0     0    0    0   23.7     0.0      0        0         4   5/75 5/50 4/75 5/75 5/75 5/50      -          ice 60
+12.0   54     4.10    656    12   88    0     0    0    0   22.3     0.0      0        0         3   5/75 5/50 4/75 5/75 5/75 5/50      -          ice 60
+13.0   55     3.10    554     9   84    7     0    0    0   22.9     4.5      0        0         3   5/75 5/50 5/75 5/75 5/75 5/50      -          ice 36, crags 21, swamps 2, rim 1
+14.0   57     2.73    738    11   89    0     0    0    0   24.9     0.0      0        0         3   5/75 5/50 5/75 5/75 5/75 5/50      -          crags 60
+15.0   58     2.17    510     8   92    0     0    0    0   25.0     0.0      0        0         4   5/75 5/75 5/75 5/75 5/75 5/50      -          crags 59, rim 1
+16.0   59     2.73    606    10   90    0     0    0    0   25.2     0.0      0        0         3   5/75 5/75 5/75 5/75 5/75 5/50      -          crags 60
+17.0   60     2.52    486     8   91    1     0    0    0   25.6     0.4      0        0         3   5/75 5/75 5/75 5/75 5/75 5/50      -          crags 58, rim 1, heart 1
+18.0   60     1.32    298     5   95    1     0    0    0   31.4     0.4      0        0         3   5/75 5/75 5/75 5/75 5/75 5/50      -          crags 43, heart 12, rim 5
+19.0   60     1.37    259     5   95    0     0    0    0   31.7     0.0      0        0         4   5/75 5/75 5/75 5/75 5/75 5/50      -          crags 41, rim 12, heart 7
+20.0   61     1.70    330     6   94    0     0    0    0   29.3     0.0      0        0         3   5/75 5/75 5/75 5/75 5/75 5/50      -          crags 50, heart 7, rim 3
+21.0   61     0.18    156     4   96    0     0    0    0   25.3     0.0      0        0         2   5/75 5/75 5/100 5/75 5/75 5/50     -          rim 38, heart 22
+22.0   61     0.10    135     3   97    0     0    0    0   24.1     0.0      0        0         1   5/75 5/75 5/100 5/100 5/75 5/100   -          rim 40, heart 20
+23.0   62     0.13    120     4   96    0     0    0    0   27.2     0.0      0        0         1   5/75 5/75 5/100 5/100 5/75 5/100   -          heart 31, rim 29
+24.0   62     0.78    314     8   92    0     0    0    0   35.8     0.0      0        0         2   5/75 5/75 5/100 5/100 5/75 5/100   -          heart 38, rim 15, ice 4, crags 2, pass 1
+25.0   62     0.52    213     6   94    0     0    0    0   34.3     0.0      0        1         2   5/75 5/75 5/100 5/100 5/75 5/100   -          heart 36, rim 10, rift 8, crags 3, ice 2, pass 1
+26.0   62     0.00      0     0  100    0     0    0    0   25.9     0.0      0        0         0   5/75 5/75 5/100 5/100 5/75 5/100   -          rift 60
+27.0   62     0.00      0     0  100    0     0    0    0   25.5     0.0      0        0         0   5/75 5/75 5/100 5/100 5/75 5/100   -          rift 60
+28.0   62     0.00      0     0  100    0     0    0    0   27.0     0.0      0        0         0   5/75 5/75 5/100 5/100 5/75 5/100   -          rift 60
+29.0   62     0.00      0     0  100    0     0    0    0   25.3     0.0      0        0         0   5/75 5/75 5/100 5/100 5/75 5/100   -          rift 60
+30.0   62     0.00      0     0  100    0     0    0    0   24.6     0.0      0        0         0   5/75 5/75 5/100 5/100 5/75 5/100   -          rift 60
+
+minute each level was reached: 5:1 7:6 8:11 9:15 10:18 11:24 12:29 13:33 14:39 15:45 16:52 17:59 18:63 19:67 20:77 21:82 22:87 23:98 24:106 25:117 26:126 27:137 28:150 29:163 30:177 31:189 32:201 33:214 34:227 35:237 36:245 37:257 38:273 39:287 40:301 41:317 42:333 43:354 44:377 45:409 46:435 47:460 48:490 49:523 50:557 51:591 52:626 53:664 54:699 55:747 56:794 57:831 58:886 59:941 60:1009 61:1144 62:1367
+minutes with no kill: 641 of 1800; the longest stretch 309 min, ending at minute 1800
+
+land      minutes  kills  kills/min  fight%  walk%
+crags         397    902       2.27       8     92
+ice           382   1191       3.12      12     86
+rift          308      0       0.00       0    100
+swamps        195    671       3.44      13     81
+heart         174     85       0.49       6     93
+rim           155     40       0.26       4     96
+woods          93    407       4.38      11     84
+meadows        56    188       3.36      15     70
+desert         32    153       4.78      17     80
+hope            6      6       1.00       6     94
+pass            2      0       0.00       0    100
+
+s between two kills: {"p50":18.3,"p75":27.5,"p90":40.5,"p99":197.4,"max":644.5}
+what kills (and chests) left, by colour white..gold: things 191/422/285/87/19  cards (by kind's tier D..S) 313/395/309/197/18  cubes 86/165/148/78/17
+things picked up by colour: 202/417/282/81/17 ; thrown away by the hand: 993 ; «bag full»: 0 times, the first at minute null
+cubes held at the end (white..gold): 127/183/156/78/20 ; cards held: 1157 of 18 kinds
+elites felled 338 bosses 0 ; deaths []
+a kill's level less hers: {"0":707,"1":631,"2":675,"3":12,"4":5,"6":1,"8":27,"-1":684,"-2":519,"-3":299,"-9":1,"-4":57,"-5":12,"-6":2,"-7":11}
+
+by land, the kinds felled (share of the land's kills):
+  hope         8 wolf 75%, kraken 25%
+  meadows    185 orc 52%, wolf 21%, skeleton 20%, skeleton:pirate 5%, kraken 2%
+  desert     154 cerberus:f1 29%, naga:f1 21%, salamander 19%, predator 16%, djinn:f1 14%
+  woods      405 unicorn 33%, angel:f1 24%, centaur:f1 24%, nightmare 19%
+  swamps     676 naga 48%, wispBlue:f2 17%, wispRed:f2 15%, kraken:f2 11%, deathTyrant:f1 9%, djinn 0%
+  ice       1191 orc:f2 27%, dragon:f1 24%, cerberus 19%, yeti:snow 16%, wolf:ice 14%
+  crags      909 djinn 34%, salamander:f2 18%, angel 17%, unicorn:f2 10%, dragon:f2 8%, deathTyrant:f2 5%, predator:f2 5%, nightmare:f2 4%
+  heart       88 dragon 28%, skeleton:f3 24%, wolf:f3 16%, wispRed:f3 13%, cerberus:f3 8%, djinn:f3 7%, deathTyrant 3%, yeti:f3 1%
+  rim         27 dragon 56%, angel 15%, yeti:snow 15%, djinn:f3 11%, cerberus:f3 4%
+
+upgrades (a drop better than the best of its slot so far): 53 in all; by hour: h1:11 h2:13 h3:3 h4:5 h5:3 h6:2 h8:2 h9:4 h10:2 h13:1 h15:1 h16:1 h18:2 h21:1 h22:2
+the first drop of each colour that was an upgrade:  green at min 18.2 (lvl 10); blue at min 5.1 (lvl 5); red at min 80.7 (lvl 20); gold at min 325.9 (lvl 41)
+the last upgrades: min 919.6 lvl 58 slot 0 5/75 | min 1053.8 lvl 60 slot 4 5/75 | min 1071.2 lvl 60 slot 2 5/75 | min 1249.7 lvl 61 slot 2 5/100 | min 1260.3 lvl 61 slot 3 5/100 | min 1270.9 lvl 61 slot 5 5/100
+tasks handed in by hour: h1:9 h2:2 ; the last at minute 112 of 11
+events told: loose 15282, xp 3723, aim 2743, card 1157, got 999, cube 564, lies 391, leap 293, trapSet 282, rain 215, feat 179, featGo 161, roll 141, chest 72, questGot 63, lvlUp 57, wore 43, road 21, ride 17, lore 14, sideNew 10, sideDone 8, howl 8, sideReady 5, sideGot 4, questDone 3, questNew 2, specReady 1

@@ -259,7 +259,7 @@ export class Input {
    */
   take(camYaw, ray, spells = CLASSES.blade.spells, tilt = 0) {
     const auto = this.bot && this.bot.keys(this);
-    if (auto) return (auto.bag = this.ask), (this.ask = null), auto; // (what she asks of her bag's window is hers still)
+    if (auto) return this.ask && (auto.bag = this.ask), (this.ask = null), auto; // (what she asks of her bag's window is hers still; else what the auto-battle's hand asks of it: shared/autobattle-bag.js)
     const on = code => this.held.has(code), once = code => this.pressed.has(code);
     const slot = SPELL_KEYS.findIndex(once);
     const st = this.stick, ahead = st ? st.ahead : +on('KeyW') - +on('KeyS'), left = st ? st.left : +on('KeyA') - +on('KeyD');

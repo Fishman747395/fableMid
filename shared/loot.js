@@ -19,10 +19,12 @@ import { DEN } from './config/dungeon.js';
 import { tierIndex, kindsOf } from './monsters.js';
 import { grow, sees } from './progress.js';
 import { Enchant, enchantK } from './enchant.js';
+import { ENCHANT } from './config/enchant.js';
 
 /**
- * @typedef {{slot:number, tier:number, lv:number, v:number, af:{k:string, v:number}[], en?:number}} Item
- *   v: what its slot gives (SLOTS[slot].k); af: its random properties; en: its level of enchanting 1..10 (none: 0; enchant.js)
+ * @typedef {{slot:number, tier:number, lv:number, v:number, af:{k:string, v:number}[], en?:number, lk?:1}} Item
+ *   v: what its slot gives (SLOTS[slot].k); af: its random properties; en: its level of enchanting 1..10 (none: 0; enchant.js);
+ *   lk: 1, she locked it (never salvaged by «разобрать всё» nor by the auto-battle; none: not locked)
  * @typedef {{dmg:number, hp:number, armor:number, speed:number, crit:number, regen:number, dmK:number, hpK:number, ls:number, rgK:number, pet:number, tame:number, card:number,
  *   mp:number, mpRegen:number, dodge:number, spK:number, haste:number}} Bonus
  *   The last five come from her pet only (pet-skills.js giftsOf): mana and mana a second more, per cent of the blows
@@ -183,8 +185,11 @@ export class Loot {
    * What she asks of her bag (Input.bag): `wear` the thing of a cell (what she wore in its slot takes its cell), take
    * `off` the thing of a slot (into the bag, if there is room), throw the thing of a cell (`drop`) or of a slot
    * (`dropWorn`) to the ground at her feet; at the smith, a try at the next level of the thing of a cell (`enchant`) or
-   * of a slot (`enchantWorn`: enchant.js). Asked wrong (no such cell, the bag full): nothing.
-   * @param {{do:'wear' | 'off' | 'drop' | 'dropWorn' | 'enchant' | 'enchantWorn', i:number}} a
+   * of a slot (`enchantWorn`: enchant.js); `salvage` the thing of a cell into cubes of its colour (ENCHANT.salvage),
+   * or every thing of her bag under a colour (`salvageUnder`: `i` the tier 2..6, 6: all) but those she locked (`lock`:
+   * the thing of a cell, locked or free again). Nothing she wears is ever salvaged: it is taken off first. No luck in
+   * it, so online her page foresees it as the room does it. Asked wrong (no such cell, the bag full): nothing.
+   * @param {{do:import('./sim.js').BagDo, i:number}} a
    */
   act(a) {
     const B = this.bag, i = a.i;
@@ -201,13 +206,26 @@ export class Loot {
       B.push(/** @type {Item} */ (this.worn[i]));
       this.worn[i] = null;
       this.sum();
-    } else if (a.do === 'enchant' || a.do === 'enchantWorn') this.enchant.up(a.do === 'enchant' ? 'bag' : 'worn', i);
+    } else if (a.do === 'salvage' && i < B.length) this.salvage([i]);
+    else if (a.do === 'salvageUnder' && i >= 2 && i <= 6) this.salvage(B.map((it, k) => (it.tier < i && !it.lk ? k : -1)).filter(k => k >= 0));
+    else if (a.do === 'lock' && i < B.length) B[i].lk ? delete B[i].lk : (B[i].lk = 1);
+    else if (a.do === 'enchant' || a.do === 'enchantWorn') this.enchant.up(a.do === 'enchant' ? 'bag' : 'worn', i);
     else if (a.do === 'drop' && i < B.length) this.sim.drops.lay(B.splice(i, 1)[0]);
     else if (a.do === 'dropWorn' && i < SLOTS.length && this.worn[i]) {
       this.sim.drops.lay(/** @type {Item} */ (this.worn[i]));
       this.worn[i] = null;
       this.sum();
     }
+  }
+
+  // the things of these cells of her bag become cubes of their colours (ENCHANT.salvage); told once, with what it gave
+  salvage(cells) {
+    if (!cells.length) return;
+    const gave = [0, 0, 0, 0, 0], gone = new Set(cells);
+    for (const k of cells) gave[this.bag[k].tier - 1] += ENCHANT.salvage[this.bag[k].tier];
+    this.bag = this.bag.filter((_, k) => !gone.has(k));
+    gave.forEach((c, t) => (this.enchant.cubes[t] += c));
+    this.sim.tell('salvaged', { things: cells.length, cubes: gave });
   }
 
   // what she wears and what her pet gives her, summed; her speed follows, and her health keeps its share of the whole

@@ -17,6 +17,9 @@
 //     it), no villa, no event (the road's happenings: fought off only when they come at her), no ring that takes her
 //     elsewhere, no land whose tier her level has not opened; after a fall she hunts elsewhere, and dares no stronger
 //     pack for a while;
+//   - her bag and the smith (shared/autobattle-bag.js): a thing picked up that is better than what she wears is put
+//     on, the rest under the colour the player chose is broken into cubes, and with cubes for a try she walks to a
+//     smith near her and tries the things she wears;
 //   - with a farm zone painted on the map (`setZone`; shared/autobattle-zone.js): only the hunt in it, and her loot; no
 //     stay, no move, no task, no lesson, and never out of it.
 // What it says (`notes`) and what it is at (`status`) the page words. No luck and no clock: the same game gives the
@@ -33,6 +36,8 @@ import { NoobPlayer } from './noob-player.js';
 import { killXp, sees } from './progress.js';
 import { SafeWays, guard, landGuard, handsOnly, bossPack, landOf, landOpen, ringNear, routeOpen, villaNear } from './autobattle-safe.js';
 import { Tasks, keyOf } from './autobattle-tasks.js';
+import { ENCHANT } from './config/enchant.js';
+import { forge, newHand, smithFor, tidy } from './autobattle-bag.js';
 import { farmOf, zoneFoe, zoneIn, zoneKeys, zoneLure, zoneNext, zoneWays } from './autobattle-zone.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -106,6 +111,9 @@ export class AutoBattle extends Autopilot {
     this.away = new Set(); // the creatures she has said she goes away from
     this.counts = { stays: 0, moves: 0, walks: 0, steps: 0, focus: 0 }; // (the report)
     this.errand = 0; // s of her errands since her last stay began (AUTOBATTLE.errands)
+    /** The colour (a tier 2..5) under which her hand breaks the things of her bag into cubes; 0: none (the player's choice: client/autobattle.js). */
+    this.salvage = ENCHANT.under;
+    this.hand = newHand(); // her hand on her bag and at the smith (autobattle-bag.js)
   }
 
   // the time of her errands (a step of a task but her main task's and her focus's) is counted against her stay's
@@ -142,7 +150,7 @@ export class AutoBattle extends Autopilot {
     if (!l) {
       // (back from the lessons: the watchdog's marks anew, she has not been standing all that while)
       if (this.act && this.act.kind === 'lesson') (this.act.done = true), (this.mark = this.now()), (this.marks = [this.mark]);
-      return zoneKeys(this, landGuard(this.sim, guard(this.sim, super.take())));
+      return tidy(this, zoneKeys(this, landGuard(this.sim, guard(this.sim, super.take()))));
     }
     if (!this.act || this.act.kind !== 'lesson') this.begin('lesson', { secs: Infinity, lesson: l.id });
     this.act.lesson = l.id;
@@ -261,6 +269,9 @@ export class AutoBattle extends Autopilot {
     if (was === 'hunt' && a.none && this.want) this.tasks.giveUp(this.want.key, 'none');
     if (was === 'hunt' && !a.none) return this.begin('loot');
     this.heard();
+    // (cubes for a try, a smith near: to his anvil, between two hunts; not with her focus on a task)
+    const smith = was !== 'forge' && !this.focus && !h.inCar ? smithFor(this) : null;
+    if (smith) return (this.hand.forgeAt = this.n + steps(B.forge.again)), this.begin('forge', { to: smith, secs: B.forge.secs });
     const over = !this.stay || this.n >= this.stay.until, s = this.tasks.step(this.focus, { over, left: B.errands.share * B.stay.secs - this.errand, at: this.stay });
     if (s && s.kind === 'kill') return this.huntFor(s);
     this.want = null;
@@ -360,6 +371,7 @@ export class AutoBattle extends Autopilot {
   quest(a) {
     if (a.kind === 'task') return this.task(a);
     if (a.kind === 'walk') return this.walkTo(a);
+    if (a.kind === 'forge') return forge(this, a);
     if (a.kind === 'idle') return void (this.inp = { ...NO_INPUT, aim: this.sim.hero.yaw });
     super.quest(a);
   }
@@ -452,11 +464,13 @@ export class AutoBattle extends Autopilot {
     const band = P.some(p => fit(p) && p.lv >= h.lvl - B.stay.low), low = band ? h.lvl - B.stay.low : 0, any = !!w || !!(/** @type {any} */ (S).wide) || !!Z;
     // (every pack of hers round the place given up of late: one she is out of the sight of, its fallen are back by then:
     // a fallen pack stands again only out of her sight, monsters.js live)
+    // (and never to a place in her sight with nobody alive by it: its pack is not back yet, a hand sees that from afar)
+    const alive = this.sim.monsters.near.filter(m => !m.dead && !m.gone), bare = p => flat(p, h) < A.hunt.seen && !alive.some(m => flat(m, p) < A.hunt.near);
     for (const again of [false, true]) {
       let best = null, bs = 0;
       for (let i = 0; i < P.length; i++) {
         const p = P[i];
-        if ((Z && !Z.mine.has(i)) || !fit(p) || ((this.empty.get(i) || 0) > this.n && !(again && flat(p, h) > MON.far + 10))) continue;
+        if ((Z && !Z.mine.has(i)) || !fit(p) || bare(p) || ((this.empty.get(i) || 0) > this.n && !(again && flat(p, h) > MON.far + 10))) continue;
         const t = task(p);
         if ((p.lv < low || !band) && !t && !any) continue;
         const score = (killXp(h.lvl, p) * (t ? BOT.quest : 1)) / ((flat(p, h) * 1.2) / HERO.run + 25);

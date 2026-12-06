@@ -69,6 +69,12 @@ export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, 
       const meshes = m.dailyMeshes(W);
       return stream.built(meshes).then(() => meshes.forEach(o => heroView.scene.add(o)));
     }).catch(lost('daily-arena-view.js'));
+  // the towns' waystones (a map that has places: shared/waystones.js), in the scene once their shader is built
+  if (W && W.sites && W.sites.length)
+    import('./way-stones.js').then(m => {
+      const meshes = m.stoneMeshes(W);
+      return stream.built(meshes).then(() => meshes.forEach(o => heroView.scene.add(o)));
+    }).catch(lost('way-stones.js'));
   // the town's grey boxes (a map that has a town: shared/town.js), in the scene once their shader is built
   if (W && W.town)
     import('./town-view.js').then(m => {

@@ -48,15 +48,16 @@ function along(p, x0, z0, dx, dz, len) {
 /**
  * How far over the land an arrow from (x, y, z), its height, goes along (dx, dz), rising dy a metre, before a wall or
  * the land stops it; `far` at most. What it passes over is no wall to it (a rock, a low roof), nor what hangs over it.
+ * walls: false, only the land stops it (the bot's question «is the ground in my shot's way?»: walls it asks of its own).
  * @param {any} W  the map
  */
-export function reach(W, x, y, z, dx, dz, dy, far) {
+export function reach(W, x, y, z, dx, dz, dy, far, walls = true) {
   const step = ARCHER.arrow.probe, G = ARCHER.arrow.graze, under = !!(W.underAt && W.underAt(x, z, y)); // (under the land only what was dug stops it: grid.js)
   for (let s = step; s <= far; s += step) {
     const px = x + dx * s, py = y + dy * s, pz = z + dz * s;
     // (the land over it by more than a graze: floorAt answers the ground for a point under it; a tuft or a bump the arrow
     // only grazes does not stop it, or every shot along a slope at a creature's middle would stick)
-    if (W.col.blocked(px, pz, true, py, under) || floorAt(W, px, pz, py + G) > py + G) return s - step;
+    if ((walls && W.col.blocked(px, pz, true, py, under)) || floorAt(W, px, pz, py + G) > py + G) return s - step;
   }
   return far;
 }

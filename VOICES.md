@@ -42,6 +42,7 @@ Called from another world by «Зов» to kill Bane (`LORE.md`). She talks litt
 | Смотрительница Ольга (keeper) | keeps the lighthouse east of Тихая Гавань; sleeps by day, counts skeletons at night | calm, a lonely dry wit, talks of her lamp as of a person; «Днём сплю, ночью свечу. Ты меня разбудила, между прочим.» |
 | Разведчица Зоряна (scout) | holds Южная застава north of Hope alone; writes reports | a report: sides of the world, kilometres, counts; grim jokes; «Мне нужно двенадцать трупов. Людей у меня — я.» |
 | Кузнец Демид (smith) | Hope's smith north of its square; sharpens her things too | loud, proud of his work, never leaves the forge, threatens with jokes; «Уронишь — перекую об твою голову.» |
+| Кузнецы городов (smith-<town>: Прохор, Зарема, Ждан, Айдар, Варвара, Тит, Борислав) | a smith by the square of every other town (`config/quests.js SMITHS`); no task, only the anvil | one line for all seven, **never a past tense of their own**: the anvil, the cubes, a dry threat; «Сломать не сломаю — кубы сожгу, это да.» |
 | Хозяева дворов (host1..: Дарина, Потап, Милава) | keep the roadside inns; live off the carts | one set of words for all three: trade, guests, prices; **never a past tense of their own** (a woman and a man say the same line); «Обоз мимо — значит, ни гостей, ни денег.» |
 | Мельники (miller1..: Савва, Улита, Гордей) | grind by the wind beside the inns | one set of words for all three, no past tense of their own: wind, flour, superstition laughed at and kept; «Ветра нет — сижу, ругаю небо.» |
 

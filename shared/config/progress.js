@@ -14,7 +14,10 @@ export const MAX_LEVEL = 100;
  * The experience from one level to the next: base × level × grow^level (it grows with every level, and faster and
  * faster: level 1 → 2 takes 36, level 50 → 51 takes ~19 500, level 99 → 100 ~420 000).
  */
-export const NEED = { base: 34, grow: 1.05 };
+export const NEED = { base: 34, grow: 1.05, hunt: { from: 5, full: 10, k: 2.2 } };
+// hunt: the island's fields give `k` times the kills a minute the trainee island's lessons do (ISLE.packs: the hunt's
+// pace), so a level costs `k` times as much from level `full` on, growing to it from level `from` (the level she
+// comes to the island with: the trainee island's own levels cost what they did); the levels' pace stays what it was.
 
 /**
  * A kill (shared/progress.js killXp): (base + per × the creature's level) × its tier's own share (a stronger tier is a
@@ -46,8 +49,14 @@ export const RANKS = /** @type {const} */ ({ D: 1, C: 22, B: 45, A: 60, S: 90 })
  */
 export const BANDS = /** @type {const} */ ({ D: [1, 20], C: [15, 40], B: [30, 55], A: [45, 75], S: [60, 100] });
 
-/** A creature has this share more health and blow for each level over the first of its tier's band. */
-export const MON_GROW = { hp: 0.04, dmg: 0.03 };
+/**
+ * A creature has this share more health and blow for each level over the first of its tier's band; and `worn` more
+ * health for each level of its own over the first, whatever its tier: what a heroine of that level wears of what she
+ * found (her things give her blow as much again as her levels do: without it a creature knew nothing of her gear, she
+ * felled it in a second or two and nothing could hurt her; tools/hunt-pace-test.js holds it). Its blow knows nothing
+ * of her gear: what she wears is her answer to how many of them come at once (ISLE.packs).
+ */
+export const MON_GROW = { hp: 0.04, dmg: 0.03, worn: 0.02 };
 
 /** The developer's keys for her level (client/progress-hud.js): one level, or `jump` with Shift. */
 export const DEV_LEVEL = { jump: 10 };

@@ -7,6 +7,7 @@ import { TICK, HERO, SLASH } from '../shared/config/core.js';
 import { FORMS } from '../shared/config/forms.js';
 import { MON, SPECIES, TIER, TIERS, FIGHT, PET, RAID, LOOT, SLOTS, AFFIX, AIL, AILS, CARDS } from '../shared/config/bestiary.js';
 import { BANDS } from '../shared/config/progress.js';
+import { monGrow } from '../shared/progress.js';
 import { KITS, PETS } from '../shared/config/pets.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { kindsOf, slamR } from '../shared/monsters.js';
@@ -551,7 +552,7 @@ test('an invasion comes into the city she is in: a crowd of every tier on a stre
   const S = SPECIES[R.boss.kind], e = sim.events.at(-1);
   assert.ok(e.kind === 'raid' && e.city === 'Мид-Сити' && e.name === S.name, 'the invasion is not told of');
   assert.ok(R.boss.boss && R.boss.h >= 3 * HERO.h && R.boss.h <= 4 * HERO.h, `the leader is ${(R.boss.h / HERO.h).toFixed(1)} times her height`);
-  assert.ok(R.boss.max === S.hp * RAID.hp && R.boss.dmg === S.dmg * RAID.dmg && R.boss.r > S.r * 1.3, 'the leader is not the stronger for being one');
+  assert.ok(R.boss.max === Math.round(S.hp * RAID.hp * monGrow(S.tier, R.boss.lv).hp) && R.boss.dmg === S.dmg * RAID.dmg * monGrow(S.tier, R.boss.lv).dmg && R.boss.r > S.r * 1.3, 'the leader is not the stronger for being one'); // (of its level: its health knows of her gear, MON_GROW.worn)
   assert.ok(R.boss.max / (SLASH.dmg / SLASH.cd) >= 25, 'her blade alone fells the leader in under half a minute');
   for (const m of [R.boss, ...R.mob]) {
     assert.ok(SPECIES[m.kind] && m.raid && sim.monsters.loose.includes(m));

@@ -91,6 +91,7 @@ import { MapWay, arrive, wayAddress, inFlight } from './map-way.js';
 import { splashStep, splashDone } from './splash.js';
 import { buildDrillNames } from './drill-names.js';
 import { rightMap, hearLevel } from './which-game.js';
+import { outfit } from '../shared/noob.js';
 import { openClasses } from '../shared/classes.js';
 import { Menu } from './menu.js';
 import { Clips } from './clip.js';
@@ -168,7 +169,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   Object.assign(document.getElementById('mode'), { href: net ? (onlineOnly() ? './?solo' : './') : './?online', textContent: net ? 'Одиночная игра' : 'Играть онлайн — с другими игроками', hidden: false, onclick: e => e.stopPropagation() });
   // her things, her cards and her pet, kept in this browser between visits (not online: there nothing of hers is hers yet)
   const saver = net ? null : new Saver(sim);
-  if (saver) saver.load(), addEventListener('pagehide', () => saver.flush()), menu.whose(sim.hero); // («Продолжить: Лучник · ур. 18»)
+  // (nothing kept: a new game; while the trainee island is shut she begins on the big island in white things: noob.js outfit)
+  if (saver) saver.load(new URLSearchParams(location.search).has('at')) === 'none' && outfit(sim), addEventListener('pagehide', () => saver.flush()), menu.whose(sim.hero); // («Продолжить: Лучник · ур. 18»)
   if (!net) sim.quests.begin(); // her tasks (shared/quests.js); a new heroine stands out of the town (online the server begins them: link.js takes its word)
   // the portals to the other map (shared/map-ways.js): she goes through one (the page loads that map; online the room
   // of that map, server/net.js), and one who came through stands before its twin here (online the room's word as well)
@@ -236,6 +238,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const sky = new DayNight(scene, sun, W, buildingMats);
   atmo.stage({ renderer, scene, sun }, sky); // its light by the hour, its sky, the sky's pictures its cars mirror
   const weather = atmo.look.paint && atmo.look.paint.weather ? new Weather(scene, atmo, W.seed) : null; // a storm front comes and goes, by the room's step (shared/weather.js): the painted looks'
+  const gloom = old || !atmo.look.paint ? null : (await import('./gloom.js')).gloomSky(atmo, scene); // the sky by the land: heavier and darker towards МИД (client/gloom.js; the painted looks')
   land.update(sim.hero.x, sim.hero.z, 0, true); // (the land round where she starts, all at once)
   if (grass) grass.update(sim.hero, true); // (and its grass: it takes the land's colours)
   await say('city');
@@ -299,6 +302,9 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // the daily boss's board by the challenge stone, and her choice (client/daily-view.js: fetched after the game has begun)
   let dailyView = /** @type {import('./daily-view.js').DailyView | null} */ (null);
   if (W.dailyStone) import('./daily-view.js').then(m => (dailyView = new m.DailyView(sim, talk))).catch(e => console.error('daily-view.js', e));
+  // a waystone's board, and the town she chose (client/way-board.js: fetched after the game has begun)
+  let wayBoard = /** @type {import('./way-board.js').WayBoard | null} */ (null);
+  if (W.sites && W.sites.length) import('./way-board.js').then(m => (wayBoard = new m.WayBoard(sim, talk))).catch(e => console.error('way-board.js', e));
   const intro = new Intro(sim, talk, !!net); // a new heroine's opening film, once (client/intro.js)
   const journal = new JournalView(sim, hud, talk); // her journal on J: her tasks, the world's notes (client/journal.js)
   const progressHud = new ProgressHud(sim, net, input); // her rank, level and experience; the developer's keys for her level
@@ -312,6 +318,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const touch = touchComing ? new (await touchComing).Touch({ sim, input, cam, talk, journal, worldMap }) : null; // (a phone: fingers give the keys)
   const farm = new MapZone(worldMap, mapName()); // the auto-battle's farm zone, painted on the map (client/map-zone.js)
   const auto = pilot ? null : new AutoView({ sim, net, input, cam, hud, journal, touch, farm }); // the auto-battle: B, a phone's «Ещё»; a task pressed in the journal (client/autobattle.js)
+  if (auto) questView.auto = () => auto.on; // (its side tasks' talks are no scenes while it plays)
   for (const first of ['pointerdown', 'keydown', 'touchend']) addEventListener(first, () => sound.wake()); // (a finger lets the sound be heard only as it is lifted)
   addEventListener('keydown', e => e.code === 'KeyN' && !e.repeat && !e.ctrlKey && input.locked && hud.note(sound.toggle() ? 'Звук включён' : 'Звук выключен'));
   // the step the day's hour is of: the room's online (as her page draws the others, and on to now), the Sim's alone
@@ -371,6 +378,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
         const inp = playing && !talk.on && !(noobView && noobView.sailing) ? (pilot ? pilot.take() : input.take(cam.yaw, ray, spellsOf(sim.hero), tilt)) : { ...NO_INPUT, aim: cam.yaw };
         inp.spec = specView.take(); // (her answer to the elder: a key of hers, sent online as the rest)
         inp.daily = dailyView ? dailyView.take() : null; // (the boss of the day she chose at the stone: the same)
+        const way = wayBoard && wayBoard.take(); // (the town she chose at a waystone: an asking, as her bag's)
+        if (way) inp.bag = way;
         if (net) net.step(inp);
         else sim.step(inp);
         now = pose();
@@ -438,6 +447,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     city.update(eye.x, eye.z, BUDGET.city);
     farMt.update(eye, land.loadR, t, sky.night); // (the island's spire glows by the hour: the night of the frame before)
     if (day.on) game.clock = clockAt(day.hour(net ? dayStep() : sim.tick + part), DAY); // (a look whose day goes round)
+    if (gloom) gloom.update(eye.x, eye.z, dt); // (after the map's fog is set, before the weather's murk and the day's light)
     if (weather) weather.update(net ? dayStep() : sim.tick + part, !!W.dunAt(eye.x, eye.z), camera); // (after the map's fog is set, before the day's light: the rain's murk, the storm's tint)
     sky.update(game.clock, feet, eye);
     atmo.update(); // (the look's light: after the day has set its own, before the forest and a dungeon blend theirs in)
@@ -470,6 +480,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (noobView) noobView.update(dt, t);
     specView.update();
     if (dailyView) dailyView.update();
+    if (wayBoard) wayBoard.update();
     if (!net) sim.daily.day = dayOf(Date.now()); // (today, alone by the browser's clock; online the room's word: the Sim has no clock)
     journal.update();
     kills.update(sim, dt);
@@ -510,7 +521,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, farm, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream };
+  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, gloom, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, farm, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream, get wayBoard() { return wayBoard; } };
   Object.assign(window, { game });
   return game;
 }

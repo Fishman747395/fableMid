@@ -16,6 +16,9 @@ const { hourAt } = await import('../shared/daytime.js');
 const { lampsOf } = await import('../client/night-lights.js');
 const { painted, paintWater, dressFigure, U } = await import('../client/paint.js');
 const { cloudsOf } = await import('../client/clouds.js');
+const { gloomSky, gloomRow, GLOOM_SKY } = await import('../client/gloom.js');
+const { gloomAt } = await import('../shared/worldgen/cover.js');
+const { MID } = await import('../shared/config/worldgen.js');
 const { Grass } = await import('../client/grass.js');
 const { W } = await import('./lib/creatures.js');
 
@@ -174,6 +177,55 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   }
   assert.ok(off < a.n * 0.02, `${off} of ${a.n} lamps stand neither over the ground nor on a deck`);
   console.log(`  ok  ${a.n} lamps along the streets and the footways of ${W.home.city.name} (every ${A.every} and ${A.walk.every} m), the same from the same map, each over its ground`);
+}
+
+{
+  // the sky by the land (client/gloom.js): heavier and darker towards МИД, and never less to see
+  const real = { ...THREE.ShaderChunk }, lumOf = c => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  assert.equal(gloomSky(new Atmosphere('low'), lamps().scene, ''), null, 'the look «low» has a sky by the land');
+  const at = new Atmosphere('high'), S = lamps(), sky = gloomSky(at, S.scene, ''), far = S.scene.fog.far;
+  assert.ok(sky && at.tint === sky && at.gloom === sky);
+  const plain = JSON.stringify(at.at(12));
+  const shore = [MID[0], MID[1] + 7000], lands = [7000, 5000, 3000, 2000, 1000, 400, 0].map(r => [MID[0], MID[1] + r]);
+  assert.ok(gloomAt(...shore) === 0 && gloomAt(MID[0], MID[1]) === 1, 'the gradient is not 0 on the shore and 1 at МИД');
+  sky.update(...shore, 1);
+  assert.equal(JSON.stringify(at.at(12)), plain, 'the shore\'s sky is not the hour\'s own');
+  assert.equal(S.scene.fog.far, far, 'the shore\'s haze is nearer');
+  // from the shore to МИД at noon: the horizon and the zenith darker with every land, the clouds over more of the sky;
+  // the light on the land (the sun's and the sky's, through the exposure) stays over a share of the shore's
+  const seen = R => (R.sunI * lumOf(R.sun) + R.sky * lumOf(R.skyC)) * R.exp, u = { uGloom: { value: new THREE.Vector2() } };
+  let was = null, shoreFog = 0;
+  const said = [];
+  for (const [x, z] of lands) {
+    S.scene.fog.far = far;
+    sky.update(x, z, 1000); // (long after she came)
+    const R = at.at(12), now = { fog: lumOf(R.fog), top: lumOf(R.zenith), light: seen(R), far: S.scene.fog.far };
+    sky.dress(u, null);
+    now.cover = u.uGloom.value.x;
+    if (was) assert.ok(now.fog <= was.fog && now.top <= was.top && now.cover >= was.cover && now.far <= was.far, `the sky ${Math.round(gloomAt(x, z) * 100)} % dark is not heavier than the land's before it`);
+    was = was || now;
+    assert.ok(now.light > 0.55 * was.light, 'a dark land is lit less than 55 % of the shore: darker is colour, never less to see');
+    shoreFog = shoreFog || now.fog;
+    said.push(`${sky.g.toFixed(2)}: ${(now.fog / shoreFog).toFixed(2)}`);
+    was = { ...now, light: was.light };
+  }
+  const mid = at.at(12), noonFog = lumOf(mid.fog), red = mid.fog.r > mid.fog.b;
+  assert.ok(red, 'МИД\'s horizon is not the fire\'s colour');
+  // the night keeps most of its light; a leap of hers is eased, never a jump
+  sky.update(...shore, 1000);
+  const night0 = lumOf(at.at(0).fog);
+  sky.update(MID[0], MID[1], 1000);
+  assert.ok(lumOf(at.at(0).fog) > 0.6 * night0, 'МИД\'s night is blind');
+  sky.update(...shore, 0.016);
+  assert.ok(sky.g < 1 && sky.g > 1 - 2 * 0.016 / GLOOM_SKY.ease, 'the sky jumped as she leapt');
+  // a picture's: the address stands it
+  Object.assign(THREE.ShaderChunk, real);
+  const stood = gloomSky(new Atmosphere('high'), lamps().scene, '?gloom=0.5');
+  stood.update(...shore, 1);
+  assert.equal(stood.g, 0.5);
+  assert.ok(gloomRow(GLOOM_SKY, 0).fogK === 0 && gloomRow(GLOOM_SKY, 0).cover === 0);
+  Object.assign(THREE.ShaderChunk, real);
+  console.log(`  ok  the sky by the land: «low» has none; the shore's is the hour's own; towards МИД the horizon, the zenith and the haze only darken and the clouds only close (the horizon's brightness of the shore's, by darkness: ${said.join(', ')}; at МИД ${noonFog.toFixed(3)}, the fire's colour), the land's light stays over 55 %, the night over 60 %; a leap is eased`);
 }
 
 {

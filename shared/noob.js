@@ -12,16 +12,36 @@
 // `solo` false, rivals.js arena) is passed over.
 // No clock, no Math.random: her state, the steps, a stream of its own for the chest's thing.
 import { NOOB, LESSONS } from './config/noob.js';
-import { SPECIES, DROPS } from './config/bestiary.js';
+import { SPECIES, DROPS, SLOTS } from './config/bestiary.js';
 import { need, gainXp } from './progress.js';
-import { itemName } from './loot.js';
+import { itemName, levelShare } from './loot.js';
 import { rng } from './noise.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Has a heroine of this level and experience reached a lesson's mark? @param {{lvl:number, xp:number}} h @param {number[]} to */
 export const reached = (h, to) => h.lvl > to[0] || (h.lvl === to[0] && h.xp >= Math.floor(need(to[0]) * to[1]));
-/** Does a new game of this level begin on the trainee island (under NOOB.done), not in Город Надежды? @param {unknown} lvl */
-export const beginsOnNoob = lvl => !(/** @type {number} */ (lvl) >= NOOB.done);
+/** Does a new game of this level begin on the trainee island (it is open, and she is under NOOB.done), not in Город Надежды? @param {unknown} lvl */
+export const beginsOnNoob = lvl => NOOB.open && !(/** @type {number} */ (lvl) >= NOOB.done);
+/**
+ * A new heroine on the big island while the trainee island is shut (NOOB.open false): she begins as its ship would
+ * have left her, of level NOOB.done (the first zone is made for it: under it nothing there is hers to hunt), and in
+ * a white thing (NOOB.kit) in every slot, her health and mana whole. The page calls it for a new game alone (no record
+ * kept), the room for a player who has no record yet. Elsewhere, with the island open, or once she wears something:
+ * nothing. True: she was set so.
+ * @param {import('./sim.js').Sim} sim
+ */
+export function outfit(sim) {
+  const L = sim.loot, { tier, lv } = NOOB.kit;
+  if (NOOB.open || sim.world.noob || !sim.world.island || L.worn.some(Boolean)) return false;
+  const h = sim.hero;
+  h.lvl = Math.max(h.lvl, NOOB.done);
+  h.xp = 0;
+  L.worn = SLOTS.map((S, slot) => ({ slot, tier, lv, v: +(S.v[tier] * levelShare(tier, lv)).toFixed(2), af: [] }));
+  L.sum();
+  h.hp = L.hpMax;
+  h.mp = L.mpMax;
+  return true;
+}
 /** The thing of the lessons' chest in a list of things (her bag, what she wears), or a better one of its slot; or undefined. */
 const bladeIn = list => list.find(it => it && it.slot === NOOB.chest.slot && it.tier >= NOOB.chest.tier);
 

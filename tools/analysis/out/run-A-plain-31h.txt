@@ -1,0 +1,35 @@
+hours  lvl  kills/min  xp/min  fight% go% drive% rest% talk% dead%  ran km  drove km  deaths  lands
+  1.0   16      3.20     125    14   76    8    0    1    0    21.2      5.0      0   meadows 51, hope 6, desert 3  other:
+  2.0   25      4.03     269    17   76    7    0    0    0    18.3      4.0      0   desert 29, woods 27, meadows 4  other:
+  3.0   28      2.97     194    11   59   29    1    0    0    14.0     17.2      0   woods 53, meadows 6, hope 1  other:
+  4.0   31      2.60     224     9   67   24    1    0    0    17.3     14.6      0   woods 33, desert 21, meadows 4, swamps 2  other:
+  5.0   35      2.40     312    12   80    3    5    0    0    22.0      1.7      0   swamps 43, woods 17  other:flee    0
+  6.0   38      2.63     404    20   61    7   10    0    0    15.1      4.7      0   swamps 60  other:flee    1
+  7.0   41      2.58     469    18   68    3    9    0    0    16.8      2.3      0   swamps 60  other:flee    1
+  8.0   43      2.28     314    14   75    7    3    0    0    20.1      4.4      0   swamps 38, ice 22  other:flee    0
+  9.0   44      1.70     331    19   64    1   15    0    0    17.9      0.6      0   ice 60  other:flee    2
+ 10.0   45      1.10     262    25   51    0   21    0    0    16.1      0.0      0   ice 60  other:flee    3
+ 11.0   47      1.60     390    17   70    0   12    0    0    20.0      0.0      0   ice 60  other:flee    1
+ 12.0   48      1.93     369    17   74    2    7    0    0    21.1      1.0      0   ice 60  other:flee    1
+ 13.0   50      2.50     404    18   79    0    3    0    0    20.9      0.0      0   ice 60  other:flee    0
+ 14.0   51      2.47     449    24   69    0    7    0    0    17.8      0.0      0   ice 60  other:flee    1
+ 15.0   52      2.12     379    20   69    0    9    0    0    18.5      0.0      0   ice 60  other:flee    1
+ 16.0   53      2.27     394    22   65    3    9    0    0    17.6      2.0      0   ice 59, swamps 1  other:flee    1
+ 17.0   54      2.25     278    18   77    0    5    0    0    21.7      0.0      1   ice 60  other:flee    1
+ 18.0   55      2.03     314    19   70    0    9    0    0    19.5      0.0      1   ice 60  other:flee    1
+ 19.0   55      0.57     120    28   31    4   31    0    0    11.4      2.7      1   crags 41, swamps 15, ice 4  other:flee    5
+ 20.0   55      0.68     142    29   37    0   29    0    0    12.7      0.0      1   crags 60  other:flee    5
+ 21.0   55      0.32      69    28   33    0   32    0    0    13.7      0.0      1   crags 60  other:flee    8
+ 22.0   56      0.67     151    25   46    0   25    0    0    14.4      0.0      1   crags 60  other:flee    5
+ 23.0   56      1.13     256    27   46    0   23    0    0    13.8      0.0      1   crags 60  other:flee    4
+ 24.0   57      1.05     238    30   38    0   28    0    0    12.0      0.0      1   crags 60  other:flee    5
+ 25.0   57      1.13     262    27   46    0   23    0    0    14.0      0.0      1   crags 59, rim 1  other:flee    4
+ 26.0   58      1.27     265    28   43    0   24    0    0    13.3      0.0      1   crags 60  other:flee    4
+ 27.0   58      1.48     324    27   51    0   19    0    0    14.6      0.0      1   crags 59, rim 1  other:flee    3
+ 28.0   59      1.35     283    28   47    0   21    0    0    14.0      0.0      1   crags 60  other:flee    4
+ 29.0   59      1.48     297    25   55    0   18    0    0    15.5      0.0      1   crags 59, rim 1  other:flee    3
+ 30.0   60      1.20     247    22   57    3   16    0    0    16.9      1.8      1   crags 53, rim 4, swamps 2, heart 1  other:flee    2
+ 31.0   60      0.18      50     3   92    3    1    0    0    25.8      1.7      1   rift 45, heart 8, crags 4, rim 2, pass 1  other:flee    0
+ 32.0   60      0.00       0     0  100    0    0    0    0    27.1      0.0      1   rift 60  other:flee    0
+longest stretch of minutes with no kill: 104 ending at minute 1920 ; minutes with no kill: 681 of 1920
+minute each level was reached: 5:1 7:6 8:11 9:15 10:18 11:24 12:29 13:33 14:41 15:46 16:53 17:61 18:65 19:70 20:77 21:82 22:88 23:99 24:112 25:119 26:129 27:144 28:164 29:187 30:196 31:217 32:248 33:269 34:286 35:299 36:315 37:333 38:351 39:370 40:387 41:406 42:433 43:468 44:508 45:547 46:601 47:639 48:681 49:727 50:773 51:814 52:867 53:920 54:983 55:1072 56:1315 57:1436 58:1536 59:1669 60:1788

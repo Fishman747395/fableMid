@@ -10,9 +10,10 @@
 // a picture, as her own is: it wears the shader built for hers at the start, so none is built when he comes.
 import * as THREE from 'three';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
-import { NPCS, SIDES } from '../shared/config/quests.js';
+import { NPCS, SIDES, SMITHS } from '../shared/config/quests.js';
 import { STOP_LOOK } from './stop-words.js';
 import { HOPE_LOOK } from './hope-words.js';
+import { TOWN_LOOK } from './town-words.js';
 import { paintCopy } from './peds-view.js';
 import { npcAt, thingAt } from '../shared/quest-places.js';
 import { turnTo } from '../shared/hero.js';
@@ -45,7 +46,8 @@ export const LOOK = {
   // a task's thing on the ground: a sack `sack` m across, its spark `spark` m over the ground, `glint` m across
   thing: { sack: 0.42, cloth: 0x8a6a44, spark: 0.95, glint: 0.16 },
 };
-Object.assign(LOOK, STOP_LOOK, HOPE_LOOK); // (the hosts and the millers of the first zone's stops: client/stop-words.js; the people who walk the town of Hope: client/hope-words.js)
+for (const k of SMITHS) LOOK[`smith-${k}`] = LOOK.smith; // (the other towns' smiths: Демид's look, until each has his own)
+Object.assign(LOOK, STOP_LOOK, HOPE_LOOK, TOWN_LOOK); // (the hosts and the millers of the first zone's stops: client/stop-words.js; the people who walk the town of Hope: client/hope-words.js)
 const STRIDE = 1.4; // m/s at which the people's walk clip looks right (client/peds-view.js LOOK.stride): slower or faster, the clip is too
 const GONE = 1e-3; // (the scale of what is not shown: drawn, all but nothing)
 

@@ -14,6 +14,13 @@ import { roadsPrint } from '../shared/island-roads.js';
 import { Room } from '../server/room.js';
 import { duel } from './lib/online.js';
 import { MON } from '../shared/config/bestiary.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Players } from '../server/players.js';
+import { setLevel } from '../shared/progress.js';
+import { KEEP } from '../shared/config/progress.js';
+import { stonesOf } from '../shared/waystones.js';
 
 const I = buildIsland(), PAGE = buildIsland(); // the room's island, and one a page built for itself
 const tests = [], test = (name, fn) => tests.push({ name, fn });
@@ -167,6 +174,77 @@ test('her car online on the island\'s ground (C calls it): over a fair network h
 });
 
 let failed = 0;
+// ---- where she left, and the waystones, online (shared/waystones.js; her record: server/players.js) ----
+const steps = (room, ps, n, keys = () => NO_INPUT) => {
+  for (let i = 0; i < n; i++) (ps.forEach((p, j) => room.input(p, [packInput(p.seq + 1, keys(j, i))])), room.step());
+};
+test('her place is kept on the server: the key of the town she was by and the towns she has found, never her x and z; back, the room puts her there, a second one beside her; a new player, an old record, a spoiled or an unknown key, a land closed to her level: where the game begins, her level kept', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'room-')), room = new Room(I, new Players(dir));
+  room.herd.packs = [];
+  const winter = I.sites.find(s => s.key === 'winter'), file = k => JSON.parse(fs.readFileSync(path.join(dir, k + '.json'), 'utf8'));
+  const p = room.join(() => {}, () => {}, 'k-place');
+  assert.ok(Math.hypot(p.sim.hero.x - S.x, p.sim.hero.z - S.z) < 5, 'a new player does not come in where the game begins');
+  steps(room, [p], 31); // (the port is found as she begins)
+  setLevel(p.sim, 45);
+  put(p.sim.hero, winter.x + 20, winter.z + 10, 0);
+  steps(room, [p], Math.round(KEEP.every / TICK) + 1);
+  const rec = file('k-place');
+  assert.deepEqual([rec.at, rec.found], ['winter', ['harbour', 'winter']], 'her town and the towns she has found were not written');
+  for (const word of ['x', 'z', 'y', 'pos']) assert.ok(!(word in rec), `her record keeps «${word}»`);
+  room.leave(p.id);
+  const got = [], q = room.join(m => got.push(JSON.parse(JSON.stringify(m))), () => {}, 'k-place'), far = h => Math.hypot(h.x - winter.rise.x, h.z - winter.rise.z);
+  assert.ok(far(q.sim.hero) < 3 && Math.abs(q.sim.hero.y - I.surfaceAt(q.sim.hero.x, q.sim.hero.z)) < 0.5, `back, she is ${far(q.sim.hero).toFixed(0)} m from where Зимовье has her rise`);
+  steps(room, [q], 3);
+  assert.deepEqual(got.find(m => m.t === 's' && m.me.found).me.found, ['harbour', 'winter'], 'her page was not sent the towns she has found');
+  // (another who left there comes in beside her, in nobody)
+  fs.writeFileSync(path.join(dir, 'k-two.json'), JSON.stringify({ v: 1, lvl: 50, xp: 0, at: 'winter' }));
+  const two = room.join(() => {}, () => {}, 'k-two'), gap = Math.hypot(two.sim.hero.x - q.sim.hero.x, two.sim.hero.z - q.sim.hero.z);
+  assert.ok(far(two.sim.hero) < 8 && gap >= 2 * HERO.r, `a second one comes in ${gap.toFixed(2)} m from the first`);
+  // (records that put her nowhere: where the game begins, with her level)
+  const bad = { old: { v: 1, lvl: 45, xp: 3 }, unknown: { v: 1, lvl: 45, xp: 3, at: 'atlantis' }, spoiled: { v: 1, lvl: 45, xp: 3, at: { x: 9, z: 9 }, found: 'all' }, closed: { v: 1, lvl: 12, xp: 3, at: 'winter' }, port: { v: 1, lvl: 45, xp: 3, at: 'harbour' } };
+  for (const k in bad) {
+    fs.writeFileSync(path.join(dir, `k-${k}.json`), JSON.stringify(bad[k]));
+    const r = room.join(() => {}, () => {}, `k-${k}`);
+    assert.ok(Math.hypot(r.sim.hero.x - S.x, r.sim.hero.z - S.z) < 12 && r.sim.hero.lvl === bad[k].lvl && r.sim.stones.found.length === 0, `${k}: she is not where the game begins, or her level was lost`);
+    room.leave(r.id);
+  }
+  // (come through a portal: before its twin, whatever her record keeps)
+  const door = I.portals.find(o => o.map && o.key), came = room.join(() => {}, () => {}, 'k-two2', { from: 'k-two', at: door.key });
+  assert.ok(Math.hypot(came.sim.hero.x - door.to.x, came.sim.hero.z - door.to.z) < 8, 'come through a portal, she was put in her town');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('a waystone online: F by a town\'s stone shows its board (her own key: no news); her asking moves her in the room\'s game to a town she has found, never to one not found or closed; over a network her page foresees the step and both end in the same place', () => {
+  const stones = stonesOf(I), at = k => stones.findIndex(s => s.key === k), room = new Room(I);
+  room.herd.packs = [];
+  const got = [], p = room.join(m => got.push(JSON.parse(JSON.stringify(m)))), h = p.sim.hero, hope = stones[at('hope')], sands = stones[at('sands')];
+  setLevel(p.sim, 20);
+  put(h, hope.x + 2, hope.z, 0);
+  steps(room, [p], 31);
+  assert.ok(p.sim.stones.found.includes('hope'), 'the town she stands in was not found in the room\'s game');
+  steps(room, [p], 1, () => input({ use: true }));
+  assert.equal(p.sim.events.at(-1).kind, 'wayBoard', 'F by the stone did not show its board');
+  steps(room, [p], 1, () => input({ bag: { do: 'way', i: at('sands') } }));
+  assert.ok(Math.hypot(h.x - hope.x, h.z - hope.z) < 4, 'the room took her to a town she has not stood in');
+  p.sim.stones.found.push('sands', 'winter');
+  steps(room, [p], 1, () => input({ bag: { do: 'way', i: at('winter') } }));
+  assert.ok(Math.hypot(h.x - hope.x, h.z - hope.z) < 4, 'the room took her into a land her level has not opened');
+  steps(room, [p], 2, (j, i) => (i ? NO_INPUT : input({ bag: { do: 'way', i: at('sands') } })));
+  assert.ok(Math.hypot(h.x - sands.site.rise.x, h.z - sands.site.rise.z) < 3, 'the room did not take her to the town she chose');
+  assert.ok(!got.filter(m => m.t === 's').flatMap(m => m.news).some(e => e.kind.startsWith('way')), 'what her own keys did at the stone came as news too');
+  // two pages over a network: the first, by Hope's stone with Sands found, asks once
+  let asked = false;
+  const { pages } = duel(5, { base: 40, jitter: 10 }, (me, other, t, first) => (first && t > 2000 && !asked ? ((asked = true), input({ bag: { do: 'way', i: at('sands') } })) : NO_INPUT), 7, c => setLevel(c.p.sim, 20), (r => ((r.herd.packs = []), r))(new Room(I)), (A, B, cs) => {
+    put(A, hope.x + 2, hope.z, 0);
+    put(B, hope.x + 8, hope.z + 6, 0);
+    cs[0].p.sim.stones.found = ['harbour', 'hope', 'sands'];
+  });
+  const [c] = pages, mine = c.link.sim.hero, hers = c.p.sim.hero;
+  assert.ok(Math.hypot(hers.x - sands.site.rise.x, hers.z - sands.site.rise.z) < 3 && Math.hypot(mine.x - hers.x, mine.z - hers.z) < 0.01, `her page has her ${Math.hypot(mine.x - hers.x, mine.z - hers.z).toFixed(2)} m from where the room has her`);
+  assert.ok(c.link.sim.events.filter(e => e.kind === 'wayTook').length === 1 && c.link.sim.stones.found.join() === 'harbour,hope,sands', 'her page told the step twice or never, or has not the towns she has found');
+  assert.ok(c.link.stats.fixMax < 0.5, `her page was put right by ${c.link.stats.fixMax.toFixed(2)} m for the step`);
+});
+
 const only = process.argv[2];
 for (const { name, fn } of tests) {
   if (only && !name.includes(only)) continue;

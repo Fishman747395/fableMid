@@ -79,7 +79,7 @@ function skyMaterial(S, C, mirror, W = null) {
   const v = () => ({ value: new THREE.Vector3(0, 1, 0) }), c = () => ({ value: new THREE.Color() }), n = () => ({ value: 0 });
   return new THREE.ShaderMaterial({
     uniforms: { uHorizon: c(), uZenith: c(), uBand: c(), uBandK: n(), uSun: v(), uSunCol: c(), uWarm: n(), uDisc: n(), uMoon: v(), uMoonK: n(), uDim: { value: 1 }, uFloor: c(), uTime: n(),
-      uWxEdge: { value: new THREE.Vector2(99, 99) }, uWx: { value: new THREE.Vector4() }, uWxDeck: c(), uWxLit: c(), uWxGap: c() },
+      uGloom: { value: new THREE.Vector2() }, uWxEdge: { value: new THREE.Vector2(99, 99) }, uWx: { value: new THREE.Vector4() }, uWxDeck: c(), uWxLit: c(), uWxGap: c() },
     defines: mirror ? { LOOK_MIRROR: 1 } : W ? { LOOK_WEATHER: 1 } : {},
     side: THREE.BackSide,
     depthWrite: false,
@@ -92,6 +92,7 @@ void main() {
 }`,
     fragmentShader: `uniform vec3 uHorizon, uZenith, uBand, uSunCol, uSun, uMoon, uFloor;
 uniform float uTime, uBandK, uWarm, uDisc, uMoonK, uDim;
+uniform vec2 uGloom; // the land's own sky (client/gloom.js): how much more of it the clouds take, how much less their lit sides are lit
 varying vec3 vDir;
 float sHash( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
 float sNoise( vec2 p ) {
@@ -115,11 +116,11 @@ ${W ? SKY_HEAD : ''}void main() {
   if ( d.y > 0.01 ) {
     vec2 q = d.xz / ( d.y + 0.12 ) * ${f(K.size)} + vec2( uTime * ${f(K.wind)}, uTime * ${f(K.wind * 0.4)} );
     float n = sFbm( q );
-    heap = smoothstep( ${f(1 - K.cover - 0.08)}, ${f(1 - K.cover + 0.2)}, n / 0.94 ) * smoothstep( 0.02, ${f(K.low)}, d.y ) * 0.92;
+    heap = smoothstep( ${f(1 - K.cover - 0.08)} - uGloom.x, ${f(1 - K.cover + 0.2)} - uGloom.x, n / 0.94 ) * smoothstep( 0.02, ${f(K.low)}, d.y ) * 0.92;
     // (lit from the sun's side: the noise a little way towards the sun is thinner where the heap's edge faces it;
     // under a low sun they take its colour)
     float lit = smoothstep( 0.0, 0.25, n - sFbm( q + uSun.xz * 0.07 ) + 0.05 );
-    vec3 cloud = mix( mix( uHorizon, zenith, 0.35 ) * 0.8, mix( vec3( 1.0 ), uSunCol, 0.2 + 0.6 * uWarm ) * mix( 0.2, 1.1, day ), 0.4 + 0.6 * lit );
+    vec3 cloud = mix( mix( uHorizon, zenith, 0.35 ) * 0.8, mix( vec3( 1.0 ), uSunCol, 0.2 + 0.6 * uWarm ) * mix( 0.2, 1.1, day ) * ( 1.0 - uGloom.y ), 0.4 + 0.6 * lit );
     c = mix( c, cloud, heap );
   }
 ${W ? skyDeck(W) : ''}#ifdef LOOK_MIRROR
@@ -174,6 +175,7 @@ export class Atmosphere {
     this.hour = -1; // the hour `now` is of
     this.tint = null; // a place's own sky over the hour's row: {k, put(row)}, k new when it changes (client/city-sky.js)
     this.tintK = -1;
+    this.gloom = null; // the land's own sky on the island (client/gloom.js): it is the `tint` there, and dresses the sky's clouds
     this.weather = null; // the weather on the stage (client/weather.js): it tints the hour's row; `stamp`: the weather that row was tinted by
     this.stamp = -1;
     this.glass = null; // the mirror's mix: its pass, its pictures, the weights it was last mixed with
@@ -263,6 +265,7 @@ export class Atmosphere {
       u.uTime.value = performance.now() / 1000;
       // (the painted look's numbers of this frame: the horizon is the frame's own, the forest's or a dungeon's dimmed)
       if (this.paint) this.paint.update(this.at(sky.hour), this.way, sky.night, scene.background, u.uTime.value);
+      if (this.gloom) this.gloom.dress(u, this.paint); // (the land's own sky: heavier towards МИД)
       if (this.weather) this.weather.dress(u, this.paint, sky.stars); // (the storm's deck, its clouds, its wet shine: after the hour's own)
     };
     scene.add(dome);

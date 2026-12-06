@@ -1,4 +1,4 @@
-// Enchanting (Rappelz): her things go +1..+10 at the smith of Hope for «кубы заточки» (config/enchant.js ENCHANT).
+// Enchanting (Rappelz): her things go +1..+10 at a town's smith (Hope's Демид, and one in every town: config/quests.js SMITHS) for «кубы заточки» (config/enchant.js ENCHANT).
 // A cube is dropped by a creature as a card is: its own chance by the creature's tier, its colour by the same (a
 // leader's: always, a colour over), on the ground with the drops' beams, hers when she walks over it (drops.js).
 // At the smith she asks (her input's bag: 'enchant' a cell of her bag, 'enchantWorn' a slot) and luck says whether
@@ -13,6 +13,7 @@ import { HERO } from './config/core.js';
 import { ENCHANT } from './config/enchant.js';
 import { tierIndex } from './monsters.js';
 import { npcAt } from './quest-places.js';
+import { SMITH_KEYS } from './config/quests.js';
 
 /** How much stronger a thing is by its level (1 as it fell). @param {{en?:number}} it */
 export const enchantK = it => 1 + ENCHANT.add[it.en || 0];
@@ -53,10 +54,14 @@ export class Enchant {
     this.sim.tell('cube', { tier, has: this.cubes[tier - 1] }); // (never `n`: that is the event's own number)
   }
 
-  /** She stands by the smith's anvil (on foot, within ENCHANT.reach): his window may be open. */
+  /** She stands by a smith's anvil (on foot, within ENCHANT.reach of any town's smith): his window may be open. */
   atSmith() {
-    const h = this.sim.hero, p = npcAt(this.sim.world, 'smith');
-    return !!p && this.sim.drops.on && !h.inCar && !h.dead && Math.hypot(p.x - h.x, p.z - h.z) <= ENCHANT.reach && Math.abs(p.y - h.y) < HERO.h;
+    const h = this.sim.hero, W = this.sim.world;
+    if (!this.sim.drops.on || h.inCar || h.dead) return false;
+    return SMITH_KEYS.some(k => {
+      const p = npcAt(W, k);
+      return !!p && Math.hypot(p.x - h.x, p.z - h.z) <= ENCHANT.reach && Math.abs(p.y - h.y) < HERO.h;
+    });
   }
 
   /**

@@ -336,7 +336,8 @@ test('the lands have packs of their own: young ones of her level as she arrives 
   // the zone's: only in its lands, out of the young ones' ring, their kinds the land's, no wall within a pack's spread and stroll
   for (const p of zone) {
     assert.ok(p.city in Z.lands && flat(p, home) > F.ring[1] && ofLand(LANDS.find(L => L.key === p.city), p.kind, p.sub), `a ${p.kind} of the zone in ${p.city}, ${flat(p, home).toFixed(0)} m from the village`);
-    assert.ok(isFree(W, p.x, p.z, WILDS.clear, W.groundAt(p.x, p.z) + 0.5), `a wall by the home of a ${p.kind} of the zone`);
+    // (a trunk or a post is no wall to a creature, monsters.js outOfWalls: island-packs.js room asks for walls as it does)
+    assert.ok(!W.col.resolve({ x: p.x, z: p.z }, WILDS.clear + 0.5, -Infinity, true), `a wall by the home of a ${p.kind} of the zone`);
   }
   // a pack near wherever she stands on the zone's open land: points every 200 m, the nearest pack's home (before: ~800 m apart)
   const near = [];
@@ -369,7 +370,8 @@ test('a pack stands where it may: in no place, off the roads, out of the water, 
     // a glen's groups every few steps of its bed, on a short leash, and a nook's: tools/glens-test.js; the fields along
     // the ways one after another, over two aggros apart: tools/hunt-test.js)
     const near = o => o.layer === 'villa' || o.layer === 'town' || o.layer === 'glen' || o.layer === 'nook' || o.layer === 'field';
-    for (const q of PACKS.slice(i + 1)) assert.ok(near(p) || near(q) || flat(p, q) > 2 * MON.leash, `two packs ${flat(p, q).toFixed(0)} m apart`);
+    // (the zone's own packs stand ISLE.packs.zone.apart m apart, under two leashes on purpose: a fight may wake the next, the danger of a field)
+    for (const q of PACKS.slice(i + 1)) assert.ok(near(p) || near(q) || flat(p, q) > (p.layer === 'zone' || q.layer === 'zone' ? P.zone.apart - 0.01 : 2 * MON.leash), `two packs ${flat(p, q).toFixed(0)} m apart`);
     const g = sim.monsters.packs[i], T = TIER[p.tier].pack;
     assert.ok(g.x === p.x && g.z === p.z && g.kind === p.kind && g.lv === p.lv && (p.size ? g.members.length === p.size : g.members.length >= T[0] && g.members.length <= T[1]), 'the game\'s pack is not the map\'s');
     for (const m of g.members) {

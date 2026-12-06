@@ -1,0 +1,47 @@
+W keys: seed island edge VC cityR inner mountain cities villages camps ponds arenas urb lamps houses stations wrecks tires stones deadTrees fires safeSpots portals dungeons realCities shops buildings blocks parks noVeg rivers cityAt realCityAt dunAt inCity riverAt clearVeg heightAt meshHeightAt groundAt slopeAt surfaceAt vegCell roadNotes street roads decks bedAt deckAt floorAt standAt roadNear roadClear sea seaAt waterAt clampEdge byHope sites lotCut villas glens nooks town hopeTown placeBy biomeW biomeAt zoneAt solids col mine start carStart cars riseAt villaAt storeyOf bossName wayTo packs packsLeft dunDoors forest trees questKits kits dress props hope dailyStone dailyArenas settlements questPlaces stops stopLinks begin beginCar drill course underAt
+grid 501 20 5000
+area km2 {
+  sea: 51.69,
+  rim: 1.86,
+  heart: 1.29,
+  crags: 3.17,
+  ice: 3.34,
+  rift: 0.32,
+  peak: 0.04,
+  pass: 0.67,
+  swamps: 5.42,
+  ridge: 3,
+  tundra: 2.71,
+  isle: 1.84,
+  woods: 10.54,
+  desert: 7.32,
+  meadows: 4.27,
+  hope: 2.92
+}
+a pack: {"x":1900.569316931069,"z":1762.8872930072248,"out":0,"city":"woods","tier":"C","kind":"centaur","sub":"f1","lv":20} {"x":1392.967635323549,"z":4019.6474577831914,"out":0,"city":"test","layer":"test","tier":"D","kind":"deathTyrant","size":2,"members":[],"wait":0,"lv":1,"respawn":8,"test":true}
+woods    packs   214 per km2   20.3 lv min/med/max 15 23 30 lead 30 layers {"gen":51,"stop":4,"zone":59,"field":46,"villa":42,"glen":11,"nook":1} kinds {"centaur:f1":48,"unicorn":68,"angel:f1":40,"nightmare":58}
+desert   packs   250 per km2   34.2 lv min/med/max 15 23 30 lead 44 layers {"gen":42,"zone":115,"field":93} kinds {"predator":57,"naga:f1":43,"cerberus:f1":51,"salamander":55,"djinn:f1":44}
+swamps   packs   123 per km2   22.7 lv min/med/max 30 38 45 lead 26 layers {"gen":29,"zone":55,"field":39} kinds {"kraken:f2":16,"naga":58,"deathTyrant:f1":13,"wispBlue:f2":22,"wispRed:f2":14}
+tundra   packs    85 per km2   31.4 lv min/med/max 30 35 40 lead 17 layers {"gen":16,"zone":41,"field":28} kinds {"dragon:f1":11,"skeleton:f2":12,"wolf:ice":25,"centaur":24,"orc:f2":13}
+ice      packs    96 per km2   28.8 lv min/med/max 40 49 55 lead 11 layers {"gen":19,"zone":50,"field":27} kinds {"orc:f2":27,"dragon:f1":16,"wolf:ice":17,"yeti:snow":18,"cerberus":18}
+meadows  packs   175 per km2   41.0 lv min/med/max 5 13 18 lead 45 layers {"gen":22,"stop":2,"taken":1,"first":12,"zone":41,"field":59,"town":24,"glen":12,"nook":2} kinds {"skeleton":52,"orc":53,"kraken":9,"wolf":55,"wispBlue":2,"wispRed":1,"skeleton:pirate":2,"yeti":1}
+hope     packs   150 per km2   51.4 lv min/med/max 1 7 100 lead 33 layers {"gen":16,"stop":2,"zone":41,"field":37,"villa":13,"drill":20,"test":21} kinds {"wispRed":30,"wolf":42,"wispBlue":34,"kraken":11,"skeleton":2,"orc":2,"yeti":2,"salamander":2,"predator":2,"unicorn":2,"nightmare":2,"centaur":2,"naga":2,"djinn":2,"angel":2,"cerberus":2,"deathTyrant":2,"dragon":4,"skeleton:pirate":1,"wolf:ice":1,"yeti:snow":1}
+crags    packs    78 per km2   24.6 lv min/med/max 45 55 60 lead 12 layers {"gen":17,"zone":51,"field":10} kinds {"salamander:f2":12,"djinn":14,"angel":19,"unicorn:f2":10,"nightmare:f2":6,"deathTyrant:f2":6,"dragon:f2":7,"predator:f2":4}
+heart    packs    55 per km2   42.5 lv min/med/max 60 80 100 lead 8 layers {"gen":9,"zone":23,"field":23} kinds {"dragon":15,"deathTyrant":15,"skeleton:f3":7,"wispRed:f3":1,"djinn:f3":6,"wolf:f3":6,"cerberus:f3":2,"yeti:f3":2,"nightmare:f3":1}
+sites 29 {"hope":5,"meadows":5,"desert":5,"woods":5,"tundra":1,"ice":2,"swamps":3,"pass":2,"heart":1}
+stops 23 {"hope":6,"meadows":9,"woods":8}
+villas 4 {"woods":3,"hope":1}
+glens 2 {"woods":1,"meadows":1}
+chests none
+portals 9 {"meadows":3,"hope":1,"desert":1,"swamps":1,"ice":1,"crags":1,"heart":1}
+dunDoors 6 {"meadows":1,"swamps":1,"desert":1,"ice":1,"crags":1,"heart":1}
+questPlaces 19 {"hope":7,"meadows":8,"desert":2,"woods":2}
+cities 0 {}
+kits 5 {}
+events none
+roadEvents none
+pois none
+bosses none
+NPCs by land {"meadows":6,"woods":3,"hope":5,"pass":1,"absent":5} of 20
+SIDES 43 max lv 20 again 7
+roads 58

@@ -14,7 +14,7 @@
 import { QUESTS, ARRIVE, NPCS } from './config/quests.js';
 import { HERO } from './config/core.js';
 import { floorAt, freeSpot, outOfCircle } from './map.js';
-import { npcAt } from './quest-places.js';
+import { npcAt, placeOf } from './quest-places.js';
 import { SideQuests } from './side-quests.js';
 import { HopeFolk } from './hope-folk.js';
 import { Journal } from './journal.js';
@@ -63,9 +63,19 @@ export class Quests {
     const P = NPCS[key];
     return P && P.walk ? this.folk.at(key, part) : npcAt(this.sim.world, key);
   }
-  /** The task she is on, or null (none, or all done). */
+  /** The task she is on, or null (none, all done, or the next waits for her level: `waits`). */
   get now() {
-    return this.on() ? QUESTS[this.i] || null : null;
+    const q = this.on() ? QUESTS[this.i] || null : null;
+    return q && !(q.lv > this.sim.hero.lvl) ? q : null;
+  }
+  /** The next task while it waits for her level (QUESTS `lv`): the page says from which level; else null. */
+  get waits() {
+    const q = this.on() ? QUESTS[this.i] || null : null;
+    return q && q.lv > this.sim.hero.lvl ? q : null;
+  }
+  /** Is a creature at this place within a task's round (`near`, `r`: config/quests.js)? None said: anywhere. @param {any} q @param {{x:number, z:number}} at */
+  inRound(q, at, p = q.near && placeOf(this.sim.world, q.near)) {
+    return !p || (at.x - p.x) ** 2 + (at.z - p.z) ** 2 <= q.r * q.r;
   }
   /** Whether tasks are given in this game. */
   on() {
@@ -78,9 +88,10 @@ export class Quests {
     if (!q) return null;
     if (q.go) return (q.who && this.who(q.who)) || W.sites.find(s => s.key === q.go) || null;
     let best = null, bd = Infinity;
+    const round = q.near && placeOf(W, q.near); // (once: not for each pack)
     for (const p of W.packs || []) {
       const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2;
-      if (q.kill.includes(p.kind) && !p.dummy && d < bd) (best = p), (bd = d); // (a dummy of the drill line is felled for nothing: never a task's goal)
+      if (q.kill.includes(p.kind) && !p.dummy && d < bd && this.inRound(q, p, round)) (best = p), (bd = d); // (a dummy of the drill line is felled for nothing: never a task's goal)
     }
     return best;
   }
@@ -108,7 +119,7 @@ export class Quests {
   felled(m) {
     this.side.felled(m);
     const q = this.now;
-    if (!q || !q.kill || !q.kill.includes(m.kind)) return;
+    if (!q || !q.kill || !q.kill.includes(m.kind) || (q.near && !(m.x !== undefined && m.z !== undefined && this.inRound(q, /** @type {{x:number, z:number}} */ (m))))) return;
     this.got++;
     if (this.got >= q.n) this.done();
     else this.sim.tell('questGot', { q: q.id, got: this.got, of: q.n });

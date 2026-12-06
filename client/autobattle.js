@@ -1,5 +1,5 @@
 // The auto-battle on the page, every player's (its play: shared/autobattle.js, and its words: client/autobattle-words.js,
-// fetched the first time it is turned on: the island's start does not carry them). B on a computer, «Автобой» in a phone's «Ещё» turns it on and off; while it
+// fetched the first time it is turned on: the island's start does not carry them). B or the button «Автобой (B)» at the bottom left on a computer, «Автобой» in a phone's «Ещё» turns it on and off; while it
 // plays, a line at the top says what it is at («Автобой: охота · 12:40 до переезда»), and what it cannot do, or has
 // done, comes among the news. Any key or click of the game's, the phone's stick or a key's button takes the hero back
 // at once (the auto-battle off, as MID's hand control): it is asked for her keys before the hand (client/input.js
@@ -8,11 +8,13 @@
 // quest focus); pressed again, the usual auto-battle. It plays while the tab is open, the mouse captured or not; online
 // its keys go to the room as anyone's. Off by default; never on the stream bot's page (?bot: client/autopilot.js).
 // A farm zone painted on the map (client/map-zone.js) is handed to its play as it begins and whenever it changes: with
-// one it only hunts there (shared/autobattle-zone.js).
+// one it only hunts there (shared/autobattle-zone.js). What it breaks into cubes by itself is the choice of the bag's
+// window (client/salvage-choice.js: «разобрать всё ниже»), read every frame.
 import { NO_INPUT } from '../shared/sim.js';
 import { turnTo } from '../shared/hero.js';
 import { CAM } from './camera.js';
 import { isTouch } from './phone.js';
+import { salvage } from './salvage-choice.js';
 
 // the camera while it plays: no move of the mouse (or the camera's finger) for `hold` s, it comes round behind her as
 // she goes faster than `from` m/s, at `rate` (a share of what is left a second)
@@ -55,6 +57,10 @@ export class AutoView {
     journal.onDo = f => this.press(f);
     journal.doing = () => (this.bot && this.bot.focus ? `${this.bot.focus.kind}:${this.bot.focus.id}` : '');
     this.button = touch ? touch.tap(SAY.button, 'auto', () => this.toggle(), false, touch.extra) : null; // (a phone: in «Ещё», a page's button, not a key)
+    // (a computer: the button at the bottom left; never focused, so that Space or Enter later is a jump, not this button)
+    const desk = touch ? null : document.getElementById('autoBtn');
+    if (desk) desk.addEventListener('mousedown', e => e.preventDefault()), desk.addEventListener('click', () => this.toggle());
+    this.desk = desk;
   }
 
   /** B, or the phone's «Автобой»: on, or off. */
@@ -128,12 +134,14 @@ export class AutoView {
     d.x -= (turnTo(this.cam.yaw, Math.atan2(h.vx, h.vz)) * (1 - Math.exp(-FOLLOW.rate * dt))) / CAM.sens;
   }
 
-  /** Once a frame: its line, its news, the phone's button. */
+  /** Once a frame: its line, its news, its buttons. */
   update() {
     const b = this.bot, words = this.words, text = this.on ? (b && words ? words.lineOf(b.status()) : SAY.coming) : '';
     if (text !== this.shown) (this.shown = text), (this.line.textContent = text), (this.line.hidden = !text);
     this.button?.classList.toggle('on', this.on);
+    this.desk?.classList.toggle('on', this.on);
     if (!b || !words) return;
+    b.salvage = salvage.auto ? salvage.under : 0; // (the colour under which its hand breaks things into cubes: the bag's window's choice)
     for (const o of b.notes) {
       if (o.n <= this.heard) continue;
       this.heard = o.n;

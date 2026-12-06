@@ -17,7 +17,8 @@ const TIER_KEYS = /** @type {('D'|'C'|'B'|'A'|'S')[]} */ (Object.keys(BANDS));
 // The experience of each level, worked out once by plain multiplication (the same numbers on every machine: a page
 // and the server must agree on when she rises)
 const NEEDS = [0];
-for (let lvl = 1, g = 1; lvl <= MAX_LEVEL; lvl++) (g *= NEED.grow), (NEEDS[lvl] = lvl < MAX_LEVEL ? Math.round(NEED.base * lvl * g) : 0);
+const huntK = lvl => 1 + (NEED.hunt.k - 1) * Math.min(1, Math.max(0, (lvl - NEED.hunt.from + 1) / (NEED.hunt.full - NEED.hunt.from + 1)));
+for (let lvl = 1, g = 1; lvl <= MAX_LEVEL; lvl++) (g *= NEED.grow), (NEEDS[lvl] = lvl < MAX_LEVEL ? Math.round(NEED.base * lvl * g * huntK(lvl)) : 0);
 
 /** The experience from this level to the next (0 at the last level). @param {number} lvl */
 export const need = lvl => NEEDS[lvl] || 0;
@@ -39,8 +40,8 @@ export const grow = (lvl, k) => 1 + ((lvl || 1) - 1) * GROW[k];
 
 /** A creature's health and blow at its level, times its kind's. @param {string} tier @param {number} lv */
 export const monGrow = (tier, lv) => {
-  const over = Math.max(0, (lv || BANDS[tier][0]) - BANDS[tier][0]);
-  return { hp: 1 + over * MON_GROW.hp, dmg: 1 + over * MON_GROW.dmg };
+  const at = lv || BANDS[tier][0], over = Math.max(0, at - BANDS[tier][0]);
+  return { hp: (1 + over * MON_GROW.hp) * (1 + (at - 1) * MON_GROW.worn), dmg: 1 + over * MON_GROW.dmg };
 };
 
 /** A level in a tier's band, the share `f` of the way up it (0: its first). @param {string} tier @param {number} f */

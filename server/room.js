@@ -40,10 +40,12 @@
 import { TICK, NET, RIDE, HERO } from '../shared/config/core.js';
 import { KEEP } from '../shared/config/progress.js';
 import { opens, killed, setLevel } from '../shared/progress.js';
+import { outfit } from '../shared/noob.js';
 import { FIGHT, MON, SPECIES } from '../shared/config/bestiary.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { rng } from '../shared/noise.js';
 import { startOf, isFree } from '../shared/map.js';
+import { comeAt } from '../shared/waystones.js';
 import { arrivalOf } from '../shared/map-ways.js';
 
 import { arena, bodyOf, deal, stepPvp, pvpOf } from '../shared/rivals.js';
@@ -97,7 +99,7 @@ import { BotGuard } from './bot-guard.js';
  * @property {number} probed  the room's step the last of them was had
  * @property {boolean} drain  her line is let empty (nothing more is sent her until she has had all): the next shows how quick it is
  * @property {number[]} carried  the room's steps at which she said she had had one more snapshot, of the last NET.span
- * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string, bag:string, cubes:string, drops:string, cards:Map<string, unknown>, book:Map<string, unknown>, daily:string}} mine  her own game as her page was last sent it (protocol.js fresh)
+ * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string, bag:string, cubes:string, drops:string, found:string, cards:Map<string, unknown>, book:Map<string, unknown>, daily:string}} mine  her own game as her page was last sent it (protocol.js fresh)
  * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1, bot?:1}>} theirs  each of the others as her page was last sent her
  * @property {{hits:object[], ev:{id:number, ev:object}[]}} owe  the blows near her and what the others did, of the snapshots she was not sent (behind, not hidden)
  * @property {Map<number, string | null>} peds  the people of the street in her sight as she was last sent each (protocol.js packPed: what must change for her to be sent again)
@@ -114,8 +116,8 @@ const RIDES = Math.ceil(1 / TICK / NET.snap);
 const last = (list, n) => (list.length > n && list.splice(0, list.length - n), list); // (the newest n of what waits for a page) // snapshots' cars kept: a second of them (the newest one a page has is older by the wire's time there and back)
 // what of her game is kept on the server's disk (server/players.js): her level, her experience, her task, her side tasks, her way, what she wears and carries, her cards, her cubes, her drops' luck, the bestiary, her daily boss's record
 const lootOf = sim => ({ worn: sim.loot.worn.map(it => it && copyItem(it)), bag: sim.loot.bag.map(copyItem), cards: { ...sim.loot.cards }, cubes: sim.loot.enchant.save(), pity: sim.loot.pity, book: Object.fromEntries(Object.entries(sim.book.kinds).map(([k, row]) => [k, [...row]])) });
-const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got }, side: sim.quests.side.save(), spec: sim.hero.spec, ...lootOf(sim), daily: { ...sim.daily.rec } });
-const WORDS = /** @type {const} */ (['side', 'worn', 'bag', 'cards', 'cubes', 'book', 'daily']);
+const keptOf = sim => ({ lvl: sim.hero.lvl, xp: sim.hero.xp, quest: { i: sim.quests.i, got: sim.quests.got }, side: sim.quests.side.save(), spec: sim.hero.spec, ...lootOf(sim), daily: { ...sim.daily.rec }, at: sim.stones.place(), found: [...sim.stones.found] });
+const WORDS = /** @type {const} */ (['side', 'worn', 'bag', 'cards', 'cubes', 'book', 'daily', 'at', 'found']);
 const sameKept = (a, b) => a.lvl === b.lvl && a.xp === b.xp && a.spec === b.spec && a.quest.i === b.quest.i && a.quest.got === b.quest.got && a.pity === b.pity && WORDS.every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 const LUCK = [0x9e3779b1, 0x85ebca6b]; // (a visit's own luck: who she is and the room's step she came in at, each stirred by one of these)
 
@@ -166,12 +168,14 @@ export class Room {
     const id = this.nextId++, sim = arena(new Sim(this.world)), bot = this.guard.is(record);
     sim.hero.safe = FIGHT.safe; // (she has just come into the world: nothing hurts her for a while, as after rising)
     const h = Object.assign(sim.hero, this.entry());
-    const kept = (record && this.store && (this.store.read(record) || (o.from && this.store.read(o.from)))) || { lvl: 1, xp: 0, quest: { i: 0, got: 0 }, side: noSide() };
+    const found = record && this.store && (this.store.read(record) || (o.from && this.store.read(o.from)));
+    const kept = found || { lvl: 1, xp: 0, quest: { i: 0, got: 0 }, side: noSide() };
     h.lvl = kept.lvl;
     h.xp = kept.xp;
     h.spec = kept.spec || ''; // (her way, chosen at the change of class: shared/spec.js)
     const bare = JSON.stringify(sim.loot.worn); // (nothing on: what her page has as it begins; what she wears is sent if it is more)
     if (kept.worn) (sim.loot.worn = kept.worn.map(it => it && copyItem(it))), sim.loot.sum(); // (what she wears: what it gives her counts from her first step)
+    if (record && !found) outfit(sim); // (a player with no record yet, while the trainee island is shut: white things, as her page dresses a new game alone)
     // (what she carries, her cards, her cubes, the bestiary, as they were kept; what a kill leaves her this visit by
     // this visit's own luck: from the map's seed alone every visit would begin with the same drops)
     const L = sim.loot, who = record ? parseInt(record.slice(0, 12), 16) : id, luck = n => rng((this.world.seed ^ Math.imul(who + n, LUCK[0]) ^ Math.imul(this.tick + n, LUCK[1])) | 0);
@@ -198,10 +202,13 @@ export class Room {
     if ((h.x !== at.x || h.z !== at.z) && !this.free(h)) Object.assign(h, this.entry(h));
     // (come through a portal from the other map: before its twin, looking away from it, whoever she is: as alone, client/map-way.js arrive)
     const came = arrivalOf(this.world, o.at);
-    if (came) Object.assign(h, this.entry(came), { yaw: came.yaw });
+    // (else in the place her record kept, the town she was by: waystones.js; none, or a land not open to her: where the game begins)
+    const back = !came && !o.at && !sim.noob.on() ? comeAt(sim, kept.at || '') : null;
+    sim.stones.load(kept.at || '', kept.found || [], false);
+    if (came || back) Object.assign(h, this.entry(came || back), { yaw: (came || back).yaw });
     /** @type {Player} */
     const p = { id, name: this.guard.name(bot, id), bot, down: false, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
-      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare, bag: '[]', cubes: '[0,0,0,0,0]', drops: '[1,[]]', cards: new Map(), book: new Map(), daily: '' }, theirs: new Map(), owe: { hits: [], ev: [] } };
+      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare, bag: '[]', cubes: '[0,0,0,0,0]', drops: '[1,[]]', found: '[]', cards: new Map(), book: new Map(), daily: '' }, theirs: new Map(), owe: { hits: [], ev: [] } };
     D.spawn = (kind, x, z, o) => Object.assign(this.herd.add(kind, x, z, o), { foe: id });
     D.bossBy = n => this.herd.loose.find(m => m.id === n) || null;
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
@@ -556,8 +563,8 @@ export class Room {
     const ws = JSON.stringify(p.sim.loot.worn);
     if (ws !== M.worn) (M.worn = ws), (me.worn = p.sim.loot.worn); // (what she wears: as she comes in, from her record; then a thing put on)
     // what lies on the ground of her game, what she carries, her cubes: each whole when it has changed; of her cards and the bestiary, the kinds that have
-    const L = p.sim.loot, D = p.sim.drops, own = { bag: L.bag, cubes: L.enchant.cubes, drops: [D.next, D.list] };
-    for (const k of /** @type {const} */ (['bag', 'cubes', 'drops'])) {
+    const L = p.sim.loot, D = p.sim.drops, own = { bag: L.bag, cubes: L.enchant.cubes, drops: [D.next, D.list], found: p.sim.stones.found };
+    for (const k of /** @type {const} */ (['bag', 'cubes', 'drops', 'found'])) {
       const js = JSON.stringify(own[k]);
       if (js !== M[k]) (M[k] = js), (me[k] = own[k]);
     }

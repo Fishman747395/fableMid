@@ -28,10 +28,13 @@ import { need, sees, setLevel } from '../shared/progress.js';
 import { packInput, readInput } from '../shared/protocol.js';
 import { Autopilot } from '../shared/autopilot.js';
 import { AutoBattle } from '../shared/autobattle.js';
+import { bagAsk } from '../shared/autobattle-bag.js';
+import { itemDiff } from '../shared/loot.js';
 import { Zone, stamp, erase, readZone, packZone } from '../shared/farm-zone.js';
 import { SafeWays, guard, landGuard, handsOnly, bossPack, landOf, landOpen, ringNear, ringsOf, routeOpen, villaNear } from '../shared/autobattle-safe.js';
 import { nearestRoad, route } from '../shared/autopilot-drive.js';
 import { placeOf } from '../shared/quest-places.js';
+import { Player } from '../shared/bot-player.js';
 import { Room } from '../server/room.js';
 import { Players, recordOf } from '../server/players.js';
 import { Link } from '../client/link.js';
@@ -83,6 +86,62 @@ const told = (sim, from, kinds) => sim.events.filter(e => e.n > from && kinds.in
 const packsOf = (t, lvl) => W.packs.filter(p => flat(p, t) < B.stay.near && p.lv >= lvl && p.lv <= lvl + 2 && p.y === undefined && !bossPack(p) && !p.dummy && !p.test).length;
 
 // ---------------------------------------------------------------- the tests
+test('her bow and the ground: a creature behind a brow of earth is hidden as behind a wall (she goes to it along her way, never shoots the slope), one in plain sight is not', () => {
+  // (the owner: the auto-battle looped, missing creatures below her; every arrow went into the ground between)
+  const brow = (x) => (x > 4 && x < 6 ? 3 : 0);
+  const world = { col: { floor: (x, z, reach, stand) => stand, blocked: () => false }, standAt: (x) => brow(x) };
+  const flatWorld = { col: { floor: (x, z, reach, stand) => stand, blocked: () => false }, standAt: () => 0 };
+  const me = { x: 0, y: 0, z: 0 }, it = { x: 10, y: -1, z: 0, h: 1.6, r: 0.5 };
+  const P = Object.create(Player.prototype);
+  P.sim = { world };
+  assert.ok(P.hidden(me, it, 10), 'the brow of earth between them did not hide it');
+  P.sim = { world: flatWorld };
+  assert.ok(!P.hidden(me, it, 10), 'in plain sight it was hidden');
+});
+
+test('hurt and alone she heals on the go: walks on to her next pack, picks up what lies ripe, and never stands idle for long', () => {
+  // (the owner: she stood five seconds and more between two fights; the game gives health back out of a fight whether
+  // she walks or stands: FIGHT.calm, FIGHT.regen)
+  const sim = heroine('archer', { lvl: 8 }), bot = new AutoBattle(sim), h = sim.hero;
+  let still = 0, most = 0, rest = 0;
+  play(sim, bot, 10 * 60, () => {
+    const idle = bot.mode === 'rest' && Math.hypot(h.vx, h.vz) < 0.3 && !h.dead;
+    if (bot.mode === 'rest') rest++;
+    still = idle ? still + 1 : 0;
+    most = Math.max(most, still);
+  });
+  const s = most * TICK;
+  console.log(`      (10 minutes: ${(rest * TICK).toFixed(0)} s hurt and alone, the longest stand ${s.toFixed(1)} s)`);
+  assert.ok(s <= 4, `she stood idle ${s.toFixed(1)} s healing`);
+});
+
+test('a main task given up (no road there worth driving, too far on foot) is not chosen again until her next level: she hunts on (it looped choosing it, given up, over and over, till the stack ran out)', () => {
+  const sim = heroine('archer', { lvl: 20, at: placeOf(W, 'hope') }), bot = new AutoBattle(sim), Q = sim.quests;
+  Q.i = QUESTS.findIndex(q => q.id === 'go-sands');
+  assert.ok(Q.now && Q.now.go, 'no main task to go to');
+  const s = bot.tasks.mainStep(Q.now);
+  assert.ok(s && s.key === 'main:' + Q.now.id, 'her main task has no step');
+  bot.tasks.giveUp(s.key, 'way');
+  assert.equal(bot.tasks.mainStep(Q.now), null, 'the main task given up is her step again');
+  for (let i = 0; i < 20; i++) assert.notEqual((bot.tasks.step(null) || {}).key, s.key, 'the main task given up is chosen again');
+  // (at her next level it is tried again: the way there may go through a land her level has just opened)
+  sim.hero.lvl++;
+  assert.ok(bot.tasks.mainStep(Q.now), 'at her next level her main task given up is not tried again');
+  assert.doesNotThrow(() => play(sim, bot, 2), 'given up, her next choice throws');
+});
+
+test('her main thread\'s chapter of kills (a far town\'s land) is her step while its creatures are of her level or under it: she hunts them there and her thread goes on (she outgrows a land faster than her thread leads her)', () => {
+  const i = QUESTS.findIndex(q => q.id === 'land-cove'), q = QUESTS[i], town = placeOf(W, q.near);
+  const at = (lvl) => {
+    const sim = heroine('archer', { lvl, at: town }), bot = new AutoBattle(sim);
+    Object.assign(sim.quests, { i, got: 0 });
+    sim.quests.side.on.length = 0;
+    return (bot.tasks.step(null, { left: 0 }) || {}).key; // (no time for errands: her main thread alone)
+  };
+  assert.equal(at(24), 'main:land-cove', 'at level 24, by the woods\' town, her chapter there is not her step');
+  assert.equal(at(45), 'main:land-cove', 'at level 45 the woods\' chapter (its creatures far under her: she outgrew the land) is not her step: her story stops');
+});
+
 test('F only for the one she came to: with another person nearer in reach she steps up to hers and presses nothing, then talks', () => {
   const sim = heroine('blade'), bot = new AutoBattle(sim), h = sim.hero, S = sim.quests.side;
   const at = { x: h.x + 1.5, z: h.z, y: h.y }, a = { step: { kind: 'talk', key: 'side:h-hay', who: 'farmer', at, near: 2, press: true } };
@@ -380,6 +439,74 @@ test('online: the auto-battle plays a page\'s game against the room (the island,
 });
 
 // ---------------------------------------------------------------- the farm zone (shared/farm-zone.js, autobattle-zone.js)
+// ---- her bag and the smith (shared/autobattle-bag.js) ----
+test('her hand on her bag: a better thing is worn, the rest under the colour chosen broken into cubes, a locked one never; all but full, the weakest goes too; with «не разбирать» only worn; nothing asked until she has picked a thing up', () => {
+  const sim = heroine('archer', { tasks: false }), L = sim.loot, T = (slot, tier, v, more = {}) => ({ slot, tier, lv: 10, v, af: [], ...more });
+  L.worn[0] = T(0, 2, 5);
+  L.bag = [T(0, 1, 2), T(0, 3, 9), T(1, 1, 1, { lk: 1 }), T(2, 4, 1), T(0, 2, 4)];
+  const did = [];
+  for (let a; (a = bagAsk(sim, 3)) && did.length < 10; ) (did.push(a.do), L.act(a));
+  assert.deepEqual(did, ['wear', 'wear', 'wear', 'salvageUnder'], 'not the three better things worn, then the white and the green ones broken');
+  assert.ok(L.bag.length === 0 && L.worn[0].tier === 3 && L.worn[1].lk === 1 && L.worn[2].tier === 4 && L.enchant.cubes.join() === '1,2,0,0,0', `her bag is not in order after it: ${L.bag.length} things, cubes ${L.enchant.cubes}`);
+  // (all but full of things over the colour, none better: the weakest go until there is room; a locked one never)
+  L.bag = Array.from({ length: DROPS.bag }, (_, i) => T(0, 3, 1 + i * 0.01, i < 2 ? { lk: 1 } : {}));
+  for (let k = 0, a; (a = bagAsk(sim, 3)); k++) (assert.ok(a.do === 'salvage' && !L.bag[a.i].lk && k < 10, 'not the weakest free thing, or no end to it'), L.act(a));
+  assert.ok(L.bag.length === DROPS.bag - B.bag.room && L.bag[0].lk && L.bag[1].lk && L.bag[2].v > 1.05, `a full bag was left with ${L.bag.length} things, or the locked or the better ones went`);
+  L.bag = [T(0, 1, 2), T(0, 5, 30)];
+  assert.deepEqual(bagAsk(sim, 0), { do: 'wear', i: 1 }, '«не разбирать»: a better thing is not worn');
+  L.act(bagAsk(sim, 0));
+  assert.equal(bagAsk(sim, 0), null, '«не разбирать»: something is broken all the same');
+  // (her keys: nothing of her bag is asked until she has picked a thing up; the player's own choice in the window stands)
+  const bot = new AutoBattle(sim);
+  L.bag = [T(0, 1, 2)];
+  let asked = 0;
+  play(sim, bot, 5, () => void (asked += L.bag.length ? 0 : 1));
+  assert.equal(asked, 0, 'her hand broke a thing of her bag before she picked anything up');
+});
+
+test('run A of the analysis in short (a new heroine, 65 game minutes, nobody at the bag): the bag never full, every thing taken worn, kept or broken into cubes, nothing better left in the bag, cubes spent at a smith', () => {
+  const sim = heroine('archer', { lvl: NOOB.done }), bot = new AutoBattle(sim), L = sim.loot, count = {};
+  let seen = 0, most = 0, salvaged = 0;
+  play(sim, bot, 65 * 60, () => {
+    for (const e of sim.events) if (e.n > seen) ((count[e.kind] = (count[e.kind] || 0) + 1), e.kind === 'salvaged' && (salvaged += e.things));
+    seen = sim.told;
+    most = Math.max(most, L.bag.length);
+  });
+  const worn = L.worn.filter(Boolean).length, tries = (count.enchanted || 0) + (count.enchantFail || 0);
+  console.log(`      (65 minutes: level ${sim.hero.lvl}; things taken ${count.got || 0}: worn ${worn}, in the bag ${L.bag.length}, broken ${salvaged}; the bag ${most} at most; tries at a smith ${tries}, levels won ${count.enchanted || 0}; cubes left ${L.enchant.cubes})`);
+  assert.ok(!count.bagFull && most <= DROPS.bag - 1, `«bag full» ${count.bagFull || 0} times; her bag held ${most}`);
+  assert.ok((count.got || 0) >= 25, `only ${count.got || 0} things taken in 65 minutes`);
+  assert.equal(worn + L.bag.length + salvaged, count.got, 'a thing taken is neither worn, nor kept, nor broken');
+  assert.ok(L.bag.every(it => it.tier >= bot.salvage && itemDiff(it, L.worn[it.slot]).better <= 0), 'a thing under the colour chosen, or a better one, is left in her bag');
+  assert.ok(tries > 0 && count.enchanted > 0 && L.worn.some(it => it && it.en), 'no cube was spent at a smith in 65 minutes');
+});
+
+test('cubes for a try and a smith near: she walks to him, tries the things she wears while her cubes last, and hunts on; no smith within reach, or no cubes for what she wears: no trip', () => {
+  const smith = placeOf(W, 'hope-smithy'), sim = heroine('archer', { lvl: 12, at: { x: smith.x + 60, z: smith.z - 150 } }), bot = new AutoBattle(sim), L = sim.loot;
+  L.worn[0] = { slot: 0, tier: 2, lv: 10, v: 6, af: [] };
+  L.worn[1] = { slot: 1, tier: 1, lv: 10, v: 3, af: [] };
+  L.sum();
+  // (the very things she wore: as she hunts on she may put on a better thing she finds, and the slot is then another's)
+  const blade = L.worn[0], helm = L.worn[1];
+  L.enchant.cubes = [3, 4, 0, 9, 0]; // (white and green for what she wears; red for nothing of hers)
+  L.enchant.random = () => 0; // (luck made sure: the test is of her walk to the smith and her tries, not of the anvil's luck)
+  let at = 0, tries = 0, seen = sim.told;
+  play(sim, bot, 5 * 60, () => {
+    if (bot.act && bot.act.kind === 'forge' && L.enchant.atSmith()) at++;
+    for (const e of sim.events) if (e.n > seen && (e.kind === 'enchanted' || e.kind === 'enchantFail')) tries++;
+    seen = sim.told;
+  });
+  assert.ok(at > 0 && tries >= 5 && (blade.en || 0) >= 2 && (helm.en || 0) >= 2 && L.enchant.cubes[3] === 9, `she stood at the anvil ${at} steps, ${tries} tries; her things +${blade.en || 0}, +${helm.en || 0}; cubes ${L.enchant.cubes}`);
+  assert.ok(bot.act.kind !== 'forge' && bot.counts.stays + bot.kills > 0, `after the smith she does not hunt on (${bot.act.kind})`); // (her cubes are not counted: she finds and breaks more meanwhile)
+  // (far from every smith, or with cubes of no colour she wears: she does not go)
+  const far = heroine('archer', { lvl: 12, at: { x: smith.x + 60, z: smith.z - 150 } }), fb = new AutoBattle(far);
+  far.loot.worn[0] = { slot: 0, tier: 2, lv: 10, v: 6, af: [] };
+  far.loot.enchant.cubes = [0, 0, 5, 9, 9];
+  let went = 0;
+  play(far, fb, 60, () => void (went += fb.act && fb.act.kind === 'forge' ? 1 : 0));
+  assert.equal(went, 0, 'she went to a smith with no cubes for what she wears');
+});
+
 const K = B.zone;
 // m a place is out of a zone (0: in it)
 const outOf = (Z, b) => Math.max(0, Math.min(...Z.c.map(c => flat(c, b) - c.r)));

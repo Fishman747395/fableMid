@@ -33,6 +33,7 @@ const THREE = await import('three');
 const { DropsView } = await import('../client/drops-view.js');
 const { HEAT } = await import('../client/fx-parts.js');
 
+const rngOf = i => { let k = i; return () => ((k = (k * 7 + 3) % 11) / 11); }; // (a made-up luck for a thing's numbers: the same at each call)
 const shoot = (h, at) => input({ attack: true, aim: Math.atan2(at.x - h.x, at.z - h.z) });
 // (a fight between players needs both to have PvP on: rivals.js stepPvp; off as they come in)
 const pvpOn = ps => ps.forEach(p => (pvpOf(p.sim).on = true));
@@ -69,9 +70,9 @@ test('her keys from the wire: what is not keys is refused (no number, a way too 
     [7, 0, 0, 0, 2, 0, 0], [7, 0, 0, 0, NaN, 0, 0], [7, 0, 0, 0, 0, 32768, 0], [7, 0, 0, 0, 0, -1, 0], [7, 0, 0, 0, 0, 0, 'fly'], [7, 0, 0, 0, 0, 0, '__proto__'], [7, '1', 0, 0, 0, 0, 0]];
   for (const a of bad) assert.equal(readInput(a), null, `refused not: ${JSON.stringify(a)}`);
   // (what she asks of her bag: a number after her keys; one that asks nothing the game knows is refused)
-  for (const ask of [{ do: 'wear', i: 0 }, { do: 'off', i: 5 }, { do: 'drop', i: 29 }, { do: 'dropWorn', i: 2 }, { do: 'enchant', i: 7 }, { do: 'enchantWorn', i: 1 }]) assert.deepEqual(readInput(packInput(3, input({ bag: ask }))).inp.bag, ask, `her bag's ${ask.do} does not come through the wire`);
+  for (const ask of [{ do: 'wear', i: 0 }, { do: 'off', i: 5 }, { do: 'drop', i: 29 }, { do: 'dropWorn', i: 2 }, { do: 'enchant', i: 7 }, { do: 'enchantWorn', i: 1 }, { do: 'salvage', i: 29 }, { do: 'salvageUnder', i: 3 }, { do: 'lock', i: 0 }, { do: 'way', i: 8 }]) assert.deepEqual(readInput(packInput(3, input({ bag: ask }))).inp.bag, ask, `her bag's ${ask.do} does not come through the wire`);
   assert.equal(k.inp.bag, null);
-  for (const word of [-1, 1.5, 6 * 64, NaN, Infinity]) assert.equal(readInput([7, 0, 0, 0, 0, 0, 0, word]), null, `refused not: her bag asked ${word}`);
+  for (const word of [-1, 1.5, 10 * 64, NaN, Infinity]) assert.equal(readInput([7, 0, 0, 0, 0, 0, 0, word]), null, `refused not: her bag asked ${word}`);
 });
 
 test('the room steps her by her keys in their order: keys that come again are dropped, too many waiting are cut to the newest; late, her game waits for them and catches up; never more steps than the room\'s time; none come at all: she stands', () => {
@@ -1107,6 +1108,36 @@ test('a player who says she is the bot is not: her page sends the bot\'s record 
     put(B, X0 + 10, Z0, -EAST);
     clock.ms += 60e3;
   }
+});
+
+// ---- «Разобрать» online (loot.js act: her key in the room's game; no luck in it, so her page foresees it) ----
+test('salvage online: her key breaks the things of her bag under the colour chosen into cubes in the room\'s game, a locked one stays, a key that asks nonsense is no key; the cubes and the lock are kept in her record; over a network her page foresees it and is told once', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'room-')), room = new Room(W, new Players(dir));
+  room.herd.packs = [];
+  const things = sim => Array.from({ length: 10 }, (_, i) => sim.loot.roll(1 + (i % 5), 10, rngOf(i)));
+  const p = room.join(() => {}, () => {}, 'k-salv'), L = p.sim.loot;
+  L.bag = things(p.sim);
+  const key = bag => steps(room, [p], 1, () => input({ bag }));
+  key({ do: 'lock', i: 0 });
+  key({ do: 'salvageUnder', i: 3 });
+  assert.deepEqual([L.bag.map(it => it.tier + (it.lk ? 'L' : '')).join(' '), L.enchant.cubes.join()], ['1L 3 4 5 3 4 5', '1,2,0,0,0'], 'the room did not break her white and green things, or broke the locked one');
+  key({ do: 'salvage', i: 1 });
+  assert.deepEqual([L.bag.length, L.enchant.cubes.join()], [6, '1,2,2,0,0'], 'one thing of her bag was not broken by her key');
+  assert.equal(readInput([1, 0, 0, 0, 0, 0, 0, 10 * 64]), null, 'an asking past the last one is taken as keys');
+  steps(room, [p], Math.round(KEEP.every / TICK));
+  const kept = JSON.parse(fs.readFileSync(path.join(dir, 'k-salv.json'), 'utf8'));
+  assert.ok(kept.cubes.join() === '1,2,2,0,0' && kept.bag.length === 6 && kept.bag[0].lk === 1 && kept.bag.slice(1).every(it => !('lk' in it)), 'her cubes and her lock were not written');
+  room.leave(p.id);
+  const q = room.join(() => {}, () => {}, 'k-salv');
+  assert.ok(q.sim.loot.bag.length === 6 && q.sim.loot.bag[0].lk === 1 && q.sim.loot.enchant.cubes.join() === '1,2,2,0,0', 'back, her bag, her lock or her cubes are not what they were');
+  fs.rmSync(dir, { recursive: true });
+  // over a network: the page asks once, a second and a half in
+  let asked = false;
+  const { pages } = duel(4, { base: 40, jitter: 10 }, (me, other, t, first) => (first && t > 1500 && !asked ? ((asked = true), input({ bag: { do: 'salvageUnder', i: 3 } })) : NO_INPUT), 7, c => (c.p.sim.loot.bag = things(c.p.sim)), bare());
+  const [c] = pages, sim = c.link.sim;
+  assert.deepEqual(lootOf(sim), lootOf(c.p.sim), 'her page does not end with the room\'s bag and cubes');
+  assert.ok(sim.loot.bag.length === 6 && sim.loot.enchant.cubes.join() === '2,2,0,0,0' && sim.events.filter(e => e.kind === 'salvaged').length === 1, `her page did not break them, or told it twice: ${sim.loot.bag.length} things, cubes ${sim.loot.enchant.cubes}`);
+  assert.equal(c.link.stats.fixes, 0, 'her page was put right for a salvage');
 });
 
 run();

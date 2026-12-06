@@ -3,6 +3,7 @@
 // config/drill.js): it stands, strikes nobody, falls under her blows and stands again DRILL.back s after, where it
 // stood; it gives nothing; every level sees it; three dragons of levels 1, 40 and 100, the last as big as an aeroplane.
 import assert from 'node:assert/strict';
+import { monGrow } from '../shared/progress.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { SPECIES } from '../shared/config/bestiary.js';
 import { KITS } from '../shared/config/kits.js';
@@ -95,7 +96,7 @@ test('every level sees every dummy, the dragon of level 100 too, and they are as
   assert.equal(seen.length, D.length, `she sees ${seen.length} of ${D.length} dummies`);
   const dragons = seen.filter(m => m.kind === 'dragon').sort((a, b) => a.lv - b.lv);
   assert.deepEqual(dragons.map(m => m.lv), [1, 40, 100]);
-  assert.ok(dragons[0].max < 400 && dragons[1].max === SPECIES.dragon.hp && dragons[2].max > 2 * dragons[1].max, `the dragons' health: ${dragons.map(m => m.max).join(', ')}`);
+  assert.ok(dragons[0].max < 400 && dragons[1].max === Math.round(SPECIES.dragon.hp * monGrow('S', 40).hp) && dragons[2].max > 2 * dragons[1].max, `the dragons' health: ${dragons.map(m => m.max).join(', ')}`);
   assert.ok(dragons[2].k === DRILL.dragons[2].k && dragons[0].k === DRILL.dragons[0].k, 'the dragons are not of their sizes');
 });
 

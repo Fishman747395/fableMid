@@ -13,6 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { QUESTS, ARRIVE, NPCS, SIDES, SIDE } from '../shared/config/quests.js';
+import { NOOB } from '../shared/config/noob.js';
+import { TOWN_SIDES } from '../shared/config/town-quests.js';
 import { SPECIES } from '../shared/config/bestiary.js';
 import { HERO, NET, TICK } from '../shared/config/core.js';
 import { KEEP } from '../shared/config/progress.js';
@@ -193,7 +195,7 @@ test('walking up to the elder, on foot, ends the first task; in her car, or anyw
   assert.ok(near >= HERO.r + n.r - 0.01 && near < HERO.r + n.r + 0.3, `walking into him she stands ${near.toFixed(2)} m from him`);
 });
 
-test('the wolves are counted, other creatures not; then the orcs', () => {
+test('the wolves are counted, other creatures not; then the orcs; then her thread waits for her level at the first far town', () => {
   const sim = begun();
   sim.quests.done(); // (the town reached)
   felled(sim, 'orc', 5);
@@ -205,10 +207,12 @@ test('the wolves are counted, other creatures not; then the orcs', () => {
   assert.equal(sim.quests.now.id, 'orcs');
   assert.equal(sim.quests.got, 0);
   felled(sim, 'orc', 50);
-  assert.equal(sim.quests.now, null, 'the tasks did not end');
+  // (past the orcs her thread goes on to the far towns, each chapter waiting for her level: config/town-quests.js)
+  const next = QUESTS[QUESTS.findIndex(q => q.id === 'orcs') + 1];
+  assert.ok(sim.hero.lvl < next.lv && sim.quests.now === null && sim.quests.waits === next, 'past the orcs her thread does not wait for her level at the first far town');
   assert.equal(told(sim, 'questDone').at(-1), 'orcs'); // (the news keeps the last forty: the earlier ones are gone by now)
-  assert.equal(sim.quests.i, QUESTS.length);
-  felled(sim, 'orc', 3); // (no task: nothing breaks)
+  felled(sim, 'orc', 3); // (no task for her level yet: nothing breaks, nothing counted)
+  assert.equal(sim.quests.got, 0);
 });
 
 test('what she has done is kept between visits; an older record is read the right way', () => {
@@ -363,7 +367,10 @@ test('her task is kept with her level on the server: back after she left, and af
   assert.ok(A.p.sim.quests.i === 0 && A.got[0].kept === 'browser');
   Object.assign(A.p.sim.quests, { i: 1, got: 7 });
   steps(room, [A.p], Math.round(KEEP.every / TICK));
-  assert.deepEqual(JSON.parse(fs.readFileSync(file('k1'), 'utf8')), { v: 1, lvl: 1, xp: 0, quest: { i: 1, got: 7 }, side: { on: [], done: [] } }, 'her task was not written within KEEP.every s');
+  // (a new heroine, Росток shut, begins at its level in white things: shared/noob.js outfit; they are kept with her)
+  const rec = JSON.parse(fs.readFileSync(file('k1'), 'utf8')), white = (rec.worn || []).length === 6 && rec.worn.every(it => it && it.tier === NOOB.kit.tier);
+  assert.deepEqual({ ...rec, worn: undefined }, { v: 1, lvl: NOOB.open ? 1 : NOOB.done, xp: 0, quest: { i: 1, got: 7 }, side: { on: [], done: [] }, at: 'harbour', found: ['harbour'], worn: undefined }, 'her task was not written within KEEP.every s'); // (and the port she stands in: shared/waystones.js)
+  assert.ok(NOOB.open || white, 'a new heroine\'s white things were not written with her');
   A.p.sim.quests.got = 8;
   room.leave(A.p.id);
   const back = enter(room, 'k1').p, S = startOf(W);
@@ -469,7 +476,7 @@ function talkTo(sim, key) {
   return sim.events.filter(e => e.n > was && e.kind.startsWith('side'));
 }
 
-test('the side tasks name places and people the island has: each giver stands on free dry ground by his place, apart from the others; each task\'s words are there, its levels within 1–20', () => {
+test('the side tasks name places and people the island has: each giver stands on free dry ground by his place, apart from the others; each task\'s words are there, its levels within 1–20 (the far towns\' within their lands\')', () => {
   const ids = new Set(), kinds = new Set();
   const standing = Object.keys(NPCS).filter(k => !NPCS[k].walk), walker = sided(); // (those who walk the town of Hope: tools/hope-test.js)
   for (const key in NPCS) {
@@ -490,7 +497,7 @@ test('the side tasks name places and people the island has: each giver stands on
     ids.add(q.id);
     kinds.add(sortOf(q));
     assert.ok(NPCS[q.by] && (!q.to || NPCS[q.to]) && (q.after || []).every(id => SIDES.some(x => x.id === id)), `«${q.id}» names somebody or something that is not`);
-    assert.ok(q.lv[0] >= 1 && q.lv[0] <= q.lv[1] && q.lv[1] <= 20, `«${q.id}» is for levels ${q.lv}`);
+    assert.ok(q.lv[0] >= 1 && q.lv[0] <= q.lv[1] && (q.lv[1] <= 20 || TOWN_SIDES.includes(q)), `«${q.id}» is for levels ${q.lv}`); // (the far towns' are of their lands' levels: tools/town-quests-test.js)
     assert.ok((!q.kill || q.kill.every(k => SPECIES[k])) && (!q.card || SPECIES[q.card]) && (!q.thing || (q.thing >= 1 && q.thing <= 5)), `«${q.id}» names a creature or a reward that is not`);
     const sim = sided(q.lv[0]);
     assert.ok(sim.quests.side.can(q), `the side task «${q.id}» cannot be had on the island (a place or a person is missing)`);
@@ -500,7 +507,7 @@ test('the side tasks name places and people the island has: each giver stands on
     }
   }
   assert.deepEqual([...kinds].sort(), ['bring', 'deliver', 'find', 'kill'], 'not every sort of side task is there');
-  assert.ok(ids.size >= 10 && ids.size <= 50); // (the stops' tasks among them: config/stop-quests.js; the town of Hope's: config/hope-quests.js)
+  assert.ok(ids.size >= 10 && ids.size <= 100, `${ids.size} side tasks`); // (the stops' tasks among them: config/stop-quests.js; the town of Hope's: config/hope-quests.js; the far towns': config/town-quests.js)
   assert.equal(placeOf(W, 'kit:nothing@hope'), null);
   assert.equal(placeOf(W, 'nowhere'), null);
   assert.equal(placeOf({ sites: [], questPlaces: [{ key: 'cave', x: 1, z: 2, spots: [{ x: 3, z: 4 }] }] }, 'cave').key, 'cave', 'a quest place of the settlements is not found by its key');

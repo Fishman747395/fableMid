@@ -109,7 +109,9 @@ export function zonePacks(W, G) {
       for (let k = Math.floor((z - keep) / 64); k <= Math.floor((z + keep) / 64); k++) for (const p of solid.get(key(i, k)) || []) if (hypot(p.x - x, p.z - z) < keep) return true;
     return false;
   };
-  const room = (x, z) => free(x, z) && !W.col.resolve({ x, z }, WILDS.clear + 0.5) && !byThing(x, z); // (a low wall too: a fallen trunk down the slope from it)
+  // (a low wall too: a fallen trunk down the slope from it; but no tree's trunk nor a post: what is small is no wall
+  // to a creature, monsters.js outOfWalls, and with the trunks counted the forest land had half the packs of the others)
+  const room = (x, z) => free(x, z) && !W.col.resolve({ x, z }, WILDS.clear + 0.5, -Infinity, true) && !byThing(x, z);
   // (the places' lots, and the town of Hope's round: hope-town.js)
   const lots = W.hopeTown ? [...W.sites, { x: W.hopeTown.x, z: W.hopeTown.z, r: W.hopeTown.r }] : W.sites;
   const offSites = (x, z) => lots.every(s => hypot(x - s.x, z - s.z) > s.r + ISLE.sites.zone + MON.leash + MON.spread + Z.site);
@@ -117,7 +119,8 @@ export function zonePacks(W, G) {
   const apart = (x, z, d) => W.packs.every(q => hypot(q.x - x, q.z - z) > d);
   const add = (x, z, kind, layer, size, sub, lv) => {
     const land = G.land[cellOf(G, x, z)], tier = beastOf(kind, sub).tier;
-    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, ...(sub ? { sub } : {}), lv: lv || levelOf(land, x, z, tier), layer, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind, sub) });
+    // (open: no wall within its creatures' spread, `room`: they are stood where they are put, monsters.js make)
+    W.packs.push({ x, z, out: 0, city: LANDS[land].key, tier, kind, ...(sub ? { sub } : {}), lv: lv || levelOf(land, x, z, tier), layer, open: true, ...(size ? { size } : {}), ...shooterOf(LANDS[land], kind, sub) });
   };
   const kindsAt = (L, c) => L.kinds.filter(([, where]) => !where || (where === 'coast' ? G.shore[c] < PACKS.coast : G.biome[c] === BIOME.high));
 
@@ -217,6 +220,22 @@ export function elites(W) {
     if (!P.camp.kits.includes(s.kind)) continue;
     const p = W.packs.find(q => !q.layer && hypot(q.x - s.x, q.z - s.z) <= P.camp.at);
     if (p) (p.lead = true), (p.camp = true);
+  }
+}
+
+/**
+ * How many stand in each of the island's packs and when a fallen one is back (ISLE.packs.size, .respawn: the hunt's
+ * pace). A pack that says its size keeps it (the young ones, the fields); from a stream of its own, over the packs
+ * laid so far in their order: before the villas' and the glens' (they say their own).
+ */
+const LAYERS = ['zone', 'first', 'field'];
+export function crowds(W) {
+  const luck = rng((W.seed ^ 0xc40d5) >>> 0);
+  for (const p of W.packs) {
+    if (p.layer && !LAYERS.includes(p.layer)) continue; // (a stop's hosts' pack and the like say their own)
+    const [least, most] = P.size[p.tier], pick = luck();
+    if (!p.size) p.size = least + Math.floor(pick * (most - least + 1));
+    p.respawn = P.respawn[p.tier];
   }
 }
 

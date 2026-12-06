@@ -441,7 +441,9 @@ test('the ice band\'s sorts: an ice wolf and a snow yeti are a wolf and a yeti o
   for (const [m, plain, U, kind] of [[ice, wolf, SUBS.wolf.ice, 'wolf'], [snow, yeti, SUBS.yeti.snow, 'yeti']]) {
     const B = beastOf(kind, m.sub);
     assert.ok(m.kind === kind && B.tier === 'B' && SPECIES[kind].tier === 'D' && B.name === U.name, `${U.name} is not a ${kind} of tier B`);
-    assert.ok(m.max === plain.max * U.hp && Math.abs(m.dmg - plain.dmg * U.dmg) < 1e-9, `${U.name}: ${m.max} health, a blow of ${m.dmg}`);
+    // (of tier B, so of level 30 at least: what a creature of that level has for her gear, MON_GROW.worn, is its too)
+    const G = monGrow(B.tier, m.lv);
+    assert.ok(m.max === Math.round(SPECIES[kind].hp * U.hp * G.hp) && plain.max === SPECIES[kind].hp && Math.abs(m.dmg - plain.dmg * U.dmg * G.dmg) < 1e-9, `${U.name}: ${m.max} health, a blow of ${m.dmg}`);
     // as strong as tier B's own kinds: between a half and twice a centaur's and a naga's
     for (const k of ['centaur', 'naga']) assert.ok(B.hp > SPECIES[k].hp / 2 && B.hp < SPECIES[k].hp * 2 && B.dmg > SPECIES[k].dmg / 2 && B.dmg < SPECIES[k].dmg * 2, `${U.name} beside a ${k}`);
     const back = readMon(packMon(m));
