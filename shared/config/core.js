@@ -264,6 +264,13 @@ export const NET = {
   // those within `sight` m of her (under MON.wake less a pack's spread and stroll: what she is sent lives), and of
   // those only what has changed since her last snapshot (a pack standing at home costs nothing)
   sight: 100,
+  // The other players are hers the same way: she is sent them, and they are bodies in her game (their cars cars of it),
+  // within `peers` m of her (over her longest arrow: CLASSES, 70); one sent stays hers until she is `peers + keep` m
+  // away (one walking to and fro at the edge is not sent whole again and again). So a crowd in one town costs what a
+  // crowd costs, and the room's players spread over the island cost each other nothing; how many are in the room
+  // goes as a number (`n`).
+  peers: 150,
+  keep: 30,
   players: 16, // in the room at most
   entry: 1, // m between two players as they come into the world (over two bodies' radii): where one stands, the next comes in this far from her (server/room.js)
   classes: /** @type {const} */ (['archer']), // the classes of a game online: the others' blows do not know players yet
@@ -287,6 +294,7 @@ export const NET = {
   perIp: 4, // pages from one address at once at most
   quiet: 10, // s: a page that has said nothing this long is gone
   idle: 3600, // s: a player who has pressed nothing this long gives her place in the room up (an hour: AFK is allowed, a forgotten tab is not)
+  away: 86400, // s: her auto-battle on and her page hidden or gone, the room plays her this long at most (server/away.js; the owner: 24 h), then lets her go
   ping: 1, // s between two pings of the page (the time there and back)
   pingEase: 0.25, // the share of a new ping taken into the one shown (a mean of the last few: one late packet is no jump)
 };
@@ -312,7 +320,10 @@ export const RIDE = { type: 'sport', wait: 5, gap: 0.6, lead: 30, hold: 36, colo
 //   cycle: s of steps a whole day takes (24 min); day: the share of it from `dawn` to `dusk` (the night, the rest, is
 //   shorter: 0.72 gives the day ~17 min and the night ~7); dawn, dusk: h; start: h at step 0 (alone: as the game
 //   begins; online: as the room is made); 15.3 is the hour the looks of the picture stood at before the day went round
-export const DAYTIME = { cycle: 1440, day: 0.72, dawn: 5.5, dusk: 21, start: 15.3 };
+// loop: the game never comes to the morning (the owner: «циклируем ночь», «день от 15:30 до 20:30, примерно 1/5 всего
+// геймплея»; shared/daytime.js): the clock goes from `day`'s afternoon to its evening in the share `share` of the time,
+// through the night at its own pace to `to`, and back; null: the whole day goes round from `start`
+export const DAYTIME = { cycle: 1440, day: 0.72, dawn: 5.5, dusk: 21, start: 15.3, loop: /** @type {{day:[number, number], to:number, share:number} | null} */ ({ day: [15.5, 20.5], to: 5, share: 0.2 }) };
 
 // Parkour (shared/parkour.js): what she vaults, mantles, hangs from. A ledge is the top edge of a box of the map that
 // has a top; what she can reach of it is all here (the owner's choice: any such box counts, a house's wall has no top).

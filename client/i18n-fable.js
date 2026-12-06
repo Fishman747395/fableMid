@@ -1644,6 +1644,9 @@ export const TPL = [
   ['ввод в очереди {0}', 'input queued {0}'],
   ['↓{0} ↑{1} КБ/с', '↓{0} ↑{1} KB/s'],
   ['игроков {0}', 'players {0}'],
+  ['игроков {0} (рядом {1})', 'players {0} ({1} near)'],
+  ['Пока тебя не было ({0}), автобой играл за тебя: {1} убито', 'While you were away ({0}), the auto-battle played for you: {1} killed'],
+  ['+{0} ур., теперь {1}', '+{0} lv., now {1}'],
   ['существ {0}', 'creatures {0}'],
   // the HUD: the hint, her bar, what holds on her
   ['Ты пала. Возрождение на площади через {0} с', 'You fell. Respawning at the square in {0} s'],

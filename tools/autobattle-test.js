@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TICK, SPELLS } from '../shared/config/core.js';
+import { TICK, SPELLS, NET } from '../shared/config/core.js';
 import { ISLE } from '../shared/config/island.js';
 import { LANDS } from '../shared/config/worldgen.js';
 import { QUESTS } from '../shared/config/quests.js';
@@ -38,6 +38,7 @@ import { Player } from '../shared/bot-player.js';
 import { Room } from '../server/room.js';
 import { Players, recordOf } from '../server/players.js';
 import { Link } from '../client/link.js';
+import { handOver } from '../server/away.js';
 
 const arg = (name, dflt) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -298,6 +299,19 @@ test('her tasks by herself: the elder\'s chain, the people\'s side tasks and the
   console.log(`      (25 min: main ${sim.quests.i} of ${QUESTS.length}, side taken ${taken}, handed in ${handed.length} (${handed.join(', ')}), on ${sim.quests.side.on.length}; ${R.counts.steps} steps of tasks, given up: ${R.skipped.map(s => s.join(' ')).join(', ') || 'none'}; level ${R.lvl}, ${R.kills} kills)`);
 });
 
+test('a person who offers a task is gone to only within AUTOBATTLE.task.offer m: she takes new tasks as she passes, never a long run for one (the owner: «пробежав 600 метров нашёл задание, которое ещё взять»)', () => {
+  const sim = heroine('archer'), bot = new AutoBattle(sim, { talks: true }), h = sim.hero, far = [];
+  let step = null;
+  play(sim, bot, 15 * 60, b => {
+    const s = b.act && b.act.step;
+    if (!s || s === step) return;
+    step = s;
+    if (s.offer && flat(h, s.at) > B.task.offer + 1) far.push(`${s.key} ${flat(h, s.at).toFixed(0)} m`);
+  });
+  assert.ok(sim.quests.i >= 2 && !far.length, `her main tasks ${sim.quests.i}; offers run to from afar: ${far.join(', ')}`);
+  console.log(`      (15 min: main ${sim.quests.i}, side taken ${sim.quests.side.on.length + sim.quests.side.done.length})`);
+});
+
 test('an hour of a new heroine: mostly hunting (the owner: she hits creatures more than she runs to town); her errands within their share of each stay; a bounty never a drive of its own; a drive begun at the wheel', () => {
   const sim = heroine('blade'), bot = new AutoBattle(sim, { talks: true }), S = sim.quests.side, trips = new Set();
   const R = play(sim, bot, 60 * 60, b => void (b.act && b.act.kind === 'drive' && b.act.step && (/** @type {any} */ (S.task(b.act.step.task)) || {}).again && trips.add(b.act.step.task)));
@@ -436,6 +450,55 @@ test('online: the auto-battle plays a page\'s game against the room (the island,
   assert.ok(p.sim.quests.i >= 1 && link.sim.quests.i === p.sim.quests.i, `her main task online: the room's ${p.sim.quests.i}, her page's ${link.sim.quests.i}`);
   assert.ok(Math.hypot(link.sim.hero.x - p.sim.hero.x, link.sim.hero.z - p.sim.hero.z) < 1, 'her page and the room have her in two places');
   console.log(`      (online, 8 min: ${R.kills} kills, level ${p.sim.hero.lvl}, main task ${p.sim.quests.i}, side handed in ${p.sim.quests.side.done.length}; ${far.toFixed(0)} m from where she came in)`);
+});
+
+test('the room plays her while her page is away (the owner: «нажал автобой, ушёл на 24 часа, вернулся, а герой всё ещё играет», «не на главной вкладке»): her auto-battle on and her tab hidden, the room\'s hand; seen again, her page\'s; her page gone, she stays and plays on; back with her record, where she is, told what she did, her auto-battle on; NET.away, let go', () => {
+  const id = recordOf({ key: 'the-autobattle-away-key-000001' }), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'autobattle-'));
+  fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ v: 1, lvl: NOOB.done, xp: 0, quest: { i: 1, got: 0 }, side: { on: [], done: [] } }));
+  const room = new Room(W, new Players(dir)), got = [], town = placeOf(W, 'hope');
+  const p = /** @type {import('../server/room.js').Player} */ (room.join(m => got.push(m), () => {}, id)), h = p.sim.hero;
+  Object.assign(h, { x: town.x, z: town.z, y: W.surfaceAt(town.x, town.z) + 0.05 }); // (by Город Надежды, past the elder: its wolves round her)
+  const from = { x: h.x, z: h.z };
+  const run = secs => { const t0 = performance.now(), n = Math.round(secs / TICK); for (let i = 0; i < n; i++) room.step(); return (performance.now() - t0) / n; };
+  // (hidden, her auto-battle off: she stands; on: the room plays her, and what her hidden page still sends is taken as nothing)
+  room.hide(p, true);
+  run(5);
+  assert.ok(!p.robot && Math.hypot(h.x - from.x, h.z - from.z) < 1, 'the room played her with her auto-battle off');
+  room.auto(p, true);
+  room.input(p, [packInput(1, { ...NO_INPUT, mx: 1 })]);
+  const ms = run(4 * 60);
+  assert.ok(p.robot && p.ack === 1 && !p.keys.length, 'the room did not take her over, or played her hidden page\'s keys');
+  assert.ok(Math.hypot(h.x - from.x, h.z - from.z) > 50 && h.lvl > NOOB.done && p.robot.kills >= 3, `4 minutes of the room's hand: ${Math.hypot(h.x - from.x, h.z - from.z).toFixed(0)} m, level ${h.lvl}, ${p.robot && p.robot.kills} kills`);
+  // (seen again: her page's keys; nothing to tell)
+  room.hide(p, false);
+  assert.ok(!p.robot && !p.away, 'her page seen again, the room still plays her');
+  // (her page gone, her auto-battle on: she stays, nobody's socket; the room plays her; NET.idle does not let her go)
+  const sent = got.length;
+  room.gone(p.id);
+  const at0 = { x: h.x, z: h.z }, lvl0 = h.lvl;
+  run(3 * 60);
+  assert.ok(room.players.get(p.id) === p && p.orphan && p.robot && got.length === sent && Math.hypot(h.x - at0.x, h.z - at0.z) > 20, 'her page gone, she did not stay and play on (or was sent to)');
+  // (back with her record: the page takes her over where she is (as server/net.js does), told what she did, her auto-battle on)
+  const was = handOver(p, room.tick), back = [];
+  room.leave(p.id);
+  const q = /** @type {import('../server/room.js').Player} */ (room.join(m => back.push(JSON.parse(JSON.stringify(m))), () => {}, id, { was }));
+  run(NET.snap * TICK * 2);
+  const hi = back.find(m => m.t === 'hi'), told = back.filter(m => m.t === 's').flatMap(m => m.news).find(e => e.kind === 'away');
+  assert.ok(hi && hi.auto === 1 && Math.hypot(q.sim.hero.x - was.x, q.sim.hero.z - was.z) < 3 && q.sim.hero.lvl === was.lvl, 'back, she is not where the room played her, or her auto-battle is not said to be on');
+  assert.ok(told && told.secs >= 3 * 60 && told.kills === was.kills && told.lvl === was.lvl, `what she did is not told: ${JSON.stringify(told)}`);
+  const link = new Link(new Sim(W), () => {});
+  link.take(hi);
+  assert.ok(link.handed, 'her page does not take the word that her auto-battle goes on');
+  // (her page gone with her auto-battle off: she leaves at once; the room's hand NET.away s at most)
+  room.gone(q.id);
+  assert.ok(!room.players.has(q.id), 'gone with her auto-battle off, she stayed');
+  const r = /** @type {import('../server/room.js').Player} */ (room.join(() => {}, () => {}, id));
+  room.auto(r, true);
+  room.gone(r.id);
+  /** @type {any} */ (r.away).at = room.tick - NET.away / TICK;
+  run(TICK * 2);
+  assert.ok(!room.players.has(r.id), `the room played her past NET.away (${NET.away} s)`);
+  console.log(`      (the room's hand: ${ms.toFixed(2)} ms a room's step with her; 4 minutes hidden, then 3 gone: level ${lvl0} → ${was.lvl}, ${was.kills} kills)`);
 });
 
 // ---------------------------------------------------------------- the farm zone (shared/farm-zone.js, autobattle-zone.js)
@@ -655,7 +718,7 @@ test('the same game every time: the same keys, the same report', () => {
   assert.deepEqual(run(), run());
 });
 
-test('the page: B turns it on (its play fetched only then), any key, click, the stick or Esc takes the hero back at once; the map, the bag, the camera leave it on; the bag\'s ask goes through; a task pressed in the journal turns it on, on it; never on the stream bot\'s page', async () => {
+test('the page: B turns it on (its play fetched only then), any key, click or the stick takes the hero back at once, a pause does not (she has gone to another window); the map, the bag, the camera leave it on; the bag\'s ask goes through; a task pressed in the journal turns it on, on it; never on the stream bot\'s page', async () => {
   const listeners = [], quiet = { addEventListener() {} };
   const element = () => ({ ...quiet, hidden: true, textContent: '', classList: { toggle() {}, add() {}, remove() {} }, append() {} });
   const tab = new Map([['gtamidfable.chosen', '1'], ['gtamid.lang', 'ru']]), storage = { getItem: k => tab.get(k) ?? null, setItem: (k, v) => void tab.set(k, v), removeItem: k => void tab.delete(k) };
@@ -686,8 +749,14 @@ test('the page: B turns it on (its play fetched only then), any key, click, the 
   const mine = input.take(0);
   assert.ok(!view.on && mine.jump && notes.at(-1).startsWith('Управление у тебя'), 'a key did not take the hero back');
   input.held.clear();
-  // (a click, the stick, Esc: the same)
-  for (const hand of [() => input.pressed.add('Mouse0'), () => (input.stick = { ahead: 1, left: 0, run: false, gas: 0, turn: 0 }), () => (input.paused = true)]) {
+  // (a pause is no hand: the mouse let go as she goes to another window; it plays on (the owner: off at each pause, B
+  // began a new plan each time and she ran past the wolves three times))
+  await view.start();
+  input.paused = true;
+  assert.ok(input.take(0) && view.on, 'a pause took the hero back');
+  input.paused = false;
+  // (a click, the stick: the same as a key)
+  for (const hand of [() => input.pressed.add('Mouse0'), () => (input.stick = { ahead: 1, left: 0, run: false, gas: 0, turn: 0 })]) {
     await view.start();
     assert.ok(view.on && input.take(0) && view.on, 'it does not play');
     hand();

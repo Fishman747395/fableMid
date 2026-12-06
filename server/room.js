@@ -60,6 +60,7 @@ import { copyItem } from '../shared/save.js';
 import { dayOf, noDaily } from '../shared/daily.js';
 import { DAILY } from '../shared/config/daily.js';
 import { BotGuard } from './bot-guard.js';
+import { pilot, orphan, playable, robotKeys, tooLong } from './away.js';
 
 /**
  * A player in the room.
@@ -70,6 +71,10 @@ import { BotGuard } from './bot-guard.js';
  * @property {(msg:object) => void} send
  * @property {() => void} close  her page is let go (the wire's end)
  * @property {number} active  the room's step of her last keys that did something (her place is given up after NET.idle)
+ * @property {boolean} auto  her page's auto-battle is on (its word {t:'a'}): the room plays her while her page cannot (server/away.js)
+ * @property {import('../shared/autobattle.js').AutoBattle | null} robot  the room's hand on her now (her page hidden or gone); null: her page's keys
+ * @property {boolean} orphan  her page is gone and she stays, played by the room
+ * @property {{at:number, lvl:number, kills:number} | null} away  since when (the room's step) the room has played her, her level then, its kills before this hand
  * @property {{seq:number, inp:import('../shared/sim.js').Input, at:number, from:number, now:number}[]} keys  her keys, waiting for their steps (at: the room's
  *   step her page drew the others at; from, now: what it put the others' cars into her game by: the step of the
  *   snapshot it had them from, and the step it rolled them on to)
@@ -100,7 +105,8 @@ import { BotGuard } from './bot-guard.js';
  * @property {boolean} drain  her line is let empty (nothing more is sent her until she has had all): the next shows how quick it is
  * @property {number[]} carried  the room's steps at which she said she had had one more snapshot, of the last NET.span
  * @property {{hero:Map<string, unknown>, archer:string, ride:string, pv:string, worn:string, bag:string, cubes:string, drops:string, found:string, cards:Map<string, unknown>, book:Map<string, unknown>, daily:string}} mine  her own game as her page was last sent it (protocol.js fresh)
- * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1, bot?:1}>} theirs  each of the others as her page was last sent her
+ * @property {Map<number, {hero:Map<string, unknown>, archer:Map<string, unknown>, name:string, max:number, car:string, pv:0 | 1, bot?:1}>} theirs  each of the others in her sight (NET.peers) as her page was last sent her: these are bodies in her game
+ * @property {number} n  how many played in the room as her page was last told (-1: not yet)
  * @property {{hits:object[], ev:{id:number, ev:object}[]}} owe  the blows near her and what the others did, of the snapshots she was not sent (behind, not hidden)
  * @property {Map<number, string | null>} peds  the people of the street in her sight as she was last sent each (protocol.js packPed: what must change for her to be sent again)
  * @property {boolean} bot  she is the bot of the stream (server/bot-guard.js: by her record, listed in the server's own environment)
@@ -113,6 +119,7 @@ const still = inp => ({ ...NO_INPUT, aim: inp.aim });
 // keys that do something (a page on its start screen sends keys too, pressing nothing)
 const busy = inp => inp.mx !== 0 || inp.mz !== 0 || inp.jump || inp.attack || inp.dash || !!inp.roll || !!inp.spell || inp.swap || inp.use || !!inp.throttle || !!inp.steer;
 const RIDES = Math.ceil(1 / TICK / NET.snap);
+const within = (a, b, d) => Math.abs(a.x - b.x) <= d && Math.abs(a.z - b.z) <= d; // (a square, as a creature's sight is: no root)
 const last = (list, n) => (list.length > n && list.splice(0, list.length - n), list); // (the newest n of what waits for a page) // snapshots' cars kept: a second of them (the newest one a page has is older by the wire's time there and back)
 // what of her game is kept on the server's disk (server/players.js): her level, her experience, her task, her side tasks, her way, what she wears and carries, her cards, her cubes, her drops' luck, the bestiary, her daily boss's record
 const lootOf = sim => ({ worn: sim.loot.worn.map(it => it && copyItem(it)), bag: sim.loot.bag.map(copyItem), cards: { ...sim.loot.cards }, cubes: sim.loot.enchant.save(), pity: sim.loot.pity, book: Object.fromEntries(Object.entries(sim.book.kinds).map(([k, row]) => [k, [...row]])) });
@@ -156,10 +163,11 @@ export class Room {
    * The same player in the room already (another page of hers): that page is let go first. Null: the room is full.
    * @param {(msg:object) => void} send  how she is told something @param {() => void} [close]  how her page is let go
    * @param {string | null} [record]  whose record her progress is (server/players.js recordOf); none: kept nowhere
-   * @param {{from?:string | null, by?:string, busy?:() => boolean, at?:string | null}} [o]  from: a record to begin with while hers has none yet (her
+   * @param {{from?:string | null, by?:string, busy?:() => boolean, at?:string | null, was?:ReturnType<typeof import('./away.js').handOver> | null}} [o]  from: a record to begin with while hers has none yet (her
    *   browser's, the first time she comes in with her wallet: what she earned goes with her); by: what her record is
    *   kept by, for her page to say ('wallet', 'browser'); busy: has what was sent to her page not gone yet (her socket);
-   *   at: the portal from the other map she came through (shared/map-ways.js): she comes in before its twin here
+   *   at: the portal from the other map she came through (shared/map-ways.js): she comes in before its twin here;
+   *   was: the room played her while her page was gone (server/away.js handOver): she comes in where she is, told what she did
    */
   join(send, close = () => {}, record = null, o = {}) {
     const twin = record && [...this.players.values()].find(o => o.record === record);
@@ -206,9 +214,11 @@ export class Room {
     const back = !came && !o.at && !sim.noob.on() ? comeAt(sim, kept.at || '') : null;
     sim.stones.load(kept.at || '', kept.found || [], false);
     if (came || back) Object.assign(h, this.entry(came || back), { yaw: (came || back).yaw });
+    const was = o.was;
+    if (was) Object.assign(h, this.entry(was), { yaw: was.yaw }), sim.tell('away', { secs: was.secs, up: was.up, lvl: was.lvl, kills: was.kills }); // (the room played her meanwhile: where she is, and what she did)
     /** @type {Player} */
     const p = { id, name: this.guard.name(bot, id), bot, down: false, sim, send, close, active: this.tick, keys: [], seq: 0, ack: 0, last: NO_INPUT, owed: 0, view: this.tick, trail: [{ k: this.tick, x: h.x, y: h.y, z: h.z }], rides: [{ k: this.tick, car: null }], seen: told, news: [], ev: [], sent: new Map(), record, who, chests: new Set(), kept: keptOf(sim), quest: '', side: '',
-      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare, bag: '[]', cubes: '[0,0,0,0,0]', drops: '[1,[]]', found: '[]', cards: new Map(), book: new Map(), daily: '' }, theirs: new Map(), owe: { hits: [], ev: [] } };
+      busy: o.busy || (() => false), peds: new Map(), hidden: false, has: null, flight: [], probes: [], probed: 0, drain: false, carried: [], mine: { hero: new Map(), archer: '', ride: '', pv: '0,0', worn: bare, bag: '[]', cubes: '[0,0,0,0,0]', drops: '[1,[]]', found: '[]', cards: new Map(), book: new Map(), daily: '' }, theirs: new Map(), n: -1, auto: false, robot: null, orphan: false, away: null, owe: { hits: [], ev: [] } };
     D.spawn = (kind, x, z, o) => Object.assign(this.herd.add(kind, x, z, o), { foe: id });
     D.bossBy = n => this.herd.loose.find(m => m.id === n) || null;
     for (const o of this.players.values()) o.sim.tell('joined', { name: p.name });
@@ -216,7 +226,7 @@ export class Room {
     this.stats?.join(p, this, o.from || null); // (new, come back, or in again: before her record is next written)
     this.guard.before(p); // (the bot: its PvP on from its first snapshot)
     this.guard.after(p); // (and its shield, come in again after it fell too often of late)
-    send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '', ...(bot && { bot: 1 }) });
+    send({ t: 'hi', v: PROTOCOL, id, name: p.name, kept: record && this.store ? o.by || 'browser' : '', ...(bot && { bot: 1 }), ...(was && { auto: 1 }) });
     return p;
   }
 
@@ -312,6 +322,20 @@ export class Room {
   /** Her page's tab is hidden (true) or seen again: a hidden page is sent no snapshots. @param {Player} p @param {boolean} on */
   hide(p, on) {
     p.hidden = on;
+    pilot(p, this.tick); // (her auto-battle on: the room plays her while her tab is hidden)
+  }
+
+  /** Her page's auto-battle is on (true) or off. @param {Player} p @param {boolean} on */
+  auto(p, on) {
+    p.auto = on;
+    pilot(p, this.tick);
+  }
+
+  /** Her page's socket is closed: she leaves, or, her auto-battle on, stays and the room plays her (server/away.js). @param {number} id */
+  gone(id) {
+    const p = this.players.get(id);
+    if (p && playable(p)) orphan(p, this.tick);
+    else this.leave(id);
   }
 
   /**
@@ -350,12 +374,25 @@ export class Room {
   step() {
     // (who has pressed nothing for NET.idle s gives her place up: a tab left open must not hold one of the few)
     for (const p of this.players.values()) if (this.tick - p.active > NET.idle / TICK) p.send({ t: 'no', why: 'idle' }), this.leave(p.id), p.close();
+    // (the room has played her NET.away s: gone, she leaves; her page hidden, it stops and she stands (her page's own
+    // auto-battle plays her again when it is seen))
+    for (const p of this.players.values()) if (tooLong(p, this.tick)) p.orphan ? this.leave(p.id) : ((p.auto = false), pilot(p, this.tick));
     const list = [...this.players.values()], today = dayOf(this.now());
     for (const p of list) {
       p.sim.daily.day = today; // (the day of the daily boss: the server's clock, never the Sim's)
       this.gather(p); // (what was told in her game between two steps: someone came or went)
       p.sim.dungeons.shut = this.seals; // (the room's word: her game holds her back by them as the game alone does)
       p.owed++;
+      if (p.robot) {
+        // (the room's hand: its keys, this step; what her hidden page sent meanwhile is taken as nothing, so that it
+        // does not play it again over the room's word when it is seen)
+        if (p.keys.length) p.ack = p.keys[p.keys.length - 1].seq;
+        p.keys.length = p.owed = 0;
+        p.last = robotKeys(p);
+        p.active = p.view = this.tick;
+        this.walk(p, p.last, list, this.tick, this.tick);
+        continue;
+      }
       for (let n = 0; p.owed > 0 && p.keys.length && n <= NET.catchUp; n++, p.owed--) {
         const k = p.keys.shift();
         p.last = k.inp;
@@ -416,7 +453,7 @@ export class Room {
     last(p.news, NET.owe);
     if (p.hidden) return;
     p.owe.hits.push(...this.hitsOf(p));
-    for (const o of list) if (o !== p) for (const ev of o.ev) p.owe.ev.push({ id: o.id, ev });
+    for (const o of list) if (o !== p && p.theirs.has(o.id)) for (const ev of o.ev) p.owe.ev.push({ id: o.id, ev });
     last(p.owe.hits, NET.owe);
     last(p.owe.ev, NET.owe);
   }
@@ -494,14 +531,16 @@ export class Room {
     stepPvp(p.sim, inp); // (P: her PvP on, or off after a wait; the others' bodies are put as she has it now)
     this.guard.before(p); // (the bot's is always on)
     p.sim.trams.at = now; // (the trams where the room's step her keys are stepped at has them: trams.js)
-    const rides = new Map(), mine = pvpOf(p.sim).on;
+    // (the others in her sight: NET.peers, and as far as one she has stays hers; one far is no body of her game, as she
+    // is none of her page's. By where they are, not by what she was sent: one by her as she comes in is a body at once)
+    const rides = new Map(), mine = pvpOf(p.sim).on, hers = o => o !== p && within(o.sim.hero, p.sim.hero, NET.peers + NET.keep);
     for (const o of list) {
-      const r = o === p ? null : o.rides.findLast(q => q.k <= from) || o.rides[0];
+      const r = hers(o) ? o.rides.findLast(q => q.k <= from) || o.rides[0] : null;
       if (r && r.car) rides.set(o.id, rideAt(o.id, r.car, now - r.k));
     }
     const near = (p.sim.monsters.near = /** @type {any[]} */ (this.herd.seen(p.sim.hero, p.view, p.sim.hero.lvl)));
     for (const o of list) {
-      if (o === p) continue;
+      if (!hers(o)) continue;
       const at = o.trail.findLast(t => t.k <= p.view) || o.trail[0], h = p.sim.hero;
       // (two at one place to a hair, both just come in or just risen, would be pushed out of each other the same way
       // for ever, across the map: each has the other a hair aside, by their numbers, and they step apart)
@@ -577,10 +616,16 @@ export class Room {
     const ch = [], chx = [], lying = new Set();
     for (const c of this.chests.near(h.x, h.z, NET.sight, p.who)) (lying.add(c.id), p.chests.has(c.id) || (p.chests.add(c.id), ch.push(c.id)));
     for (const id of p.chests) if (!lying.has(id)) (chx.push(id), p.chests.delete(id));
-    // the others: what is drawn of them (worked out once a snapshot), of it what has changed since she was last sent them
+    // the others in her sight (NET.peers; one she has stays hers `keep` m further): what is drawn of them (worked out
+    // once a snapshot), of it what has changed since she was last sent them; one far is let go (her page lets her go
+    // too), and sent whole when she comes back
     const them = [], ev = p.owe.ev;
     for (const o of list) {
       if (o === p) continue;
+      if (!within(o.sim.hero, h, NET.peers + (p.theirs.has(o.id) ? NET.keep : 0))) {
+        p.theirs.delete(o.id);
+        continue;
+      }
       let w = packed.get(o);
       if (!w) {
         const { hero, archer } = othersOf(o.sim), car = o.rides[o.rides.length - 1].car;
@@ -610,6 +655,7 @@ export class Room {
     };
     if (ch.length) snap.ch = ch;
     if (chx.length) snap.chx = chx;
+    if (p.n !== list.length) snap.n = p.n = list.length; // (how many play here: the others she is sent are only those near)
     // the people of the street in her sight: each when what she does has changed (a walker her page goes on itself), and
     // the numbers of those gone from it
     const pd = [], pg = [], here = new Set();

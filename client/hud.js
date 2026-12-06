@@ -101,6 +101,8 @@ const SAY = {
   rally: e => `Зов стаи: питомец сильнее ${e.secs} с`,
   // the game online (shared/rivals.js, server/room.js)
   joined: e => `${e.name} в игре`,
+  // (the room played her while her page was gone: server/away.js)
+  away: e => [`Пока тебя не было (${Math.floor(e.secs / 3600)}:${String(Math.floor((e.secs % 3600) / 60)).padStart(2, '0')}), автобой играл за тебя: ${e.kills} убито`, e.up > 0 && `+${e.up} ур., теперь ${e.lvl}`].filter(Boolean).join(' · '),
   left: e => `${e.name} вышел(а) из игры`,
   slew: e => `Ты сразила: ${e.name}`,
   felled: e => `Повержен: ${e.name}`, // (online: a creature of the room fell to her blow)

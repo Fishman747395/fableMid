@@ -18,6 +18,7 @@ import { PROTOCOL } from '../shared/protocol.js';
 import { Players, recordOf } from './players.js';
 import { BotGuard } from './bot-guard.js';
 import { Stats } from './stats.js';
+import { handOver } from './away.js';
 
 // who connects: behind the Cloudflare tunnel every connection comes from this computer, and then (only then) its header names the visitor
 const visitor = req => {
@@ -85,13 +86,18 @@ export function goOnline(server, maps, o = {}) {
         const wallet = o.gate ? o.gate.session(m.sid) : null, mine = recordOf({ key: m.key }), record = recordOf({ wallet, key: m.key });
         room = (typeof m.map === 'string' && rooms.get(m.map)) || first;
         // (the same player in a room already, this one or another: her other page is let go first, and her progress
-        // written, so that she comes in with it: the page she left through a portal may not have closed yet)
+        // written, so that she comes in with it: the page she left through a portal may not have closed yet. One the
+        // room plays with no page (server/away.js) is taken over: she comes in where she is, told what she did)
+        let was = null;
         for (const r of rooms.values())
-          for (const twin of [...r.players.values()].filter(q => record && q.record === record)) twin.send({ t: 'no', why: 'elsewhere' }), r.leave(twin.id), twin.close();
+          for (const twin of [...r.players.values()].filter(q => record && q.record === record)) {
+            if ((twin.orphan || twin.robot) && r === room) was = handOver(twin, r.tick);
+            twin.send({ t: 'no', why: 'elsewhere' }), r.leave(twin.id), twin.close();
+          }
         if (everyone() >= NET.players) return void (send({ t: 'no', why: 'full' }), ws.close(1013, 'full'));
         // (busy: what was sent her has not gone yet, her line is slow: her snapshots are skipped, room.js ready; at: the
         // portal she came through, its twin's word, shared/map-ways.js: a word that is none puts her where the game begins)
-        p = room.join(send, () => ws.close(4000, 'out'), record, { from: wallet ? mine : null, by: wallet ? 'wallet' : 'browser', busy: () => ws.bufferedAmount > NET.slack, at: typeof m.at === 'string' && m.at.length <= 32 ? m.at : null });
+        p = room.join(send, () => ws.close(4000, 'out'), record, { from: wallet ? mine : null, by: wallet ? 'wallet' : 'browser', busy: () => ws.bufferedAmount > NET.slack, at: typeof m.at === 'string' && m.at.length <= 32 ? m.at : null, was });
         if (!p) ws.close(1013, 'full');
         return;
       }
@@ -99,13 +105,14 @@ export function goOnline(server, maps, o = {}) {
       else if (m.t === 'lv' && Number.isFinite(m.by)) room.levelTo(p, p.sim.hero.lvl + m.by, m.sid);
       else if (m.t === 'p' && Number.isFinite(m.c)) send({ t: 'p', c: m.c });
       else if (m.t === 'h') room.hide(p, !!m.h);
+      else if (m.t === 'a') room.auto(p, m.a === 1); // (her auto-battle on or off: server/away.js)
     });
     ws.on('error', () => {}); // (a page that went away mid-word: its close follows)
     ws.on('close', () => {
       clearInterval(quiet);
       from.set(who, from.get(who) - 1);
       if (!from.get(who)) from.delete(who);
-      if (p) room.leave(p.id);
+      if (p) room.gone(p.id); // (she leaves; her auto-battle on, she stays and the room plays her: server/away.js)
     });
   });
 

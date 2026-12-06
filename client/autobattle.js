@@ -3,8 +3,8 @@
 // plays, a line at the top says what it is at («Автобой: охота · 12:40 до переезда»), and what it cannot do, or has
 // done, comes among the news. Any key or click of the game's, the phone's stick or a key's button takes the hero back
 // at once (the auto-battle off, as MID's hand control): it is asked for her keys before the hand (client/input.js
-// `bot`); the map, the bag, the journal, the sound, the camera and Esc's menu are not her hand on the hero (Esc
-// pauses: it takes her back too). A task pressed in the journal (client/journal.js) turns it on, on that task (MID's
+// `bot`); the map, the bag, the journal, the sound, the camera, a pause and Esc's menu are not her hand on the hero
+// (a pause: she has gone to another window; online the game plays on under it, and so does the auto-battle). A task pressed in the journal (client/journal.js) turns it on, on that task (MID's
 // quest focus); pressed again, the usual auto-battle. It plays while the tab is open, the mouse captured or not; online
 // its keys go to the room as anyone's. Off by default; never on the stream bot's page (?bot: client/autopilot.js).
 // A farm zone painted on the map (client/map-zone.js) is handed to its play as it begins and whenever it changes: with
@@ -97,6 +97,7 @@ export class AutoView {
     if (!this.on) return false; // (taken back while it came)
     this.bot = new AutoBattle(this.sim);
     if (this.farm) this.bot.setZone(this.farm.stamps);
+    this.net?.link.setAuto(true); // (online: the room plays her while this page cannot: a hidden tab, the page gone)
     this.heard = 0;
     window.REC?.note('автобой', 'включён');
     return true;
@@ -105,18 +106,21 @@ export class AutoView {
   off(say) {
     this.on = false;
     this.bot = null;
+    this.net?.link.setAuto(false);
     this.hud.note(say);
     window.REC?.note('автобой', 'выключен');
   }
 
   /**
    * Her keys for a step while it plays (client/input.js take asks this first); null: the hand plays. A key, a click,
-   * the stick of hers, or her Esc: the hero is hers again at once (the key she pressed does its own).
+   * the stick of hers: the hero is hers again at once (the key she pressed does its own). A pause is not her hand: the
+   * mouse let go as she goes to another window (to write, to watch) pauses the page, and it plays on (the owner: it
+   * went off at each pause, B began a new plan, and she ran past the wolves three times); B takes it off.
    * @param {import('./input.js').Input} input @returns {import('../shared/sim.js').Input | null}
    */
   keys(input) {
     if (!this.on || !this.bot) return null;
-    if (input.paused || input.pressed.size || input.held.size || input.stick) return this.off(SAY.hand), null;
+    if (input.pressed.size || input.held.size || input.stick) return this.off(SAY.hand), null;
     const L = this.net && this.net.link;
     if (L && (!L.id || L.why)) return { ...NO_INPUT, aim: this.cam.yaw }; // (online: none until she is in the room)
     return this.bot.take();
@@ -136,6 +140,8 @@ export class AutoView {
 
   /** Once a frame: its line, its news, its buttons. */
   update() {
+    const L = this.net && this.net.link;
+    if (L && L.handed) (L.handed = false), this.on || this.start(); // (the room played her while her page was gone: it goes on here)
     const b = this.bot, words = this.words, text = this.on ? (b && words ? words.lineOf(b.status()) : SAY.coming) : '';
     if (text !== this.shown) (this.shown = text), (this.line.textContent = text), (this.line.hidden = !text);
     this.button?.classList.toggle('on', this.on);

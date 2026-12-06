@@ -29,10 +29,13 @@ export const AUTOBATTLE = {
   // a fall: within `r` m of where she fell she does not hunt for `rest` s, and dares no pack over her own level meanwhile
   fell: { r: 400, rest: 1200 },
   // her tasks: a person, a thing or a place within `far` m is gone to (further than `walk` m: by car first, the rest on
-  // foot); a person who offers a task, within `offer` m; one step of a task `secs` s at most and `perKm` s more a km of
+  // foot: nearer, a call of her car, the walk to a road and the roads' bends lose to her run: by car from 300 m, 40
+  // minutes of three starts gave a level less and 5 % fewer kills); a person who offers a task, within `offer` m (the
+  // owner: «пробежав 600 метров нашёл задание, которое ещё взять»; from 1200 m to 300, the same 40 minutes gave a level
+  // more in two starts of three and 14 % more kills, her main thread as far, side tasks as many: she takes them as she passes); one step of a task `secs` s at most and `perKm` s more a km of
   // the way, F `tries` times at most (`again` s between two), or it is given up for this run (and she says so). Her
   // last `close` m to a thing or a person straight (nearer than her ways' squares see): `stuck` s no nearer, given up
-  task: { far: 4000, walk: 700, offer: 1200, secs: 90, perKm: 260, tries: 4, again: 1.5, close: 6, stuck: 3, road: 2.5 }, // road: a road there up to this many times the way straight (more: on foot if near, else given up)
+  task: { far: 4000, walk: 700, offer: 300, secs: 90, perKm: 260, tries: 4, again: 1.5, close: 6, stuck: 3, road: 2.5 }, // road: a road there up to this many times the way straight (more: on foot if near, else given up)
   // her errands (a task's steps but her main task's and her focus's: to a person, a thing, a place, by car or on foot)
   // take `share` of a stay's time at most (B.stay.secs: its 15 minutes), counted from the stay's beginning to the next
   // one's, its end's far steps too; spent, she hunts on (the stay's end: she moves on). A task that comes back (the

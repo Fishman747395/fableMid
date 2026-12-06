@@ -186,9 +186,9 @@ export class Online {
     // (for everyone, top left: how many play, and her ping)
     if (this.stage && this.stage.players && last) {
       this.stage.players.hidden = false;
-      this.stage.players.textContent = `Онлайн: ${players(last.them.length + 1)} · пинг ${Math.round(s.rtt)} мс`;
+      this.stage.players.textContent = `Онлайн: ${players(this.link.n || last.them.length + 1)} · пинг ${Math.round(s.rtt)} мс`;
     }
-    this.shown = `онлайн · ${this.link.name} · пинг ${Math.round(s.rtt)} мс · снимков ${per('snaps')}/с · поправок ${per('fixes')}/с (наиб. ${s.fixMax.toFixed(2)} м) · ввод в очереди ${s.q} · ↓${(per('inB') / 1024).toFixed(1)} ↑${(per('outB') / 1024).toFixed(1)} КБ/с · игроков ${this.link.others.size + 1} · существ ${last ? last.all.size : 0}`;
+    this.shown = `онлайн · ${this.link.name} · пинг ${Math.round(s.rtt)} мс · снимков ${per('snaps')}/с · поправок ${per('fixes')}/с (наиб. ${s.fixMax.toFixed(2)} м) · ввод в очереди ${s.q} · ↓${(per('inB') / 1024).toFixed(1)} ↑${(per('outB') / 1024).toFixed(1)} КБ/с · игроков ${this.link.n} (рядом ${this.link.others.size}) · существ ${last ? last.all.size : 0}`;
     Object.assign(C, { t: now, snaps: s.snaps, fixes: s.fixes, inB: s.inB, outB: s.outB });
     if (this.stage && this.stage.net) this.stage.net.textContent = this.shown;
   }

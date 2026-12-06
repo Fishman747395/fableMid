@@ -136,6 +136,8 @@ export class Link {
     this.name = '';
     this.kept = ''; // what her progress is kept by on the server ('wallet', 'browser'; '': nowhere): protocol.js 'hi'
     this.bot = false; // she is the stream's bot ('hi')
+    this.auto = false; // her auto-battle is on (the room is told: it plays her while this page cannot, server/away.js)
+    this.handed = false; // the room played her while her page was gone, and this page takes her over ('hi' auto): her auto-battle goes on
     /** Her tasks as the server last said them (null: not yet): each snapshot's word is put back before her keys are played again. @type {import('../shared/protocol.js').QuestWire | null} */
     this.quest = null;
     /** Her side tasks as the server last said them (null: not yet). @type {import('../shared/protocol.js').SideWire | null} */
@@ -172,6 +174,8 @@ export class Link {
       worn: sim.loot.worn, bag: /** @type {import('../shared/loot.js').Item[]} */ ([]), cards: /** @type {Record<string, number>} */ ({}), cubes: [0, 0, 0, 0, 0], drops: /** @type {[number, import('../shared/drops.js').Drop[]]} */ ([1, []]), found: /** @type {string[]} */ ([]) };
     /** The others as the server last said them, whole, by their number. @type {Map<number, any>} */
     this.theirs = new Map();
+    /** How many play in her room, she too, as the room last said (0: not yet): the others she is sent are only those near her (NET.peers). */
+    this.n = 0;
     // what the developer sees of the wire (online.js): the time there and back (smoothed: rtt; the last: ping), the
     // snapshots, the corrections and the biggest, her keys waiting on the server, the bytes come and gone
     this.stats = { rtt: 0, ping: 0, snaps: 0, fixes: 0, fixMax: 0, q: 0, inB: 0, outB: 0 };
@@ -181,7 +185,7 @@ export class Link {
   take(msg) {
     const m = typeof msg === 'string' ? ((this.stats.inB += msg.length), JSON.parse(msg)) : msg;
     if (m.t === 's') this.snap(m);
-    else if (m.t === 'hi') m.v === PROTOCOL ? ((this.id = m.id), (this.name = m.name), (this.kept = m.kept || ''), (this.bot = m.bot === 1), (this.sim.garage.color = RIDE.colors[(m.id - 1) % RIDE.colors.length]), this.hidden && this.say({ t: 'h', h: 1 })) : (this.why = 'protocol');
+    else if (m.t === 'hi') m.v === PROTOCOL ? ((this.id = m.id), (this.name = m.name), (this.kept = m.kept || ''), (this.bot = m.bot === 1), (this.sim.garage.color = RIDE.colors[(m.id - 1) % RIDE.colors.length]), (this.handed = m.auto === 1), this.hidden && this.say({ t: 'h', h: 1 }), this.auto && this.say({ t: 'a', a: 1 })) : (this.why = 'protocol');
     else if (m.t === 'p') this.pong(m.c);
     else if (m.t === 'no') this.why = m.why;
   }
@@ -200,6 +204,13 @@ export class Link {
     this.hidden = on;
     if (!on) this.woke = this.now();
     if (this.id && !this.why) this.say({ t: 'h', h: on ? 1 : 0 });
+  }
+
+  /** Her auto-battle is on (true) or off: the room is told (it plays her while this page cannot: hidden, or gone). @param {boolean} on */
+  setAuto(on) {
+    if (on === this.auto) return;
+    this.auto = on;
+    if (this.id && !this.why) this.say({ t: 'a', a: on ? 1 : 0 });
   }
 
   /** One step of her game by her keys (sent with the frame's others: flush). Before she is in, she stands. @param {import('../shared/sim.js').Input} inp */
@@ -289,6 +300,7 @@ export class Link {
     const sim = this.sim, h = sim.hero, A = sim.archer, s = this.whole(msg);
     this.stats.snaps++;
     this.stats.q = s.q;
+    if (s.n !== undefined) this.n = s.n;
     // the creatures in her sight as of this snapshot: those of the one before, but what has changed and what is gone
     // (a WebSocket loses nothing: every snapshot stands on the one before it)
     const before = this.snaps.length ? this.snaps[this.snaps.length - 1].all : null;

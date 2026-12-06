@@ -78,6 +78,11 @@ density do.
 ## Stage 4. The closer to МИД, the darker the world (pillar 3)
 The ground's colour, the plants, the ruins and the sky change land by land.
 
+- **Towns and districts in a cyberpunk style (the owner, 6 Dec: «нужны города, районы в стиле киберпанка»; the game is
+  night only since that night: `DAYTIME.loop`).** Neon signs, wet streets, wires, screens, tall blocks over the old
+  houses. Before building: a depth review with the owner (which towns, a whole district or a dress over the towns
+  there are, how it sits with VISION's pillar 3 «the closer to МИД, the darker»), the pictures from Higgsfield first.
+
 ## Stage 5. Rappelz's mechanics (pillar 4)
 Pets and taming online, mounts (pets she rides), field bosses, teleports.
 - ~~**The daily boss challenge**~~ — steps 1 and 2 built 28 Nov (`PLAN.md` «The daily boss»); step 3 (the pool) waits for the tokenomics. (26 Nov, the owner: «боссов разных по силе и на выбор 1 раз в день игроку, чтобы деньги
@@ -111,6 +116,29 @@ daily bosses' share of the pool (stage 5, step 3) lands here.
 
 ## Stage 8. Together (pillar 7)
 Parties; big fights of players as the end game.
+
+- **Many players at once: rooms by place, a queue to come in (the owner, 6 Dec: «каналы запиши в todo, мы их
+  сделаем потом»).** His aim: ~300 on the server, in different places; a full place keeps a player waiting in a queue while
+  she plays in another. What stands in the way today, measured on 6 Dec (one 2.3 GHz core, `/tmp/load/roomz2.mjs`):
+  - every room runs in ONE Node process (`server/net.js`: one clock steps them all), and `NET.players` (16) counts
+    every room: more rooms add no core. A room a process (or `worker_threads`), a gateway that routes a page to its
+    room and holds the queue, a player's record handed between them (MID does this: `server.js` + `line.js`, ≤250 a line);
+  - a room's step grows as N² (each player's game has every other as a body, each snapshot carries every other): 48
+    players in one town 11 ms of the 16.7, 64 at 15.8 ms; 120 Mbit/s for the room at 64 (with compression ~32);
+  - the first step (the owner's yes of 6 Dec): the others only within `NET.peers` (150 m, kept 30 m more), the room's
+    count as its own word `n`, PROTOCOL 27 (`PLAN.md`). It helps a room spread over the island, not a crowd in one
+    town: for a crowd, a cap of the nearest K as well (asymmetric: a player may be struck by one she is not sent:
+    decide first);
+  - the server's cores and memory decide how many rooms: 4 cores, 3.9 GB, the game ~0.5 GB (`server-log.command`, 6 Dec).
+- **A player's own AI agent in the game (the owner, 6 Dec: «дать возможность подключаться к игре клодом или чатом
+  жпт, аля запусти своего агента»).** An MCP server of the game: her agent (Claude, ChatGPT) is given big commands —
+  look round, go to a pack, take a task, hand it in — and the auto-battle presses the keys (an agent cannot press 60 a
+  second). After the server's auto-battle (her hero plays up to 24 h with no page, the owner's yes of 6 Dec: the base for everyone, with no AI of her own). To decide
+  first: it sees no more than her page sees (fairness), its cost to the room, and its key (never her wallet's).
+- **Pets online, and the auto-battle tames (the owner, 6 Dec: «пусть герой пытается приручить питомцев на автобое»).**
+  Online there are no pets yet: the creatures are the room's and taming says so (`pet.js` `tameOnline`); the arena's
+  game has no pet. First pets online (a room's creature tamed into her game: the card's luck the room's), then the
+  auto-battle's try (a card of a kind of her level in her bag: T by such a creature at full health, then fell it).
 
 ## Every creature on bones, as the yeti (no stage yet)
 29 Nov, the owner: «надо чтобы все крипы были проработаны на уровне босса». The yeti is done (28 Nov: Mixamo's

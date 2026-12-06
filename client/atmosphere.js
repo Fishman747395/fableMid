@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from '../vendor/addons/postprocessing/Pass.js';
 import { LOOKS, clockAt, skyWay, nightAt } from './look.js';
 import { DAY, LIGHT as DAYLIGHT } from './daynight.js';
-import { DAYTIME } from '../shared/config/core.js';
+import { hourAt } from '../shared/daytime.js';
 import { usePaint, paintShaders, Paint } from './paint.js';
 import { weatherShaders, SKY_HEAD, skyDeck } from './weather.js';
 
@@ -195,7 +195,7 @@ export class Atmosphere {
 
   /** The second of the game's day it is as the game begins: with the day going round, the room's first hour; else the game's own (`noon`). */
   clock(noon) {
-    return this.look.cycle ? clockAt(DAYTIME.start, DAY) : noon;
+    return this.look.cycle ? clockAt(hourAt(0), DAY) : noon;
   }
 
   /** The table's row of an hour, eased between the two rows round it (into `this.now`). @param {number} hour */

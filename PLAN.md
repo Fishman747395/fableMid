@@ -10,6 +10,34 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The auto-battle while she is away, and the others only near her (6 Dec, night): the owner played it on mid.now
+- **What he saw:** his heroine ran to the wolves and away, past them three times, then 600 m for a new task. The cause
+  was the pause: the mouse let go as he went to another window paused the page, a pause took the hero back (the
+  auto-battle off), and B began a new plan each time. A pause is no hand now (`client/autobattle.js keys`).
+- **Offers within 300 m** (`AUTOBATTLE.task.offer`, was 1200). Measured, 40 game minutes, three starts each:
+  1200 → 300 gave a level more in two of three and 14 % more kills, her main thread as far, side tasks as many.
+  Asked for and measured, not taken: «her main task only» (a level or two less, the thread no faster: the old play
+  felled the wolves and the orcs in ~20 minutes anyway); «by car from 300 m» (a level less, 5 % fewer kills: a call of
+  her car, the walk to a road and the roads' bends lose to her run under ~700 m).
+- **The room plays her while her page is away** (`server/away.js`; the owner: «ушёл на 24 часа», «не на главной
+  вкладке»; 24 h the limit, `NET.away`): her page says its auto-battle is on (`{t:'a'}`); hidden or gone, the room
+  plays her by the same auto-battle; gone, she stays in the room (her place held: the simplest, the owner did not say
+  otherwise); back with her record, she comes in where she is, told what she did (`away`), her auto-battle on (`hi`.auto).
+  0.43 ms a room's step with one such heroine (the whole room's step).
+- **The others only near her** (the owner's yes to «каналы», item 1): within `NET.peers` (150 m, kept 30 m more), as
+  bodies in her game and in `them`; how many play, `n`. PROTOCOL 27 for both. Measured (`/tmp/load/roomz2.mjs`, one
+  2.3 GHz core, a room's step and its traffic, before → after): 64 spread over the island 23.0 → 11.0 ms, 118 → 6.7
+  Mbit/s; 32 spread 7.7 → 5.2 ms, 31 → 3.2 Mbit/s; 64 at the packs round the start 25.2 → 14.5 ms, 120 → 28 Mbit/s;
+  64 in one town 15.8 → 18.1 ms (the same: all are near; the spread of one run), 117 Mbit/s as before (TODO «Many
+  players at once»).
+- **The night, and a little day** (the owner: «вечерней без смены дня и ночи, ночью очень красивая картинка», then
+  «циклируем ночь», then «день от 15:30 до 20:30, примерно 1/5 всего геймплея»): `DAYTIME.loop` {day: [15.5, 20.5],
+  to: 5, share: 0.2}: the clock goes from 15:30 to the sunset in 1.7 min, through the night to 05:00 at its own pace
+  (6.9 min), and back the same way: never the morning, never a jump (`shared/daytime.js`; its test: every hour shown
+  in the loop, no step jumps, the day 20 % of the time). The hour is the picture's only: the game knows none.
+- **Why 502 at 04:09:** the service was stopped and started (systemd), no crash (`NRestarts=0`); 19 s of building the
+  maps. `server-log.command` reads the server's journal into `backups/server-log/` (never the screen).
+
 ## The game's numbers (3 Dec): where new players leave, how the first minutes feel; the owner's «решения по цифрам»
 
 The public server is online only, so the server counts every player's first minutes (`server/stats.js`, numbers

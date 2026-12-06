@@ -662,6 +662,39 @@ test('what a player is sent of the creatures is little: all of those in her sigh
   assert.ok(fought && calmB < 150 && hotB < 900 && worst < 2500, `creatures in a snapshot: ${calmB.toFixed(0)} bytes calm, ${hotB.toFixed(0)} in a fight, ${worst} at worst`);
 });
 
+test('the others are hers only near her (NET.peers): one far is not sent, nor a body in her game (so a room spread over the island costs little); come near, she is sent whole; one sent stays hers NET.keep m further; how many play goes as `n`, only when it changes', () => {
+  const { room, ps, got } = roomOf(2), [A, B] = ps;
+  const snaps = i => got[i].filter(m => m.t === 's'), body = () => A.sim.monsters.near.some(b => b.player && b.id === B.id);
+  const where = d => (put(A.sim.hero, X0, Z0), put(B.sim.hero, X0 + d, Z0, -EAST));
+  where(NET.peers + NET.keep + 50);
+  steps(room, ps, NET.snap * 3);
+  assert.equal(snaps(0)[0].n, 2, 'her first snapshot does not say how many play');
+  assert.ok(snaps(0).slice(1).every(m => m.n === undefined), 'the count was sent again, unchanged');
+  assert.ok(snaps(0).every(m => !m.them.length) && snaps(1).every(m => !m.them.length), 'a player far away was sent');
+  assert.ok(!body(), 'a player far away is a body in her game');
+  // she comes near: sent whole (her name, her health's whole, where she is), and a body in her game from the next step
+  where(NET.peers - 10);
+  steps(room, ps, NET.snap);
+  const near = snaps(0).at(-1).them;
+  assert.ok(near.length === 1 && near[0].id === B.id && near[0].name === B.name && near[0].max > 0, 'one come near is not sent with her name and health');
+  assert.ok(Math.abs(near[0].hero.x - B.sim.hero.x) < 0.01 && near[0].hero.hp > 0 && near[0].hero.cls === 'archer', 'one come near is not sent whole');
+  steps(room, ps, 1);
+  assert.ok(body(), 'one near is not a body in her game');
+  // past NET.peers, within NET.keep more: still hers (no sending whole again at the edge); further: let go
+  where(NET.peers + NET.keep / 2);
+  steps(room, ps, NET.snap);
+  assert.equal(snaps(0).at(-1).them.length, 1, 'one just past the edge was let go');
+  where(NET.peers + NET.keep + 10);
+  steps(room, ps, NET.snap + 1);
+  assert.ok(!snaps(0).at(-1).them.length && !body(), 'one gone far stays hers');
+  // a third comes in: the count, once
+  const C = [];
+  room.join(m => C.push(m));
+  steps(room, [...ps, ...room.players.values()].filter((p, i, a) => a.indexOf(p) === i), NET.snap * 2);
+  const counts = snaps(0).map(m => m.n).filter(n => n !== undefined);
+  assert.deepEqual(counts, [2, 3], `how many play was told ${JSON.stringify(counts)}`);
+});
+
 test('the room is quick with its creatures too: a step of a full room (NET.players) among the packs, everybody shooting at them, takes well under a step\'s time', () => {
   const { room, ps } = roomOf(NET.players, true), sites = room.herd.packs.filter(p => p.city !== 'show').slice(0, NET.players);
   levelled(ps); // (every tier of creatures is there for them)
