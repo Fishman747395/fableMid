@@ -30,6 +30,7 @@ export const U = {
   uLookHorizon: { value: new THREE.Color() }, // the sky at the horizon (the haze's colour)
   uLookZenith: { value: new THREE.Color() }, // the sky straight up
   uLookRim: { value: new THREE.Color() }, // the light on her figure's edges
+  uLookRimN: { value: new THREE.Color() }, // and the night's neon on them
   uLookFill: { value: new THREE.Color() }, // the light on her figure all over
 };
 
@@ -81,11 +82,14 @@ export function dressFigure(gltfs) {
         if (seen.has(m) || !m.isMeshStandardMaterial) continue;
         seen.add(m);
         m.onBeforeCompile = sh => {
-          Object.assign(sh.uniforms, { uLookRim: U.uLookRim, uLookFill: U.uLookFill });
+          Object.assign(sh.uniforms, { uLookRim: U.uLookRim, uLookRimN: U.uLookRimN, uLookFill: U.uLookFill });
           sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\nuniform vec3 uLookRim, uLookFill;')
+            .replace('#include <common>', '#include <common>\nuniform vec3 uLookRim, uLookRimN, uLookFill;')
             .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-	reflectedLight.indirectDiffuse += ( uLookRim * pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), ${f(P.light.rimP)} ) + uLookFill ) * diffuseColor.rgb;`);
+	float lookEdge = pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), ${f(P.light.rimP)} );
+	reflectedLight.indirectDiffuse += ( uLookRim * lookEdge + uLookFill ) * diffuseColor.rgb;
+	// (the night's neon rim: its own colour, only partly her clothes' — dark cloth would swallow it)
+	reflectedLight.indirectDiffuse += uLookRimN * lookEdge * ( ${f(P.light.rimOwn)} + diffuseColor.rgb );`);
         };
         m.customProgramCacheKey = () => 'paint-figure';
       }
@@ -150,7 +154,7 @@ export function paintWater(m) {
 }
 
 const lum = c => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
-const SUN = new THREE.Color(), COOL = new THREE.Color(DAYLIGHT.back.color);
+const SUN = new THREE.Color(), RIM = new THREE.Color(), COOL = new THREE.Color(DAYLIGHT.back.color);
 
 /** The painted look on the stage: its clouds, and the numbers its shaders read by the hour. */
 export class Paint {
@@ -187,6 +191,7 @@ export class Paint {
     // (the zenith dims with the horizon: in the forest, in a dungeon)
     U.uLookZenith.value.copy(R.zenith).multiplyScalar(Math.min(1, lum(horizon) / Math.max(1e-4, lum(R.fog))));
     U.uLookRim.value.copy(R.skyC).multiplyScalar(R.sky * L.rim).add(SUN.copy(R.sun).multiplyScalar(R.sunI * L.rimSun));
+    U.uLookRimN.value.copy(RIM.set(L.rimC).multiplyScalar(L.rimNight * night));
     U.uLookFill.value.copy(R.skyC).multiplyScalar(R.sky * (L.fill + L.night * night));
     if (this.clouds) this.clouds.update(R, way, horizon, time);
     if (this.sun) this.sun.update(R, way, horizon);

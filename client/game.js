@@ -255,7 +255,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const night = atmo.look.lights ? new NightLights(scene, W, atmo.look.lights, models.cars) : null; // the city's lights (and her headlights: a light the shaders are built with from the first frame)
   const heroView = new HeroView(scene, models.hero, models.fine);
   const folk = Object.values(npcs.people).map(p => p.at), gaze = { x: 0, y: 0, z: 0 }; // (whom she may look at while she stands: hero-life.js)
-  const hopeVillage = new HopeVillage(scene, W, models.hero); // the village of Hope alive: its would-be heroes, its board and signpost
+  const hopeVillage = new HopeVillage(scene, W, models.hero, atmo.look.lights ? atmo.look.lights.neon : null); // the village of Hope alive: its would-be heroes, its board and signpost
   const carViews = new CarViews(scene, models.cars);
   const cityLife = new CityLifeView(scene); // a real city's people and trams (city-life-view.js; their models come after the game has begun)
   const dummyViews = sim.dummies.map(d => new DummyView(scene, d));

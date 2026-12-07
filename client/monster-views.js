@@ -26,7 +26,9 @@ import('./wisp-fx.js').then(m => (Flames = m), () => {});
 const DRAW = 170; // m from the camera: the creatures nearer than this are drawn
 // a creature's health over its head: m wide, high, over it; shown from this near, and not nearer the camera than
 // `close` m (her pet stands between her and the camera: its bar there was a green slab across the picture's foot)
-const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45, close: 4 };
+// edge: m of its dark frame round it; trail: what was lost stays a pale bar for `hold` s, then runs down at `run` of
+// the bar a second (a blow reads as a chunk taken)
+const BAR = { w: 1.1, h: 0.11, over: 0.35, near: 45, close: 4, edge: 0.035, hold: 0.35, run: 1.6 };
 const LOOK = {
   follow: 22, // a second: how fast the picture takes the Sim's place
   step: 9, swing: 0.7, // its legs: rad of a step's turn for each m walked; rad they swing
@@ -57,7 +59,7 @@ const WARN = { color: 0xff3a2a, howl: 0xffd76a, blink: 40, howlR: 8 };
 const strip = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); // (its length along +z from its start)
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
-const bars = { back: new THREE.SpriteMaterial({ color: 0x14181e }), foe: new THREE.SpriteMaterial({ color: 0xe5484d }), boss: new THREE.SpriteMaterial({ color: 0xff9f1a }), pet: new THREE.SpriteMaterial({ color: 0x46c36f }) };
+const bars = { back: new THREE.SpriteMaterial({ color: 0x14181e }), trail: new THREE.SpriteMaterial({ color: 0xffe9b0 }), foe: new THREE.SpriteMaterial({ color: 0xe5484d }), boss: new THREE.SpriteMaterial({ color: 0xff9f1a }), pet: new THREE.SpriteMaterial({ color: 0x46c36f }) };
 const flatRing = new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), ballShape = new THREE.SphereGeometry(0.5, 8, 6);
 const gemOf = new THREE.SpriteMaterial({ color: ELITE.color, rotation: Math.PI / 4 }); // (a square on its corner)
 const glow = new Map();
@@ -110,8 +112,15 @@ class BeastView {
     this.wings = named('wing');
     this.spin = model.getObjectByName('spin');
     this.back = new THREE.Sprite(bars.back);
+    this.trail = new THREE.Sprite(bars.trail);
     this.bar = new THREE.Sprite(bars[who]);
-    this.root.add(this.back, this.bar);
+    // (the health and what was lost drain from the right: they stand on their left end)
+    this.bar.center.set(0, 0.5);
+    this.trail.center.set(0, 0.5);
+    [this.back, this.trail, this.bar].forEach((o, i) => (o.renderOrder = i)); // (one over the other at one place: in this order)
+    this.root.add(this.back, this.trail, this.bar);
+    this.lost = 1; // the pale bar's share of the whole (what was lost, not yet run down)
+    this.held = 0; // s it has stood since the last blow
     if (who === 'pet') {
       this.mark = groundRing(scene, RING.pet);
       this.mark.visible = true;
@@ -241,12 +250,18 @@ class BeastView {
     const far = Math.hypot(eye.x - A.x, eye.z - A.z);
     const show = !lies && !flies && (m.hp < m.max || m.foe || this.mark) && far < BAR.near * Math.max(1, (m.k || 1) / 2) && far > BAR.close;
     this.back.visible = this.bar.visible = !!show;
+    const part = Math.max(0, m.hp / m.max);
+    if (part >= this.lost) (this.lost = part), (this.held = 0);
+    else if ((this.held += dt) > BAR.hold) this.lost = Math.max(part, this.lost - BAR.run * dt);
+    this.trail.visible = !!show && this.lost > part + 1e-3;
     if (show) {
-      const w = BAR.w * Math.max(1, m.r * 1.4), y = (m.h + (S.float || 0) * (m.k || 1)) + BAR.over, part = Math.max(0, m.hp / m.max);
+      const w = BAR.w * Math.max(1, m.r * 1.4), y = (m.h + (S.float || 0) * (m.k || 1)) + BAR.over;
       this.back.position.set(0, y, 0);
-      this.back.scale.set(w + 0.06, BAR.h + 0.06, 1);
-      this.bar.position.set(0, y, 0);
-      this.bar.scale.set(w * part, BAR.h, 1);
+      this.back.scale.set(w + 2 * BAR.edge, BAR.h + 2 * BAR.edge, 1);
+      this.bar.position.set(-w / 2, y, 0);
+      this.bar.scale.set(Math.max(1e-4, w * part), BAR.h, 1);
+      this.trail.position.set(-w / 2, y, 0);
+      this.trail.scale.set(Math.max(1e-4, w * this.lost), BAR.h, 1);
     }
     // an elite's marks: its golden ring, laid as the ground lies, and its diamond over its head (gone as it falls)
     if (this.crest) {
@@ -291,10 +306,12 @@ export class MonsterViews {
     // A bar of health is hidden until its creature is hurt: the first blow of the game would be the first sight of
     // a bar, and its shader would be built in that frame (counted in a headless Chrome: two shaders at her first
     // blow that lands). So one bar is drawn from the start, far under the world, where nothing of it is seen.
-    const first = new THREE.Sprite(bars.back);
-    first.frustumCulled = false;
-    first.position.y = -1e4;
-    scene.add(first);
+    for (const mat of [bars.back, bars.trail]) {
+      const first = new THREE.Sprite(mat);
+      first.frustumCulled = false;
+      first.position.y = -1e4;
+      scene.add(first);
+    }
   }
 
   /** @param {import('../shared/sim.js').Sim} sim  @param eye  the camera's place  @param t  s */

@@ -109,6 +109,10 @@ export class Autopilot extends Player {
     this.came = []; // the places she drove to, in turn
     this.pos = { x: sim.hero.x, z: sim.hero.z };
     this.wheelShare = 0; // the share of her time of late at the wheel (a mean over A.plan.over s)
+    /** @type {{x:number, z:number, n:number} | null} */
+    this.held = null; // where her keys began to walk her without getting her on (hop)
+    this.hops = 0; // her jumps to get on (hop)
+    this.hopping = false; // she jumps when held (hop): the auto-battle's (the stream's bot plays on as it was tuned)
   }
 
   get secs() {
@@ -129,11 +133,28 @@ export class Autopilot extends Player {
       out = this.inp;
       if (ONCE.some(k => this.inp[k])) this.inp = { ...this.inp, spell: null, roll: 0, dash: false, jump: false, use: false, swap: false };
     }
+    if (this.hopping && !h.inCar && !h.dead) out = this.hop(out);
     this.n++;
     // (as a hand's keys are: a walk's way of a unit's length at most, protocol.js readInput refuses a longer one; and
     // a new object each step, as Input.take gives: the page writes the step's answers into it)
     const len = Math.hypot(out.mx, out.mz);
     return len > 1 ? { ...out, mx: out.mx / len, mz: out.mz / len } : { ...out };
+  }
+
+  /**
+   * A jump where she is going when her keys walk her and she does not get on (A.hop): a pit's bank, a rock's lip, a
+   * prop's edge hold a walk, not a jump; again each A.hop.secs while she stays. Only on her way somewhere (`go`): in a
+   * fight her walk is held by the creatures she is at, and a jump there is a blow not struck (an hour with it: hunts 61
+   * % of her time, from 65). @param {import('./sim.js').Input} out
+   */
+  hop(out) {
+    const h = this.sim.hero, H = A.hop;
+    if (this.mode !== 'go' || Math.hypot(out.mx, out.mz) < 0.5 || h.air) return (this.held = null), out;
+    if (!this.held || flat(h, this.held) > H.moved) return (this.held = { x: h.x, z: h.z, n: this.n }), out;
+    if ((this.n - this.held.n) * TICK < H.secs) return out;
+    this.held.n = this.n;
+    this.hops++;
+    return { ...out, jump: true };
   }
 
   // ---------------------------------------------------------------- what she does

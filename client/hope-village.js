@@ -19,12 +19,13 @@ import { t as tr } from './i18n.js';
 import { stream } from './stream-loader.js';
 
 // The picture's numbers. far: m from the village's middle past which nobody of it is drawn (but in the first `warm`
-// frames of the game: so their pictures and shaders go to the video card as the game begins); turn: a second, how fast
+// frames of the game: so their pictures and shaders go to the video card as the game begins); see: m from her past
+// which one of them is not drawn (some fifteen pixels tall); shade: m within which one casts a shadow; turn: a second, how fast
 // one turns to where she goes; fade: s a clip blends into the next; aside: m, the one she is about to walk into steps
 // this far from her (`ease` a second); blow: her blow's clip at a dummy, times its own pace; wood, dark: the signs'
 // colours; notices: the board's sheets (their words, in Russian: i18n turns them)
 export const LOOK = {
-  far: 260, warm: 3, turn: 6, fade: 0.25, aside: 1.1, ease: 5, blow: 0.6,
+  far: 260, see: 130, shade: 50, warm: 3, turn: 6, fade: 0.25, aside: 1.1, ease: 5, blow: 0.6,
   wood: 0x8a6a48, dark: 0x5a4330, paper: '#efe6cf', ink: '#2b2118',
   notices: ['Ищем героев! Волки у города — спросить старосту', 'Орки в Южных лугах. Награда тому, кто прогонит', 'Собираю отряд в МИД. Сильных зову — Кира', 'Пропала коза Белка. Опять. Видевших — к Агафье'],
 };
@@ -133,12 +134,12 @@ function quad(w, h, u0, v0, u1, v1) {
 }
 
 export class HopeVillage {
-  /** @param scene @param W  the map @param {Record<string, any>} gltfs  her model for each class (views.js loadModels) */
-  constructor(scene, W, gltfs) {
+  /** @param scene @param W  the map @param {Record<string, any>} gltfs  her model for each class (views.js loadModels) @param {any} [neon]  the look's neon for the town's main street (client/look.js LIGHTS.neon), or nothing */
+  constructor(scene, W, gltfs, neon = null) {
     this.W = W;
     this.H = W.hope ? hopefulsOf(W) : null;
     this.site = W.hope ? W.sites.find(s => s.key === W.hope.key) : null;
-    /** @type {({root:any, mixer:any, clips:Record<string, any>, now:string, yaw:number, ax:number, az:number} | null)[]} */
+    /** @type {({root:any, mixer:any, clips:Record<string, any>, now:string, yaw:number, ax:number, az:number, shade:boolean} | null)[]} */
     this.people = [];
     this.warm = LOOK.warm; // frames left in which all of it is drawn, wherever she is
     this.scene = scene;
@@ -146,7 +147,7 @@ export class HopeVillage {
     this.town = null;
     if (W.hopeTown)
       import('./hope-town-view.js').then(m => {
-        const v = m.hopeTownView(W);
+        const v = m.hopeTownView(W, neon);
         return stream.built(v.meshes).then(() => {
           for (const o of v.meshes) scene.add(o);
           this.town = v;
@@ -175,7 +176,7 @@ export class HopeVillage {
       });
       this.root.add(root);
       const mixer = new THREE.AnimationMixer(root), clips = Object.fromEntries(g.animations.map(c => [c.name, mixer.clipAction(c)]));
-      this.people[i] = { root, mixer, clips, now: '', yaw: 0, ax: 0, az: 0 };
+      this.people[i] = { root, mixer, clips, now: '', yaw: 0, ax: 0, az: 0, shade: true };
     });
     this.warm = LOOK.warm; // (drawn wherever she is in the next frames: on the video card before she comes near)
   }
@@ -266,10 +267,17 @@ export class HopeVillage {
     this.people.forEach((P, i) => {
       if (!P) return;
       const a = hopefulAt(this.H, i, t, this.W);
-      P.root.visible = !!a && a.act !== 'in';
-      if (!P.root.visible) return;
+      const dx = a ? a.x - her.x : 0, dz = a ? a.z - her.z : 0, d = Math.hypot(dx, dz);
+      // (far off a person is a few pixels: not drawn, not stepped; his shadow only near her — each is two draws more)
+      P.root.visible = !!a && a.act !== 'in' && (d < LOOK.see || this.warm > 0);
+      if (!a || !P.root.visible) return;
+      const shade = d < LOOK.shade;
+      if (P.shade !== shade) {
+        P.shade = shade;
+        P.root.traverse(o => { if (o.isMesh) o.castShadow = shade; });
+      }
       // (the one she is about to walk into steps aside: away from her, eased)
-      const dx = a.x - her.x, dz = a.z - her.z, d = Math.hypot(dx, dz), push = d < LOOK.aside ? (LOOK.aside - d) / (d || 1) : 0;
+      const push = d < LOOK.aside ? (LOOK.aside - d) / (d || 1) : 0;
       P.ax += (dx * push - P.ax) * ease(LOOK.ease, dt);
       P.az += (dz * push - P.az) * ease(LOOK.ease, dt);
       P.root.position.set(a.x + P.ax, a.y, a.z + P.az);

@@ -128,6 +128,28 @@ test('a stall: walled in where a blow put her, she gets out (her way out by a fi
   assert.ok(R.stalls.lost === 0, JSON.stringify(R.stalls));
 });
 
+test('held where she is going (the owner: «застревает — пусть прыгает»): her keys walk her and she gets no further than AUTOPILOT.hop.moved m, a jump each AUTOPILOT.hop.secs; walking free, none', () => {
+  const H = AUTOPILOT.hop, x = ISLE.spire.x, z = ISLE.spire.z - ISLE.spire.r - 2;
+  const run = (at, a) => {
+    const sim = newcomer(), bot = new Autopilot(sim, { talks: true }), h = sim.hero;
+    Object.assign(h, { x: at.x, z: at.z, y: W.surfaceAt(at.x, at.z) + 0.01, yaw: a });
+    bot.hopping = true; // (the auto-battle's: shared/autobattle.js)
+    bot.decide = () => {}; // (her keys: only this walk)
+    bot.inp = { ...NO_INPUT, mx: Math.sin(a), mz: Math.cos(a), run: true, aim: a };
+    let jumps = 0;
+    for (let i = 0; i < 6 / TICK; i++) {
+      const k = bot.take();
+      if (k.jump) jumps++;
+      sim.step(k);
+    }
+    return { jumps, moved: Math.hypot(h.x - at.x, h.z - at.z) };
+  };
+  const held = run({ x, z }, 0); // (into the spire's wall, along +z: tools/lib/isle.js WALL)
+  assert.ok(held.moved < 3 && held.jumps >= Math.floor(6 / H.secs) - 2, `held by the wall: ${held.jumps} jumps in 6 s, ${held.moved.toFixed(1)} m on`);
+  const free = run({ x: W.start.x, z: W.start.z }, Math.atan2(1, 0)); // (the quay: open ground)
+  assert.ok(free.jumps === 0 && free.moved > 15, `walking free: ${free.jumps} jumps, ${free.moved.toFixed(1)} m`);
+});
+
 test('online: the autopilot plays a page\'s game against the room (the island, its creatures, a perfect line): her keys are taken, she hunts and fells the room\'s creatures, the room knows her as the bot, her PvP on', () => {
   const id = recordOf({ key: 'the-autopilot-test-key-00001' }), room = new Room(W), toPage = [], toRoom = [];
   room.guard = new BotGuard([id]);

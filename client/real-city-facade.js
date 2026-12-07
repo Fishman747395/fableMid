@@ -347,7 +347,82 @@ vec3 fGlow = vec3(0.0);
   }
 }`;
 
-export function facadeMaterial() {
+// Neon (a look's `lights.neon`, client/look.js; only the town of Hope asks for it): over each shop of a row of shops a
+// signboard of tubes — a dark panel, a tube round its edge, letters of tube segments in it — and, on the storeys over
+// the shops, now and then a tall sign down the wall; in a few colours of neon, lit always, glowing at night, with a
+// soft light round it on the wall. Drawn by the front's own shader: no draw, no light of its own (CLAUDE.md).
+// (p: m along the wall and up it; lo, hi: the sign's corners; returns the tube's light, the panel, the light round it)
+const NEON_FN = (N) => `
+vec3 fSign(vec2 p, vec2 lo, vec2 hi, float e, float seed, float upright) {
+  vec2 c = 0.5 * (lo + hi), h = 0.5 * (hi - lo), q = abs(p - c) - h;
+  float out_ = length(max(q, 0.0)), inside = -min(max(q.x, q.y), 0.0);
+  float tube = ${N.tube.toFixed(3)}, panel = step(max(q.x, q.y), 0.0);
+  float line = (1.0 - smoothstep(0.5 * tube, 0.5 * tube + e, abs(inside - tube))) * panel;
+  // the letters: a row (or, upright, a column) of cells; in each a glyph of segments, as on a clock's face, by luck
+  vec2 lo2 = lo + 2.6 * tube, hi2 = hi - 2.6 * tube, sz = max(hi2 - lo2, vec2(0.01));
+  float cell = upright > 0.5 ? sz.x * 1.15 : sz.y * 0.72;
+  vec2 r = p - lo2;
+  float along = upright > 0.5 ? sz.y - r.y : r.x, n = floor(along / cell);
+  vec2 g = upright > 0.5 ? vec2(r.x / sz.x, fract(along / cell)) : vec2(fract(along / cell), r.y / sz.y); // (0..1 in the cell, y up)
+  if (upright > 0.5) g.y = 1.0 - g.y;
+  g = (g - vec2(0.18, 0.12)) / vec2(0.64, 0.76);
+  float w = 0.11, seg = 0.0;
+  float k0 = fHash(vec2(n + seed * 3.1, seed)), k1 = fHash(vec2(seed, n * 1.7 + 5.0)), k2 = fHash(vec2(n + 9.0, seed + 2.0));
+  float vx = (1.0 - smoothstep(w, w + 0.06, abs(g.x))) , vx2 = (1.0 - smoothstep(w, w + 0.06, abs(g.x - 1.0))), vm = (1.0 - smoothstep(w, w + 0.06, abs(g.x - 0.5)));
+  float hy0 = (1.0 - smoothstep(w, w + 0.06, abs(g.y))), hy1 = (1.0 - smoothstep(w, w + 0.06, abs(g.y - 0.5))), hy2 = (1.0 - smoothstep(w, w + 0.06, abs(g.y - 1.0)));
+  float inX = step(-w, g.x) * step(g.x, 1.0 + w), lowY = step(-w, g.y) * step(g.y, 0.5 + w), highY = step(0.5 - w, g.y) * step(g.y, 1.0 + w);
+  seg = max(seg, hy2 * inX * step(0.3, k0));
+  seg = max(seg, hy1 * inX * step(0.45, k1));
+  seg = max(seg, hy0 * inX * step(0.35, k2));
+  seg = max(seg, vx * highY * step(0.4, fract(k0 * 7.0)));
+  seg = max(seg, vx2 * highY * step(0.5, fract(k1 * 7.0)));
+  seg = max(seg, vx * lowY * step(0.5, fract(k2 * 7.0)));
+  seg = max(seg, vx2 * lowY * step(0.35, fract(k0 * 13.0)));
+  seg = max(seg, vm * step(0.0, g.y) * step(g.y, 1.0) * step(0.8, fract(k1 * 13.0)));
+  float letters = seg * step(0.0, r.x) * step(r.x, sz.x) * step(0.0, r.y) * step(r.y, sz.y) * step(n * cell + cell * 0.9, upright > 0.5 ? sz.y : sz.x);
+  // far off a tube is thinner than a pixel: there the sign is its average, not a shimmer
+  float far = smoothstep(0.5 * tube, 2.5 * tube, e);
+  float lit = mix(max(line, letters * ${N.letters.toFixed(2)}), ${N.farLit.toFixed(2)} * panel, far);
+  return vec3(lit, panel, exp(-out_ / ${N.halo.toFixed(2)}) * (1.0 - panel));
+}
+`;
+const NEON_COLOR = (N) => `
+vec3 fNeon = vec3(0.0);
+{
+  vec3 Nq = normalize(vWN);
+  float cq = floor(vWin.x + 0.5), stq = mod(cq, 16.0), sdq = floor(vWin.z + 0.5), hq = vWP.y - vWin.w, flq = max(vWin.y, 2.0);
+  if (abs(Nq.y) < 0.5 && stq > 3.5 && stq < 4.5) {
+    vec2 tq = normalize(vec2(-Nq.z, Nq.x));
+    float u = dot(vWP.xz, tq) + sdq * ${ALONG_SEED.toFixed(1)} - vWall.x, wl = abs(vWall.y);
+    vec2 p = vec2(u, hq);
+    float e = max(fwidth(u), fwidth(hq));
+    vec3 cols[${N.colors.length}];
+${N.colors.map((c, i) => `    cols[${i}] = vec3(${c.map(v => v.toFixed(3)).join(', ')});`).join('\n')}
+    // the shops' signs: one over each cell of the row (the row's cells are a storey wide, in the middle of the wall)
+    float ns = floor(wl / flq + 0.001), off = 0.5 * (wl - ns * flq), si = clamp(floor((u - off) / flq), 0.0, max(ns - 1.0, 0.0));
+    vec3 a = vec3(0.0);
+    float pal = 0.0;
+    if (ns > 0.5 && fHash(vec2(si + 17.0, sdq)) > ${N.sign.skip.toFixed(2)}) {
+      float x0 = off + si * flq + ${N.sign.inset.toFixed(2)} * flq, x1 = off + (si + 1.0) * flq - ${N.sign.inset.toFixed(2)} * flq;
+      a = fSign(p, vec2(x0, flq + ${N.sign.from.toFixed(2)}), vec2(x1, flq + ${N.sign.to.toFixed(2)}), e, si + sdq * 0.37, 0.0);
+      pal = fHash(vec2(si + 23.0, sdq));
+    }
+    // now and then a tall sign down the storeys over the shops
+    float bi = floor(u / ${N.blade.every.toFixed(1)}), b0 = bi * ${N.blade.every.toFixed(1)} + ${N.blade.at.toFixed(2)};
+    if (fHash(vec2(bi + 31.0, sdq)) > ${N.blade.skip.toFixed(2)} && b0 + ${N.blade.wide.toFixed(2)} < wl) {
+      vec3 b = fSign(p, vec2(b0, flq + ${N.blade.from.toFixed(2)}), vec2(b0 + ${N.blade.wide.toFixed(2)}, flq + ${N.blade.from.toFixed(2)} + ${N.blade.tall.toFixed(2)}), e, bi + sdq * 0.61, 1.0);
+      if (b.y > 0.5 || b.z > a.z) { a = b; pal = fHash(vec2(bi + 41.0, sdq)); }
+    }
+    vec3 col = cols[int(min(floor(pal * ${N.colors.length.toFixed(1)}), ${(N.colors.length - 1).toFixed(1)}))];
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.025, 0.025, 0.035), a.y * ${N.panel.toFixed(2)});
+    diffuseColor.rgb = mix(diffuseColor.rgb, col * 0.75, a.x);
+    fNeon = col * (a.x * mix(${N.day.toFixed(2)}, ${N.night.toFixed(2)}, uNight) + a.z * ${N.glow.toFixed(2)} * uNight);
+  }
+}
+`;
+
+/** The walls' material; `neon`: a look's `lights.neon` (client/look.js), or nothing (the fronts as they were). */
+export function facadeMaterial(neon = null) {
   loadFronts();
   const felt = flat('roof-felt'), tile = flat('roof-tiles');
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02 });
@@ -358,11 +433,11 @@ export function facadeMaterial() {
       .replace('#include <common>', '#include <common>\nattribute vec4 aWin;\nattribute vec2 aWall;\nvarying vec4 vWin;\nvarying vec2 vWall;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vLP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWin = aWin;\nvWall = aWall;\nvLP = transformed;\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>' + FRAG_HEAD)
-      .replace('#include <color_fragment>', '#include <color_fragment>' + FRAG_COLOR)
+      .replace('#include <common>', '#include <common>' + FRAG_HEAD + (neon ? NEON_FN(neon) : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>' + FRAG_COLOR + (neon ? NEON_COLOR(neon) : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, fGlass);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fGlow * uNight * 0.9;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fGlow * uNight * 0.9;' + (neon ? '\ntotalEmissiveRadiance += fNeon;' : ''));
   };
-  m.customProgramCacheKey = () => 'realfacade13';
+  m.customProgramCacheKey = () => (neon ? 'realfacade13neon' : 'realfacade13');
   return m;
 }

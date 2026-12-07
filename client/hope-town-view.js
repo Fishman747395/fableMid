@@ -101,7 +101,7 @@ function codeOf(h) {
   const style = h.row === 'hall' || h.row === 'tower' ? 3 : h.work ? 6 : h.front === 'house' ? 5 : h.row === 'main' || h.row === 'park' ? 4 : 1;
   return style + 16 * (FRONT_KINDS.indexOf(h.front) + 1);
 }
-function houses(t) {
+function houses(t, neon) {
   const heap = new Heap(), wall = new THREE.Color(), roof = new THREE.Color(), runs = [];
   for (const h of t.houses) {
     const x0 = h.x0 - t.x, x1 = h.x1 - t.x, z0 = h.z0 - t.z, z1 = h.z1 - t.z, y0 = h.y - SINK, top = h.y + h.h;
@@ -140,7 +140,7 @@ function houses(t) {
     }
     geo.setAttribute('aWall', new THREE.BufferAttribute(all, 2));
   });
-  const m = new THREE.Mesh(g, facadeMaterial());
+  const m = new THREE.Mesh(g, facadeMaterial(neon));
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -263,7 +263,7 @@ function things(t) {
   const lamps = new THREE.Mesh(lights.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, emissive: LOOK.lamp.light, emissiveIntensity: 0, roughness: 0.4 }));
   const panes = new THREE.Mesh(glass.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false }));
   const pond = new THREE.Mesh(water.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.3 }));
-  return { list: [shapes, lamps, panes, pond, ...glowOf(halos, pools)], lamps };
+  return { list: [shapes, lamps, panes, pond, ...glowOf(halos, pools)], lamps, pools };
 }
 
 // at night: a halo round each lamp's head and its pool of light on the ground, both added over the scene (one
@@ -292,6 +292,90 @@ function glowOf(halos, pools) {
   }
   const pool = new THREE.Mesh(heap.geometry(g => g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))), new THREE.MeshBasicMaterial({ map: pic, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -20, polygonOffsetUnits: -40 }));
   return [halo, pool];
+}
+
+// at night, with the neon (a look's lights.neon): each lamp's light on the wet asphalt, a streak where its head is
+// mirrored in the street, drawn out towards the eye and away, as a lamp's light runs on a wet street (one draw: each streak a quad turned to the camera by the
+// vertex shader; added over the scene, out by day)
+function streaksOf(pools, S) {
+  const pos = [], at = [], corner = [];
+  for (const [x, z, y] of pools)
+    for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) pos.push(x, y, z), at.push(x, y, z), corner.push(u, v);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('aCorner', new THREE.Float32BufferAttribute(corner, 2));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uSee: { value: 0 }, uColor: { value: new THREE.Color(LOOK.lamp.light) } },
+    vertexShader: `
+attribute vec3 aAt;
+attribute vec2 aCorner;
+varying vec2 vC;
+void main() {
+  vec3 foot = (modelMatrix * vec4(aAt, 1.0)).xyz;
+  vec2 to = cameraPosition.xz - foot.xz;
+  float d = max(length(to), 0.001);
+  vec2 dir = to / d, side = vec2(-dir.y, dir.x);
+  // (the lamp's head mirrored in the street is where the ray from the eye meets the ground: of the way from its foot
+  // to the eye, its height's share of the two heights; a wet street smears it along the look, both ways)
+  float hc = max(cameraPosition.y - foot.y, 0.5), mid = d * ${LOOK.lamp.h.toFixed(2)} / (${LOOK.lamp.h.toFixed(2)} + hc);
+  float len = min(${S.len.toFixed(1)}, d * 0.9);
+  float s = clamp(mid + (aCorner.y - 0.5) * len, -${S.back.toFixed(2)}, d - 1.0);
+  vec2 p = foot.xz + dir * s + side * aCorner.x * ${(S.wide / 2).toFixed(2)};
+  vC = aCorner;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p.x, foot.y + ${S.lift.toFixed(2)}, p.y, 1.0);
+}`,
+    fragmentShader: `
+uniform float uSee;
+uniform vec3 uColor;
+varying vec2 vC;
+void main() {
+  float across = exp(-vC.x * vC.x * 5.0), along = exp(-(vC.y - 0.5) * (vC.y - 0.5) * 14.0);
+  gl_FragColor = vec4(uColor * across * along * uSee, 1.0);
+}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -20, polygonOffsetUnits: -40,
+  });
+  const o = new THREE.Mesh(g, m);
+  o.frustumCulled = false; // (its points are turned in the shader: its box is not where it is drawn)
+  return o;
+}
+
+// at night, with the neon: the town's glow over it, seen from the roads and fields round it — the haze over a city of
+// neon lit from below, its colours (a dome of light: one quad turned to the camera; out near the town, where the
+// signs themselves are seen, and by day)
+function skyGlowOf(t, G) {
+  const g = new THREE.PlaneGeometry(1, 1), foot = t.houses.reduce((a, h) => a + h.y, 0) / Math.max(1, t.houses.length); // (the town's ground: its houses' feet)
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uSee: { value: 0 }, uA: { value: new THREE.Color(G.colors[0]) }, uB: { value: new THREE.Color(G.colors[1]) } },
+    vertexShader: `
+varying vec2 vUv;
+varying float vK;
+void main() {
+  vec3 mid = (modelMatrix * vec4(0.0, ${(foot + G.up).toFixed(1)}, 0.0, 1.0)).xyz;
+  vec3 to = cameraPosition - mid;
+  vec2 dir = normalize(to.xz + vec2(1e-4)), side = vec2(dir.y, -dir.x);
+  vec3 p = mid + vec3(side.x, 0.0, side.y) * position.x * ${G.wide.toFixed(1)} + vec3(0.0, (position.y + 0.5) * ${G.tall.toFixed(1)}, 0.0);
+  vUv = uv;
+  vK = smoothstep(${G.near[0].toFixed(1)}, ${G.near[1].toFixed(1)}, length(to.xz));
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`,
+    fragmentShader: `
+uniform float uSee;
+uniform vec3 uA, uB;
+varying vec2 vUv;
+varying float vK;
+void main() {
+  vec2 q = (vUv - vec2(0.5, 0.18)) / vec2(0.5, 0.82);
+  float k = exp(-dot(q, q) * 3.2);
+  vec3 c = mix(uA, uB, smoothstep(-0.6, 0.6, q.x + 0.3 * q.y));
+  gl_FragColor = vec4(c * k * uSee * vK, 1.0);
+}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  });
+  const o = new THREE.Mesh(g, m);
+  o.frustumCulled = false; // (turned in the shader)
+  o.renderOrder = -1; // (before the town's own glows: under them)
+  return o;
 }
 
 // ---------------------------------------------------------------- the signs
@@ -348,10 +432,11 @@ function signs(t) {
 
 /**
  * The town's meshes, at the town's middle (its numbers kept small for the video card), and what changes with the
- * hour. @param W  the map (W.hopeTown) @returns {{meshes:any[], update:(night:number, sky:any) => void}}
+ * hour. @param W  the map (W.hopeTown) @param {any} [neon]  the look's neon (client/look.js LIGHTS.neon), or nothing @returns {{meshes:any[], update:(night:number, sky:any) => void}}
  */
-export function hopeTownView(W) {
-  const t = W.hopeTown, th = things(t), meshes = [houses(t), ...ground(W, t), ...th.list, ...signs(t)];
+export function hopeTownView(W, neon = null) {
+  const t = W.hopeTown, th = things(t), wet = neon ? streaksOf(th.pools, neon.wet) : null, dome = neon ? skyGlowOf(t, neon.dome) : null;
+  const meshes = [houses(t, neon), ...ground(W, t), ...th.list, ...signs(t), ...(wet ? [wet, dome] : [])];
   for (const m of meshes) m.position.set(t.x, 0, t.z);
   const [halo, pool] = th.list.slice(-2);
   let was = -1;
@@ -365,6 +450,8 @@ export function hopeTownView(W) {
       th.lamps.material.emissiveIntensity = 2.2 * night;
       halo.material.opacity = 0.9 * night;
       pool.material.opacity = 0.55 * night;
+      if (wet) wet.material.uniforms.uSee.value = neon.wet.see * night;
+      if (dome) dome.material.uniforms.uSee.value = neon.dome.see * night;
     },
   };
 }

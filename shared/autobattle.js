@@ -85,6 +85,7 @@ export class AutoBattle extends Autopilot {
    */
   constructor(sim, o = {}) {
     super(sim, o);
+    this.hopping = true; // (held where she is going: a jump, autopilot.js hop; the owner: «застревает — пусть прыгает»)
     this.ways = new SafeWays(sim.world, (x, z) => landOpen(sim, x, z));
     this.safe = this.ways; // her ways over the whole map (with a farm zone, inside it, `ways` are the zone's)
     /** @type {import('./autobattle-zone.js').Farm | null} the farm zone painted on the map: she hunts only in it */

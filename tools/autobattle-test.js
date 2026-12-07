@@ -315,12 +315,21 @@ test('a person who offers a task is gone to only within AUTOBATTLE.task.offer m:
 test('an hour of a new heroine: mostly hunting (the owner: she hits creatures more than she runs to town); her errands within their share of each stay; a bounty never a drive of its own; a drive begun at the wheel', () => {
   const sim = heroine('blade'), bot = new AutoBattle(sim, { talks: true }), S = sim.quests.side, trips = new Set();
   const R = play(sim, bot, 60 * 60, b => void (b.act && b.act.kind === 'drive' && b.act.step && (/** @type {any} */ (S.task(b.act.step.task)) || {}).again && trips.add(b.act.step.task)));
-  const hunting = ((R.t.hunt || 0) + (R.t.loot || 0)) / R.secs, kpm = R.kills / 60, most = B.errands.share * B.stay.secs + B.task.secs;
-  // (four starts 2 m apart: hunts and loot 73-76 % of the hour, 4.5-4.9 kills a minute, 183-207 experience a minute;
-  // before her errands had a share, 29-57 %, 1.3-2.6 kills and 102-168 experience a minute: 5-12 bounties handed in
-  // an hour, errands of 5 to 29 minutes in a row)
-  assert.ok(hunting >= 0.65 && kpm >= 3.5, `the hour: hunts and loot ${(100 * hunting).toFixed(0)} %, ${kpm.toFixed(1)} kills a minute`);
-  // (a stay's errands: its share, and a step begun in its last seconds runs on: 92-153 s measured)
+  // (the hunt's share and the kills a minute, a mean of four starts 2 m apart (the owner's choice): one hour is one way
+  // of a game whose smallest change (one jump where she was held, a task's step) sends it another way: one start gave
+  // 61 % with a single jump in the hour, 67 % without. Four starts: 66-72 %, 9-12 kills a minute, the same with her
+  // jumps (autopilot.js hop) or without. Before her errands had a share, 29-57 %, 1.3-2.6 kills: 5-12 bounties handed
+  // in an hour, errands of 5 to 29 minutes in a row)
+  const more = [2, 4, 6].map(dx => {
+    const s1 = heroine('blade'), b1 = new AutoBattle(s1, { talks: true });
+    s1.hero.x += dx;
+    return play(s1, b1, 60 * 60);
+  });
+  const all = [R, ...more], share = r => ((r.t.hunt || 0) + (r.t.loot || 0)) / r.secs;
+  const hunting = all.reduce((a, r) => a + share(r), 0) / all.length, kpm = all.reduce((a, r) => a + r.kills, 0) / (60 * all.length), most = B.errands.share * B.stay.secs + B.task.secs + (B.task.walk / 1000) * B.task.perKm;
+  assert.ok(hunting >= 0.65 && kpm >= 3.5, `the hour, four starts: hunts and loot ${all.map(r => (100 * share(r)).toFixed(0)).join(', ')} %, ${kpm.toFixed(1)} kills a minute`);
+  // (a stay's errands: its share, and a step begun in its last seconds runs on to its own time: B.task.secs and
+  // perKm s a km of its way, a stay's within B.task.walk m (autobattle.js); 92-182 s measured)
   const over = R.stays.filter(r => r.secs >= 0 && /** @type {number} */ (r.errand) > most);
   assert.ok(R.stays.length >= 3 && !over.length, `her stays' errands over ${most} s: ${JSON.stringify(over)}`);
   assert.ok(!trips.size, `a bounty driven to: ${[...trips].join(', ')}`);

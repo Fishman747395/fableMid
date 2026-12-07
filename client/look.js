@@ -129,9 +129,31 @@ const CYCLE = {
 const LIGHTS = {
   lamps: { every: 34, wide: 9, from: 8, high: 7.5, out: 1.2, size: 5, color: 0xffc27a, pool: 7, poolK: 0.85, poolC: 0xffa850, far: 260, every2: 0.5, most: 12000, mostPools: 3000,
     walk: { kinds: ['footway', 'pedestrian'], every: 30, from: 6, high: 4.5, pool: 5 } },
-  cars: { size: 1.3, head: 0xfff2d8, tail: 0xff2a1a, front: 0.7, back: 0.75, up: 0.15 },
+  cars: { size: 1.3, head: 0xfff2d8, tail: 0xff2a1a, front: 0.7, back: 0.75, up: 0.15,
+    // neon under a car at night (client/night-lights.js): under hers and the fast kinds'; m across and along (an
+    // ellipse of light on the street), m over it, how bright, its colours (by the car's number; hers the first)
+    under: { kinds: ['sport', 'super'], w: 4.2, l: 7.4, up: 0.18, see: 1.8, colors: [0x18e0ff, 0xff2bd0, 0x9b5bff, 0x3dff9a] } },
   signals: { high: 2.8, red: 0xff3a24, green: 0x3cff8a },
   beam: null,
+  // neon on the town of Hope's main street (client/real-city-facade.js NEON_FN): m a tube's width; how bright its
+  // letters are of the tube round them; how lit a sign is far off (its average); m the light round it on the wall;
+  // colours (linear rgb); the shops' signs: the share of shops without one, the share of a cell's width left at each
+  // side, m over the ground storey its foot and its top; the tall signs: m apart along the wall (one cell each), m from
+  // the cell's start, m wide, m over the ground storey, m tall, the share of cells without one; how dark its panel;
+  // its light by day and at night (× its colour), the light round it at night
+  neon: {
+    tube: 0.05, letters: 0.9, farLit: 0.35, halo: 0.25,
+    colors: [[0.05, 0.85, 1.0], [1.0, 0.1, 0.65], [1.0, 0.55, 0.08], [0.55, 0.25, 1.0], [0.3, 1.0, 0.35]],
+    sign: { skip: 0.15, inset: 0.1, from: 0.2, to: 0.85 },
+    blade: { every: 11, at: 1.2, wide: 0.8, from: 0.9, tall: 4.6, skip: 0.3 },
+    panel: 0.9, day: 0.6, night: 2.6, glow: 0.55,
+    // a lamp's light on the wet asphalt at night (client/hope-town-view.js streaksOf): m long at most, m behind the
+    // lamp's foot it may reach, m wide, m over the ground; how bright
+    wet: { len: 12, back: 0.6, wide: 1.2, lift: 0.2, see: 1.2 },
+    // the town's glow over it from afar (client/hope-town-view.js skyGlowOf): m over its middle the dome's foot; m
+    // wide and tall; from the first m from it on it shows, whole from the second; how bright; its two colours (sRGB)
+    dome: { up: -10, wide: 520, tall: 170, near: [220, 520], see: 0.45, colors: [0xff2bd0, 0x18c8ff] },
+  },
 };
 const BEAM = { power: 60, reach: 55, angle: 0.55, soft: 0.6, ahead: 20, down: 1.2, color: 0xfff0d8 };
 const GRADE = { contrast: 1.12, pivot: 0.3, saturation: 1.14, shadows: [0.93, 0.98, 1.08], lights: [1.05, 1.0, 0.93] };
@@ -152,6 +174,9 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 //       how much stronger it is then (0: as by day; 1: twice).
 //     rim, rimP: her figure's edge lit by the sky: how strong (a share of the sky's light) and how narrow (a power).
 //     rimSun: and by the sun from behind her (a share of the sun's light).
+//     rimNight, rimC, rimOwn: and at night by the city's neon: how strong, its colour (sRGB), how much of it is its own
+//       colour and not her clothes' — the sky's own rim is all but out then, and her figure on a dark street would be a
+//       dark cut-out
 //     fill: the sky's light on her own figure, a share, all day; night: more of it at night (her figure readable in the
 //       dark: the moon's and the city's light on her, no lamp of three.js).
 //   haze: the blue distance, over `air` (whose density and height it takes the place of): density: 1/m; curve: the
@@ -255,7 +280,7 @@ const WEATHER = {
   storm: { open: 0.8, sway: 0.06, period: 70 },
 };
 const PAINT = {
-  light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, fill: 0.12, night: 0.75 },
+  light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, rimNight: 0.9, rimC: 0x5fc8ff, rimOwn: 0.35, fill: 0.12, night: 0.75 },
   haze: { density: 0.0021, curve: 1.6, height: 260, max: 0.92, blue: [0.74, 0.88, 1.12] },
   grade: { contrast: 1.12, pivot: 0.3, saturation: 1.14, shadows: [0.9, 0.96, 1.1], lights: [1.07, 1.0, 0.9] },
   sky: { ...SKY.clouds, cover: 0.16, size: 0.6 },

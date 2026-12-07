@@ -32,8 +32,9 @@ export const LOOK = {
   // `far`: its width, m a metre of the camera's distance at least (it stays a few pixels wide however far: a gold one
   // is 0.8 m wide, its halo 3.5 m, seen from 100 m); a white one needs no reading from afar
   beam: {
-    h: [0, 5, 8, 13, 22, 40], core: [0, 0.14, 0.18, 0.22, 0.28, 0.36], halo: [0, 0.5, 0.65, 0.85, 1.05, 1.3], see: 0.95, haloSee: [0, 0.18, 0.22, 0.28, 0.32, 0.38], grow: 0.25,
-    far: { core: [0, 0, 0.0022, 0.004, 0.006, 0.008], halo: [0, 0, 0.008, 0.016, 0.026, 0.035] },
+    // haloTone: the halo's colour, × its tier's (under 1: deeper, so it stays its colour over a bright sky)
+    h: [0, 5, 8, 13, 22, 40], core: [0, 0.1, 0.12, 0.15, 0.19, 0.24], halo: [0, 0.4, 0.5, 0.65, 0.8, 1.0], see: 0.95, haloSee: [0, 0.3, 0.36, 0.44, 0.5, 0.56], haloTone: 0.8, grow: 0.25,
+    far: { core: [0, 0, 0.0018, 0.003, 0.0045, 0.006], halo: [0, 0, 0.007, 0.013, 0.02, 0.026] },
   },
   pulse: { beat: [0, 0, 0, 1.7, 2.1, 2.5], share: [0, 0, 0, 0.18, 0.24, 0.32] }, // the slow pulse of the rarer: rad/s; ± this share of its brightness (the ring breathes half as much)
   thing: { size: 2.4, card: [0.3, 0.42], cube: 0.22, up: 0.9, bob: 0.08, beat: 3, spin: 1.8, cardSpin: 2.8 }, // a shape's scale ×; m: a card's size, a cube's edge; m over the ground, m up and down, rad/s (a card turns quicker: its face flashes)
@@ -44,10 +45,11 @@ export const LOOK = {
   flash: { size: [0, 0.7, 0.9, 1.3, 1.7, 2.2], time: 0.3, see: 0.6 },
   // the ring on the ground round it: m across; how fast it turns (rad/s); m over the floor; as it lands it falls in from
   // `from` times its size in `time` s
-  ring: { size: [0, 1.25, 1.45, 1.8, 2.2, 2.9], spin: [0, 0.3, 0.4, 0.6, 0.8, 1.1], up: 0.15, from: 2.4, time: 0.35 },
-  base: { size: [0, 1.1, 1.3, 1.6, 2, 2.6], far: [0, 0, 0, 0.008, 0.012, 0.018], up: 0.12, see: 0.45 }, // the soft light under it: m across (m a metre of distance at least), m over the ground; laid over, as the flash
+  // `bright`: its colour × this (it glows: brighter than 1 bleeds a wide pool of light over sand)
+  ring: { size: [0, 1.1, 1.25, 1.5, 1.8, 2.3], spin: [0, 0.3, 0.4, 0.6, 0.8, 1.1], up: 0.15, from: 2.4, time: 0.35, bright: 0.9 },
+  base: { size: [0, 0.8, 0.95, 1.15, 1.4, 1.8], far: [0, 0, 0, 0.006, 0.009, 0.013], up: 0.12, see: 0.32 }, // the soft light under it: m across (m a metre of distance at least), m over the ground; laid over, as the flash
   model: { size: [1.8, 1.05, 1.2, 1.0, 0.85, 1.1], lean: [0.35, 0, 0, 0, 0, 0] }, // a thing's model, by its slot: m its longest side as it lies (bigger than in the hand: read from afar), rad it leans
-  shape: { metal: 0.25, rough: 0.45, glow: 0.35 }, // the shapes' paint: their tier's colour, a little of it their own light (seen in the shade)
+  shape: { metal: 0.25, rough: 0.45, glow: 0.5 }, // the shapes' paint: their tier's colour, a little of it their own light (seen in the shade)
   // m from her within which its name shows over it (the rarer, the further); names at most; m over the thing; px a
   // letter of its name at 13 px, and a line of its words (a name lifted over a nearer one's); px its name's letters
   name: { near: [0, 7, 9, 14, 20, 28], most: 5, up: 0.75, letter: 7.5, line: 30, font: [0, 12, 13, 14, 15, 17] },
@@ -144,19 +146,21 @@ export class DropsView {
     this.pulls = [];
     const pic = beamPic(), dot = softDot(), ring = ringPic(), L = LOOK;
     const C = LOOT.colors, color = t => new THREE.Color(C[t]);
-    const beamMat = (t, see) => new THREE.MeshBasicMaterial({ map: pic, color: bright(C[t]), transparent: true, opacity: see, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const beamMat = (t, see, paint = bright(C[t])) => new THREE.MeshBasicMaterial({ map: pic, color: paint, transparent: true, opacity: see, depthWrite: false, side: THREE.DoubleSide, fog: false });
     /** The paint of a tier's beam at rest (its pulse is laid over it each frame). */
     this.paint = TIERS.map(t => bright(C[t]));
     /** The materials of a tier (1..5). */
     this.mats = TIERS.map(t => ({
-      core: beamMat(t, L.beam.see), halo: beamMat(t, L.beam.haloSee[t]),
+      // (the halo is laid over the picture in its tier's own deep colour: a colour brighter than itself would be pale,
+      // nearly white, against a bright sky or sand, and every tier would read as one white column)
+      core: beamMat(t, L.beam.see), halo: beamMat(t, L.beam.haloSee[t], color(t).multiplyScalar(L.beam.haloTone)),
       gem: new THREE.MeshBasicMaterial({ color: bright(C[t]) }),
       card: new THREE.MeshBasicMaterial({ color: color(t).lerp(new THREE.Color(0xffffff), 0.35), side: THREE.DoubleSide }),
       base: new THREE.SpriteMaterial({ map: dot, color: color(t), transparent: true, opacity: L.base.see, depthWrite: false }),
       shape: new THREE.MeshStandardMaterial({ color: color(t), metalness: L.shape.metal, roughness: L.shape.rough, emissive: color(t), emissiveIntensity: L.shape.glow }),
       // (pulled towards the camera a little: the land drawn is not quite the floor the Sim knows, and a ring a few cm
       // over it would sink into it here and there)
-      ring: new THREE.MeshBasicMaterial({ map: ring, color: bright(C[t], 1.3), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+      ring: new THREE.MeshBasicMaterial({ map: ring, color: bright(C[t], L.ring.bright), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     }));
     const shapeGeos = SHAPES.map(make => oneShape(make())), cardShape = new THREE.PlaneGeometry(L.thing.card[0], L.thing.card[1]), cubeShape = new THREE.BoxGeometry(L.thing.cube, L.thing.cube, L.thing.cube);
     const m = this.mats[0];

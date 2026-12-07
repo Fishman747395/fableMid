@@ -10,6 +10,39 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The graphics' ten points (7 Dec): the owner's «составь 10 пунктов переображения», «делай все по порядку до утра»
+An audit (the skill `threejs-aaa-graphics-builder`'s scorecard: ~1.5 of 3, cyberpunk nowhere, loot whitening the
+picture, the town over its draw budget), then the points in the owner's order. Everything new to the picture is a
+look's part (`lights.neon`, `paint.light.rimNight`, `lights.cars.under`): `low` has none (its night never comes) and
+stays as it was; numbers are the picture's, in `client/look.js`. No light of three.js, no pass over the picture.
+- The loot (`drops-view.js`): a beam's halo is laid over in its tier's own deep colour (`haloTone`), not a colour
+  brighter than itself (it went white over sky and sand: every tier one white column); smaller pools on the ground.
+- Neon on Hope's main street (`real-city-facade.js NEON_FN`, `facadeMaterial(neon)`): over each shop of a row a sign
+  of tubes (a panel, a tube round it, letters of segments), now and then a tall one down the wall; five colours, lit by
+  day, glowing at night with a light round it on the wall. The front's own shader: no draw added.
+- Her figure's neon rim at night (`paint.js`, `rimNight`): its own colour, only partly her clothes'.
+- The frame: the people's unshown «!» «?» and sacks were drawn shrunk (~96 draws on the main street): hidden after
+  the first `WARM` frames (`npc-view.js`); the would-be heroes further than 130 m not drawn, their shadows only within
+  50 m (`hope-village.js`). Main street, high: 427 → 331 draws (low: 422 → 327).
+- The wet street: each lamp mirrored where its head meets the street, drawn out along the look (`streaksOf`: one draw).
+- Neon under her car and the fast kinds' at night (`night-lights.js`, `cars.under`).
+- A creature's health drains from the right in a frame; what a blow took stays a pale bar a moment (`monster-views.js`).
+- The town's glow over it from afar at night (`skyGlowOf`: one quad, out near the town).
+- Not done: softer shadows (past 3 texels the PCF filter's edge breaks into bands: gfx.js's own reason; a real fix is
+  cascades, two shadow passes); the brown «slab» behind the town's entry (not the ground's picture: the far land's);
+  МИД as a megacity (pillar 3: МИД is the fallen city's nightmare behind the rim; the neon is the towns' — the owner's
+  word to come). The lands darken towards МИД already (`gloom.js`, 15 Nov).
+
+## A jump when she is held (6 Dec, evening): the owner, «на автобое персонаж может застрять в текстурах; если застревает, пусть прыгает»
+- The auto-battle's keys walk her and she gets no further than `AUTOPILOT.hop.moved` (0.6 m) in `hop.secs` (1.2 s): a
+  jump where she is going, again each 1.2 s while she stays (`autopilot.js hop`); only on her way somewhere (in a fight
+  her walk is held by the creatures she is at), only the auto-battle's (`hopping`: the stream's bot plays as tuned).
+  The watchdog (12 s and more) is for what a jump does not get her out of. 1-8 jumps an hour of play.
+- Its test (`autopilot-test`: into the spire's wall, a jump each 1.2 s; on open ground none). The hour's test of the
+  auto-battle now takes four starts (the owner's choice): one jump in an hour sent one start from 67 % of hunting to
+  61 %; four starts with and without the jump gave the same (66-72 % against 67-70 %, the same kills). Its errands'
+  bar now holds a step's own time (`task.secs` and `perKm` a km, within `task.walk`): 182 s measured against 180.
+
 ## The room quicker, room.js and monsters.js split, the others' things seen (6 Dec, morning): the owner's «делай твой порядок + рефакторинг», «6 да»
 - **The room's step** (a full room of 16 among the island's packs, `island-places-test`, red since wave 1): ~5.7 →
   ~4.1 ms on this 2.3 GHz core (back to back, three runs each). Where it went (a profile of the steps alone): every

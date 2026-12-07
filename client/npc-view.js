@@ -4,7 +4,7 @@
 // Over his head a gold «!» when he has a task for her, a «?» when she has one to hand in to him (side-quests.js mark);
 // and the things her side tasks send her for lie where the Sim says (quest-places.js thingAt), a sack with a gold
 // spark over it, while she is to pick them up. These are made once, in the scene from the first frame, and shrunk to
-// nothing when not shown (never hidden: a hidden thing's shader would be built the frame it is first shown).
+// nothing when not shown; hidden outright only after the first frames (WARM), when their shaders have been built.
 // A person's model comes after the game has begun (late-models.js: the game does not wait for megabytes of people
 // she is not yet near); until then his place, and the marks over it, are there without him. It is a skinned model with
 // a picture, as her own is: it wears the shader built for hers at the start, so none is built when he comes.
@@ -50,6 +50,11 @@ for (const k of SMITHS) LOOK[`smith-${k}`] = LOOK.smith; // (the other towns' sm
 Object.assign(LOOK, STOP_LOOK, HOPE_LOOK, TOWN_LOOK); // (the hosts and the millers of the first zone's stops: client/stop-words.js; the people who walk the town of Hope: client/hope-words.js)
 const STRIDE = 1.4; // m/s at which the people's walk clip looks right (client/peds-view.js LOOK.stride): slower or faster, the clip is too
 const GONE = 1e-3; // (the scale of what is not shown: drawn, all but nothing)
+// frames, from the first, in which what is not shown is still drawn (at GONE): its shaders and shapes go to the video
+// card then (first-sight.js, on the start screen as she plays). After them it is hidden outright: a mark or a sack
+// drawn all but nothing is still a draw each, some ninety a frame in a town; the shader it needs when shown is the one
+// built then (the marks share two materials, the sacks two)
+const WARM = 30;
 
 // «!» and «?»: a few simple shapes, standing (the «?»'s hook a bent tube), their foot at 0, `h` m tall
 function markOf(kind, h, mat) {
@@ -181,13 +186,14 @@ export class NpcViews {
    * @param {number} [part]  a share of a step past the Sim's last: where the people who walk are drawn
    */
   update(dt, her, speaking, side, part = 0) {
-    const M = LOOK.mark, t = (this.t += dt), bob = Math.sin(t * M.beat * 2 * Math.PI) * M.bob;
+    const M = LOOK.mark, t = (this.t += dt), bob = Math.sin(t * M.beat * 2 * Math.PI) * M.bob, warm = (this.frames = (this.frames || 0) + 1) <= WARM;
     for (const key in this.people) {
       const P = this.people[key], mark = side && !speaking ? side.mark(key) : '';
       if (P.walk) Object.assign(P.at, this.quests.who(key, part)); // (where he walks now: hope-folk.js)
       for (const kind in P.marks) {
         const g = P.marks[kind];
         g.scale.setScalar(kind === mark ? 1 : GONE);
+        g.visible = warm || kind === mark;
         g.position.set(P.at.x, P.at.y + M.up * (LOOK[key].s || 1) + bob, P.at.z);
         g.rotation.y = t * M.spin;
       }
@@ -196,6 +202,7 @@ export class NpcViews {
     for (const id in this.things) {
       const T = this.things[id], task = open && side.on.find(x => x.id === id);
       T.root.scale.setScalar(task && !task.got ? 1 : GONE);
+      T.root.visible = warm || !!(task && !task.got);
       T.spark.rotation.y = t * M.spin * 2;
       T.spark.position.y = LOOK.thing.spark + bob;
     }

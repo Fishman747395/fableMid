@@ -38,6 +38,10 @@ export const AUTOPILOT = {
   // not get out of, and it all begins again. ignore: s the creatures she could not reach are let be; back: s at most
   // she walks her way out (autopilot.js wayOut: out of a wall's square, of a house whose door her ways do not see);
   // sweep: s she tries each of the eight ways round her, s she then goes the one that took her furthest
+  // her keys walk her and she has not got `moved` m on in `secs` s: a jump where she is going, and again each `secs`
+  // while she stays (out of a pit, over a rock's lip, off a prop's edge: the owner, «застревает — пусть прыгает»);
+  // the watchdog (`watch`) is for what a jump does not get her out of
+  hop: { secs: 1.2, moved: 0.6 },
   watch: { after: 12, moved: 3, abandon: 24, away: 40, most: 90, ignore: 60, ignoreMost: 3600, dry: 20, back: 10, sweep: [0.6, 2] }, // ignoreMost: s at most one creature is let be (each time it is not reached, twice as long as the last); dry: s of a fight with no blow of hers landed: its creatures are let be
   // the page (client/autopilot.js): loaded again every `reload` h (its memory); out of the room for `lost` s (a lost
   // line, the server restarted): loaded again; a snapshot not come for `quiet` s while in: loaded again

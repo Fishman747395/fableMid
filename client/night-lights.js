@@ -142,6 +142,16 @@ export class NightLights {
     this.sample = new THREE.Points(this.shapeOf('sport'), this.carMat); // (drawn in the heat: the cars' lamps' shader)
     this.sample.frustumCulled = false;
     this.root.add(this.sample);
+    // the neon under a car: a pool of its colour on the street, a child of its body (one material a colour: one shader)
+    const U = L.cars.under;
+    if (U) {
+      const pic = poolTex(), flatU = new THREE.PlaneGeometry(U.w, U.l).rotateX(-Math.PI / 2);
+      this.underMats = U.colors.map(c => new THREE.MeshBasicMaterial({ map: pic, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 * GROUND_ON, polygonOffsetUnits: -4 * GROUND_ON }));
+      this.underShape = flatU;
+      this.underSample = new THREE.Mesh(flatU, this.underMats[0]); // (drawn in the heat: its shader)
+      this.underSample.frustumCulled = false;
+      this.root.add(this.underSample);
+    }
     // the traffic lights: little glows of the cars' lamps' kind, all of them in one shape (they never move)
     const S = signalsOf(W, L.signals), sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.Float32BufferAttribute(S.pos.length ? S.pos : [0, -HEAT.under, 0], 3));
@@ -213,6 +223,11 @@ export class NightLights {
     this.carMat.opacity = night;
     this.sample.visible = heat;
     if (heat) this.sample.position.set(eye.x, -HEAT.under, eye.z);
+    if (this.underSample) {
+      this.underSample.visible = heat;
+      if (heat) this.underSample.position.set(eye.x, -HEAT.under, eye.z);
+      for (const m of this.underMats) m.opacity = night * L.cars.under.see;
+    }
     if (on && ((this.chosen -= dt) <= 0 || heat)) ((this.chosen = L.lamps.every2), this.choose(eye, far));
     // the cars' lamps: each car drawn gets its kind's when first seen (a child of its body: it leans and goes with it)
     for (const { c } of cars) {
@@ -220,6 +235,18 @@ export class NightLights {
       if (!v) continue;
       if (!v.lamps) v.body.add((v.lamps = new THREE.Points(this.shapeOf(c.hers ? 'hers' : c.type), this.carMat)));
       v.lamps.visible = on;
+      const U = L.cars.under;
+      if (U && v.under === undefined) {
+        // (once a car: hers and the fast kinds' get theirs; the colour by its number)
+        v.under = null;
+        if (c.hers || U.kinds.includes(c.type)) {
+          const n = c.hers ? 0 : 1 + (Math.abs(Number(String(c.id).replace(/\D/g, '')) || 0) % (U.colors.length - 1));
+          v.under = new THREE.Mesh(this.underShape, this.underMats[n]);
+          v.under.position.y = U.up;
+          v.body.add(v.under);
+        }
+      }
+      if (v.under) v.under.visible = on;
     }
     if (this.warm > 0) this.warm--;
     // her headlights: on the road before the car she drives, at night
