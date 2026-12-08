@@ -4,6 +4,7 @@
 // What is hers is kept in this browser (client/save.js): she takes her level, her things and her pet with her.
 import { arrivalOf, wayName } from '../shared/map-ways.js';
 import { warp } from './portal-warp.js';
+import { shutOnline } from './which-game.js';
 
 /** The address of the game on `map`, she standing before the twin of the portal `key` there: online or alone, as this page is (?online, ?solo). */
 export const wayAddress = (map, key) => {
@@ -18,7 +19,7 @@ export const wayAddress = (map, key) => {
  */
 export function inFlight(map) {
   const at = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('at') : null;
-  return at ? warp(`${wayName(['world', 'mine', 'deep'].includes(map) ? map : 'island', at)}…`, at === 'ship') : () => {};
+  return at ? warp(`${wayName(['world', 'mine', 'deep', 'neon'].includes(map) ? map : 'island', at)}…`, at === 'ship') : () => {};
 }
 
 /** She came through a portal (?at= in the address): she stands before its twin on this map, if it has one. */
@@ -46,6 +47,7 @@ export class MapWay {
     if (this.gone) return;
     const e = this.sim.events.find(q => q.n > this.seen && q.kind === 'mapWay');
     this.seen = this.sim.told;
+    if (e && shutOnline(e.map)) return; // (a map played alone: online its portal leads nowhere, the line says so: hud.js)
     if (e) (this.gone = true), this.calm(e) || warp(`${e.name}…`), this.leave(e); // (the flight begins at once: the page goes on after it, inFlight)
   }
 }

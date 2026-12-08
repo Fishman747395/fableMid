@@ -1,7 +1,7 @@
 // Город Надежды, a small town of today on the edge of the zone (config/hope-town.js HOPE_TOWN; drawn by
 // client/hope-town-view.js): its main street with shops along it, the square with the town hall, two cross streets
-// and two back streets, blocks of two- to four-storey houses round their yards, a park by the way in, lamps, benches,
-// trees in beds, a bus stop, cars parked at the kerbs. Three steps of island.js buildIsland:
+// and two back streets, blocks of houses of three to twelve storeys round their yards (the neon centre), a park by the way in, lamps, benches,
+// trees in beds, a bus stop, cars parked at the kerbs, bins, vending machines and dumpsters in the alleys. Three steps of island.js buildIsland:
 //   hopeLot     after the places' lots, before a height is asked of the mesh: where it stands (hopeAt), its lot
 //               levelled into the land (W.lotCut), the old village's lot taken (its houses and its dress are not laid)
 //   hopeWalls   once the map has its walls and where the game begins: its plan, every house a box of W.solids (a
@@ -13,7 +13,8 @@
 //               pavements {r: rect, street, kerb, dir, along}; houses: [{a0, b0, a1, b1, x0, z0, x1, z1, y, h, n, face,
 //               row, roof, front, tint, seed}]; props: [{kind, x, z, y, yaw}]; places: [{key, x, z, nx?, nz?, tx?, tz?,
 //               spots?}] (quest-places.js finds them by key); board: the notice board on the square (hope-village.js);
-//               loops: the rounds the townsfolk walk (hope-folk.js), each its corners in the map}
+//               loops: the rounds the townsfolk walk (hope-folk.js), each its corners in the map; alleys: [{mouth,
+//               end}] where each alley with its things is entered from the pavement and a place past them, in the map}
 // Where it stands: W.cities.hope when the world names it ({x, z, r, yaw}: hopeAt), else by today's village of Hope.
 // Everything is laid by the town's middle and its frame, so when the world moves the town, all of it moves.
 // Plain functions of the map: no DOM, no three.js, no Math.random, no clock; its luck is a stream of its own.
@@ -91,7 +92,7 @@ export function hopeWalls(W) {
   if (!t) return;
   const luck = rng((W.seed ^ SALT) >>> 0), R = t.r, H = T.house, M = T.main, C = T.cross, B = T.back, S = T.square;
   const reach = b => Math.sqrt(Math.max(0, R * R - b * b)); // (how far along a line `b` off the middle the round reaches)
-  Object.assign(t, { streets: [], walks: [], paved: [], yards: [], houses: [], props: [], places: [], loops: [], trees: [], board: null, access: null });
+  Object.assign(t, { streets: [], walks: [], paved: [], yards: [], houses: [], props: [], places: [], loops: [], trees: [], alleys: [], board: null, access: null });
   // ---- the carriageways (the main one and the back ones along a, the cross ones along b), and their pavements cut
   // where another street's carriageway crosses them
   /** @type {[number, {road:number, walk:number}, string, boolean][]} */
@@ -220,9 +221,10 @@ export function hopeWalls(W) {
 // a house's front (client/real-city-facade.js FRONT_KINDS) by the street it faces and its storeys
 function frontOf(row, n, luck) {
   const k = luck();
-  if (row === 'main') return n >= 4 ? (k < 0.5 ? 'panel' : 'plaster') : k < 0.7 ? 'plaster' : 'brick';
-  if (row === 'cross') return k < 0.55 ? 'plaster' : k < 0.8 ? 'brick' : 'panel';
-  return k < 0.6 ? 'house' : k < 0.85 ? 'plaster' : 'brick';
+  // (the neon centre: concrete panels, glass offices and old brick; no house of a village's front)
+  if (row === 'main') return k < 0.45 ? 'panel' : k < 0.75 ? 'office' : 'brick';
+  if (row === 'cross') return k < 0.5 ? 'panel' : k < 0.8 ? 'brick' : 'plaster';
+  return k < 0.55 ? 'panel' : k < 0.85 ? 'brick' : 'plaster';
 }
 
 // ---------------------------------------------------------------- the street's things
@@ -271,10 +273,10 @@ function streetThings(W, t, luck) {
   put('bus-stop', stopA, stopB, yawOf(t, 0, 1));
   const sw = boxOf(t, stopA - 2, stopB - 0.7, stopA + 2, stopB + 0.6);
   W.solids.add({ minX: sw.x0, maxX: sw.x1, minZ: sw.z0, maxZ: sw.z1, small: true });
-  // ---- the lamps by the kerbs, and on the main street and the cross streets a tree in its bed half a span on from
-  // each lamp; on the main street a bench beside every other tree
+  // ---- the lamps by the kerbs, and on the cross streets a tree in its bed half a span on from each lamp (the main
+  // street and the back streets are the neon city's: walls of shops, no green)
   for (const w of t.walks) {
-    const [a0, b0, a1, b1] = w.r, from = w.along ? a0 : b0, len = w.along ? a1 - a0 : b1 - b0, green = w.street !== 'back';
+    const [a0, b0, a1, b1] = w.r, from = w.along ? a0 : b0, len = w.along ? a1 - a0 : b1 - b0, green = w.street === 'cross';
     const off = w.kerb + w.dir * T.kerb, bed = w.kerb + w.dir * (T.bed / 2 + 0.1), look = w.along ? yawOf(t, 0, -w.dir) : yawOf(t, -w.dir, 0);
     const busy = (p, q, r) => (w.along ? Math.hypot(p - stopA, q - stopB) < r || crossed(true, p, q, r) || !offRoads(p, q, T.road) : crossed(false, q, p, r) || !offRoads(q, p, T.road)); // (the bus stop; where a round crosses the street; the map's roads)
     for (let u = T.lamp / 2; u < len - 1; u += green ? T.lamp : T.lamp * 1.5) {
@@ -282,6 +284,12 @@ function streetThings(W, t, luck) {
       if (!busy(p, off, 4)) {
         const [x, z] = put('lamp', la, lb, look);
         wall(x, z, 0.12, 0.12);
+      }
+      // (a bin halfway to the next lamp, on the neon streets)
+      const pb = p + (T.lamp * 1.5) / 2;
+      if (!green && pb < from + len - 1 && !busy(pb, off, 4)) {
+        const [x, z] = put('bin', ...(w.along ? [pb, off] : [off, pb]), look);
+        wall(x, z, T.bin.r, T.bin.r, T.bin.h);
       }
       const q = p + T.tree / 2, [ta, tb] = w.along ? [q, bed] : [bed, q];
       if (!green || u + T.tree / 2 > len - 2 || busy(q, bed, 5.5)) continue;
@@ -292,6 +300,25 @@ function streetThings(W, t, luck) {
         wall(bx, bz, ...half(look, 0.9, 0.3), 0.5);
       }
     }
+  }
+  // ---- the alleys: vending machines at a mouth against one house's side, looking across it, a dumpster further in
+  // against the other's
+  for (const y of alleysOf(t)) {
+    const V = T.vending, D = T.dumpster, pt = (s, k) => (y.byA ? [s, y.edge + y.dir * k] : [y.edge + y.dir * k, s]);
+    const box = (s0, k0, s1, k1, top) => {
+      const [a0, b0] = pt(s0, k0), [a1, b1] = pt(s1, k1), w = boxOf(t, Math.min(a0, a1), Math.min(b0, b1), Math.max(a0, a1), Math.max(b0, b1));
+      const [x, z] = toMap(t, (a0 + a1) / 2, (b0 + b1) / 2);
+      W.solids.add({ minX: w.x0, maxX: w.x1, minZ: w.z0, maxZ: w.z1, small: true, top: W.groundAt(x, z) + top });
+    };
+    const across = y.byA ? yawOf(t, 1, 0) : yawOf(t, 0, 1); // (looking from its first house to its second)
+    if (!offRoads(...pt(y.s0 + 1, V.in), T.road) || !offRoads(...pt(y.s1 - 1, D.in + D.w), T.road)) continue;
+    for (let i = 0; i < V.n; i++) put('vending', ...pt(y.s0 + V.d / 2, V.in + V.w * (i + 0.5)), across, { c: (y.s0 * 7 + i) & 3 });
+    box(y.s0, V.in, y.s0 + V.d, V.in + V.n * V.w, V.h);
+    put('dumpster', ...pt(y.s1 - D.d / 2, D.in + D.w / 2), across + PI);
+    box(y.s1 - D.d, D.in, y.s1, D.in + D.w, D.h);
+    // (its mouth on the pavement and a place past the dumpster, along its middle: a way in that stays open)
+    const mid = (y.s0 + y.s1) / 2;
+    t.alleys.push({ mouth: at(...pt(mid, -1)), end: at(...pt(mid, D.in + D.w + 1)) });
   }
   // ---- the square: the fountain in its middle, benches round it, trees in beds at its corners, the notice board
   const sq = t.paved.find(p => p[4] === 'square'), mid = [0, sq ? (sq[1] + sq[3] - S.hd) / 2 : mainLine + 10];
@@ -363,6 +390,28 @@ function streetThings(W, t, luck) {
     const spot = spots.map(([a, b]) => at(a, b)).find(([x, z]) => clear(x, z));
     if (spot) for (const s of W.sites || []) if (s.town) s.rise = { x: spot[0], z: spot[1], yaw: yawOf(t, 0, 1), name: t.name };
   }
+}
+
+// The town's alleys: a gap of HOPE_TOWN.alley m between two houses of one row (the houses along one building line),
+// deep enough for a dumpster; each {byA: the row runs along a, edge: its building line, dir: the way in from the
+// street (+1, -1), s0, s1: where the gap begins and ends along the row}
+function alleysOf(t) {
+  const rows = new Map(), out = [], D = T.dumpster;
+  for (const h of t.houses) {
+    if (!(h.row in T.house.d)) continue; // (the hall, its tower, the café stand alone)
+    const byA = h.face[0] === 'b', dir = h.face[1] === '-' ? 1 : -1;
+    const edge = byA ? (dir > 0 ? h.b0 : h.b1) : dir > 0 ? h.a0 : h.a1, key = `${h.face}${edge.toFixed(2)}`;
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key).push({ byA, dir, edge, s0: byA ? h.a0 : h.b0, s1: byA ? h.a1 : h.b1, deep: byA ? h.b1 - h.b0 : h.a1 - h.a0 });
+  }
+  for (const row of rows.values()) {
+    row.sort((p, q) => p.s0 - q.s0);
+    for (let i = 1; i < row.length; i++) {
+      const p = row[i - 1], q = row[i], gap = q.s0 - p.s1;
+      if (gap >= T.alley[0] && gap <= T.alley[1] && Math.min(p.deep, q.deep) > D.in + D.w + 0.5) out.push({ byA: p.byA, edge: p.edge, dir: p.dir, s0: p.s1, s1: q.s0 });
+    }
+  }
+  return out;
 }
 
 /**

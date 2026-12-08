@@ -87,14 +87,15 @@ test('Город Надежды stands where the world names it, else by the vil
   console.log(`      (r ${H.r} m, its ground level within ${(hi - lo).toFixed(2)} m, ${C ? 'where the world names it' : `${Math.round(Math.hypot(H.x - s.x, H.z - s.z))} m from the plan's village`})`);
 });
 
-test('its houses stand in its round, off its streets and pavements and apart, two to five storeys (the park\'s café one), each a wall of the Sim; no thing of the land, no pack, no tree of the forest in it', () => {
+test('its houses stand in its round, off its streets and pavements and apart, as many storeys as its street gives (HOPE_TOWN.house.n), each a wall of the Sim; no thing of the land, no pack, no tree of the forest in it', () => {
   const on = (h, r) => h.a0 < r[2] && h.a1 > r[0] && h.b0 < r[3] && h.b1 > r[1];
   assert.ok(H.houses.length >= 40, `${H.houses.length} houses`);
   for (const h of H.houses) {
     for (const [a, b] of [[h.a0, h.b0], [h.a1, h.b0], [h.a0, h.b1], [h.a1, h.b1]]) assert.ok(a * a + b * b < H.r * H.r, 'a house past the town\'s round');
     assert.ok(!H.streets.some(r => on(h, r)) && !H.walks.some(w => on(h, w.r)), `a house on a street (${h.row} at ${h.a0.toFixed(0)}, ${h.b0.toFixed(0)})`);
     for (const o of H.houses) if (o !== h && h.row !== 'tower' && o.row !== 'tower') assert.ok(!on(h, [o.a0, o.b0, o.a1, o.b1]), 'two houses in one another');
-    assert.ok(h.n >= (h.row === 'park' ? 1 : 2) && h.n <= 5 && h.h > h.n * 3, `a house of ${h.n} storeys, ${h.h} m`); // (the park's café: one)
+    const [least, most] = T.house.n[h.row] || [1, 12]; // (the hall, its tower, the park's café: their own)
+    assert.ok(h.n >= least && h.n <= most && h.h > h.n * 3, `a house of ${h.n} storeys, ${h.h} m (${h.row})`);
     const x = (h.x0 + h.x1) / 2, z = (h.z0 + h.z1) / 2;
     assert.ok(W.col.blocked(x, z) && !isFree(W, x, z, 0.5, h.y), 'a house is no wall');
     assert.ok(W.roadClear(x, z, 1), 'a house on a road of the map');
@@ -145,6 +146,21 @@ test('she runs round the blocks on the pavements, and nothing of the street stan
       assert.ok(got, `she did not get along the pavement to (${toFrame(H, x, z).map(v => v.toFixed(0))})`);
     }
   }
+});
+
+test('the neon streets\' small things: bins at the kerbs, in each alley vending machines and a dumpster off the pavement, each a wall of the Sim; she walks into every alley from the pavement past them', () => {
+  const of = k => H.props.filter(p => p.kind === k), on = (a, b) => H.walks.some(w => a > w.r[0] && a < w.r[2] && b > w.r[1] && b < w.r[3]);
+  assert.ok(of('bin').length >= 10 && of('vending').length >= 8 && of('dumpster').length >= 4 && H.alleys.length === of('dumpster').length, `${of('bin').length} bins, ${of('vending').length} vending machines, ${of('dumpster').length} dumpsters, ${H.alleys.length} alleys`);
+  for (const p of [...of('bin'), ...of('vending'), ...of('dumpster')]) assert.ok(W.col.blocked(p.x, p.z) && !isFree(W, p.x, p.z, 0.3, p.y), `a ${p.kind} is no wall`);
+  for (const p of [...of('vending'), ...of('dumpster')]) assert.ok(!on(...toFrame(H, p.x, p.z)), `a ${p.kind} on a pavement`);
+  const sim = new Sim(W), h = sim.hero;
+  for (const y of H.alleys) {
+    assert.ok(on(...toFrame(H, ...y.mouth)), 'an alley\'s mouth is not on a pavement');
+    put(h, ...y.mouth);
+    const got = until(sim, 20, () => Math.hypot(h.x - y.end[0], h.z - y.end[1]) < 1, () => go(y.end[0] - h.x, y.end[1] - h.z));
+    assert.ok(got, `she did not get into the alley at (${toFrame(H, ...y.mouth).map(v => v.toFixed(0))})`);
+  }
+  console.log(`      (${of('bin').length} bins, ${of('vending').length} vending machines and ${of('dumpster').length} dumpsters in ${H.alleys.length} alleys)`);
 });
 
 test('the townsfolk walk their rounds on the pavements, never in a wall; one she stands by stops, faces her and waits; she goes, he walks on and is back on the room\'s schedule; a step played again is not counted twice', () => {

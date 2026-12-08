@@ -155,6 +155,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   if (mapName() !== 'world') askKitPics();
   await say('world');
   const sim = new Sim(await loadMap(mapName())), W = sim.world; // (the map this page's server names: client/island.js; the old world's code and data are fetched only for it)
+  if (W.hour != null) day.fixed = W.hour; // (a map whose sky stands at its own hour: Neon City's night)
   const old = !W.island; // the old map's own things (its houses and signs, its mountain, its stadium, its decor, the HQ's sign): the island has none
   const view = old ? await import('./old-world-view.js') : null; // (and their drawers: fetched only for it)
   sim.levels = true; // (her level counts: what she earns, the creatures she sees, the spells she has: shared/progress.js)
@@ -228,6 +229,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const noobView = W.noob ? new (await import('./noob-view.js')).NoobView(scene, sim, hud, camera) : null; // the trainee island's lessons, their marker, its chest and its ship (client/noob-view.js)
   const mineView = W.shaft ? new (await import('./mine-view.js')).MineView(scene, sim, hud) : null; // the mine: its rock, its things, its air under the rock, its line (client/mine-view.js)
   const deepView = W.deep ? new (await import('./deep-view.js')).DeepView(scene, sim, hud) : null; // the deep dungeons: the one she is in, its rock, things, air and line (client/deep-view.js)
+  if (W.neon) (await import('./neon-view.js')).neonView(scene, W); // Neon City: its greybox (client/neon-view.js)
   buildDrillNames(scene, W); // (the names and levels over the drill line's dummies: client/drill-names.js)
   gfx.add({ setQuality: q => setPictures(q.pics) }); // the pictures of the land and of the real cities: none on «Низкие» (real-city-pics.js), on either map
   const realCities = view ? view.buildRealCities(scene, W, atmo) : QUIET; // Minsk and Warsaw, each built when the camera comes into it
@@ -256,6 +258,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const heroView = new HeroView(scene, models.hero, models.fine);
   const folk = Object.values(npcs.people).map(p => p.at), gaze = { x: 0, y: 0, z: 0 }; // (whom she may look at while she stands: hero-life.js)
   const hopeVillage = new HopeVillage(scene, W, models.hero, atmo.look.lights ? atmo.look.lights.neon : null); // the village of Hope alive: its would-be heroes, its board and signpost
+  gfx.add(hopeVillage); // (its walls' dress by the preset)
   const carViews = new CarViews(scene, models.cars);
   const cityLife = new CityLifeView(scene); // a real city's people and trams (city-life-view.js; their models come after the game has begun)
   const dummyViews = sim.dummies.map(d => new DummyView(scene, d));
@@ -521,7 +524,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, pilot, auto, touch, clips, clock: atmo.clock(NOON), day, weather, gloom, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, farm, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream, get wayBoard() { return wayBoard; } };
+  const game = { menu, pilot, auto, touch, clips, clock: W.hour != null ? clockAt(W.hour, DAY) : atmo.clock(NOON), day, weather, gloom, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, farm, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream, get wayBoard() { return wayBoard; } };
   Object.assign(window, { game });
   return game;
 }

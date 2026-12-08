@@ -10,7 +10,7 @@
 //   W.realCityAt(x, z) the real city there, or null
 //   W.portals          + a pair for each: to it and back (not walked: the old world's game begins in Warsaw), and
 //                      a ring back to Город Надежды on the island where the way back stood (shared/map-ways.js)
-import { homeWay } from '../map-ways.js';
+import { homeWay, neonWay } from '../map-ways.js';
 import { MINSK } from '../config/minsk.js';
 import { WARSAW } from '../config/warsaw.js';
 import { MINSK_MAP } from './minsk-data.js';
@@ -150,6 +150,7 @@ function city(C, cfg, map, { signs, look, plates, paving, props }) {
   W.hubs.push(m.hub);
   streets(W, m, decks.list);
   walks(W, m);
+  neonWay(W, cfg.key, arrive, W.roads.filter(r => r.real === m.id)); // (the ring to Neon City, beside where one steps out, off the streets)
 }
 
 // The streets the traffic drives (shared/gta/traffic.js drives W.roads): those of DRIVE's kinds, a point every STREET_STEP m, on the

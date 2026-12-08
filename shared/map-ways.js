@@ -11,6 +11,9 @@
 //   wayName(map, key)  the name over the portal one came to `map` by (the page's flight says it)
 //   mineWay(W)         the big island's door to the mine (config/mine.js), where the map says (W.mine) or, while
 //                      it says nowhere, by where the game begins; its twins are the mine's ways out (mine-map.js)
+//   neonWay(W, city, near, streets)   in a real city of the old world (Warsaw, Minsk: real-city.js), the ring to Neon
+//                      City (config/neon.js), on free ground round where one steps out (`near`), off the city's streets;
+//                      its twin is the city's ring back (neon-map.js)
 //   deepWays(W)        the big island's six doors to the deep dungeons (config/deep.js), each where the map says
 //                      (W.dunDoors) or, while it says nowhere, stand-ins in a row by where the game begins; each lets
 //                      in from its dungeon's first level (`need`); their twins are the dungeons' ways back (deep-map.js)
@@ -20,6 +23,7 @@ import { MINE } from './config/mine.js';
 import { DEEP, DEEP_MAP } from './config/deep.js';
 import { DUMMY } from './config/core.js';
 import { NOOB } from './config/noob.js';
+import { NEON } from './config/neon.js';
 import { isFree } from './map.js';
 import { atan2, sin, cos, hypot, PI } from './worldgen/det.js';
 
@@ -66,10 +70,32 @@ export function homeWay(W, key, at, to) {
 
 /** The name of the portal one comes to `map` by, at the twin of `key` there (the name over the one she stepped into). */
 export const wayName = (map, key) => {
+  if (typeof key === 'string' && key.startsWith(NEON.key + '-')) return map === NEON.key ? NEON.portal : (M.cities.find(c => NEON.key + '-' + c.key === key) || { name: M.home }).name;
   const deep = typeof key === 'string' && key.startsWith(DEEP_MAP.way) ? DEEP.find(c => DEEP_MAP.way + c.key === key) : null;
   if (deep) return map === 'deep' ? deep.name : DEEP_MAP.out;
   return key === SHIP ? NOOB.ship.name : key === MINE.key ? (map === 'mine' ? MINE.name : MINE.out.name) : map === 'island' ? M.home : (M.cities.find(c => c.key === key) || { name: M.home }).name;
 };
+
+/**
+ * In a real city of the old world (Warsaw, Minsk: real-city.js) the ring to Neon City: the nearest place round `near`
+ * (where one steps out of the city's portal) that is free, `M.room` m off the city's streets (`streets`: its W.roads,
+ * as its traffic drives them) and `M.keep` m from every ring there, looking back at `near`; one who comes back from Neon
+ * City stands `M.out` m before it, looking away from it. Its key is the city's with NEON.key before it: its twin in
+ * Neon City has the same (neon-map.js). After the city's streets are laid.
+ * @param {any} W @param {string} city @param {{x:number, z:number}} near @param {any[]} streets
+ */
+export function neonWay(W, city, near, streets) {
+  const pts = streets.flatMap(r => r.pts.map(p => ({ x: p[0], z: p[1], w: r.w / 2 }))).filter(p => hypot(p.x - near.x, p.z - near.z) < 120);
+  const offStreet = (x, z) => pts.every(p => hypot(p.x - x, p.z - z) > p.w + M.room);
+  for (let d = M.apart; d <= 80; d += 3)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * 2 * PI, x = near.x + sin(a) * d, z = near.z + cos(a) * d, g = W.groundAt(x, z), yaw = atan2(near.x - x, near.z - z);
+      const to = { x: x + sin(yaw) * M.out, z: z + cos(yaw) * M.out, yaw };
+      if (!isFree(W, x, z, M.room, g) || !isFree(W, to.x, to.z, 1, W.groundAt(to.x, to.z)) || !offStreet(x, z) || W.portals.some(p => hypot(p.x - x, p.z - z) < M.keep)) continue;
+      W.portals.push(ring(`${NEON.key}-${city}`, NEON.key, NEON.portal, x, z, g, yaw, to));
+      return;
+    }
+}
 
 /**
  * The big island's door to the mine: at W.mine ({x, z, y, yaw}: its mouth, where she stands to enter, facing the rock

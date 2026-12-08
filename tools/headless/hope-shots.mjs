@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', NIGHT = process.env.NIGHT === '1';
-const URL = (process.env.URL || 'http://127.0.0.1:8092/?look=high') + '&map=island' + (NIGHT ? '&time=23' : '&time=12'); // (the big island: a new heroine would begin on the trainee one)
+const BASE = process.env.URL || 'http://127.0.0.1:8092/?look=high', URL = BASE + (BASE.includes('?') ? '&' : '?') + 'map=island' + (NIGHT ? '&time=23' : '&time=12'); // (the big island: a new heroine would begin on the trainee one)
 const OUT = process.argv[2] || '.', GFX = process.argv[3] || 'high', ONLY = process.argv[4] || '', WAIT = Number(process.env.WAIT || 5);
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: Number(process.env.W || 960), height: Number(process.env.H || 540) } });
@@ -82,6 +82,12 @@ const shots = [
   ['main', () => window.__at(-70, -2.5, window.__yaw(1, 0.04), 0.1)],
   // the square: the fountain, the hall with its tower, the benches and trees
   ['square', () => window.__at(-3, -3, window.__yaw(0.15, 1), 0.08, 9)],
+  // a back street, the neon city's alley: walls of shops on both sides
+  ['alley', () => window.__at(-30, 52, window.__yaw(1, 0), 0.08, 7)],
+  // the vending machines of the first alley, seen from the pavement aslant, their lit fronts to her right
+  ['vending', () => { const sim = window.game.sim, T = sim.world.hopeTown, y = T.alleys[0]; if (!y) return; const v = T.props.filter(p => p.kind === 'vending').sort((p, q) => Math.hypot(p.x - y.mouth[0], p.z - y.mouth[1]) - Math.hypot(q.x - y.mouth[0], q.z - y.mouth[1]))[0], l = Math.hypot(y.end[0] - y.mouth[0], y.end[1] - y.mouth[1]), ix = (y.end[0] - y.mouth[0]) / l, iz = (y.end[1] - y.mouth[1]) / l, x = v.x + Math.sin(v.yaw) * 4 - ix * 4.5, z = v.z + Math.cos(v.yaw) * 4 - iz * 4.5, h = sim.hero, look = Math.atan2(v.x - x, v.z - z) + 0.35; Object.assign(h, { x, z, y: sim.world.floorAt(x, z, 1e9), vx: 0, vz: 0, vy: 0, air: false, inCar: false, yaw: look }); Object.assign(window.game.cam, { yaw: look, pitch: 0.1, zoom: 1, dist: 3.5 }); }],
+  // an alley's mouth: the first alley of the town (W.hopeTown.alleys), she on the street before it looking in
+  ['mouth', () => { const T = window.game.sim.world.hopeTown, y = T.alleys[0]; if (!y) return; const [a, b] = [y.mouth, y.end].map(([x, z]) => [(x - T.x) * T.U[0] + (z - T.z) * T.U[1], (x - T.x) * T.V[0] + (z - T.z) * T.V[1]]); const da = b[0] - a[0], db = b[1] - a[1], l = Math.hypot(da, db); window.__at(a[0] - (da / l) * 4, a[1] - (db / l) * 4, window.__yaw(da, db), 0.06, 5); }],
   // a cross street, the houses round their yards
   ['cross', () => window.__at(42, -60, window.__yaw(0.02, 1), 0.1)],
   // a townsman with a task: «!» over his head

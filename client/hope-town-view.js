@@ -24,13 +24,21 @@ import { t as tr } from './i18n.js';
 // piece: m, the longest side of a patch of ground laid on the land (it follows the land under it); lamp: m, its height,
 // its arm, the colour of its light; glow: m across a lamp's halo and its pool of light on the ground at night
 export const LOOK = {
-  walls: [0xeadcbc, 0xdcb97c, 0xd9a48c, 0xb7c4a2, 0xa9b4bd, 0xe6d98f, 0xeeece4, 0xc98f6c, 0xc4b6a4, 0xd2c6dc],
+  walls: [0x8a8f9c, 0x6f7584, 0x9a8f8a, 0x5d6676, 0x7c8798, 0xa09a92, 0x6a6470, 0x86807a, 0x5a5e6a, 0x7a7088], // (the neon city's: concrete and soot, cold)
   roofs: { flat: 0x8d8a86, pitched: 0xa8573f, tower: 0x5b6f6a },
   lift: { road: 0.05, walk: 0.13, square: 0.14, line: 0.075, park: 0.09 }, kerb: [0.22, 0.16], piece: 6,
   lamp: { h: 5.4, arm: 1.1, light: 0xffd9a0 }, glow: { halo: 2.6, pool: 9 },
   line: { w: 0.15, dash: 3, gap: 4, zebra: 0.55 },
 };
 const SINK = 0.6; // m: a house's walls go this far under its lowest corner (no gap under it where the land falls away)
+// the neon streets' small things (sRGB): a bin's, a vending machine's case and its lit name by its sort (`c`), its lit
+// shelves and the cans on them, a dumpster's and its lid's
+const STREET = {
+  bin: 0x2c3a36,
+  cases: [0xb3262c, 0xd6d6d0, 0x1f4c9c, 0x1b1d22], names: [0xff5a5a, 0x7fe6ff, 0x9fd0ff, 0xff7ae0], shelf: 0xe4f2ff,
+  cans: [0xd8332f, 0xf2a32e, 0x3fae5a, 0x2f6fd0, 0xf4f4f0, 0x8a3fc0],
+  dumpster: 0x2f5a48, lid: 0x24342e,
+};
 
 // ---------------------------------------------------------------- shapes
 // A heap of flat-shaded triangles, each point with its colour (and, for the houses, what their front is)
@@ -98,7 +106,7 @@ const C = hex => new THREE.Color(hex);
 // What a house's front is (client/real-city-facade.js): its window style (1 flats, 3 narrow windows, 4 shops below and
 // flats over them, 5 small windows, 6 a hall's strip of glass) and its picture's kind
 function codeOf(h) {
-  const style = h.row === 'hall' || h.row === 'tower' ? 3 : h.work ? 6 : h.front === 'house' ? 5 : h.row === 'main' || h.row === 'park' ? 4 : 1;
+  const style = h.row === 'hall' || h.row === 'tower' ? 3 : h.work ? 6 : h.front === 'house' ? 5 : h.row === 'main' || h.row === 'park' || h.row === 'back' || h.row === 'cross' || h.row === 'out' ? 4 : 1; // (4: shops on the ground storey, their signs)
   return style + 16 * (FRONT_KINDS.indexOf(h.front) + 1);
 }
 function houses(t, neon) {
@@ -206,7 +214,7 @@ function parkPath(p) {
 
 // ---------------------------------------------------------------- the things
 function things(t) {
-  const heap = new Heap(), lights = new Heap(), glass = new Heap(), water = new Heap(), halos = [], pools = [];
+  const heap = new Heap(), lights = new Heap(), glass = new Heap(), water = new Heap(), lit = new Heap(), halos = [], pools = [], B = T.bin;
   const iron = C(0x2d3033), wood = C(0x8a6040), soil = C(0x4a3a2c), concrete = C(0xb8b3aa), blue = C(0x2f6fb0), red = C(0xc0392b), yellow = C(0xe2b13c), lampC = C(LOOK.lamp.light), stone = C(0xd8d2c4), dark = C(0x5a5650);
   for (const p of t.props) {
     const x = p.x - t.x, z = p.z - t.z, y = p.y, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
@@ -255,6 +263,24 @@ function things(t) {
       heap.post(x, z, 0.3, y, y + 0.55, wood, 8);
       heap.turned(x, z, p.yaw, 0.32, 0.13, y + 0.55, y + 0.82, dark);
       heap.turned(x, z, p.yaw, 0.12, 0.08, y + 0.7, y + 0.8, dark, 0.38, 0);
+    } else if (p.kind === 'bin') {
+      heap.post(x, z, B.r - 0.03, y, y + B.h - 0.08, C(STREET.bin), 10, B.r);
+      heap.post(x, z, B.r + 0.02, y + B.h - 0.08, y + B.h, iron, 10);
+    } else if (p.kind === 'vending') {
+      // its case, its lit name over the shelves, its cans on three lit shelves, the slot below (a vending machine is lit
+      // day and night: its light is its own colour, not the sun's)
+      const V = T.vending, hw = V.w / 2 - 0.01, hd = V.d / 2, f = hd + 0.01, body = C(STREET.cases[p.c || 0]);
+      heap.turned(x, z, p.yaw, hw, hd, y, y + V.h, body);
+      lit.turned(x, z, p.yaw, hw - 0.06, 0.01, y + V.h - 0.3, y + V.h - 0.08, C(STREET.names[p.c || 0]), 0, f);
+      lit.turned(x, z, p.yaw, hw - 0.06, 0.01, y + 0.75, y + V.h - 0.36, C(STREET.shelf), 0, f);
+      for (let r = 0; r < 3; r++)
+        for (let k = 0; k < 5; k++) lit.turned(x, z, p.yaw, 0.05, 0.02, y + 0.82 + r * 0.26, y + 0.98 + r * 0.26, C(STREET.cans[(k + r + (p.c || 0)) % STREET.cans.length]), -0.32 + k * 0.16, f + 0.01);
+      heap.turned(x, z, p.yaw, hw - 0.12, 0.02, y + 0.2, y + 0.42, dark, 0, f);
+    } else if (p.kind === 'dumpster') {
+      const D = T.dumpster, hw = D.w / 2, hd = D.d / 2, skin = C(STREET.dumpster);
+      heap.turned(x, z, p.yaw, hw, hd, y + 0.12, y + D.h - 0.1, skin);
+      heap.turned(x, z, p.yaw, hw + 0.03, hd + 0.04, y + D.h - 0.1, y + D.h, C(STREET.lid));
+      for (const [a, b] of [[-hw + 0.15, -hd + 0.15], [hw - 0.15, -hd + 0.15], [-hw + 0.15, hd - 0.15], [hw - 0.15, hd - 0.15]]) heap.turned(x, z, p.yaw, 0.06, 0.06, y, y + 0.12, dark, a, b);
     }
   }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.15 });
@@ -263,7 +289,9 @@ function things(t) {
   const lamps = new THREE.Mesh(lights.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, emissive: LOOK.lamp.light, emissiveIntensity: 0, roughness: 0.4 }));
   const panes = new THREE.Mesh(glass.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false }));
   const pond = new THREE.Mesh(water.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.3 }));
-  return { list: [shapes, lamps, panes, pond, ...glowOf(halos, pools)], lamps, pools };
+  const list = [shapes, lamps, panes, pond, ...glowOf(halos, pools)];
+  if (lit.pos.length) list.push(new THREE.Mesh(lit.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  return { list, lamps, pools };
 }
 
 // at night: a halo round each lamp's head and its pool of light on the ground, both added over the scene (one
@@ -319,7 +347,7 @@ void main() {
   // (the lamp's head mirrored in the street is where the ray from the eye meets the ground: of the way from its foot
   // to the eye, its height's share of the two heights; a wet street smears it along the look, both ways)
   float hc = max(cameraPosition.y - foot.y, 0.5), mid = d * ${LOOK.lamp.h.toFixed(2)} / (${LOOK.lamp.h.toFixed(2)} + hc);
-  float len = min(${S.len.toFixed(1)}, d * 0.9);
+  float len = min(${S.len.toFixed(1)}, d * 0.9) * d / (d + 2.0 * hc); // (from above a wet street's mirror is short)
   float s = clamp(mid + (aCorner.y - 0.5) * len, -${S.back.toFixed(2)}, d - 1.0);
   vec2 p = foot.xz + dir * s + side * aCorner.x * ${(S.wide / 2).toFixed(2)};
   vC = aCorner;

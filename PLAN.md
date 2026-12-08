@@ -2333,3 +2333,38 @@ The owner chose shortcomings 2 and 3 of `ANALYSIS.md` (the world filled, the bal
   there); the people's models (stand-ins: the heroes'); a landmark a far land (shortcoming 10, 3D); `PROTOCOL` is
   not changed (the lists grew at their ends: an old page skips what it does not know).
 
+## The neon city, step 1: Hope's centre (8 Dec; the owner: «one big cyberpunk city, more houses all over the map»)
+
+VISION.md: the island is a city, the rot grows towards МИД; the big city stands in Город Надежды's place; English in
+the world. Step 1 is the start's centre, made of the town that was (no new system).
+- **Built:** taller houses (main street 7-12 storeys, cross 5-8, back 4-6; `HOPE_TOWN.house.n`), concrete, glass and
+  brick fronts in cold colours, shops with neon on every street (`hope-town-view.js codeOf`), no tree beds on the main
+  and back streets; alleys a quarter of a row's gaps. The walls' dress (`client/city-dress.js`, models
+  `tools/blender/city-props.py` → `assets/models/city/`): air conditioners, balconies, drainpipes on every open side,
+  cables across the streets, one instanced mesh a kind, hidden on «Низкие» (`gfx.js PRESETS dress`). Advertising
+  screens (`client/city-screens.js`): flat ones on the tall houses' open fronts and blade signs standing out of them,
+  eight English ads in turn, one mesh, one canvas atlas. The street's small things, walls of the Sim: a bin between
+  two lamps of the main and back streets, two vending machines and a dumpster in each alley (`hope-town.js alleysOf`,
+  `W.hopeTown.alleys`; test: `hope-test` «the neon streets' small things»). Shots: `hope-shots.mjs` alley, mouth, vending.
+- **Measured** (headless, high, night, `hope-shots.mjs`): main street 339 → 364 draws, 1.32 → 1.57 M triangles; the
+  square 316 → 324, 1.26 → 1.50 M; the way in 288 → 290, 1.39 → 1.63 M. The island's start 5.06 MB (+17 KB tonight).
+- **Not built:** the fronts' pictures are still the European ones (the city by day reads as a European town: new
+  pictures wait for the owner's image tool); houses over the whole island and the districts of the city plan (step 2);
+  creatures between the houses (step 3); the avenue, an overpass, cars (step 4); the dress's cost cut by distance
+  (per-block instances); real wet reflections.
+
+## Neon City, the greybox (8 Dec; the owner: «давай сделаем город с нуля киберпанка портал к нему рядом с варшавой и минском», «сырой город без онлайна по порталу с вечной ночью»)
+
+Step 1 on Hope dressed a European town and read as one (the owner: «просто пририсовала таблички к домам»); the city is
+now a map of its own, made from nothing, its shape first.
+- **Built:** the map `neon` (`shared/neon-map.js`, `config/neon.js`; an island's shell as the mine's): 600 m square
+  in a wall, two avenues crossing at the middle, streets every 55-80 m, 317 houses (podium and set-back tower, ~34
+  storeys on the mean in the middle, ~13 by the wall, the landmark 72), back alleys and cuts, a walkway at 8 m over the
+  north-south avenue's east pavement with stairs, the plaza by the south wall with the rings back; rings in Warsaw and
+  Minsk (`map-ways.js neonWay`); night always (`W.hour`); alone only (`island.js ALONE`, `which-game.js shutOnline`);
+  the greybox drawn (`client/neon-view.js`: one mesh of ground, one of houses with a windows picture).
+- **Measured** (headless, high, `neon-shots.mjs`): 47-116 draws, 0.55-0.62 M triangles; the city's own code 24.7 KB,
+  fetched only on its map.
+- **Not built:** the building grammar (overhangs, balconies, shutters, roofs' stuff), signs, screens and neon, rain
+  and wet streets, the haze's colour, props; traffic; creatures between the houses; more districts; online.
+

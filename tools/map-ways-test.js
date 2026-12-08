@@ -9,11 +9,13 @@ import { isFree } from '../shared/map.js';
 import { arrivalOf } from '../shared/map-ways.js';
 import { MAP_WAYS } from '../shared/config/map-ways.js';
 import { MINE } from '../shared/config/mine.js';
+import { NEON } from '../shared/config/neon.js';
+import { buildNeon } from '../shared/neon-map.js';
 import { HERO } from '../shared/config/core.js';
 import { W as ISLE, stand as standIsle, test, run, input, until, flat } from './lib/isle.js';
 import { W as OLD, stand as standOld } from './lib/creatures.js';
 
-const ways = W => W.portals.filter(p => p.map && p.key !== MINE.key && p.map !== 'deep'); // (the mine's door and its ways out: tools/mine-test.js; the deep dungeons' doors: tools/deep-test.js)
+const ways = W => W.portals.filter(p => p.map && p.key !== MINE.key && p.map !== 'deep' && p.map !== NEON.key); // (the mine's door and its ways out: tools/mine-test.js; the deep dungeons' doors: tools/deep-test.js; Neon City's rings: their own test here)
 const told = (sim, kind) => sim.events.filter(e => e.kind === kind);
 // she walks into a ring from 4 m before it (a ring looks the way one comes to it); returns her after `most` s or once she is off
 function into(sim, p, most = 2) {
@@ -63,6 +65,45 @@ test('the old world: in Minsk and in Warsaw a portal back to Город Наде
   assert.equal(arrivalOf(OLD, null), null);
 });
 
+test('Neon City: in Minsk and in Warsaw a ring to it, free, off the city\'s streets; its twin on the plaza there leads back; one who comes through either stands free before its twin; stepping in, she is told where it leads', () => {
+  const NC = buildNeon();
+  for (const city of ['warsaw', 'minsk']) {
+    const key = `${NEON.key}-${city}`, p = OLD.portals.find(q => q.map === NEON.key && q.key === key), back = NC.portals.find(q => q.map === 'world' && q.key === key);
+    assert.ok(p && back, `${city}: no ring to Neon City, or none back`);
+    const m = OLD.realCityAt(p.x, p.z), to = arrivalOf(OLD, key), there = arrivalOf(NC, key);
+    assert.ok(m && m.key === city, `${key}: the ring is not in its city`);
+    assert.ok(isFree(OLD, p.x, p.z, MAP_WAYS.room, OLD.surfaceAt(p.x, p.z)) && isFree(OLD, to.x, to.z, HERO.r, OLD.surfaceAt(to.x, to.z)), `${key}: the ring, or where one comes back, is not free`);
+    const near = OLD.roads.filter(r => r.real === m.id).flatMap(r => r.pts.map(q => Math.hypot(q[0] - p.x, q[1] - p.z) - r.w / 2));
+    assert.ok(Math.min(...near) > MAP_WAYS.room - 1e-6, `${key}: the ring stands ${Math.min(...near).toFixed(1)} m off a street's edge`);
+    assert.ok(OLD.portals.filter(q => q !== p).every(q => Math.hypot(q.x - p.x, q.z - p.z) >= MAP_WAYS.keep), `${key}: too near another ring`);
+    assert.ok(isFree(NC, there.x, there.z, HERO.r, NEON.y) && back.name === MAP_WAYS.cities.find(c => c.key === city).name && p.name === NEON.portal);
+    const sim = new Sim(OLD);
+    into(sim, p);
+    const e = told(sim, 'mapWay');
+    assert.ok(e.length === 1 && e[0].map === NEON.key && e[0].key === key, `${key}: told ${e.length} times`);
+  }
+});
+
+test('online the ring to Neon City leads nowhere (it is played alone) and the page says so; alone it leads there', async () => {
+  const { MapWay } = await import('../client/map-way.js'), { shutOnline } = await import('../client/which-game.js'), was = globalThis.location;
+  const hud = fs.readFileSync(new URL('../client/hud.js', import.meta.url), 'utf8');
+  try {
+    for (const [search, shut] of [['?online', true], ['?solo', false], ['', false]]) {
+      globalThis.location = /** @type {any} */ ({ search });
+      const fake = { told: 0, events: [] }, gone = [], way = new MapWay(/** @type {any} */ (fake), e => gone.push(e), () => true);
+      fake.events.push({ n: 1, kind: 'mapWay', map: NEON.key, key: `${NEON.key}-warsaw`, name: NEON.portal });
+      fake.told = 1;
+      way.update();
+      assert.equal(shutOnline(NEON.key), shut);
+      assert.equal(gone.length, shut ? 0 : 1, `${search || 'alone'}: the page ${shut ? 'went' : 'did not go'} to Neon City`);
+      assert.equal(shutOnline('world'), false, 'the old world is shut online');
+    }
+  } finally {
+    globalThis.location = was;
+  }
+  assert.ok(/shutOnline\(e\.map\) \? `[^`]*одиночной/.test(hud), 'the page does not say the ring is for a game alone');
+});
+
 test('she steps into one: she stays before it and is told where it leads (once), on either map, alone and online alike; in Russian on the page', () => {
   for (const [W, p] of [[ISLE, ways(ISLE)[0]], [OLD, ways(OLD)[1]]]) {
     const sim = new Sim(W);
@@ -72,7 +113,7 @@ test('she steps into one: she stays before it and is told where it leads (once),
     assert.ok(e.length === 1 && e[0].map === p.map && e[0].key === p.key && e[0].name === p.name, `told ${e.length} times`);
   }
   const hud = fs.readFileSync(new URL('../client/hud.js', import.meta.url), 'utf8');
-  assert.ok(/mapWay: e => `[^`]*[а-я]/.test(hud), 'the page has no Russian words for it');
+  assert.ok(/mapWay: e => [^`\n]*`[^`]*[а-я]/.test(hud), 'the page has no Russian words for it');
 });
 
 test('F by a portal takes her through it as a step into it does (before her car, which stands near the start); away from it F is her car\'s again; the page names the portal over the key', () => {

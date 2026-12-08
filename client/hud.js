@@ -18,6 +18,7 @@ import { FORMS } from '../shared/config/forms.js';
 import { pvpOf } from '../shared/rivals.js';
 import { bossOf } from '../shared/daily.js';
 import { noobHint } from './noob-words.js';
+import { shutOnline } from './which-game.js';
 
 /** Cubes by colour in words («белый +2, зелёный +1»). @param {number[]} cubes */
 const cubesOf = cubes => cubes.map((c, i) => (c ? ENCHANT.colors[i + 1] + ' +' + c : '')).filter(Boolean).join(', ');
@@ -117,7 +118,7 @@ const SAY = {
   dunPad: e => `Портал: ${e.name}`,
   dunLocked: e => `«${e.name}» — с ${e.lv} ур.`,
   wayShut: e => `${e.name}: путь пока закрыт`,
-  mapWay: e => `${e.name}: переход…`,
+  mapWay: e => (shutOnline(e.map) ? `${e.name}: только в одиночной игре` : `${e.name}: переход…`),
   shopIn: e => `${e.name}: добро пожаловать!`,
   stationIn: e => `${e.name}: добро пожаловать на вокзал!`, platforms: () => 'Переходы к поездам',
   metroCome: e => `Станция «${e.to}» (${e.line})`,

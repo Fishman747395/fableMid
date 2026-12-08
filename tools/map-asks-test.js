@@ -22,11 +22,12 @@ import { buildIsland, loadMap, MAPS } from '../shared/island.js';
 import { buildNoob } from '../shared/noob-island.js';
 import { buildMine } from '../shared/mine-map.js';
 import { buildDeep } from '../shared/deep-map.js';
+import { buildNeon } from '../shared/neon-map.js';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { Room } from '../server/room.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAP = { world: buildMap(), island: buildIsland(), noob: buildNoob(), mine: buildMine(), deep: buildDeep() };
+const MAP = { world: buildMap(), island: buildIsland(), noob: buildNoob(), mine: buildMine(), deep: buildDeep(), neon: buildNeon() };
 const tests = [], test = (name, fn) => tests.push({ name, fn });
 const input = over => ({ ...NO_INPUT, ...over });
 
@@ -117,13 +118,20 @@ const MINE_ONLY = {
 const DEEP_ONLY = {
   deep: 'the deep dungeons\' map (deep-map.js): the page fetches their view only `W.deep ?` (game.js, client/island.js)',
 };
+// What only Neon City has (shared/neon-map.js): the same shell as the mine's, a city over it.
+const NEON_ONLY = {
+  neon: 'Neon City\'s plan as the page draws it (neon-map.js): the page fetches its view only `W.neon ?` (game.js)',
+  hour: 'the hour a map\'s sky stands at, whatever the look: Neon City\'s night; game.js asks `W.hour != null`',
+};
 // What the maps under the ground have, the mine and the deep dungeons, and no other.
 const UNDER_ONLY = {
   chestSpots: 'a map\'s own chests (the mine\'s vault, the deep dungeons\' chests by their bosses): chests.js spotsOf asks `W.chestSpots ?` before the island\'s hidden places',
 };
 // What the big island has and the mine and the deep dungeons have not: asked only behind a guard, or by the big island's own builders.
 const TOWN = { hopeTown: 'Город Надежды, the town: the big island\'s (hope-town.js; the trainee island has it null), and every reader asks `W.hopeTown ?`' };
-const NOT_MINE = { ...NOT_NOOB, ...TOWN }, NOT_DEEP = { ...NOT_NOOB, ...TOWN };
+const NOT_MINE = { ...NOT_NOOB, ...TOWN }, NOT_DEEP = { ...NOT_NOOB, ...TOWN }, NOT_NEON = { ...NOT_NOOB, ...TOWN };
+// (the maps of an island's shell: their own, what is not theirs, what is another's, and are they under the ground)
+const SHELLS = [['mine', MINE_ONLY, NOT_MINE, { ...DEEP_ONLY, ...NEON_ONLY }, true], ['deep', DEEP_ONLY, NOT_DEEP, { ...MINE_ONLY, ...NEON_ONLY }, true], ['neon', NEON_ONLY, NOT_NEON, { ...MINE_ONLY, ...DEEP_ONLY, ...UNDER_ONLY }, false]];
 // Names read of another thing a file calls W (the warlock's state, a look's table, the car's Land), not of the map.
 const NOT_THE_MAP = ['js', 'aimed', 'on', 'lay', 'plain', 'leech', 'curses', 'landAt', 'landWall', 'pushOut', 'sun', 'moon', 'texture', 'wider', 'outer', 'deep', 'size', 'speed', 'ripple', 'mirror', 'glint'];
 
@@ -152,17 +160,17 @@ test('every member the game reads of a map is on both maps, of one kind; or it i
     if (name in OLD_ONLY) assert.ok(a !== 'undefined' && b === 'undefined', `W.${name} is listed as the old world's only, and is ${a} there, ${b} on the island`);
     else if (name in ISLE_ONLY) assert.ok(a === 'undefined' && b !== 'undefined', `W.${name} is listed as the island's only, and is ${a} on the old world, ${b} on the island`);
     else if (name in NOOB_ONLY) assert.ok(a === 'undefined' && b === 'undefined', `W.${name} is listed as the trainee island's only, and is ${a} on the old world, ${b} on the island`);
-    else if (name in MINE_ONLY || name in DEEP_ONLY || name in UNDER_ONLY) assert.ok(a === 'undefined' && b === 'undefined', `W.${name} is listed as a map's under the ground, and is ${a} on the old world, ${b} on the island`);
+    else if (name in MINE_ONLY || name in DEEP_ONLY || name in UNDER_ONLY || name in NEON_ONLY) assert.ok(a === 'undefined' && b === 'undefined', `W.${name} is listed as a map's of an island's shell, and is ${a} on the old world, ${b} on the island`);
     else assert.ok(a === b && a !== 'undefined', `W.${name} (read in ${where}) is ${a} on the old world and ${b} on the island: give it to both, or list it with its reason`);
     // (the trainee island: what the island has, of the same kind; or listed)
     const c = kindOf(MAP.noob[name]), same = c === b || (b === 'null' && c === 'object') || (b === 'object' && c === 'null'); // (a thing a map may have or not: `W.town`, `W.hope`)
     if (name in NOOB_ONLY) assert.ok(c !== 'undefined', `W.${name} is listed as the trainee island's, and it has none`);
     else if (name in NOT_NOOB) assert.ok(c === 'undefined' && b !== 'undefined', `W.${name} is listed as not the trainee island's, and is ${c} there, ${b} on the island`);
-    else assert.ok(same || name in MINE_ONLY || name in DEEP_ONLY || name in UNDER_ONLY, `W.${name} (read in ${where}) is ${b} on the island and ${c} on the trainee island: give it to both, or list it with its reason`);
-    // (the mine and the deep dungeons: the same, but what is listed as their own or not theirs)
-    for (const [map, own, not, other] of [['mine', MINE_ONLY, NOT_MINE, DEEP_ONLY], ['deep', DEEP_ONLY, NOT_DEEP, MINE_ONLY]]) {
+    else assert.ok(same || name in MINE_ONLY || name in DEEP_ONLY || name in UNDER_ONLY || name in NEON_ONLY, `W.${name} (read in ${where}) is ${b} on the island and ${c} on the trainee island: give it to both, or list it with its reason`);
+    // (the mine, the deep dungeons and Neon City: the same, but what is listed as their own or not theirs)
+    for (const [map, own, not, other, under] of SHELLS) {
       const e = kindOf(MAP[map][name]), alike = e === b || (b === 'null' && e === 'object') || (b === 'object' && e === 'null');
-      if (name in own || name in UNDER_ONLY) assert.ok(e !== 'undefined' && c === 'undefined', `W.${name} is listed as the ${map} map's, and it is ${e} there, ${c} on the trainee island`);
+      if (name in own || (under && name in UNDER_ONLY)) assert.ok(e !== 'undefined' && c === 'undefined', `W.${name} is listed as the ${map} map's, and it is ${e} there, ${c} on the trainee island`);
       else if (name in other) assert.ok(e === 'undefined', `W.${name} is listed as another map's, and is ${e} on the ${map} map`);
       else if (name in not) assert.ok(e === 'undefined' && b !== 'undefined', `W.${name} is listed as not the ${map} map's, and is ${e} there, ${b} on the island`);
       else if (!(name in NOOB_ONLY)) assert.ok(alike, `W.${name} (read in ${where}) is ${b} on the island and ${e} on the ${map} map: give it to both, or list it with its reason`);
@@ -170,11 +178,12 @@ test('every member the game reads of a map is on both maps, of one kind; or it i
     }
   }
   // (a list that names what nobody reads any more is a list that lies)
-  for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...Object.keys(COMING), ...Object.keys(NOOB_ONLY), ...Object.keys(NOT_NOOB), ...Object.keys(MINE_ONLY), ...Object.keys(DEEP_ONLY), ...Object.keys(UNDER_ONLY), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
+  for (const name of [...Object.keys(OLD_ONLY), ...Object.keys(ISLE_ONLY), ...Object.keys(COMING), ...Object.keys(NOOB_ONLY), ...Object.keys(NOT_NOOB), ...Object.keys(MINE_ONLY), ...Object.keys(DEEP_ONLY), ...Object.keys(UNDER_ONLY), ...Object.keys(NEON_ONLY), ...NOT_THE_MAP]) assert.ok(by[name], `W.${name} is listed, and no file reads it`);
 });
 
 test('the maps have their names: the first is the default, and each is built by its name', async () => {
-  assert.deepEqual(MAPS, ['island', 'world', 'noob', 'mine', 'deep']);
+  assert.deepEqual(MAPS, ['island', 'world', 'noob', 'mine', 'deep', 'neon']);
+  assert.ok((await loadMap('neon')).neon, 'Neon City is not built by its name');
   assert.ok((await loadMap('noob')).noob, 'the trainee island is not built by its name');
   assert.ok((await loadMap('mine')).shaft, 'the mine is not built by its name');
   assert.ok((await loadMap('deep')).deep, 'the deep dungeons are not built by their name');

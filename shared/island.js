@@ -166,12 +166,15 @@ export function buildIsland(seed = ISLE.seed) {
 }
 
 /** The names of the maps the game may be played on; the first is the default. */
-export const MAPS = ['island', 'world', 'noob', 'mine', 'deep'];
+export const MAPS = ['island', 'world', 'noob', 'mine', 'deep', 'neon'];
+/** The maps played alone only: the server builds no room of them (serve.js), online their portals lead nowhere (client/map-way.js). */
+export const ALONE = ['neon'];
 /**
  * The map of a name (MAPS; any other word: the default), built: the page and its server build the same one. The old
  * world's code and its real cities' maps (7.6 MB) are fetched only when it is asked for: never by the island's page;
  * so are the trainee island's builder (noob-island.js): only a new heroine's page needs it; the mine's (mine-map.js)
- * and the deep dungeons' (deep-map.js, with MID's plans): only a page that went in through their doors.
+ * and the deep dungeons' (deep-map.js, with MID's plans): only a page that went in through their doors; Neon City's
+ * (neon-map.js): only a page that went in through its portal.
  */
 export const loadMap = async (name, seed) =>
-  name === 'world' ? (await import('./old-map.js')).buildMap(seed) : name === 'noob' ? (await import('./noob-island.js')).buildNoob(seed) : name === 'mine' ? (await import('./mine-map.js')).buildMine(seed) : name === 'deep' ? (await import('./deep-map.js')).buildDeep(seed) : buildIsland(seed);
+  name === 'world' ? (await import('./old-map.js')).buildMap(seed) : name === 'noob' ? (await import('./noob-island.js')).buildNoob(seed) : name === 'mine' ? (await import('./mine-map.js')).buildMine(seed) : name === 'deep' ? (await import('./deep-map.js')).buildDeep(seed) : name === 'neon' ? (await import('./neon-map.js')).buildNeon(seed) : buildIsland(seed);

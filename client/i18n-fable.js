@@ -295,6 +295,7 @@ export const EXACT = {
   'Штаб Defenders': 'Defenders HQ',
   'Портал в Варшаву': 'Portal to Warsaw',
   'Портал в Минск': 'Portal to Minsk',
+  'Портал в Neon City': 'Portal to Neon City',
   // ---------- the start screen: the splash, the menu, what is new (index.html, client/menu.js, client/splash.js)
   'Мир MID': 'The world of MID',
   'Как будешь играть?': 'How will you play?',
@@ -1599,6 +1600,7 @@ export const TPL = [
   ['Портал: {0}', 'Portal: {0}'],
   ['{0}: путь пока закрыт', '{0}: the way is not open yet'],
   ['{0}: переход…', '{0}: crossing over…'],
+  ['{0}: только в одиночной игре', '{0}: in a game alone only'],
   ['Стражи пали: путь к хозяину открыт («{0}»)', 'The wardens have fallen: the way to the master is open («{0}»)'],
   ['Страж снова на посту: путь к хозяину закрыт («{0}»)', 'A warden is back on guard: the way to the master is shut («{0}»)'],
   ['Хозяин пал: хранилище открыто («{0}»)', 'The master has fallen: the vault is open («{0}»)'],

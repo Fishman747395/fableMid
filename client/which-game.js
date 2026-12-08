@@ -9,6 +9,7 @@
 // The answer is taken once: her level grows as she plays, and the page's map does not change under her.
 import { beginsOnNoob } from '../shared/noob.js';
 import { keptLevel } from './save.js';
+import { ALONE } from '../shared/island.js';
 
 const asked = k => typeof location !== 'undefined' && new URLSearchParams(location.search).has(k);
 /** Is the game here online only? (the public server says so in the page: serve.js onlineOnly) */
@@ -16,10 +17,12 @@ export const onlineOnly = () => typeof document !== 'undefined' && document.body
 /** Is this page the game online? (?online in its address, or a server where it is online only) */
 // (?solo: the game alone even where the server is online only: a player may play with no network once the page is in)
 export const isOnline = () => (onlineOnly() && !asked('solo')) || asked('online');
+/** Is the way to `map` shut on this page: a map played alone only (island.js ALONE), and this page online? (its portal leads nowhere: map-way.js, hud.js) @param {string} map */
+export const shutOnline = map => ALONE.includes(map) && isOnline();
 /** ?bot: the page plays by itself (client/autopilot.js) */
 export const isBot = () => asked('bot');
 
-const MAPS = ['island', 'world', 'noob', 'mine', 'deep'], HEARD = 'gtamidfable.online-lvl';
+const MAPS = ['island', 'world', 'noob', 'mine', 'deep', 'neon'], HEARD = 'gtamidfable.online-lvl';
 const store = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 /** The level the server last said hers is, as this browser noted it; 0: never. */
 function heardLevel() {
@@ -44,7 +47,7 @@ const named = () => (typeof document !== 'undefined' && document.body?.dataset?.
 
 let chosen = '', key = '';
 /**
- * The map this page plays on: 'island', 'world', 'noob', 'mine' or 'deep'. Online the server has a room on each, and
+ * The map this page plays on: 'island', 'world', 'noob', 'mine', 'deep' or 'neon'. Online the server has a room on each, and
  * the page says which it is on (client/online.js).
  */
 export const mapName = () => {
@@ -64,7 +67,7 @@ export const mapName = () => {
  */
 export function rightMap(lvl) {
   hearLevel(lvl);
-  if (['world', 'mine', 'deep'].includes(askedMap()) || named() !== 'island' || isBot()) return null;
+  if (['world', 'mine', 'deep', 'neon'].includes(askedMap()) || named() !== 'island' || isBot()) return null;
   const right = beginsOnNoob(lvl) ? 'noob' : 'island';
   return right === mapName() ? null : `${freshAddress()}${freshAddress().includes('?') ? '&' : '?'}map=${right}`;
 }

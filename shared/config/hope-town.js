@@ -1,6 +1,6 @@
-// Город Надежды as a small town of today (shared/hope-town.js lays it, client/hope-town-view.js draws it): a main
-// street with shops, a square with the town hall, two cross streets and two back streets, blocks of two- to
-// four-storey houses round their yards, lamps, benches, trees in beds, a bus stop, parked cars. Units: metres.
+// Город Надежды, the neon city's centre (shared/hope-town.js lays it, client/hope-town-view.js draws it): a main
+// street with shops, a square with the town hall, two cross streets and two back streets, blocks of houses of three
+// to twelve storeys round their yards, lamps, benches, trees in beds, a bus stop, parked cars. Units: metres.
 // The town's own frame: `a` along its main street (from the end nearer the road it is reached by), `b` across it.
 // Its grid lies along the map's axes (a house is one box of the Sim's along them: island-places.js says why), so
 // its main street runs along the axis nearest the yaw it is given.
@@ -25,7 +25,7 @@ export const HOPE_TOWN = {
   // the street it faces; `alley`: m of a gap into the yard, after a house by `gaps`; `n`: storeys [least, most];
   // `storey`: m floor to floor; `roof`: m of parapet over a flat roof, a pitched roof's `pitch` m high; `edge`: m a
   // house keeps inside the town's round; `road`: m from any road of the map's
-  house: { w: [11, 16], d: { main: 12, cross: 11, back: 10, out: 10 }, alley: 4, gaps: 0.22, least: 8, n: { main: [3, 4], cross: [2, 3], back: [2, 3], out: [2, 2] }, storey: 3.3, roof: 0.5, pitch: 3.2, edge: 2, road: 3 },
+  house: { w: [11, 16], d: { main: 12, cross: 11, back: 10, out: 10 }, alley: 4, gaps: 0.25, least: 8, n: { main: [7, 12], cross: [5, 8], back: [4, 6], out: [3, 4] }, storey: 3.3, roof: 0.5, pitch: 3.2, edge: 2, road: 3 },
   // the share of houses that have a pitched roof, by the street they face (a house of two storeys mostly)
   pitched: { main: 0.15, cross: 0.35, back: 0.7, out: 0.8 },
   // ---- the park by the way in: its café, a pavilion `w` by `d` m of one storey, `off` m [along, across] from the
@@ -37,6 +37,15 @@ export const HOPE_TOWN = {
   // the map (one that crosses the town) that none of them stands nearer
   lamp: 18, kerb: 0.6, tree: 18, bed: 1.6, keep: 12, road: 1,
   rise: 5, // m round where one who fell by the town rises (on its square) that nothing stands in
+  // ---- the neon streets' small things, each a small wall of the Sim `h` m high: a bin halfway between two lamps of
+  // the main street and the back streets (`r` m round); in an alley (a gap of `alley` m [least, most] between two
+  // houses of a row) a row of `n` vending machines against one house's side, `in` m in from the building line, each
+  // `w` m wide and `d` m deep, and a dumpster against the other's, `in` m in, `w` by `d` m. Off the pavements: the
+  // townsfolk's rounds keep their line
+  bin: { r: 0.3, h: 0.95 },
+  alley: [3, 6],
+  vending: { n: 2, w: 1, d: 0.8, h: 1.9, in: 0.3 },
+  dumpster: { w: 1.9, d: 1.1, h: 1.25, in: 2.8 },
   // ---- the parked cars: at the main street's kerbs, its places `every` m apart, `most` of them taken (a car is some
   // ten draws of the video card with its shadow); `walk`: m off the line where a townsfolk's round crosses the main
   // street that no car stands nearer (half a car, and room for her); `road`: m off a road of the map's surface; their kinds and paints, in turn

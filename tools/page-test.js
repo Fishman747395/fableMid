@@ -404,6 +404,21 @@ console.log('  ok  a thing on the ground: its beam and ring in its tier\'s colou
 }
 console.log('  ok  enchanting: a cube drawn and picked up, the smith\'s tab, +9 by its button, her weapon\'s glow by its level');
 
+// the neon city's walls' dress is the preset's (gfx.js PRESETS dress): a quarter of a million triangles on Hope's main
+// street, hidden on «Низкие», worn above it
+{
+  const { PRESETS } = await import('../client/gfx.js');
+  const { HopeVillage } = await import('../client/hope-village.js');
+  const town = { dress: [{ visible: true }, { visible: true }], q: null };
+  HopeVillage.prototype.setQuality.call(town, PRESETS.low);
+  assert.ok(town.dress.every(o => !o.visible), '«Низкие» draws the walls\' dress');
+  for (const k of ['mid', 'high', 'ultra']) {
+    HopeVillage.prototype.setQuality.call(town, PRESETS[k]);
+    assert.ok(town.dress.every(o => o.visible), `«${PRESETS[k].name}» does not draw the walls' dress`);
+  }
+  console.log('  ok  the neon city\'s walls\' dress (its units, balconies, pipes, cables) by the preset: hidden on «Низкие», worn above it');
+}
+
 // the creatures' looks (client/monster-looks.js): a kind that has a model is drawn from it once it has come, in one
 // piece; one that has none stays in plain shapes; the look is the graphics preset's (low-poly only on «Низкие»), no
 // key changes it, and a creature is never missing when the preset changes

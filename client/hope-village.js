@@ -145,12 +145,25 @@ export class HopeVillage {
     this.scene = scene;
     /** The town of Hope's houses, streets and things (client/hope-town-view.js: fetched after the game has begun, in the scene once their shaders are built). @type {{meshes:any[], update:(night:number, sky:any) => void} | null} */
     this.town = null;
+    /** The walls' dress (client/city-dress.js), worn by the presets that say so (gfx.js PRESETS dress). @type {any[]} */
+    this.dress = [];
+    this.q = null;
     if (W.hopeTown)
       import('./hope-town-view.js').then(m => {
         const v = m.hopeTownView(W, neon);
         return stream.built(v.meshes).then(() => {
           for (const o of v.meshes) scene.add(o);
           this.town = v;
+          // (then its walls' dress: the units, balconies, pipes and cables: client/city-dress.js; its screens: city-screens.js)
+          return Promise.all([import('./city-dress.js'), import('./city-screens.js')])
+            .then(([d, sc]) => d.cityDress(W.hopeTown, stream).then(dress => ({ dress, list: [...dress, sc.cityScreens(W.hopeTown)].filter(Boolean) })))
+            .then(({ dress, list }) =>
+              stream.built(list).then(() => {
+                list.forEach(o => scene.add(o));
+                this.dress = dress;
+                this.setQuality(this.q); // (built whole first, its shaders ready for a preset that wears it)
+              }),
+            );
         });
       }).catch(e => console.warn('a part did not load: hope-town-view.js', e && e.message));
     if (!this.H) return;
@@ -160,6 +173,12 @@ export class HopeVillage {
     this.people = this.H.people.map(() => null);
     for (const cls in gltfs) this.add(cls, gltfs[cls]);
     this.signs(W.hope);
+  }
+
+  /** The graphics preset (gfx.js): the walls' dress worn or not. @param {any} q */
+  setQuality(q) {
+    this.q = q;
+    for (const o of this.dress) o.visible = !q || q.dress !== false;
   }
 
   /** A class's model has come (with the game, or after it began: late-models.js): the people of that class walk in. */

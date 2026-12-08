@@ -352,9 +352,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // somebody plays: a map takes the server's thread for seconds, and every room would stand meanwhile, server/net.js)
   if (isOnline())
     Promise.all([import('./server/net.js'), import('./shared/island.js')])
-      .then(async ([{ goOnline }, { loadMap, MAPS }]) => {
+      .then(async ([{ goOnline }, { loadMap, MAPS, ALONE }]) => {
         const maps = {};
-        for (const name of [mapName(), ...MAPS.filter(n => n !== mapName())]) maps[name] = await loadMap(name);
+        for (const name of [mapName(), ...MAPS.filter(n => n !== mapName() && !ALONE.includes(n))]) maps[name] = await loadMap(name); // (a map played alone has no room)
         const on = goOnline(server, maps, { gate, dev: sid => isDeveloper() || gate.adm(sid), data: dataDir(), bots: botIds() });
         live = on.stats;
         // (stopped, by Ctrl+C or by its service at a deploy: every player's progress is written first)

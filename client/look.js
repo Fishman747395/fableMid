@@ -149,7 +149,7 @@ const LIGHTS = {
     panel: 0.9, day: 0.6, night: 2.6, glow: 0.55,
     // a lamp's light on the wet asphalt at night (client/hope-town-view.js streaksOf): m long at most, m behind the
     // lamp's foot it may reach, m wide, m over the ground; how bright
-    wet: { len: 12, back: 0.6, wide: 1.2, lift: 0.2, see: 1.2 },
+    wet: { len: 18, back: 0.6, wide: 1.2, lift: 0.2, see: 1.2 },
     // the town's glow over it from afar (client/hope-town-view.js skyGlowOf): m over its middle the dome's foot; m
     // wide and tall; from the first m from it on it shows, whole from the second; how bright; its two colours (sRGB)
     dome: { up: -10, wide: 520, tall: 170, near: [220, 520], see: 0.45, colors: [0xff2bd0, 0x18c8ff] },
