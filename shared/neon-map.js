@@ -2,7 +2,7 @@
 // the cyberpunk city's first cut, the greybox. A square of streets laid out from two avenues that cross at its middle,
 // blocks of houses between them (a podium on the lot, a tower set back over it, the landmark in the middle block),
 // back alleys and cuts through the blocks, a walkway over the north-south avenue's east pavement with a stair at each
-// end, the plaza one comes in at by the south wall with the rings back to Warsaw and Minsk, a wall all round.
+// end, the plaza one comes in at by the south wall with the rings back to Город Надежды, Warsaw and Minsk, a wall all round.
 // A map of its own as the mine is (mine-map.js): an island's shell (a flat land deep under it, never seen) with the
 // city laid over it: inside the city's square the ground is the city's.
 //   W.neon      {name, y, half, storey, wall, streets, lots, houses, plaza, deck, alleys}: the plan as the page draws it
@@ -11,8 +11,9 @@
 //               null, n, h, tint, seed, mega?}] (n: storeys in all, h: m); deck: {x0, x1, z0, z1, top, thick, stairs:
 //               [{x0, x1, z0, z1, top}], posts: [{x, z}], rails: [{x0, x1, z0, z1}]}
 //   W.hour      the hour its sky stands at, whatever the look (client/day-clock.js)
-//   W.portals   its two rings back to the old world (`map` 'world', `key` 'neon-warsaw', 'neon-minsk': their twins stand
-//               in those cities, map-ways.js neonWay)
+//   W.portals   its rings back: to the island (`map` 'island', `key` 'neon-hope': its twin stands by the island's pair to
+//               Warsaw and Minsk, map-ways.js islandWays) and to the old world (`map` 'world', `key` 'neon-warsaw',
+//               'neon-minsk': their twins stand in those cities, map-ways.js neonWay)
 //   W.start, W.carStart, W.cars   where one comes in: before the rings, looking north at the city; her car beside her
 // Walls: every house its lot (one box of W.solids of any height), the city's wall, the walkway's posts; the walkway a
 // box that hangs (`base`, grid.js: walked on and under), its rails boxes that hang on it, its stairs boxes with a top.
@@ -168,11 +169,12 @@ export function buildNeon(seed = N.seed) {
     W.solids.add({ minX: x0, maxX: x1, minZ: from, maxZ: to, base: top, top: top + D.rail, small: true });
   }
 
-  // ---- the plaza: the rings back to Warsaw and Minsk by its south edge, she before them looking north, her car beside her
+  // ---- the plaza: the rings back by its south edge (to Город Надежды in the middle, Minsk and Warsaw either side), she
+  // before them looking north, her car beside her
   const Q = N.plaza, px = (plaza.x0 + plaza.x1) / 2, rz = plaza.z1 - Q.in, north = PI;
-  const ring = (city, name, x) => ({ id: `${N.key}-${city}_world_in`, key: `${N.key}-${city}`, map: 'world', name, x, z: rz, y: Y, r: MAP_WAYS.r, yaw: north, to: { x, z: rz - MAP_WAYS.out, yaw: north } });
+  const ring = (from, map, name, x) => ({ id: `${N.key}-${from}_${map}_in`, key: `${N.key}-${from}`, map, name, x, z: rz, y: Y, r: MAP_WAYS.r, yaw: north, to: { x, z: rz - MAP_WAYS.out, yaw: north } });
   const named = k => (MAP_WAYS.cities.find(c => c.key === k) || { name: '' }).name;
-  W.portals.push(ring('warsaw', named('warsaw'), px + Q.apart / 2), ring('minsk', named('minsk'), px - Q.apart / 2));
+  W.portals.push(ring('hope', 'island', MAP_WAYS.home, px), ring('warsaw', 'world', named('warsaw'), px + Q.apart), ring('minsk', 'world', named('minsk'), px - Q.apart));
   W.start = { x: px, z: rz - Q.ahead, yaw: north, name: N.name, dummies: false };
   W.carStart = { x: px + Q.car, z: rz - Q.ahead, yaw: north };
   W.cars = [{ type: 'sport', color: 0x1fd1ff, x: W.carStart.x, z: W.carStart.z, yaw: north, starter: true }];

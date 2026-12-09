@@ -1,6 +1,7 @@
-// The portals between the game's two maps (numbers: config/map-ways.js). On the island two stand by Город Надежды (at
+// The portals between the game's maps (numbers: config/map-ways.js). On the island two stand by Город Надежды (at
 // the plan's place of them, W.byHope.portals: island.js), to
-// Minsk and to Warsaw of the old world; in each of those cities (world/real-city.js) one stands back to Город Надежды.
+// Minsk and to Warsaw of the old world, and beside them one to Neon City (config/neon.js); in each of those cities
+// (world/real-city.js) one stands back to Город Надежды, and one to Neon City.
 // Each is a ring of W.portals with `map` (the map it leads to) and `key` (its twin's there: the city's short word); the
 // Sim does not move her through it (the other map is another world): she is told `mapWay` (shared/dungeons.js) and the
 // page loads the game on that map, standing her before the twin (client/map-way.js, arrivalOf).
@@ -31,7 +32,7 @@ const SHIP = 'ship'; // the word of the way by sea from the trainee island (noob
 // a ring: its id ends in `_in` as a way out of the world (the page puts a beam of light over it: client/dungeon-scene.js)
 const ring = (key, map, name, x, z, y, yaw, to) => ({ id: `${key}_${map}_in`, key, map, name, x, z, y, r: M.r, yaw, to });
 
-/** The island's two portals by Город Надежды (to Minsk, to Warsaw): at the plan's place of them, looking at the town, off the road, clear of all that stands there. */
+/** The island's two portals by Город Надежды (to Minsk, to Warsaw): at the plan's place of them, looking at the town, off the road, clear of all that stands there; the ring to Neon City beside them. */
 export function islandWays(W) {
   const S = W.byHope.portals, fx = sin(S.yaw), fz = cos(S.yaw), rx = -cos(S.yaw), rz = sin(S.yaw); // (her look; her right)
   const at = (r, f) => ({ x: S.x + rx * r + fx * f, z: S.z + rz * r + fz * f });
@@ -49,11 +50,20 @@ export function islandWays(W) {
       if (!pair.every(p => fits(p.x, p.z))) continue;
       const ys = pair.map(p => W.groundAt(p.x, p.z));
       if (Math.max(...ys) - Math.min(...ys) > M.level) continue;
-      M.cities.forEach((c, i) => {
-        const { x, z } = pair[i], y = ys[i], yaw = S.yaw; // (it looks at the town)
-        W.portals.push(ring(c.key, 'world', c.name, x, z, y, yaw, { x: x + sin(yaw) * M.out, z: z + cos(yaw) * M.out, yaw }));
+      const put = (key, map, name, x, z, y) => {
+        const yaw = S.yaw; // (it looks at the town)
+        W.portals.push(ring(key, map, name, x, z, y, yaw, { x: x + sin(yaw) * M.out, z: z + cos(yaw) * M.out, yaw }));
         W.clearVeg({ minX: x - M.room * 2, maxX: x + M.room * 2, minZ: z - M.room * 2, maxZ: z + M.room * 2 });
-      });
+      };
+      M.cities.forEach((c, i) => put(c.key, 'world', c.name, pair[i].x, pair[i].z, ys[i]));
+      // (the ring to Neon City beside the pair, on its line: to her right of it first, then her left, a little nearer
+      // the town or further if it must; the pair stays where it stood before Neon City was)
+      for (const df of [0, 2, -2, 4, -4])
+        for (const r of [s + 1.5 * M.apart, s - 1.5 * M.apart, s + 2 * M.apart, s - 2 * M.apart]) {
+          const p = at(r, f + df), y = W.groundAt(p.x, p.z);
+          if (!fits(p.x, p.z) || Math.abs(y - ys[0]) > M.level || W.portals.some(q => hypot(q.x - p.x, q.z - p.z) < M.apart - 1e-6)) continue;
+          return put(`${NEON.key}-hope`, NEON.key, NEON.portal, p.x, p.z, y);
+        }
       return;
     }
   throw new Error('no room for the portals to the old world at their place of the plan');

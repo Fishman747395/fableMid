@@ -1,0 +1,7 @@
+size: 1536x864
+ref: tools/gpt/raw/shot-034-talk1-1.jpg
+ref: tools/gpt/raw/60-storyboard-20min.png
+
+Image 1 is a real screenshot of our 3D game fableMid at minute 2:30 of a new player's first 20 minutes: the talk with the elder: his line at the bottom of the screen «Староста: Ещё одна. Сорок третья за месяц. Имя потом, сперва слушай.», the camera close over her shoulder. Image 2 is our concept storyboard: use it only for its craft (light, materials, detail), not for its content.
+
+Repaint image 1 as the same moment with a much better interface: keep the same information and the same Russian words, but give them a cleaner, more beautiful, more readable layout and a visual style that belongs to this world (panels, type, icons, colour of accents). Improve the game picture behind the interface too (light, materials, detail), keeping its camera and layout. Original designs, no logos of real products.

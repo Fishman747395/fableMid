@@ -2360,8 +2360,8 @@ now a map of its own, made from nothing, its shape first.
 - **Built:** the map `neon` (`shared/neon-map.js`, `config/neon.js`; an island's shell as the mine's): 600 m square
   in a wall, two avenues crossing at the middle, streets every 55-80 m, 317 houses (podium and set-back tower, ~34
   storeys on the mean in the middle, ~13 by the wall, the landmark 72), back alleys and cuts, a walkway at 8 m over the
-  north-south avenue's east pavement with stairs, the plaza by the south wall with the rings back; rings in Warsaw and
-  Minsk (`map-ways.js neonWay`); night always (`W.hour`); alone only (`island.js ALONE`, `which-game.js shutOnline`);
+  north-south avenue's east pavement with stairs, the plaza by the south wall with the rings back; a ring beside the island's pair to
+  Warsaw and Minsk by Город Надежды (`islandWays`), and one in Warsaw and in Minsk (`neonWay`); night always (`W.hour`); alone only (`island.js ALONE`, `which-game.js shutOnline`);
   the greybox drawn (`client/neon-view.js`: one mesh of ground, one of houses with a windows picture).
 - **Measured** (headless, high, `neon-shots.mjs`): 47-116 draws, 0.55-0.62 M triangles; the city's own code 24.7 KB,
   fetched only on its map.

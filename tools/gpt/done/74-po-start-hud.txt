@@ -1,0 +1,7 @@
+size: 1536x864
+ref: tools/gpt/raw/shot-024-rostok-lore.jpg
+ref: tools/gpt/raw/60-storyboard-20min.png
+
+Image 1 is a real screenshot of our 3D game fableMid at minute 0:45 of a new player's first 20 minutes: the start of play: the heroine stands by the «Камень пути» (a waystone) on the sand, practice dummies behind her, her red sports car beside her; the task on the top right «Дорога в Надежду: добеги до города Надежды и поговори со старостой на площади · 1610 м»; bottom left her level 5, health and mana bars, the «Автобой (B)» button; the key hints at the bottom. Image 2 is our concept storyboard: use it only for its craft (light, materials, detail), not for its content.
+
+Repaint image 1 as the same moment with a much better interface: keep the same information and the same Russian words, but give them a cleaner, more beautiful, more readable layout and a visual style that belongs to this world (panels, type, icons, colour of accents). Improve the game picture behind the interface too (light, materials, detail), keeping its camera and layout. Original designs, no logos of real products.

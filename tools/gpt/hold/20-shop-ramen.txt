@@ -1,0 +1,8 @@
+size: 1536x1152
+ref: tools/gpt/raw/01-key-game.png
+
+A flat orthographic front elevation of one small shop at street level at night: a straight-on view, no perspective. It fills the picture edge to edge: 6 metres wide, 4.5 metres tall, the bottom edge is the pavement line, nothing of the walls beside it. A big shop window and a door, the inside visible and lit, an awning, and the shop's sign board across the top. No people in front of it. A ramen bar: a counter with stools, steam over the pots, red cloth curtains over the door, paper lanterns; the sign says HOPE RAMEN 24H in warm amber neon.
+
+STYLE: match the attached key art exactly: stylized 3D video game art, anime-inspired cyberpunk, night; clean readable shapes with soft bevels, hand-painted textures, no photographic noise, no film grain. Palette: deep indigo and navy shadows (#0b1020, #1a2040), warm amber light (#ffb347), neon magenta (#ff2bd6) and cyan (#22e5ff), rare acid green (#c6ff4a). Every written word is English and invented: no real brands, logos or known characters.
+
+The attached image is the key art of the game: keep its style, light and palette.

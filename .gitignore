@@ -17,6 +17,12 @@ _to_delete/
 /tools/hf/raw/
 /tools/hf/sheets/
 /tools/hf/manifest.json
+# what ChatGPT drew through the bridge (tools/gpt/bridge.mjs), the jobs waiting or failed, Codex's words (a session's id);
+# done/ is kept: how each picture was asked for
+/tools/gpt/raw/
+/tools/gpt/queue/
+/tools/gpt/failed/
+/tools/gpt/work/
 # free CC0 asset packs as downloaded (the fitted models go to assets/models/)
 /tools/free-assets/
 # what Python leaves beside the tools

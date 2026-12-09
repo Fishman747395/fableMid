@@ -1,5 +1,6 @@
 // Neon City, the cyberpunk city as a map of its own (shared/neon-map.js lays it; client/neon-view.js draws it), reached
-// alone through a portal in Warsaw and one in Minsk of the old world (map-ways.js neonWay). Its first cut, the greybox:
+// alone through a portal beside the island's pair to Warsaw and Minsk by Город Надежды (map-ways.js islandWays), and
+// one in each of those cities of the old world (neonWay). Its first cut, the greybox:
 // the city's streets and the shapes of its houses, to judge its scale from her camera and from her car before it is
 // dressed. Night always. Units: metres, storeys of `storey` m.
 export const NEON = {
@@ -38,10 +39,10 @@ export const NEON = {
   spire: 1.6,
   spires: 0.12,
   mega: 72,
-  // ---- the plaza one comes in at: the block by the south wall east of the north-south avenue, open; the two rings
-  // (to Warsaw, to Minsk) `apart` m apart, `in` m in from its north edge; she stands `ahead` m south of them, looking
-  // north, her car `car` m to her right
-  plaza: { apart: 10, in: 14, ahead: 8, car: 7 },
+  // ---- the plaza one comes in at: the block by the south wall east of the north-south avenue, open; the three rings
+  // (to Minsk, to Город Надежды, to Warsaw) `apart` m apart, `in` m in from its north edge; she stands `ahead` m south of them, looking
+  // north, her car `car` m to her right (past the rings' places to come out at)
+  plaza: { apart: 10, in: 14, ahead: 8, car: 17 },
   // ---- the walkway over the north-south avenue's east pavement (the city's second level): from `from` to `to` m
   // along z, its top `top` m over the street, `thick` m thick, `w` m wide; a stair at each end, steps of `rise` m up
   // and `run` m along; posts `post` m a side every `every` m at the pavement's outer edge; rails `rail` m high

@@ -1,0 +1,8 @@
+size: 1536x1264
+ref: tools/gpt/raw/01-key-game.png
+
+A flat orthographic elevation of a piece of a building's front wall at night: a straight-on view, no perspective, no vanishing lines, no sky, no ground, no roof, no ground-floor shops. Exactly 4 window bays wide and exactly 3 storeys tall, the wall filling the whole picture edge to edge. The wall goes on past every edge: the picture must tile seamlessly, its left edge matching its right edge and its top matching its bottom. Light: night; the wall lit softly from below by the street's neon (magenta and cyan glow); some windows warmly lit from inside (amber), a few cool white-blue, the rest dark. No signs, no words. The wall: dark metal panels and glass of an office tower; wide ribbon windows; a vertical cyan LED strip between the bays; ventilation grilles.
+
+STYLE: match the attached key art exactly: stylized 3D video game art, anime-inspired cyberpunk, night; clean readable shapes with soft bevels, hand-painted textures, no photographic noise, no film grain. Palette: deep indigo and navy shadows (#0b1020, #1a2040), warm amber light (#ffb347), neon magenta (#ff2bd6) and cyan (#22e5ff), rare acid green (#c6ff4a). Every written word is English and invented: no real brands, logos or known characters.
+
+The attached image is the key art of the game: keep its style, light and palette.

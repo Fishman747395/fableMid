@@ -109,7 +109,7 @@ test('the walkway: she climbs a stair onto it, walks it over the streets it cros
   assert.ok(under && high < N.y + 0.1, `she did not walk under the walkway on the ground (highest ${high.toFixed(2)} m, at z ${g.z.toFixed(0)})`);
 });
 
-test('nobody leaves the city: at its wall she stays inside; she comes in on the plaza before the rings back, her car beside her, and rises there', () => {
+test('nobody leaves the city: at its wall she stays inside; she comes in on the plaza before the rings back (to Город Надежды, Warsaw, Minsk), her car beside her, and rises there', () => {
   const sim = new Sim(W), h = sim.hero;
   for (const [x, z, dx, dz] of [[0, -lim + 20, 0, -1], [lim - 20, 40, 1, 0]]) {
     put(h, x, z);
@@ -118,8 +118,9 @@ test('nobody leaves the city: at its wall she stays inside; she comes in on the 
   }
   const P = C.plaza, inside = p => p.x > P.x0 && p.x < P.x1 && p.z > P.z0 && p.z < P.z1;
   assert.ok(inside(W.start) && inside(W.carStart) && isFree(W, W.start.x, W.start.z, 1, N.y), 'she does not come in on the plaza');
-  const rings = W.portals.filter(p => p.map === 'world');
-  assert.deepEqual(rings.map(p => p.key).sort(), ['neon-minsk', 'neon-warsaw']);
+  const rings = W.portals.filter(p => p.map);
+  assert.deepEqual(rings.map(p => `${p.key}>${p.map}`).sort(), ['neon-hope>island', 'neon-minsk>world', 'neon-warsaw>world']);
+  assert.ok(rings.every(p => rings.every(q => p === q || Math.hypot(p.to.x - q.to.x, p.to.z - q.to.z) > 3)) && rings.every(p => Math.hypot(p.to.x - W.carStart.x, p.to.z - W.carStart.z) > 5), 'one who comes out stands on another\'s place, or by her car');
   for (const p of rings) assert.ok(inside(p) && inside(p.to) && isFree(W, p.to.x, p.to.z, 1, N.y), `the ring ${p.key} or where one comes out of it is off the plaza`);
   assert.equal(W.riseAt(0, 0), W.start);
 });

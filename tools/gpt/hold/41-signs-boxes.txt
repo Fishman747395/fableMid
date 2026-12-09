@@ -1,0 +1,8 @@
+size: 1536x1024
+ref: tools/gpt/raw/01-key-game.png
+
+A sheet of 8 small glowing light-box signs on a pure black background, in a grid of 4 across and 2 down with wide gaps of pure black: round and square boxes, each with a simple icon and a short English word: a ramen bowl RAMEN, a cat CAT CAFE, an eye OPTICS, a pill PHARMA, a wrench FIX, a heart LOVE, a lightning bolt CHARGE, dumplings GYOZA. Colours magenta, cyan, amber, acid green. Nothing else on the black.
+
+STYLE: match the attached key art exactly: stylized 3D video game art, anime-inspired cyberpunk, night; clean readable shapes with soft bevels, hand-painted textures, no photographic noise, no film grain. Palette: deep indigo and navy shadows (#0b1020, #1a2040), warm amber light (#ffb347), neon magenta (#ff2bd6) and cyan (#22e5ff), rare acid green (#c6ff4a). Every written word is English and invented: no real brands, logos or known characters.
+
+The attached image is the key art of the game: keep its style, light and palette.

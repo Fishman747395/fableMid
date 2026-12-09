@@ -84,6 +84,22 @@ test('Neon City: in Minsk and in Warsaw a ring to it, free, off the city\'s stre
   }
 });
 
+test('the island: beside its pair to Minsk and Warsaw by Город Надежды a ring to Neon City, free, on the pair\'s line, as level; its twin on the plaza there leads back; stepping in, she is told where it leads', () => {
+  const pair = ISLE.portals.filter(q => q.map === 'world'), p = ISLE.portals.find(q => q.map === NEON.key), NC = buildNeon();
+  assert.ok(p && p.key === `${NEON.key}-hope` && p.name === NEON.portal, 'no ring to Neon City on the island');
+  const near = Math.min(...pair.map(q => Math.hypot(q.x - p.x, q.z - p.z)));
+  assert.ok(near >= MAP_WAYS.apart - 1e-6 && near <= 2 * MAP_WAYS.apart + 4.5, `it stands ${near.toFixed(1)} m from the pair`);
+  assert.ok(Math.abs(p.yaw - pair[0].yaw) < 1e-9 && Math.abs(p.y - pair[0].y) <= MAP_WAYS.level, 'it does not look at the town as the pair does, or stands higher');
+  const to = arrivalOf(ISLE, p.key), back = NC.portals.find(q => q.key === p.key);
+  assert.ok(isFree(ISLE, p.x, p.z, MAP_WAYS.room, ISLE.groundAt(p.x, p.z)) && ISLE.roadClear(p.x, p.z, MAP_WAYS.room) && isFree(ISLE, to.x, to.z, HERO.r, ISLE.surfaceAt(to.x, to.z)), 'it, or where one comes back to, is not free');
+  assert.ok(back && back.map === 'island' && back.name === MAP_WAYS.home && isFree(NC, arrivalOf(NC, p.key).x, arrivalOf(NC, p.key).z, HERO.r, NEON.y), 'no ring back to Город Надежды in Neon City');
+  const sim = new Sim(ISLE);
+  into(sim, p);
+  const e = told(sim, 'mapWay');
+  assert.ok(e.length === 1 && e[0].map === NEON.key && e[0].key === p.key, `told ${e.length} times`);
+  console.log(`      (${near.toFixed(1)} m from the nearer of the pair)`);
+});
+
 test('online the ring to Neon City leads nowhere (it is played alone) and the page says so; alone it leads there', async () => {
   const { MapWay } = await import('../client/map-way.js'), { shutOnline } = await import('../client/which-game.js'), was = globalThis.location;
   const hud = fs.readFileSync(new URL('../client/hud.js', import.meta.url), 'utf8');

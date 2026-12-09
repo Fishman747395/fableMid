@@ -1,0 +1,7 @@
+size: 1536x864
+ref: tools/gpt/raw/shot-ui-journal.jpg
+ref: tools/gpt/raw/60-storyboard-20min.png
+
+Image 1 is a real screenshot of our 3D game fableMid at minute 14:00 of a new player's first 20 minutes: her journal (J): the main task «Дорога в Надежду» and the side tasks. Image 2 is our concept storyboard: use it only for its craft (light, materials, detail), not for its content.
+
+Repaint image 1 as the same screen with a much better interface: keep the same information and the same Russian words, but give them a cleaner, more beautiful, more readable layout and a visual style that belongs to this world (panels, type, icons, slots, the colours of rarity). Improve the game picture behind it too. Original designs, no logos of real products.

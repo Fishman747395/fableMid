@@ -1,0 +1,59 @@
+kind: text
+model: gpt-6.2-astra
+effort: high
+ref: tools/gpt/raw/shot-002-menu.jpg
+ref: tools/gpt/raw/shot-007-first-look-s0.jpg
+ref: tools/gpt/raw/shot-016-talk0-1.jpg
+ref: tools/gpt/raw/shot-023-talk0-8.jpg
+ref: tools/gpt/raw/shot-024-rostok-lore.jpg
+ref: tools/gpt/raw/shot-025-rostok-lore.jpg
+ref: tools/gpt/raw/shot-027-rostok-road.jpg
+ref: tools/gpt/raw/shot-030-rostok-time.jpg
+ref: tools/gpt/raw/shot-031-rostok-wayFound.jpg
+ref: tools/gpt/raw/shot-033-rostok-questDone.jpg
+ref: tools/gpt/raw/shot-034-talk1-1.jpg
+ref: tools/gpt/raw/shot-m-hunt.jpg
+ref: tools/gpt/raw/shot-m-kill.jpg
+ref: tools/gpt/raw/shot-m-level.jpg
+ref: tools/gpt/raw/shot-m-red.jpg
+ref: tools/gpt/raw/shot-m-town-1.jpg
+ref: tools/gpt/raw/shot-m-town-3.jpg
+ref: tools/gpt/raw/shot-ui-bag.jpg
+ref: tools/gpt/raw/shot-ui-journal.jpg
+ref: tools/gpt/raw/shot-ui-map.jpg
+
+You are a senior game art director and UX designer. The attached images are real screenshots of the first 20 minutes of our 3D browser game fableMid (an action RPG with cars on an island; the heroine is a red-haired archer; level 5 at the start; the game is built with three.js and plain JavaScript, no engine). They come in the order a new player meets them:
+1. 0:00 — the start screen
+2. 0:00 — the first look as the game opens
+3. 0:10 — the opening film: the spire of МИД, the far goal
+4. 0:40 — the end of the film: over the town of Hope
+5. 0:45 — play begins: the Waystone, practice dummies, her car, the task to reach Hope 1610 m away
+6. 1:00 — she drives off the start
+7. 1:20 — the forest road
+8. 2:00 — the sunset road to the town
+9. 2:15 — arriving in the town at nightfall
+10. 2:25 — on the square beside the elder
+11. 2:30 — the talk with the elder
+12. 4:00 — the first hunt: a wolf in the meadow
+13. 4:05 — a critical hit
+14. 6:00 — a level won
+15. 9:00 — a red thing out of a chest
+16. 10:00 — the town square by day
+17. 10:30 — the town hall
+18. 12:00 — the bag
+19. 14:00 — the journal
+20. 16:00 — the map
+
+Review what a new player sees and feels in these 20 minutes. Be specific to what you see in the images, name the picture by its number; no generic advice. The game's owner is learning game development: say why each point matters.
+
+Answer in Russian, under 900 words, in exactly this shape (markdown headings and bullet points only):
+### Главное впечатление
+3–4 sentences.
+### Что слабее всего
+The 7 weakest things, each: what it is (picture numbers), why it matters to the player, one concrete fix.
+### Мир и свет
+### Интерфейс
+### Подача первых минут
+Pacing, how clear the goals are, where the player may get bored or lost.
+### Что сделать в первую очередь
+5 steps ordered by impact for the effort, one line each.

@@ -1,0 +1,7 @@
+size: 1536x864
+ref: tools/gpt/raw/shot-031-rostok-wayFound.jpg
+ref: tools/gpt/raw/60-storyboard-20min.png
+
+Image 1 is a real screenshot of our 3D game fableMid at minute 2:15 of a new player's first 20 minutes: arriving at Город Надежды at nightfall: the car drives into the town's main street with lit shop fronts and signs. Image 2 is our concept storyboard: use it only for its craft (the quality of light, materials, detail and atmosphere), not for its content or its time of day.
+
+Repaint image 1 as the same moment made much better: a possible screenshot of a polished, beautiful version of this very game. Keep the camera angle and framing, the layout of the land, roads and buildings, the heroine (a red-haired archer in green with a bow and a quiver) and her red sports car where they are, the time of day, and what happens. Improve the lighting and shadows, the sky and atmosphere, materials and textures, the density and variety of detail (plants, props, signs of life), how clearly the player reads where to go next, and the sense of place. Stylized realism for a 3D game, original designs. No HUD, no captions, no logos.

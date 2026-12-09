@@ -1,0 +1,9 @@
+size: 1536x1024
+
+A key art frame for a 3D video game, the look every later asset must match.
+
+STYLE: stylized 3D video game art, anime-inspired cyberpunk, night. Clean readable shapes with soft bevels, hand-painted textures, no photographic noise, no film grain. Palette: deep indigo and navy shadows (#0b1020, #1a2040), warm amber shop light (#ffb347), neon magenta (#ff2bd6) and cyan (#22e5ff) accents, rare acid green (#c6ff4a). Wet surfaces mirror the neon. Every written word is English and invented: no real brands, logos or known characters.
+
+SCENE: a narrow market street, about 11 metres wide, between dense buildings 6 to 15 storeys tall that crowd close to it. Layers of signs: vertical neon blade signs, one full-wall video screen, paper lanterns on strings, shop windows glowing warm from inside at street level (a ramen bar, a droid repair shop, a pawn shop, a tiny arcade). Overhead: tangles of cables across the street, air conditioner units, pipes, small balconies with plants. The ground: wet dark stone tiles mirroring the signs in long coloured streaks, a few puddles. A young woman archer seen from behind in the middle distance, small in the frame; a few pedestrians; one parked compact car with a soft magenta underglow. Camera at a person's head height behind her, a third-person game view, slightly wide angle.
+
+Sign words to use: HOPE RAMEN 24H, DROID REPAIR, PAWN, ARCADE, NOODLES, OPEN.

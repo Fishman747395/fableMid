@@ -1,0 +1,6 @@
+size: 2048x1152
+ref: tools/gpt/raw/60-storyboard-20min.png
+
+The attached image is the concept storyboard of the first 20 minutes of our 3D game fableMid: six frames, 3 columns by 2 rows, read left to right, top to bottom. Redraw frame 5 alone as a full, detailed 16:9 image: the same heroine (dark jacket, long braid, yellow backpack), the same sand-coloured rally wagon with amber tail lights, the same place, camera, time of day, light and style (stylized realism for a 3D game, dusk with the last daylight, wet asphalt, dark stone, warm windows, selective neon). It must read as a possible third-person screenshot of the game: no HUD, no captions, no logos, original shapes of cars, buildings, creatures and gear. Add the detail a frame of a storyboard has no room for, and keep its one clear action.
+
+Frame 5, 13:00-17:00, the way into Город Надежды: the same car drives over the bridge under an old stone arch set with light strips and sensors; above the arch a patrolman fires a short red laser shot at a far drone; the heroine stays at the wheel; the spire from frame 1 now towers over the street.
