@@ -86,10 +86,10 @@ const CYCLE = {
     { h: 5.95, fog: 0xe08aa0, band: 0x9a6ab0, zenith: 0x2a3c8a, sun: 0xff8a50, sunI: 0, sky: 0.75, skyC: 0x9a88cc, exp: 1.12, glass: 1.4 },
     { h: 6.3, fog: 0xffaa84, band: 0xe88aa0, zenith: 0x3450a8, sun: 0xff9a52, sunI: 0.8, sky: 0.85, skyC: 0x9e9ad8, exp: 1.05, glass: 1 },
     { h: 6.8, fog: 0xffd4b0, zenith: 0x3a70d0, sun: 0xffb070, sunI: 1.9, sky: 1.0, skyC: 0x9cb4f0, exp: 1, glass: 0.4 },
-    { h: 8, fog: 0xc0d4ec, zenith: 0x3672d4, sun: 0xffd29c, sunI: 2.5, sky: 1.12, skyC: 0xa8c0f4, exp: 0.96, glass: 0 },
-    { h: 12, fog: 0xc4d6ea, zenith: 0x3674d2, sun: 0xffd09a, sunI: 2.75, sky: 1.12, skyC: 0xa8c0f0, exp: 0.94, glass: 0 },
-    { h: 15.3, fog: 0xc8d4e6, zenith: 0x3870cc, sun: 0xffca8e, sunI: 2.65, sky: 1.08, skyC: 0xb0bce8, exp: 0.96, glass: 0.1 },
-    { h: 17.3, fog: 0xe4d6c2, zenith: 0x3c6ac8, sun: 0xffbc78, sunI: 2.65, sky: 1.0, skyC: 0xc0b8e0, exp: 0.98, glass: 0.4 },
+    { h: 8, fog: 0xb4cef0, zenith: 0x3672d4, sun: 0xffd29c, sunI: 2.5, sky: 1.12, skyC: 0xa8c0f4, exp: 0.96, glass: 0 },
+    { h: 12, fog: 0xb2cef0, zenith: 0x3674d2, sun: 0xffd09a, sunI: 2.75, sky: 1.12, skyC: 0xa8c0f0, exp: 0.94, glass: 0 },
+    { h: 15.3, fog: 0xb6cdec, zenith: 0x3870cc, sun: 0xffca8e, sunI: 2.65, sky: 1.08, skyC: 0xb0bce8, exp: 0.96, glass: 0.1 },
+    { h: 17.3, fog: 0xc6d0e4, zenith: 0x3c6ac8, sun: 0xffbc78, sunI: 2.65, sky: 1.0, skyC: 0xc0b8e0, exp: 0.98, glass: 0.4 },
     { h: 18.5, fog: 0xffcf8c, band: 0xffb894, zenith: 0x4a7ad4, sun: 0xffa848, sunI: 2.9, sky: 0.95, skyC: 0xecc8a8, exp: 1, glass: 1 },
     { h: 19.3, fog: 0xffaa6c, band: 0xf48c9a, zenith: 0x3a58b0, sun: 0xff8c3c, sunI: 2.3, sky: 0.92, skyC: 0xdcb0b8, exp: 1, glass: 1 },
     { h: 19.8, fog: 0xff8c64, band: 0xd8649c, zenith: 0x2e3e96, sun: 0xff6e34, sunI: 0.8, sky: 0.92, skyC: 0xbca0dc, exp: 1.04, glass: 1 },
@@ -158,7 +158,7 @@ const LIGHTS = {
 const BEAM = { power: 60, reach: 55, angle: 0.55, soft: 0.6, ahead: 20, down: 1.2, color: 0xfff0d8 };
 const GRADE = { contrast: 1.12, pivot: 0.3, saturation: 1.14, shadows: [0.93, 0.98, 1.08], lights: [1.05, 1.0, 0.93] };
 const AIR = { density: 0.0016, height: 110, max: 0.8 }; // (its colour is the hour's: `cycle` fog)
-const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 0.03, discGain: 30, clouds: { cover: 0.3, size: 0.9, wind: 0.004, low: 0.2 } };
+const SKY = { from: 0.07, to: 0.5, glow: 0.22, glowP: 10, low: 3, wide: 3, disc: 0.03, discGain: 30, clouds: { cover: 0.3, size: 0.9, wind: 0.004, low: 0.2 } };
 
 // paint: the painted, anime-urban look of the owner's art direction (a Ghibli-like meadow made in a browser: big soft
 // cumulus lit by the sun, lush grass in waves of wind, soft coloured light, the far land melting into blue, water that
@@ -190,7 +190,11 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 //     camera, a share of its distance; tall: [from, to] its height, a share of its distance; wide: [from, to] its width,
 //     times its height; wind: m/s they drift round the camera; puffs: the heaps a cloud is made of (its shape);
 //     belly: how dark its underside is (0 as its top … 1 black); rim: the sun's light on a cloud's edges when the sun is
-//     behind it; haze: how much a cloud near the horizon is lost in the haze (0..1).
+//     behind it; haze: how much a cloud near the horizon is lost in the haze (0..1); gold: the power of the sun's
+//     lowness its tops take the sun's colour by (over 1: white through the afternoon, gold only at sunset); shade:
+//     its shaded side: sky: how far from the horizon's colour to the zenith's, white: how far to white by day, k: how
+//     bright [by night, more by day]; lumps: its small billows in the light: [so many across a cloud's height, how
+//     strongly they bend its slope].
 //   grass: blades in the wind on the lawns, the parks and the meadows (client/grass.js), round the camera only:
 //     near: m, the dense grass round the camera (its tiles: tile m, `per` tufts a square metre); far: m, the sparse grass
 //     out to there (tile, per), fading out over its last `fade` m; ring: m, the last of `near` over which the dense
@@ -210,6 +214,28 @@ const SKY = { from: 0.07, to: 0.7, glow: 0.3, glowP: 10, low: 3, wide: 3, disc: 
 //     sky it shows straight down (0..1), all of it at a grazing look; ripple: how strongly the waves bend what it
 //     mirrors; size: m, the length of its waves; speed: m/s; glint: how bright the sun's sparkle on it is; deep: the
 //     colour (sRGB) of the water itself.
+//   shore: where the sea meets the sand (client/shore.js: written into the sea's and the ground's own shaders):
+//     sand: the wet sand along the waterline: top: m over the sea its band ends (ragged); dark: its colour times this
+//       ([r, g, b]); rough: its roughness (the sun's and the moon's sheen on it); sheen: how much of the sky it mirrors
+//       at a slant, mirror: the share of that straight down.
+//     swash: the water's edge running up the sand and back: lo, hi: m over the sea it runs between; period: s of a
+//       run; along: m of shore that run together, apart: how far out of step two stretches are (turns); wobble: m its
+//       line wanders; front: m of height its front of solid foam takes, trail: m of height the lace thins out over
+//       behind it; lace: 1/m, the lace's cells; film: how much of the shallow water's colour the film over the sand has.
+//     foam: c: its colour (sRGB), k: how thick at most (0..1); lit by the sky's light times `sky` and the sun's
+//       (the moon's) times `sun`: by night it is faint, never out.
+//     sea: shallow, deep: the water's own colour over sand and over the deep (sRGB); clear: m of depth over which it
+//       goes e times from the one to the other, and from clear to thick: alpha [over the shallows, over the deep];
+//       edge: m of depth over which it comes in at the sand; mirror, most: the share of the sky it mirrors straight
+//       down and at a grazing look (a pond: all of it); lift: how much higher up the sky it mirrors (the sine: a swell
+//       turns its faces up); glint: the sun's sparkle; shade: the share of its light a shadow takes; facet: how much
+//       lighter a ripple's face turned to the light is (times its slope).
+//     surf: the breakers: from: m of depth they break at; gap: m of depth between two crests; period: s between two;
+//       front: the share of a gap that is solid foam, trail: and that the lace thins out over; lace: 1/m; along: m of
+//       shore a crest is ragged over, ragged: by how much of a gap; swell: how much lighter a crest is before it breaks.
+//     ripple: the wind's ripples on dry sand, in the light only: size: m from crest to crest; deep: m; way: rad, the
+//       wind's (0 along +z); grain: how much lighter and darker the sand's grains are, grit: m, a grain's size.
+//     map: m over the sea [from, to] the picture of the island's heights holds (a step is a 255th of it).
 //   sun: the sun's glare (client/vista.js SunGlare): a card towards the sun, `far` m off, `wide` rad from its middle to
 //     its edge; core: the bright heart by the disc [how strong, how narrow]; veil: the wide soft light round it [how
 //     strong, how fast it falls]; cover: how much of the sky behind it its light takes the place of (0: only added); deep: how much fuller than the sun's own its colour is away from the disc (0..1); from: the shafts begin this far from the disc [none, whole], shares of `wide`; spokes: the shafts: two rows, so many a turn each; sharp: how thin a shaft is (a
@@ -281,10 +307,10 @@ const WEATHER = {
 };
 const PAINT = {
   light: { wrap: 0.45, shade: 0.35, bounce: 0.9, bounceUp: 0.8, rim: 0.6, rimP: 3, rimSun: 0.12, rimNight: 0.9, rimC: 0x5fc8ff, rimOwn: 0.35, fill: 0.12, night: 0.75 },
-  haze: { density: 0.0021, curve: 1.6, height: 260, max: 0.92, blue: [0.74, 0.88, 1.12] },
-  grade: { contrast: 1.12, pivot: 0.3, saturation: 1.14, shadows: [0.9, 0.96, 1.1], lights: [1.07, 1.0, 0.9] },
+  haze: { density: 0.0014, curve: 1.6, height: 260, max: 0.92, blue: [0.74, 0.88, 1.12] },
+  grade: { contrast: 1.12, pivot: 0.3, saturation: 1.22, shadows: [0.9, 0.96, 1.1], lights: [1.07, 1.0, 0.9] },
   sky: { ...SKY.clouds, cover: 0.16, size: 0.6 },
-  clouds: { count: 22, far: [2400, 5200], base: [0.05, 0.13], tall: [0.24, 0.42], wide: [1.3, 2.2], wind: 7, puffs: 9, belly: 0.45, rim: 1.6, haze: 0.4 },
+  clouds: { count: 22, far: [2400, 5200], base: [0.05, 0.13], tall: [0.24, 0.42], wide: [1.3, 2.2], wind: 7, puffs: 9, belly: 0.45, rim: 1.6, haze: 0.4, gold: 2, shade: { sky: 0.6, white: 0.16, k: [0.5, 0.3] }, lumps: [6, 0.8] },
   grass: {
     near: 20, far: 75, fade: 18, ring: 8, tile: [8, 16], per: [8, 1.6], blades: [4, 3], high: [0.24, 0.62], wide: [0.06, 0.15],
     tip: [0x9cbc5a, 0.34], root: 0.58, wind: { way: 0.6, speed: 5, wave: 22, lean: 0.38, sway: 0.08 }, land: 0.14, tiles: 3,
@@ -292,6 +318,15 @@ const PAINT = {
     wild: { tall: [0.4, 0.8], deep: [0x406a2c, 0.5], gold: [0xdcc67e, 0.7], bloom: { share: 0.32, yellow: 0.72, colors: [0xf4d02a, 0xf6f2e6] } },
   },
   water: { mirror: 0.3, ripple: 0.07, size: 3.2, speed: 0.6, glint: 6, deep: 0x1f4e66 },
+  shore: {
+    sand: { top: 0.8, dark: [0.4, 0.4, 0.42], rough: 0.36, sheen: 0.6, mirror: 0.06 },
+    swash: { lo: 0.03, hi: 0.3, period: 7, along: 16, apart: 1.5, wobble: 0.05, front: 0.03, trail: 0.2, lace: 1.5, film: 0.5 },
+    foam: { c: 0xf2f7f5, k: 0.85, sky: 0.7, sun: 0.22 },
+    sea: { shallow: 0x38c2b6, deep: 0x15488a, clear: 1.1, alpha: [0.35, 0.95], edge: 0.1, mirror: 0.1, most: 0.62, lift: 0.45, glint: 6, shade: 0.35, facet: 2.5 },
+    surf: { from: 0.8, gap: 0.16, period: 4, front: 0.06, trail: 0.55, lace: 2.2, along: 17, ragged: 0.5, swell: 0.18 },
+    ripple: { size: 0.6, deep: 0.06, way: 0.9, grain: 0.1, grit: 0.02 },
+    map: [-12, 3],
+  },
   sun: { far: 15000, wide: 0.6, core: [1.3, 140], veil: [0.5, 4.5], cover: 0.75, deep: 0.3, spokes: [28, 13], sharp: 2, from: [0.07, 0.24], reach: 3, turn: 0.01, rays: [0.6, 1.8], day: 0.36, low: 1, order: -0.4 },
   beyond: {
     ranges: [[23000, 500, 2500], [28000, 800, 3600], [34000, 1200, 4800], [41000, 1700, 6200]], cols: 720, middle: 40, arc: [95, 130],

@@ -76,6 +76,10 @@ void main() {
     // (the puff whose dome stands furthest out in front is the one seen there)
     if ( s > 0.0 && sqrt( s ) > best ) { best = sqrt( s ); n = vec3( d / r, best / r ); }
   }
+  // (a heap's small billows: its dome's slope stirred by a finer noise, so the light breaks on it in lumps)
+  vec2 cq = q * ${f(C.lumps[0])} + seed;
+  float c0 = cNoise( cq );
+  n = normalize( n + ${f(C.lumps[1])} * vec3( c0 - cNoise( cq + vec2( 0.6, 0.0 ) ), c0 - cNoise( cq + vec2( 0.0, 0.6 ) ), 0.0 ) );
   // (the edge soft, a little torn by a finer noise; the bottom flat)
   float alpha = smoothstep( 0.0, 0.09, best - 0.03 * cNoise( q * 16.0 + seed ) ) * smoothstep( 0.03, 0.09, q.y ) * smoothstep( 0.0, 0.03, vElev );
   if ( alpha < 0.004 ) discard;
@@ -147,16 +151,16 @@ export class Clouds {
    * @param R  the hour's row @param way  look.js skyWay @param {THREE.Color} horizon  this frame's @param {number} time  s
    */
   update(R, way, horizon) {
-    const u = this.u, dim = Math.min(1, lum(horizon) / Math.max(1e-4, lum(R.fog)));
+    const u = this.u, C = this.C, S = C.shade, dim = Math.min(1, lum(horizon) / Math.max(1e-4, lum(R.fog)));
     // (as the sky's: how bright the horizon is, and how low the sun)
     const day = Math.min(1, Math.max(0, ((horizon.r + horizon.g + horizon.b) / 3) * 2.2)), warm = 1 - THREE.MathUtils.smoothstep(way.sun[1], 0.04, 0.75);
     // the tops: white in the sun, golden under a low one; by night the moon's colour, dim
-    u.uCloudLit.value.copy(WHITE).lerp(R.sun, 0.1 + 0.85 * warm).multiplyScalar(1.15 * day * day).add(tmp.copy(R.sun).multiplyScalar(0.1 * (1 - day))).multiplyScalar(dim);
+    u.uCloudLit.value.copy(WHITE).lerp(R.sun, 0.06 + 0.9 * Math.pow(warm, C.gold)).multiplyScalar(1.15 * day * day).add(tmp.copy(R.sun).multiplyScalar(0.1 * (1 - day))).multiplyScalar(dim);
     // the bellies: the sky's own blue, greyed, in shade
     // (light by day, as a painted cloud's shade is: a soft blue, not a storm's grey)
-    tmp.copy(horizon).lerp(R.zenith, 0.35);
+    tmp.copy(horizon).lerp(R.zenith, S.sky);
     grey.setScalar(lum(tmp));
-    u.uCloudBelly.value.copy(tmp).lerp(grey, 0.2).lerp(WHITE, 0.3 * day).multiplyScalar(0.55 + 0.3 * day);
+    u.uCloudBelly.value.copy(tmp).lerp(grey, 0.2).lerp(WHITE, S.white * day).multiplyScalar(S.k[0] + S.k[1] * day);
     u.uCloudRim.value.copy(R.sun).multiplyScalar((0.4 + warm) * day * dim);
   }
 

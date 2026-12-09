@@ -267,6 +267,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const glow = new Glow(renderer, scene, camera); // what is of magic and of a blow shines (not on the lowest graphics)
   monsterViews.glow = glow.root; // (the spirits' sparks and lights are of what glows: wisp-fx.js)
   gfx.add(glow);
+  const beach = W.begin && !old ? new (await import('./beach-dress.js')).BeachDress(scene, W, glow.root) : null; // the beach where the game begins: its grass, shells, stones, tracks, signpost and lights (client/beach-dress.js)
+  if (beach) gfx.add(beach);
   const fightFx = new FightFx(glow.root, new Numbers(scene), document.getElementById('flash')); // the look of a blow
   gfx.add(fightFx);
   const bladeFx = new BladeFx(glow.root, sim, heroView); // the blade's katana: its ribbon, the waves of her cuts, the whirl, the streaks and after-images
@@ -411,6 +413,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     if (!juice.holding) monsterViews.update(sim, camera.position, lively, t);
     if (bossFx) bossFx.take(sim, monsterViews, camera, lively);
     npcs.update(moved, hero, talk.speaker, sim.quests.side, part); // (and the marks over their heads, the things of her side tasks; those who walk, where they are)
+    if (beach) beach.update(sky.night, t);
     hopeVillage.update(moved, (net ? dayStep() : sim.tick + part) * TICK, hero, sky.night); // (the people's step is the game's: the room's online; the town's lamps by the hour)
     const mine = now.inCar ? cars.find(k => k.c === sim.car) : null; // the one she drives
     const feet = mine ? { x: mine.at.x, y: carViews.of(mine.c).y, z: mine.at.z } : { x: hero.x, y: heroView.y, z: hero.z };

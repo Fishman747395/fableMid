@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { islandGround, GROUNDS, VARIANT, VARIANTS } from '../shared/island-ground.js';
 import { ask } from './real-city-pics.js';
 import { stream, PRIO } from './stream-loader.js';
+import { shoreGround } from './shore.js';
 
 // The numbers of the picture (not of the game).
 // grounds: each ground's colours (sRGB): c its plain ground, high its upland, wood its floor under the forest,
@@ -140,10 +141,11 @@ const bump = L => {
 }
 `;
 };
-const bumpHead = L => {
+// (more: the shore's own unevenness, the wind's ripples on dry sand: client/shore.js)
+const bumpHead = (L, more = '') => {
   const B = L.bump;
   return `
-float gBump(vec2 p) { return ${f(B.deep)} * gNoise(p * ${f(1 / B.size)}) + ${f(B.fineDeep)} * gNoise(p * ${f(1 / B.fine)} + 17.3); }
+float gBump(vec2 p) { return ${f(B.deep)} * gNoise(p * ${f(1 / B.size)}) + ${f(B.fineDeep)} * gNoise(p * ${f(1 / B.fine)} + 17.3)${more}; }
 `;
 };
 
@@ -301,16 +303,17 @@ function make(W) {
     uGBox: { value: new THREE.Vector3(G.half, G.cell, G.n) }, uGMean: { value: new Float32Array(NG * 3).fill(0.5) },
   };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 });
-  const text = body(L);
+  const text = body(L), shore = shoreGround(W, L.beach); // (the shore in a painted look: wet sand, the swash, ripples; null: none)
   material.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, shore ? shore.uniforms : null);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 gWP;\nvarying float gUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ngWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\ngUp = normal.y;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>' + HEAD + bumpHead(L))
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{' + text + '}')
+      .replace('#include <common>', '#include <common>' + HEAD + (shore ? shore.head : '') + bumpHead(L, shore ? shore.bump : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{' + text + '}' + (shore ? shore.colour : ''))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + bump(L));
+    if (shore) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + shore.rough).replace('#include <opaque_fragment>', shore.shine + '#include <opaque_fragment>');
   };
   material.customProgramCacheKey = () => 'island-ground';
   pictures(uniforms);

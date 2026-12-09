@@ -52,6 +52,9 @@ test('where the game begins and she rises: on the quay, her car on her right, th
   assert.ok(Math.sin(S.yaw) * out[0] + Math.cos(S.yaw) * out[1] < -0.9, 'she does not look inland from the quay');
   assert.ok(flat(h, S) < 0.5, `she came into the world ${flat(h, S).toFixed(1)} m from it`);
   assert.ok(flat(sim.car, c) < 0.5 && flat(c, S) < DRILL.car + 6, 'her car does not wait by her');
+  // (it looks at the way out: the nearest road, within a few degrees; the first drive needs no turning round)
+  const out1 = W.roadNear(c.x, c.z, DRILL.exit), at = Math.atan2(out1.x - c.x, out1.z - c.z), turn = Math.abs(Math.atan2(Math.sin(c.yaw - at), Math.cos(c.yaw - at)));
+  assert.ok(turn < 0.05 && Math.abs(sim.car.yaw - c.yaw) < 1e-6, `her car looks ${(turn * 180 / Math.PI).toFixed(0)}° away from the nearest road`);
   assert.ok(D.every(d => flat(d, G) >= DRILL.ahead - 1 && flat(d, G) < 200), 'the line is not before the yard\'s gate');
   // (what a newcomer first sees of the island is the harbour: no dummy and no pack of the test field stands within
   // her first look, 60° either side of it (or lives there: none within DRILL.wake of her), nor within 150 m of her,

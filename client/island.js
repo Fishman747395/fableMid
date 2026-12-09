@@ -16,6 +16,7 @@
 // Built once, with the game: every shape and both shaders are there from the first frame.
 import * as THREE from 'three';
 import { paintWater, painted } from './paint.js';
+import { seaWater } from './shore.js';
 import { Beyond, Beacon } from './vista.js';
 import { groundOf, LOOK as GROUND_LOOK } from './island-ground.js';
 import { buildSpire } from './island-spire.js';
@@ -164,7 +165,7 @@ function sea(group, W) {
     }
   const far = half + WATER.skirt; // (past the generator's square: sea to where nothing is seen)
   list.push(square(-far, -far, far, -half, W.sea), square(-far, half, far, far, W.sea), square(-far, -half, -half, half, W.sea), square(half, -half, far, half, W.sea));
-  const mesh = new THREE.Mesh(quads(list), paintWater(new THREE.MeshStandardMaterial({ color: 0x2a6688, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.92 })));
+  const mesh = new THREE.Mesh(quads(list), seaWater(new THREE.MeshStandardMaterial({ color: 0x2a6688, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.92 }), W)); // (in a painted look it knows its shore: client/shore.js)
   mesh.receiveShadow = true;
   mesh.frustumCulled = false; // (it lies round the whole island; and far-cull.js leaves the island's far things alone by it)
   group.add(mesh);

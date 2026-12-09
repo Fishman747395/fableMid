@@ -1,0 +1,3 @@
+size: 1024x1024
+
+A seamless tileable texture for a 3D game: white sea foam lace and bubbles seen straight from above on a pure black background, covering 2 by 2 metres, the foam in lacy streaks and holes, nothing but white foam on black. Its left edge must match its right edge and its top its bottom.

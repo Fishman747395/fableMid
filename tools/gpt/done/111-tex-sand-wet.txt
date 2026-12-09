@@ -1,0 +1,3 @@
+size: 1024x1024
+
+A seamless tileable texture for a 3D game, a straight top-down view of wet compact sand at the waterline, darker and slightly glossy, a few tiny shell bits, covering 2 by 2 metres, soft even light, no objects. Its left edge must match its right edge and its top its bottom.

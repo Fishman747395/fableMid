@@ -105,8 +105,8 @@ uniform float uLookTime;
 uniform vec3 uLookSun, uLookSunC, uLookHorizon, uLookZenith;
 varying vec3 vLookW;
 `;
-/** @param {any} P  the look's paint */
-const waterBody = P => {
+/** @param {any} P  the look's paint @param {string} more  a water's own at the end of it (the sea's shore: client/shore.js) */
+const waterBody = (P, more) => {
   const W = P.water, deep = new THREE.Color(W.deep), k = (2 * Math.PI) / W.size, s = W.speed * k;
   return `{
 	vec2 wp = vLookW.xz;
@@ -123,7 +123,7 @@ const waterBody = P => {
 	vec3 sky = mix( uLookHorizon, uLookZenith, smoothstep( 0.0, 0.9, wr.y ) ); // (a soft way from the horizon up: a ripple is a stroke, not a tile)
 	float fres = ${f(W.mirror)} + ${f(1 - W.mirror)} * pow( 1.0 - saturate( dot( wn, wv ) ), 4.0 );
 	outgoingLight = mix( mix( outgoingLight, ${`vec3( ${[deep.r, deep.g, deep.b].map(f).join(', ')} )`} * ( uLookHorizon + 0.15 ), 0.5 ), sky, fres );
-	outgoingLight += uLookSunC * pow( max( dot( wr, uLookSun ), 0.0 ), 300.0 ) * ${f(W.glint)} * far;
+	outgoingLight += uLookSunC * pow( max( dot( wr, uLookSun ), 0.0 ), 300.0 ) * ${f(W.glint)} * far;${more}
 }
 `;
 };
@@ -131,13 +131,14 @@ const waterBody = P => {
 /**
  * Writes the water's mirror into a shader as three.js gives it to onBeforeCompile (a MeshStandardMaterial's).
  * @param sh  {vertexShader, fragmentShader, uniforms} @param {any} [P]  the look's paint
+ * @param {string} [more]  shader text of this water's own, at the end of the mirror's (in its scope)
  */
-export function waterShader(sh, P = PAINT) {
+export function waterShader(sh, P = PAINT, more = '') {
   Object.assign(sh.uniforms, { uLookTime: U.uLookTime, uLookSun: U.uLookSun, uLookSunC: U.uLookSunC, uLookHorizon: U.uLookHorizon, uLookZenith: U.uLookZenith });
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vLookW;')
     .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + WATER_HEAD).replace('#include <opaque_fragment>', waterBody(P) + '#include <opaque_fragment>');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + WATER_HEAD).replace('#include <opaque_fragment>', waterBody(P, more) + '#include <opaque_fragment>');
 }
 
 /**

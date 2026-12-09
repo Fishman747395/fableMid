@@ -1,0 +1,3 @@
+size: 1024x1024
+
+A seamless tileable texture for a 3D game, a straight top-down view of dry beach sand with fine wind ripples, covering 2 by 2 metres, soft even daylight with no cast shadows of objects, warm light beige. No objects, no footprints. Its left edge must match its right edge and its top its bottom.

@@ -8,6 +8,7 @@
 export const DRILL = {
   quay: 12, // m inland of the landward end of Тихая Гавань's pier: where the game begins and she rises, looking inland at the line (no pier there: where the map's start is)
   car: 5, // m to her right of the spawn: her car waits there
+  exit: 250, // m: her car looks at the nearest road within this, the way out of the beach to Hope (none: inland, as she does)
   fisher: [3, -4], // m [ahead, to her right] of the spawn: the Old Fisherman (LORE.md) stands on the quay, the first she meets (W.questPlaces 'quay')
   yard: { ahead: 250, right: -600 }, // m from the spawn to the yard's gate, along her look and to her right: who stands at the gate sees the line as she saw it from the quay. Where no road and no place of a task is within 200 m (measured over the coast: nearer the quay the field stood 38 m from a stop's inn, on the way between the first tasks, and its dragons met a newcomer there)
   ahead: 22, // m from the yard's gate to the line, along the look inland

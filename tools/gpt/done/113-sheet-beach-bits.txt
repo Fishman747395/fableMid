@@ -1,0 +1,3 @@
+size: 1024x1024
+
+A sprite sheet for a 3D game on a pure black background: small beach things seen straight from above, each alone with wide black gaps, in a grid of 4 across and 4 down: three kinds of sea shells, a scallop, pebbles in a small group, a starfish, a tangle of seaweed, a small crab, a short piece of driftwood, a frayed rope end, a cork float, a broken oar handle, a sand dollar, a clump of dune grass, a coil of rope, a fish skeleton. Soft even light, true colours, nothing pure black on the things themselves.
