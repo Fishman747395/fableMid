@@ -22,7 +22,7 @@ export const shutOnline = map => ALONE.includes(map) && isOnline();
 /** ?bot: the page plays by itself (client/autopilot.js) */
 export const isBot = () => asked('bot');
 
-const MAPS = ['island', 'world', 'noob', 'mine', 'deep', 'neon'], HEARD = 'gtamidfable.online-lvl';
+const MAPS = ['island', 'world', 'noob', 'mine', 'deep', 'neon', 'grapelz'], HEARD = 'gtamidfable.online-lvl';
 const store = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 /** The level the server last said hers is, as this browser noted it; 0: never. */
 function heardLevel() {
@@ -47,7 +47,7 @@ const named = () => (typeof document !== 'undefined' && document.body?.dataset?.
 
 let chosen = '', key = '';
 /**
- * The map this page plays on: 'island', 'world', 'noob', 'mine', 'deep' or 'neon'. Online the server has a room on each, and
+ * The map this page plays on: 'island', 'world', 'noob', 'mine', 'deep', 'neon' or 'grapelz'. Online the server has a room on each, and
  * the page says which it is on (client/online.js).
  */
 export const mapName = () => {
@@ -67,7 +67,7 @@ export const mapName = () => {
  */
 export function rightMap(lvl) {
   hearLevel(lvl);
-  if (['world', 'mine', 'deep', 'neon'].includes(askedMap()) || named() !== 'island' || isBot()) return null;
+  if (['world', 'mine', 'deep', 'neon', 'grapelz'].includes(askedMap()) || named() !== 'island' || isBot()) return null;
   const right = beginsOnNoob(lvl) ? 'noob' : 'island';
   return right === mapName() ? null : `${freshAddress()}${freshAddress().includes('?') ? '&' : '?'}map=${right}`;
 }

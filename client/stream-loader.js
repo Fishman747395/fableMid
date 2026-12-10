@@ -1,24 +1,28 @@
-// The details come after the game has begun: every model, picture and sound the page fetches goes through this queue.
+// Every model, picture and sound the page fetches goes through this queue, and the game is let in only when all that
+// it asked for as it began has come and been read (client/loading.js holds the start screen till then).
 //
-// Why: a player must be IN the game seconds after she opens the link. Before this the page asked for everything at
-// once (44 MB on a first visit): what the first frame cannot do without (her model, the cars) shared the line with
-// sixty files nobody sees yet, and the game waited for megabytes it did not need. Now each file is asked for with a
-// word of how soon it is wanted (PRIO):
-//   first   the game does not begin without it: fetched at once, all together, and read as soon as it has come
+// Why a queue: before it the page asked for everything at once (44 MB on a first visit), and what the first frame
+// cannot do without (her model, the cars) shared the line with sixty files nobody sees yet. Now each file is asked for
+// with a word of how soon it is wanted (PRIO):
+//   first   the game is not built without it: fetched at once, all together, and read as soon as it has come
 //   the rest: the details. They are fetched a few at a time (STREAM.lanes), the most wanted first, and only while no
 //           `first` file is on its way (the line is theirs). They are fetched while the map is built (the network works
-//           while the processor does), but READ only after the first frame: a model unpacked is a few ms of the
-//           frame's own thread, and the start is not to wait for it. On the start screen one is read a frame; while
-//           she plays, one every STREAM.read ms.
-// A thing whose file has not come is drawn as its view draws it without (a creature from plain shapes, she in her
-// low-poly model, a house not yet): each view puts the real thing in when its promise is kept. So that this is never
-// felt as a hitch, a model's pictures are given to the video card here, one a frame, before the view gets the model
-// (three.js would send them all in the frame the thing is first drawn); its shapes go up a few a frame as everything
-// does (first-sight.js).
+//           while the processor does), and READ after the first frame, one a frame on the start screen: a model
+//           unpacked is a few ms of the frame's own thread, and the start screen's frames are nobody's.
+// Why she waits for the details too: each one that comes in while she plays is a long frame she feels (a model
+// unpacked, its pictures sent to the video card, a shader built), and there are dozens of them. So the start screen
+// waits until they have all come, been read and been drawn once (first-sight.js), and says how much has come («Загружаю
+// детали… 63%»): a load as long as it needs, felt once. A file asked for later in play (a city's landmark, a creature
+// first met) still comes as a detail, one read every STREAM.read ms, its pictures one a frame; the line top right
+// («Догружаю детали… 63%») counts it. A thing whose file has not come is drawn as its view draws it without (a creature
+// from plain shapes, she in her low-poly model): each view puts the real thing in when its promise is kept, its
+// pictures given to the video card here one a frame before the view gets the model (three.js would send them all in the
+// frame the thing is first drawn), its shapes a few a frame as everything is (first-sight.js).
 //
 // The page's list of the files (index.html #assets, written by serve.js assetsOf) says how big each is, which is how
-// the line top right («Догружаю детали… 63%») counts, and its mark: a file is asked for as `<address>?v=<mark>`, and
-// the browser keeps that address for good. With no list (a test, another server) the addresses are plain.
+// the lines count, and its mark: a file is asked for as `<address>?v=<mark>`, and the browser keeps that address for
+// good. With no list (a test, another server) the addresses are plain, and with no file asked for the game is whole
+// at once.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
@@ -70,6 +74,7 @@ export class Stream {
     /** @type {(() => void)[]} */
     this.ups = [];
     this.lastRead = 0; // ms: when a model was last read
+    this.building = 0; // things made of the details on their way into the scene (hold): their code, their shaders
     this.renderer = /** @type {any} */ (null);
     this.scene = /** @type {any} */ (null);
     this.camera = /** @type {any} */ (null);
@@ -251,6 +256,18 @@ export class Stream {
     return this.ask('raw', path, prio, job => this.bytes(job).finally(() => this.landed(job)));
   }
 
+  /**
+   * Work that makes the details into things of the scene (a view's code fetched, then its files asked for, then its
+   * shaders built): counted as on its way until it settles, so that the start screen waits for it as for a file
+   * (client/loading.js). @template T @param {Promise<T>} work @returns {Promise<T>}  the same promise
+   */
+  hold(work) {
+    this.building++;
+    const end = () => void this.building--;
+    work.then(end, end);
+    return work;
+  }
+
   /** How much of what was asked for since the queue last stood empty has come: bytes, and how many files are left. */
   progress() {
     let got = 0, total = 0, left = 0;
@@ -296,7 +313,7 @@ export class Stream {
       return Promise.resolve();
     }
     const until = performance.now() + STREAM.built;
-    return new Promise(done => {
+    return this.hold(new Promise(done => {
       const wait = () => {
         for (const m of mats) {
           const p = R.properties.get(m).currentProgram;
@@ -306,7 +323,7 @@ export class Stream {
         else done(undefined);
       };
       wait();
-    });
+    }));
   }
 
   /**

@@ -296,6 +296,7 @@ export const EXACT = {
   'Портал в Варшаву': 'Portal to Warsaw',
   'Портал в Минск': 'Portal to Minsk',
   'Портал в Neon City': 'Portal to Neon City',
+  'Портал в Grapelz': 'Portal to Grapelz',
   // ---------- the start screen: the splash, the menu, what is new (index.html, client/menu.js, client/splash.js)
   'Мир MID': 'The world of MID',
   'Как будешь играть?': 'How will you play?',

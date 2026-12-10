@@ -23,11 +23,13 @@ export const BIRDS = {
   near: 90, far: 260, leave: 520, beat: [3.2, 4.6], lift: 0.75, glide: 0.35,
   colours: { land: 0x2b2a2e, gull: 0xe9e8e2 }, night: [0.15, 0.6], fade: 4,
 };
-// fireflies: how many; near, far: [m, m] from the camera they are about; up: [least, most] m over the ground; size:
-// m across a glow; drift: m a firefly wanders from its place; blink: [least, most] blinks a second; colour (sRGB) and
-// how bright (times white); night: [from, to] of the night over which they come out
-export const FLIES = { count: 70, near: 6, far: 42, up: [0.3, 2.2], size: 0.22, drift: 1.6, blink: [0.25, 0.7], colour: 0xd8f070, gain: 2.4, night: [0.45, 0.85] };
+// fireflies: how many (few: some seventy round her read as a field of yellow blobs over the grass); near, far: [m, m]
+// from the camera they are about; up: [least, most] m over the ground; size: m across a glow; drift: m a firefly
+// wanders from its place; blink: [least, most] blinks a second; colour (sRGB) and how bright (times white); night:
+// [from, to] of the night over which they come out
+export const FLIES = { count: 10, near: 6, far: 42, up: [0.3, 2.2], size: 0.22, drift: 1.6, blink: [0.25, 0.7], colour: 0xd8f070, gain: 2.4, night: [0.45, 0.85] };
 const TAU = Math.PI * 2;
+const EDGE = Math.exp(-9) + 0.25 * Math.exp(-2.5); // a firefly's glow where its piece ends (r = 1: the middle of an edge)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
 // One bird: a body and two wings, flat, its nose along +z, its span along x, 1 m tip to tip (aWing: how far out along
@@ -185,7 +187,8 @@ export class Fireflies {
 	vFlyOn = b * b * b;`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vFly;\nvarying float vFlyOn;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n\tfloat r = length( vFly );\n\tdiffuseColor.rgb *= vFlyOn * ( exp( - r * r * 9.0 ) + 0.25 * exp( - r * r * 2.5 ) );');
+        // (its glow less its own value at the piece's edge: nought there, so the square piece is never seen round it)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n\tfloat r = length( vFly );\n\tdiffuseColor.rgb *= vFlyOn * max( 0.0, exp( - r * r * 9.0 ) + 0.25 * exp( - r * r * 2.5 ) - ${f(EDGE)} );`);
     };
     mat.customProgramCacheKey = () => 'fireflies';
     this.mesh = new THREE.InstancedMesh(g, mat, N);

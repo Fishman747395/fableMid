@@ -212,8 +212,8 @@ export function buildIslandView(scene, W) {
   sea(group, W);
   scene.add(group);
   fresh(scene, W);
-  // (МИД's spire: a thing of the scene of its own; the trainee island lies out of its sight, the mine and the deep dungeons under the rock)
-  const away = W.noob || W.shaft || W.deep, spire = away ? { halo: { position: new THREE.Vector3() }, update() {} } : buildSpire(scene, W);
+  // (МИД's spire: a thing of the scene of its own; the trainee island and the starting world of Grapelz lie out of its sight, the mine and the deep dungeons under the rock)
+  const away = W.noob || W.shaft || W.deep || W.grapelz, spire = away ? { halo: { position: new THREE.Vector3() }, update() {} } : buildSpire(scene, W);
   // (the painted looks' view: pale ranges beyond the sea, the spire's sign by day: client/vista.js; `low` has neither)
   const P = painted(), beacon = P && P.beacon && !away ? new Beacon(scene, P.beacon, spire.halo.position) : null;
   if (P && P.beyond && !W.shaft && !W.deep) new Beyond(scene, P.beyond);

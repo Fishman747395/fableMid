@@ -10,12 +10,13 @@ import { arrivalOf } from '../shared/map-ways.js';
 import { MAP_WAYS } from '../shared/config/map-ways.js';
 import { MINE } from '../shared/config/mine.js';
 import { NEON } from '../shared/config/neon.js';
+import { GRAPELZ } from '../shared/config/grapelz.js';
 import { buildNeon } from '../shared/neon-map.js';
 import { HERO } from '../shared/config/core.js';
 import { W as ISLE, stand as standIsle, test, run, input, until, flat } from './lib/isle.js';
 import { W as OLD, stand as standOld } from './lib/creatures.js';
 
-const ways = W => W.portals.filter(p => p.map && p.key !== MINE.key && p.map !== 'deep' && p.map !== NEON.key); // (the mine's door and its ways out: tools/mine-test.js; the deep dungeons' doors: tools/deep-test.js; Neon City's rings: their own test here)
+const ways = W => W.portals.filter(p => p.map && p.key !== MINE.key && p.map !== 'deep' && p.map !== NEON.key && p.map !== GRAPELZ.key); // (the mine's door and its ways out: tools/mine-test.js; the deep dungeons' doors: tools/deep-test.js; Neon City's rings: their own test here; the ring to the starting world of Grapelz: tools/grapelz-test.js)
 const told = (sim, kind) => sim.events.filter(e => e.kind === kind);
 // she walks into a ring from 4 m before it (a ring looks the way one comes to it); returns her after `most` s or once she is off
 function into(sim, p, most = 2) {

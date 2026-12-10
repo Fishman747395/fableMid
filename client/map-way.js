@@ -19,7 +19,7 @@ export const wayAddress = (map, key) => {
  */
 export function inFlight(map) {
   const at = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('at') : null;
-  return at ? warp(`${wayName(['world', 'mine', 'deep', 'neon'].includes(map) ? map : 'island', at)}…`, at === 'ship') : () => {};
+  return at ? warp(`${wayName(['world', 'mine', 'deep', 'neon', 'grapelz'].includes(map) ? map : 'island', at)}…`, at === 'ship') : () => {};
 }
 
 /** She came through a portal (?at= in the address): she stands before its twin on this map, if it has one. */

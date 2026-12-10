@@ -102,3 +102,18 @@ export async function allDetails(game, t) {
   if (game.details.live) throw new Error(`${game.details.live} of the page's details never came`);
   return t;
 }
+
+/**
+ * Gives the page frames until it lets her in (client/loading.js: every detail come and read, everything drawn once,
+ * and that for LOADING.quiet ms). @param game  the page's game @param {number} t  ms: the frames' clock
+ * @returns {Promise<number>}  the clock after them
+ */
+export async function letIn(game, t) {
+  for (let i = 0; i < 3000 && !game.loading.done; i++) {
+    t = await runFrames(1, 16, t);
+    await new Promise(done => setTimeout(done, 2)); // (a file read from the disk, a model unpacked: real time)
+  }
+  if (!game.loading.done) throw new Error(`the page never let her in: ${game.details.live} files on their way, ${game.details.building} views making their things, ${game.firstSight.waiting} things not drawn yet`);
+  await new Promise(done => setImmediate(done)); // (what waited for it goes on)
+  return t;
+}

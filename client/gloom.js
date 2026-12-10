@@ -10,6 +10,7 @@
 // The look `low` has no `paint`: this file is not even fetched (client/game.js), its picture is the same.
 import * as THREE from 'three';
 import { gloomAt } from '../shared/worldgen/cover.js';
+import { mapName } from './which-game.js';
 
 // The numbers (the picture's): the green shore's blue day → the grey rot of the lands between → the fire of МИД.
 //   ease: s for the whole way after a leap of hers (walking, the land's own gradient is smooth); night:
@@ -49,6 +50,10 @@ export function gloomRow(G, g) {
   return o;
 }
 
+// The maps whose sky is their own whatever the place: the darkness by МИД is the island's (the starting world of
+// Grapelz lies elsewhere: its city would stand under МИД's sky by its numbers alone).
+const OWN_SKY = ['grapelz'];
+
 /**
  * @param {any} atmo  the look on the stage (client/atmosphere.js): a painted one, or nothing is done
  * @param {THREE.Scene} scene  (its fog) @param {string} [search]  the address's query: `?gloom=0.5` stands it (a picture's)
@@ -56,7 +61,7 @@ export function gloomRow(G, g) {
  */
 export function gloomSky(atmo, scene, search = globalThis.location ? location.search : '', G = GLOOM_SKY) {
   if (!atmo.look.paint || !atmo.look.cycle) return null;
-  const stood = new URLSearchParams(search).get('gloom'), fixed = stood === null || !Number.isFinite(Number(stood)) ? null : Math.max(0, Math.min(1, Number(stood)));
+  const stood = new URLSearchParams(search).get('gloom'), fixed = stood === null || !Number.isFinite(Number(stood)) ? (OWN_SKY.includes(mapName()) ? 0 : null) : Math.max(0, Math.min(1, Number(stood)));
   let row = gloomRow(G, 0), first = true;
   const c = new THREE.Color();
   const sky = {

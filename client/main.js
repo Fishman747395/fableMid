@@ -7,12 +7,16 @@ import './i18n-fable.js';
 import { makeRenderer } from './scene.js';
 import { Hud } from './hud.js';
 import { startGame } from './game.js';
-import { isTouch } from './phone.js';
+import { isTouch, keepScreen } from './phone.js';
 
 const FAILED = 'Не загрузилось. Запусти игру через start.bat';
 
-// (a phone's page from its start screen on: its places and words, index.html body.phone; its buttons: client/touch.js)
-if (isTouch()) document.body.classList.add('phone');
+// (a phone's page from its start screen on: its places and words, index.html body.phone; its screen whole and
+// unzoomed; its buttons: client/touch.js)
+if (isTouch()) {
+  document.body.classList.add('phone');
+  keepScreen(document, document.getElementById('whole'));
+}
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
 const hud = new Hud();
 try {

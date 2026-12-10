@@ -2353,6 +2353,20 @@ the world. Step 1 is the start's centre, made of the town that was (no new syste
   creatures between the houses (step 3); the avenue, an overpass, cars (step 4); the dress's cost cut by distance
   (per-block instances); real wet reflections.
 
+## The starting world of Grapelz, stage 1: the first quarter (9 Dec; the owner: the start re-imagined from nine reference pictures, 25 % of it)
+
+- **Built:** the map `grapelz` (`shared/grapelz-map.js`, `config/grapelz.js`; an island as Росток is, played alone,
+  night always): the port Тихая Гавань (the waystone, the hall, the ferry's wreck, the QUARANTINE frame), the coastal
+  exit, the broken overpass THE TRACT with the true distance to HOPE CITY, the diner with its wrecks, wolves outside
+  the wall; as a skeleton at full scale the rest of the Tract (3.8 km in all) and Город Надежды on its hill: the wall
+  all round as walls, the main gate a lit arch, shut, 64 towers and the landmark behind it, drawn with no haze so its
+  light is seen from the port; a ring in the island's line of portals by Город Надежды and its twin by the start;
+  drawn by `client/grapelz-view.js` from code alone (10 000 triangles in 11 draws).
+- **Measured:** a driver at the pedals from her car to the gate: 3757 m in 90.8 s, 149 km/h on the mean
+  (`tools/grapelz-test.js`, with the beats' times); pictures `tools/headless/out/grapelz/`.
+- **Next** (`tools/headless/out/grapelz/PROGRESS.md`): the gate open and the street inside, the tram, the market, the
+  wall's overlook; the skeleton stretch dressed (pillar 2 fails between 1.2 and 3.5 km); models and pictures.
+
 ## Neon City, the greybox (8 Dec; the owner: «давай сделаем город с нуля киберпанка портал к нему рядом с варшавой и минском», «сырой город без онлайна по порталу с вечной ночью»)
 
 Step 1 on Hope dressed a European town and read as one (the owner: «просто пририсовала таблички к домам»); the city is

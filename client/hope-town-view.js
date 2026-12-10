@@ -322,12 +322,13 @@ function glowOf(halos, pools) {
   return [halo, pool];
 }
 
-// at night, with the neon (a look's lights.neon): each lamp's light on the wet asphalt, a streak where its head is
+// at night, with the neon (a look's lights.neon): a lamp's light on the wet asphalt, a streak where its head is
 // mirrored in the street, drawn out towards the eye and away, as a lamp's light runs on a wet street (one draw: each streak a quad turned to the camera by the
-// vertex shader; added over the scene, out by day)
+// vertex shader; added over the scene, out by day). One lamp in S.every has it, taken along the lamps' list, which
+// goes kerb by kerb: so they stand spread over the whole town
 function streaksOf(pools, S) {
   const pos = [], at = [], corner = [];
-  for (const [x, z, y] of pools)
+  for (const [x, z, y] of pools.filter((_, i) => i % S.every === 0))
     for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) pos.push(x, y, z), at.push(x, y, z), corner.push(u, v);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

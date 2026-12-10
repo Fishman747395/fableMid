@@ -1,4 +1,4 @@
-// The details come after the game has begun (client/stream-loader.js):  node tools/stream-test.js
+// The details, and the start screen that waits for them (client/stream-loader.js, loading.js):  node tools/stream-test.js
 // The queue on its own, with files that come when the test says: what the game waits for goes first and alone on
 // the line; the details a few at a time, the most wanted first; a model that has come is read only after the first
 // frame, one a frame, in play one every STREAM.read ms; the line top right counts the bytes. No browser, no network.
@@ -144,6 +144,44 @@ function queue(list = {}) {
   s.frame(32, true);
   await late[1];
   console.log('  ok  the start waits for every file it begins with and for no detail; big textures go up in frames of their own in play, all at once on the start screen');
+}
+
+// the start screen holds her until the game is whole (client/loading.js): every file come and read, every hold
+// settled, everything drawn once (first-sight), and that for LOADING.quiet ms; its line counts the bytes of all of it;
+// once whole, for good, and the line top right is the stream's from then on. A page that asked for nothing is whole.
+{
+  const { Loading, LOADING } = await import('../client/loading.js');
+  const { s, ask, land } = queue({ hers: [1000, 'm1'], kit: [3000, 'm2'] }), sight = { waiting: 0 }, el = document.createElement('div');
+  s.stage(null);
+  const L = new Loading(s, sight, el);
+  let open = false;
+  L.ready.then(() => (open = true));
+  const frame = async now => (s.frame(now, false), await tick(), L.update(now));
+  ask('hers', PRIO.first);
+  const kit = ask('kit', PRIO.land);
+  assert.ok(!(await frame(0)) && L.text() === 'Загружаю детали… 0%', `nothing has come and «${L.text()}»`);
+  await land('hers');
+  assert.equal(L.text(), 'Загружаю детали… 25%', 'the start screen\'s line does not count the bytes that have come');
+  await land('kit');
+  await frame(16); // (the kit read: one a frame)
+  await kit;
+  let held;
+  s.hold(new Promise(done => (held = done))); // (a view's code fetched, its shaders built: client/hope-village.js)
+  sight.waiting = 3;
+  assert.ok(!(await frame(32)) && !(await frame(32 + LOADING.quiet * 2)), 'let in while a view was still making its things');
+  held();
+  await tick();
+  assert.ok(!(await frame(40 + LOADING.quiet * 2)), 'let in while things were still to be drawn once');
+  sight.waiting = 0;
+  assert.ok(!(await frame(50 + LOADING.quiet * 2)) && !(await frame(49 + LOADING.quiet * 3)) && !open && s.el === null, `let in before everything stood done for ${LOADING.quiet} ms`);
+  assert.ok((await frame(50 + LOADING.quiet * 3)) && open && s.el === el && L.text() === 'Загружаю детали… 99%', 'not let in when the game was whole, or the line top right not handed to the stream');
+  ask('late', PRIO.far);
+  assert.ok(await frame(60 + LOADING.quiet * 3), 'a file asked for in play shut her out again');
+  const none = new Stream();
+  none.stage(null);
+  const bare = new Loading(none, { waiting: 0 });
+  assert.ok(!bare.update(0) && bare.update(LOADING.quiet) && bare.text() === 'Загружаю детали… 99%', 'a page that asked for no file is never let in');
+  console.log(`  ok  the start screen holds her until every file has come and been read, every view has made its things and all is drawn once, for ${LOADING.quiet} ms; its line counts the bytes; once in, for good; with no files, at once`);
 }
 
 // the page's own loaders ask through the queue: a real model of the folder, read by three.js's loader

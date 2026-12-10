@@ -15,6 +15,7 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc7ee; font: 14px/1.4 system-ui, sans-serif; color: #fff; user-select: none; }
   html.warping, html.warping body { background: #02070a; }
+  html { touch-action: none; } /* (no zoom by fingers and no double tap's, on every screen of the game from its first frame; what scrolls, a panel or the cards, still scrolls: client/phone.js keepScreen) */
   #view { display: block; width: 100%; height: 100%; }
   #hud > * { position: fixed; text-shadow: 0 1px 3px #000a; pointer-events: none; }
   #map { inset: 0; width: 100%; height: 100%; pointer-events: auto; cursor: grab; } /* (the map of the world, M: the mouse is its own while it is open, client/world-map.js) */
@@ -215,13 +216,14 @@
   #panel { position: absolute; left: 0; top: 0; bottom: 0; width: min(460px, 92vw); box-sizing: border-box; padding: 56px 44px 36px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: #050b0deb; border-right: 1px solid #16302f; text-align: left; }
   #panel h1 { margin: 2px 0 6px; font: 700 68px/1 'Cormorant Garamond', Georgia, serif; letter-spacing: 8px; color: #e9fbf8; }
   #startText { margin: 0; font-size: 16px; color: #cfe9e5; }
+  #whole { margin: 0; font-size: 12px; color: #ffd76a; } /* (an iPhone's Safari has no full screen for a page: how to have it, client/phone.js keepScreen) */
   #panel .credit { margin: auto 0 0; padding-top: 12px; font-size: 12px; color: #8fa8a5; } /* (the real cities are OpenStreetMap's: its licence, ODbL, asks it be said where they are seen) */
   body:has(#start:not([hidden])) #keys { left: calc(min(460px, 92vw) + 20px); } /* (the keys' help, clear of the panel) */
   body.menu #keys { visibility: hidden; } /* (in the menu the world is seen clear, and what is new; the keys' help is the pause's) */
   /* a new heroine's first load, and a load on her way (the ship, a portal): one line over the clear world (client/menu.js `go`) */
   body.go #start { background: none; }
   body.go #panel { left: 50%; top: auto; bottom: 24%; width: auto; transform: translateX(-50%); padding: 16px 36px; overflow: visible; border: 1px solid #7ff3e6; border-radius: 14px; background: #050b0dd9; box-shadow: 0 0 32px #7ff3e640; }
-  body.go #panel > :not(#startText), body.go #keys, body.go #dev { display: none; }
+  body.go #panel > :not(#startText, #whole), body.go #keys, body.go #dev { display: none; }
   body.go #startText { font-size: 24px; font-weight: 600; color: #e9fbf8; white-space: nowrap; }
   body.menu #hud { visibility: hidden; } /* (while she chooses whom she plays: the menu and the world, nothing of the game's lines) */
   /* what is new (index.html: a line a change worth telling the players), over the world while she chooses */
@@ -471,7 +473,7 @@
     <span data-if="isle">B — автобой: охотится на месте 15 минут и переезжает, делает задания (задание в журнале — «▶ Автобой»); подземелья, боссы и события — только сама; любая клавиша или клик — управление обратно</span>
   </div>
 </div>
-<div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p class="beta">MID.NOW OPEN BETA</p><p id="startText">Загрузка…</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p></div><div id="classes" hidden></div>
+<div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p class="beta">MID.NOW OPEN BETA</p><p id="startText">Загрузка…</p><p id="whole" hidden>Во весь экран: «Поделиться» → «На экран „Домой“»</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p></div><div id="classes" hidden></div>
 <aside id="whatsNew"><h2>Что нового</h2><ul>
 <li><b>Порталы в Минск и Варшаву</b>Стоят у Города Надежды: подойди и нажми F.</li>
 <li><b>Минск и Варшава онлайн</b>Через портал ты попадаешь в город вместе с другими игроками.</li>

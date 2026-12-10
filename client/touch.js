@@ -81,8 +81,6 @@ export class Touch {
     document.body.append(this.shut);
     /** what each finger on the screen does: the stick, the camera, or a key held @type {Map<number, {role:string, x:number, y:number}>} */
     this.fingers = new Map();
-    // (an iPhone zooms the page with two fingers whatever the viewport says: not this one)
-    document.addEventListener('gesturestart', e => e.preventDefault());
     this.root.addEventListener('pointerdown', e => this.down(e));
     this.root.addEventListener('pointermove', e => this.move(e));
     for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) this.root.addEventListener(end, e => this.up(e));
@@ -112,15 +110,11 @@ export class Touch {
     for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => on.delete(e.pointerId));
   }
 
-  /** The game is taken up (the start screen tapped): the whole screen, the side way, the screen kept lit. */
+  /**
+   * The game is taken up (the start screen tapped): the screen kept lit (tried and let be: not every browser can).
+   * Its full screen and the side way are asked at every tap that finds them lost: client/phone.js keepScreen.
+   */
   begin() {
-    const d = document.documentElement;
-    // (none of these is promised: an iPhone's Safari has no full screen for a page, a desktop browser no orientation
-    // lock; each is tried and let be — on an iPhone the game is full screen from the home screen: index.html manifest)
-    if (!document.fullscreenElement)
-      Promise.resolve(d.requestFullscreen?.({ navigationUI: 'hide' }))
-        .then(() => /** @type {any} */ (screen.orientation)?.lock?.('landscape'))
-        .catch(() => {});
     /** @type {any} */ (navigator).wakeLock?.request?.('screen').catch(() => {});
   }
 

@@ -323,7 +323,7 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
   const tris = grass.bands.reduce((t, B) => t + B.mesh.geometry.instanceCount * B.mesh.geometry.index.count / 3, 0);
   // the life of the air (client/birds.js): over the meadow birds by day and none at night, fireflies at night and none by
   // day, each one thing of the stage; the same from the same frames
-  const { Birds, Fireflies } = await import('../client/birds.js'), air = new THREE.Scene(), birds = new Birds(air, W), flies = new Fireflies(air, W), eye = { x: meadow.x, y: W.groundAt(meadow.x, meadow.z) + 2, z: meadow.z };
+  const { Birds, Fireflies, FLIES } = await import('../client/birds.js'), air = new THREE.Scene(), birds = new Birds(air, W), flies = new Fireflies(air, W), eye = { x: meadow.x, y: W.groundAt(meadow.x, meadow.z) + 2, z: meadow.z };
   for (let i = 0; i < 30; i++) birds.update(eye, i / 60, 1 / 60, 0), flies.update(eye, i / 60, 0);
   const byDay = [birds.shown, flies.shown];
   birds.update(eye, 1, 1 / 60, 1);
@@ -334,7 +334,7 @@ const state = S => JSON.stringify([S.sun.intensity, S.sun.color, S.sky.hemi.inte
     flyAt.setFromMatrixPosition((flies.mesh.getMatrixAt(i, fly), fly));
     if (flyAt.y > -100 && flyAt.y - W.groundAt(flyAt.x, flyAt.z) < 3 && Math.hypot(flyAt.x - eye.x, flyAt.z - eye.z) < 60) low++;
   }
-  assert.ok(byDay[0] >= 8 && byDay[1] === 0 && birds.shown === 0 && flies.shown > 40 && low === flies.shown && air.children.length === 2, `over a meadow ${byDay[0]} birds and ${byDay[1]} fireflies by day, ${birds.shown} and ${flies.shown} at night (${low} of them low round her)`);
+  assert.ok(byDay[0] >= 8 && byDay[1] === 0 && birds.shown === 0 && flies.shown > FLIES.count * 0.6 && low === flies.shown && air.children.length === 2, `over a meadow ${byDay[0]} birds and ${byDay[1]} fireflies by day, ${birds.shown} and ${flies.shown} at night (${low} of them low round her)`);
   console.log(`  ok  «low» paints nothing; the painted looks: the soft light in the shaders, the water mirrors the sky, her figure's rim; ${a.length} clouds all round the sky, the same every time; the grass on a meadow (${m1.n} tufts round her), in a park of ${W.home.city.name} (${p1.n}), on МИД's lawns, never on its square, a road, a pond or the runway (high: ${Math.round(tris / 1000)} K triangles, 2 draw calls); over the meadow ${byDay[0]} birds by day, ${flies.shown} fireflies at night`);
 }
 

@@ -1,6 +1,7 @@
 // The portals between the game's maps (numbers: config/map-ways.js). On the island two stand by Город Надежды (at
 // the plan's place of them, W.byHope.portals: island.js), to
-// Minsk and to Warsaw of the old world, and beside them one to Neon City (config/neon.js); in each of those cities
+// Minsk and to Warsaw of the old world, and beside them one to Neon City (config/neon.js) and one to the starting
+// world of Grapelz (M.grapelz; its map's numbers: config/grapelz.js; its twin stands by where that map begins, grapelz-map.js); in each of those cities
 // (world/real-city.js) one stands back to Город Надежды, and one to Neon City.
 // Each is a ring of W.portals with `map` (the map it leads to) and `key` (its twin's there: the city's short word); the
 // Sim does not move her through it (the other map is another world): she is told `mapWay` (shared/dungeons.js) and the
@@ -32,7 +33,7 @@ const SHIP = 'ship'; // the word of the way by sea from the trainee island (noob
 // a ring: its id ends in `_in` as a way out of the world (the page puts a beam of light over it: client/dungeon-scene.js)
 const ring = (key, map, name, x, z, y, yaw, to) => ({ id: `${key}_${map}_in`, key, map, name, x, z, y, r: M.r, yaw, to });
 
-/** The island's two portals by Город Надежды (to Minsk, to Warsaw): at the plan's place of them, looking at the town, off the road, clear of all that stands there; the ring to Neon City beside them. */
+/** The island's two portals by Город Надежды (to Minsk, to Warsaw): at the plan's place of them, looking at the town, off the road, clear of all that stands there; the rings to Neon City and to the starting world of Grapelz beside them. */
 export function islandWays(W) {
   const S = W.byHope.portals, fx = sin(S.yaw), fz = cos(S.yaw), rx = -cos(S.yaw), rz = sin(S.yaw); // (her look; her right)
   const at = (r, f) => ({ x: S.x + rx * r + fx * f, z: S.z + rz * r + fz * f });
@@ -58,12 +59,18 @@ export function islandWays(W) {
       M.cities.forEach((c, i) => put(c.key, 'world', c.name, pair[i].x, pair[i].z, ys[i]));
       // (the ring to Neon City beside the pair, on its line: to her right of it first, then her left, a little nearer
       // the town or further if it must; the pair stays where it stood before Neon City was)
-      for (const df of [0, 2, -2, 4, -4])
-        for (const r of [s + 1.5 * M.apart, s - 1.5 * M.apart, s + 2 * M.apart, s - 2 * M.apart]) {
-          const p = at(r, f + df), y = W.groundAt(p.x, p.z);
-          if (!fits(p.x, p.z) || Math.abs(y - ys[0]) > M.level || W.portals.some(q => hypot(q.x - p.x, q.z - p.z) < M.apart - 1e-6)) continue;
-          return put(`${NEON.key}-hope`, NEON.key, NEON.portal, p.x, p.z, y);
-        }
+      const beside = (key, map, name, slots) => {
+        for (const df of [0, 2, -2, 4, -4])
+          for (const k of slots) {
+            const p = at(s + k * M.apart, f + df), y = W.groundAt(p.x, p.z);
+            if (!fits(p.x, p.z) || Math.abs(y - ys[0]) > M.level || W.portals.some(q => hypot(q.x - p.x, q.z - p.z) < M.apart - 1e-6)) continue;
+            return put(key, map, name, p.x, p.z, y);
+          }
+      };
+      beside(`${NEON.key}-hope`, NEON.key, NEON.portal, [1.5, -1.5, 2, -2]);
+      // (the ring to the starting world of Grapelz: the next free place of the same line, past Neon City's first: the
+      // older rings stay where they stood, and the pair's other side stays open as it was)
+      beside(`${M.grapelz.key}-hope`, M.grapelz.key, M.grapelz.name, [1.5, 2.5, -1.5, -2.5, 2, -2, 3, -3]);
       return;
     }
   throw new Error('no room for the portals to the old world at their place of the plan');
@@ -80,6 +87,7 @@ export function homeWay(W, key, at, to) {
 
 /** The name of the portal one comes to `map` by, at the twin of `key` there (the name over the one she stepped into). */
 export const wayName = (map, key) => {
+  if (typeof key === 'string' && key.startsWith(M.grapelz.key + '-')) return map === M.grapelz.key ? M.grapelz.name : M.home;
   if (typeof key === 'string' && key.startsWith(NEON.key + '-')) return map === NEON.key ? NEON.portal : (M.cities.find(c => NEON.key + '-' + c.key === key) || { name: M.home }).name;
   const deep = typeof key === 'string' && key.startsWith(DEEP_MAP.way) ? DEEP.find(c => DEEP_MAP.way + c.key === key) : null;
   if (deep) return map === 'deep' ? deep.name : DEEP_MAP.out;

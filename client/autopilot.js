@@ -3,7 +3,8 @@
 // What plays is the autopilot (shared/autopilot.js): it gives her keys, step by step, as a hand would (online they go
 // to the room as anyone's: the Sim and the server know nothing of it). This is the page's part:
 //   - nothing to click: the menu is answered (a guest: this browser's own key, kept in localStorage, the same player
-//     after every load), the game is played with no mouse captured (Input.auto), no pause menu ever comes;
+//     after every load), the game is played with no mouse captured (Input.auto) as soon as it is whole (as a player is
+//     let in: client/loading.js), no pause menu ever comes;
 //   - the camera director: behind her as she goes, nearer and lower in a fight (towards whom she strikes), further
 //     back at the wheel; it only moves the follow camera as a mouse would (client/camera.js keeps it out of walls);
 //   - her shield, when the room has given it (server/bot-guard.js: she fell too often of late), and how long it lasts;
@@ -34,11 +35,11 @@ export async function botId() {
 
 export class Pilot {
   /**
-   * @param {{sim:import('../shared/sim.js').Sim, net:import('./online.js').Online | null, input:import('./input.js').Input, cam:import('./camera.js').FollowCam, talk:import('./talk-scene.js').TalkScene, sound:import('./sound.js').Sound, hud:HTMLElement}} g
+   * @param {{sim:import('../shared/sim.js').Sim, net:import('./online.js').Online | null, input:import('./input.js').Input, cam:import('./camera.js').FollowCam, talk:import('./talk-scene.js').TalkScene, sound:import('./sound.js').Sound, hud:HTMLElement, ready:Promise<void>}} g
    */
   constructor(g) {
     Object.assign(this, { sim: g.sim, net: g.net, input: g.input, cam: g.cam, talk: g.talk });
-    this.input.auto = true; // (played with no mouse: client/input.js)
+    g.ready.then(() => (this.input.auto = true)); // (played with no mouse: client/input.js; once the game is whole, client/loading.js)
     // (her sounds with no click: a browser lets them be heard only after one, unless it is told otherwise; the stream's
     // Chrome is started with --autoplay-policy=no-user-gesture-required, OBS's browser source plays them as it is)
     this.sound = g.sound;

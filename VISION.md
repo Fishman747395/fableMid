@@ -5,12 +5,18 @@ GtaMidFable is meant to end as **Grapelz**: Rappelz + GTA + Cyberpunk + Legend o
   enchanting that glows, dungeons, mounts), made ours: our world, our art, expressed in crypto. Its mechanics, not
   its names, assets or look: Grapelz must not be a copy of Rappelz.
 - **GTA:** cars (call, drive, crash, collect), freedom, the scene-like talks. **No police** (the owner, 20 Nov).
-- **Cyberpunk:** the island is a city (the owner, 8 Dec). The game begins in one big neon city, Город Надежды (its
-  centre's alleys, an avenue with an overpass, a market, a port), and houses stand over the whole map: suburbs,
-  works, ruins. The look is anime cyberpunk at night: tall walls close to the street, layers of signs and screens,
-  shop windows lit from inside, wet streets mirroring them (the target frames and the plan: the canvas «Grapelz —
-  киберпанк-город: целевые кадры»). Every text in the world (signs, screens, shop names) is English; the game's
-  interface keeps its own languages. Cars, not flying ones, everywhere.
+- **Cities and the wastes between them** (the owner, 9 Dec; this replaces «the island is a city» of 8 Dec, and the
+  pause on the cyberpunk city is lifted): the world is living cities and an apocalypse between them. A city is a mix
+  of anime cyberpunk and a modern sunny-coast metropolis as in today's big open-world games: palm boulevards by the sea,
+  glass towers, overpasses, tall walls close to the street, layers of signs and screens, shop windows lit from inside,
+  wet streets mirroring them; shown by day and by night. Six cities: Город Надежды, Песчаный форпост, Лесная заводь,
+  Степной лагерь, Болотный приют, Зимовье (Последний бастион stays a fortress). Outside the cities are the wastes: abandoned
+  roads and wrecks, collapsed overpasses, barricades, warning signs, monsters. **The game begins outside a city**, in
+  the wastes on the abandoned shore by the ruined port Тихая Гавань, and a city's light is what she drives to (the
+  first: Город Надежды) (the brief for the reference pictures:
+  the doc «Бриф мира для ChatGPT: континент Grapelz»; the code still starts her as plan v8 does until the new map is
+  built). Every text in the world (signs, screens, shop names) is English; the game's interface keeps its own
+  languages. Cars, not flying ones, everywhere.
 - **Legend of YMIR:** how a crypto MMORPG pays: an in-game currency with value, big fights of players as the end game.
 - **Fortnite:** only how a thing drops (pillar 1): its colour, its beam, its model seen on the ground.
 
@@ -28,9 +34,9 @@ cloak, an aura, the glow of enchanting). A thing with no look of its own is not 
 (white, green, blue, red, gold): readable at a glance.
 
 ### 2. Hunt, don't commute
-The world is big (~340 km² of land), but riding from camp to camp is not play. The fields are the city's empty
-places: waste lots, yards, works and ruins between the houses, full of creatures to cut through (tamed as before),
-on every way between places; the centre where she begins has none; something worth stopping for is ≤ 15 s away on foot and ≤ 30 s by car or
+The world is big (~340 km² of land), but riding from camp to camp is not play. The fields are the wastes between
+the cities (abandoned roads, wrecks, works and ruins) and a city's own waste lots, full of creatures to cut through
+(tamed as before), on every way between places; a city's centre has none; something worth stopping for is ≤ 15 s away on foot and ≤ 30 s by car or
 mount, on 90 % of the land she can reach (proved by a density map, not by a count of things). The car and the mount
 carry her between hunts, through the hunt, never past an empty field.
 
@@ -84,6 +90,8 @@ Bane in МИД.
 Police: built on the old map (`shared/police.js`), not part of Grapelz: it is not carried to the island.
 
 ## Open decisions (the owner's)
+- The western isle (only seen across the strait in plan v8): the game's second part for levels 50+? Not now (the
+  owner, 9 Dec): `TODO.md` «The new map».
 - What is on-chain: only the wallet's login; the currency as a reward; things, pets and cars as NFTs to sell; all.
 - The start as a small dense «trainee's» zone (levels 1–10) before the big lands: yes or no.
 - Transport besides the car: mounts (pets one rides) or teleports between villages, which first.

@@ -81,6 +81,7 @@ import { NpcViews } from './npc-view.js';
 import { HopeVillage } from './hope-village.js';
 import { isDeveloper, devLine } from './dev.js';
 import { stream, PRIO } from './stream-loader.js';
+import { Loading } from './loading.js';
 import { HERO_FINE } from './hero-looks.js';
 import { loadModel } from './hero-model.js';
 import { askKitPics } from './zone-kit.js';
@@ -139,10 +140,11 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const pilotComing = isBot() ? (menu.done || menu.choose(isOnline() ? 'guest' : ''), import('./autopilot.js')) : null; // (?bot: the game plays itself)
   const touchComing = !pilotComing && isTouch() ? import('./touch.js') : null; // (a phone: its stick and buttons, fetched only there)
   const day = new DayClock(!!atmo.look.cycle); // the hour (client/day-clock.js): the room's online, the Sim's alone; `low`'s stands
-  // What the game does not begin without (her low-poly model, the cars') is fetched while the map is built: the
+  // What the game is not built without (her low-poly model, the cars') is fetched while the map is built: the
   // network works while the processor builds; awaited where it is needed. Everything else is a detail: fetched after
-  // these, read after the first frame, put in when it has come (stream-loader.js; the line top right says how much)
-  stream.stage(renderer, document.getElementById('details'), scene, camera);
+  // these, read after the first frame, put in when it has come (stream-loader.js); she is let in once all have
+  // (loading.js: the start screen says how much has come; the line top right is the stream's from then on)
+  stream.stage(renderer, null, scene, camera);
   // (her class is known when her game is read, after the map: a player's is the first open one, asked for now)
   const looksComing = loadLooks();
   loadModels([OPEN[0]]).catch(() => {}); // (one that fails is told where it is awaited, not as a promise nobody waited for)
@@ -230,6 +232,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const mineView = W.shaft ? new (await import('./mine-view.js')).MineView(scene, sim, hud) : null; // the mine: its rock, its things, its air under the rock, its line (client/mine-view.js)
   const deepView = W.deep ? new (await import('./deep-view.js')).DeepView(scene, sim, hud) : null; // the deep dungeons: the one she is in, its rock, things, air and line (client/deep-view.js)
   if (W.neon) (await import('./neon-view.js')).neonView(scene, W); // Neon City: its greybox (client/neon-view.js)
+  if (W.grapelz) (await import('./grapelz-view.js')).grapelzView(scene, W); // the starting world of Grapelz: the port, the Tract's things, Город Надежды's wall and towers (client/grapelz-view.js)
   buildDrillNames(scene, W); // (the names and levels over the drill line's dummies: client/drill-names.js)
   gfx.add({ setQuality: q => setPictures(q.pics) }); // the pictures of the land and of the real cities: none on «Низкие» (real-city-pics.js), on either map
   const realCities = view ? view.buildRealCities(scene, W, atmo) : QUIET; // Minsk and Warsaw, each built when the camera comes into it
@@ -237,6 +240,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   gfx.mount(document.getElementById('gfx'));
   const warm = prewarm(renderer, scene, camera); // shaders built before their things come into view
   const firstSight = new FirstSight(scene, camera); // and every thing drawn once when it is made, not when she turns to it
+  const loading = new Loading(stream, firstSight, document.getElementById('details')); // the start screen holds her until all of it is done
   const sky = new DayNight(scene, sun, W, buildingMats);
   atmo.stage({ renderer, scene, sun }, sky); // its light by the hour, its sky, the sky's pictures its cars mirror
   const weather = atmo.look.paint && atmo.look.paint.weather ? new Weather(scene, atmo, W.seed) : null; // a storm front comes and goes, by the room's step (shared/weather.js): the painted looks'
@@ -318,7 +322,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const sound = new Sound(sim);
   menu.sound = sound; // (the settings' sound line)
   const lootFx = new LootFx(dropsView, juice, sound, document.getElementById('hud')); // the moment a drop becomes hers: its pop, its line, a rare one's wave and glow, a gold one's fanfare
-  const pilot = pilotComing ? new (await pilotComing).Pilot({ sim, net, input, cam, talk, sound, hud: /** @type {HTMLElement} */ (document.getElementById('hud')) }) : null;
+  const pilot = pilotComing ? new (await pilotComing).Pilot({ sim, net, input, cam, talk, sound, hud: /** @type {HTMLElement} */ (document.getElementById('hud')), ready: loading.ready }) : null;
   const worldMap = new WorldMap(document.getElementById('map'), W); // the map of the world, M
   const touch = touchComing ? new (await touchComing).Touch({ sim, input, cam, talk, journal, worldMap }) : null; // (a phone: fingers give the keys)
   const farm = new MapZone(worldMap, mapName()); // the auto-battle's farm zone, painted on the map (client/map-zone.js)
@@ -357,7 +361,9 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     played = played || playing;
     if (playing) menu.played(); // (a new heroine, or one off the ship, has clicked into the game: the start screen is the pause's from now on)
     // (online, after Esc the menu comes back over the game, which plays on: input.paused)
-    hud.start(!menu.done ? TEXT.menu : (net && net.wait) || (playing || (net && played && !input.paused) ? '' : menu.go ? TEXT.go : net ? TEXT.online : TEXT.play));
+    // (and until the game is whole her start screen says how much has come: client/loading.js)
+    const whole = loading.update(time);
+    hud.start(!menu.done ? (whole ? TEXT.menu : `${TEXT.menu} · ${loading.text()}`) : (net && net.wait) || (playing || (net && played && !input.paused) ? '' : !whole ? loading.text() : menu.go ? TEXT.go : net ? TEXT.online : TEXT.play));
     classPick.update(!playing, dt);
     // (online the game does not stand while she is on the start screen: the others play on, and so does her game,
     // with no key pressed; what the server said since the last frame puts it right first)
@@ -503,11 +509,11 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
     stream.frame(time, playing); // (the details that have come: one read, one picture sent, the line of how much is left)
   }
 
-  // a click takes the mouse
-  const lock = () => menu.done && input.capture(); // (not before she has chosen whom she plays)
+  // a click takes the mouse (not before she has chosen whom she plays, nor before the game is whole: loading.js)
+  const lock = () => menu.done && loading.done && input.capture();
   for (const el of [canvas, document.getElementById('start')]) el.addEventListener('click', lock);
-  // the pause's menu (client/menu.js): what its lines do
-  menu.give({ resume: lock, map: () => input.openFree('map'), bag: () => input.openFree('bag'), journal: () => (journal.open || journal.toggle(), lock()), keep: () => saver && saver.flush() });
+  // the pause's menu (client/menu.js): what its lines do (once the game is whole: the map and the bag run it under them)
+  loading.ready.then(() => menu.give({ resume: lock, map: () => input.openFree('map'), bag: () => input.openFree('bag'), journal: () => (journal.open || journal.toggle(), lock()), keep: () => saver && saver.flush() }));
   requestAnimationFrame(frame);
   landed();
   splashDone(); // (the menu answers from now on: client/splash.js)
@@ -527,7 +533,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   // for the browser's console and the page's test: look at the game's state, or drive it by hand
   // (clock: the hour shown, s of the day's clock; a picture-taker sets it: tools/headless/city-shots.mjs)
   // (the day's clock: it goes round in a look with a `cycle`, from the room's step — `day`; in `low` it stands at noon)
-  const game = { menu, pilot, auto, touch, clips, clock: W.hour != null ? clockAt(W.hour, DAY) : atmo.clock(NOON), day, weather, gloom, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, farm, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream, get wayBoard() { return wayBoard; } };
+  const game = { menu, pilot, auto, touch, clips, clock: W.hour != null ? clockAt(W.hour, DAY) : atmo.clock(NOON), day, weather, gloom, night, grass, birds, flies, look: atmo, sim, cam, input, renderer, scene, camera, trees, isle: old ? null : farMt, land, talk, specView, npcs, forest, heroView, carViews, cityLife, monsterViews, fightFx, bossFx: null, bladeFx, archerFx, assassinFx, kineticFx, healerFx, tameFx, dropsView, lootFx, chestsView, chestFeed, inventory, sound, worldMap, develop, classPick, glow, firstSight, loading, saver, net, landmarks, progressHud, juice, kills, frame, intro, journal, farm, enchantFx, mineView, deepView, things: /** @type {any} */ (null), details: stream, get wayBoard() { return wayBoard; } };
   Object.assign(window, { game });
   return game;
 }

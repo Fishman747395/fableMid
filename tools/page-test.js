@@ -4,7 +4,7 @@
 // the browser (tools/lib/page.js) with a renderer that draws nothing, and plays it: she walks, takes her car, drives.
 // It checks that nothing throws and that the picture follows the Sim. How it LOOKS is still for the owner's eyes.
 import assert from 'node:assert/strict';
-import { frames, runFrames, allDetails } from './lib/page.js';
+import { frames, runFrames, allDetails, letIn } from './lib/page.js';
 document.body.dataset.map = 'world'; // (this file plays the page on the OLD world, said by name as its server says it with MAP=world; the page on the island, the default: tools/island-page-test.js)
 
 const THREE = await import('three');
@@ -56,6 +56,30 @@ assert.ok(game.menu.done, 'her choice in the menu does not let the game be playe
   document.body.classList.remove('go');
   game.menu.played();
 }
+console.log(`  ok  the game is built: ${scene.children.length} things on the stage, ${sim.cars.length} cars on the map`);
+
+// The game began with one hero model, the class she is; the rest are details (client/stream-loader.js, late-models.js):
+// fetched after what the game waits for, read after its first frame, a model a frame while the start screen stands.
+{
+  const { OPEN } = await import('../shared/config/classes.js'), { PRIO } = await import('../client/stream-loader.js');
+  assert.deepEqual(Object.keys(game.heroView.rigs), [OPEN[0]], 'the game waited for a hero model she does not wear');
+  assert.ok(Object.keys(game.heroView.fine).length === 0 && game.details.live > 0, 'the game waited for her detailed model, or asked for no details');
+  const first = [...game.details.jobs.values()].filter(j => j.prio === PRIO.first);
+  assert.ok(first.every(j => j.state === 'done') && first.every(j => /hero\/\w+\.glb$|car-\w+\.glb$|hypercar\.glb$|index\.json$|^assets\/tex\/(forest-|tree-crown-|bark-|zone-kit)/.test(j.path)), `the game waits for more than her model, the cars, the creatures' list and the pictures its shaders are built with (the trees', the kit's): ${first.map(j => j.path).join(' ')}`);
+  // (while they come the start screen holds her: its line says how much has come, a click takes nothing, the pause's
+  // lines that would run the game under them are not there yet: client/loading.js)
+  t = await runFrames(1, 16, t);
+  const said = () => document.getElementById('startText').textContent;
+  assert.ok(!game.loading.done && /^Загружаю детали… \d+%$/.test(said()) && !game.menu.acts && !input.playing, `the start screen lets her in before the details have come: «${said()}»`);
+  t = await allDetails(game, t);
+  assert.ok(game.heroView.fine[OPEN[0]] && game.heroView.wears(OPEN[0]) === game.heroView.fine[OPEN[0]], 'her detailed model did not take the low-poly one\'s place when it came');
+  t = await letIn(game, t);
+  t = await runFrames(1, 16, t);
+  assert.ok(game.menu.acts && said() === 'Пауза', `the game is whole and the start screen does not let her in: «${said()}»`);
+  drawn = 0;
+  console.log(`  ok  the game begins with her low-poly model, the cars, the creatures' list and the trees' pictures (${first.length} files); the details come after: ${game.details.jobs.size - first.length} files, her detailed model among them`);
+}
+
 // the pause's menu (Esc lets the mouse go): its lines; the map opened from it is over the game, and its Esc comes back to the pause
 {
   // (the page's test DOM keeps no children: the lines are caught as the menu lays them out)
@@ -73,22 +97,6 @@ assert.ok(game.menu.done, 'her choice in the menu does not let the game be playe
   assert.ok(input.bag && input.playing, 'the bag from the pause is not opened');
   input.shutBag(false);
 }
-console.log(`  ok  the game is built: ${scene.children.length} things on the stage, ${sim.cars.length} cars on the map`);
-
-// The game began with one hero model, the class she is; the rest are details (client/stream-loader.js, late-models.js):
-// fetched after what the game waits for, read after its first frame, a model a frame while the start screen stands.
-{
-  const { OPEN } = await import('../shared/config/classes.js'), { PRIO } = await import('../client/stream-loader.js');
-  assert.deepEqual(Object.keys(game.heroView.rigs), [OPEN[0]], 'the game waited for a hero model she does not wear');
-  assert.ok(Object.keys(game.heroView.fine).length === 0 && game.details.live > 0, 'the game waited for her detailed model, or asked for no details');
-  const first = [...game.details.jobs.values()].filter(j => j.prio === PRIO.first);
-  assert.ok(first.every(j => j.state === 'done') && first.every(j => /hero\/\w+\.glb$|car-\w+\.glb$|hypercar\.glb$|index\.json$|^assets\/tex\/(forest-|tree-crown-|bark-|zone-kit)/.test(j.path)), `the game waits for more than her model, the cars, the creatures' list and the pictures its shaders are built with (the trees', the kit's): ${first.map(j => j.path).join(' ')}`);
-  t = await allDetails(game, t);
-  assert.ok(game.heroView.fine[OPEN[0]] && game.heroView.wears(OPEN[0]) === game.heroView.fine[OPEN[0]], 'her detailed model did not take the low-poly one\'s place when it came');
-  drawn = 0;
-  console.log(`  ok  the game begins with her low-poly model, the cars, the creatures' list and the trees' pictures (${first.length} files); the details come after: ${game.details.jobs.size - first.length} files, her detailed model among them`);
-}
-
 // every class has a model of its own, read by the page's own loader: bones, and the five clips her view plays (a
 // class with no model would be drawn in the blade's, a model with no clip would hang in the pose it was made in)
 const { HERO_MODELS, BORROWED } = await import('../client/views.js');

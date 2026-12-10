@@ -143,13 +143,13 @@ export class HopeVillage {
     this.people = [];
     this.warm = LOOK.warm; // frames left in which all of it is drawn, wherever she is
     this.scene = scene;
-    /** The town of Hope's houses, streets and things (client/hope-town-view.js: fetched after the game has begun, in the scene once their shaders are built). @type {{meshes:any[], update:(night:number, sky:any) => void} | null} */
+    /** The town of Hope's houses, streets and things (client/hope-town-view.js: fetched after the game has begun, in the scene once their shaders are built; she is let in once it and its walls' dress are: stream.hold). @type {{meshes:any[], update:(night:number, sky:any) => void} | null} */
     this.town = null;
     /** The walls' dress (client/city-dress.js), worn by the presets that say so (gfx.js PRESETS dress). @type {any[]} */
     this.dress = [];
     this.q = null;
     if (W.hopeTown)
-      import('./hope-town-view.js').then(m => {
+      stream.hold(import('./hope-town-view.js').then(m => {
         const v = m.hopeTownView(W, neon);
         return stream.built(v.meshes).then(() => {
           for (const o of v.meshes) scene.add(o);
@@ -165,7 +165,7 @@ export class HopeVillage {
               }),
             );
         });
-      }).catch(e => console.warn('a part did not load: hope-town-view.js', e && e.message));
+      })).catch(e => console.warn('a part did not load: hope-town-view.js', e && e.message));
     if (!this.H) return;
     this.root = new THREE.Group();
     scene.add(this.root);

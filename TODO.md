@@ -140,6 +140,15 @@ Parties; big fights of players as the end game.
   game has no pet. First pets online (a room's creature tamed into her game: the card's luck the room's), then the
   auto-battle's try (a card of a kind of her level in her bag: T by such a creature at full health, then fell it).
 
+## The new map: six cities and the wastes between them (9 Dec, no stage yet)
+- The world as six living cities and the wastes of an apocalypse between them (`VISION.md` «Cities and the wastes
+  between them»; the reference pictures' brief: the doc «Бриф мира для ChatGPT: континент Grapelz»): the map's plan
+  anew, the six cities as real cities (Город Надежды, Песчаный форпост, Лесная заводь, Степной лагерь, Болотный
+  приют, Зимовье), the wastes round them, the start on the abandoned shore by Тихая Гавань's ruins, outside a city.
+- **The western isle: not now** (the owner, 9 Dec). Later, maybe the game's second part for levels 50+. In plan v8
+  it is only seen across the strait (about 1 × 1.7 km): it would have to grow, and its levels be shared with the ice
+  land (40–55), the sky crags (45–60) and МИД's crater (60–100).
+
 ## Every creature on bones, as the yeti (no stage yet)
 29 Nov, the owner: «надо чтобы все крипы были проработаны на уровне босса». The yeti is done (28 Nov: Mixamo's
 skeleton and 10 clips, `tools/blender/mixamo-rig.py yeti`, played by `client/monster-rig.js` from the Sim's state); the orc

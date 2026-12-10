@@ -147,5 +147,56 @@ await test('the camera comes round to her way as she goes: none straight on, the
   eq(followTurn(1, 1 + 2.6, 1), 0, 'back at the camera');
 });
 
+// (a phone's page made by hand for client/phone.js keepScreen: what it was told to hear, whether it is in full screen,
+// what it asked; `can`: it may ask for full screen (not an iPhone); `home`: opened from the home screen)
+const phonePage = ({ can = true, home = false } = {}) => {
+  /** @type {Map<string, {fn: Function, down: boolean}>} */
+  const heard = new Map(), asked = [];
+  const doc = {
+    fullscreenElement: /** @type {object | null} */ (null),
+    documentElement: can ? { requestFullscreen: o => (asked.push(o), Promise.resolve()) } : {},
+    defaultView: { navigator: {}, screen: {}, matchMedia: q => ({ matches: home && q.includes('standalone') }) },
+    addEventListener: (kind, fn, down = false) => heard.set(kind, { fn, down }),
+  };
+  const fire = (kind, more = {}) => {
+    const e = { stopped: false, ...more, preventDefault: () => void (e.stopped = true) };
+    heard.get(kind)?.fn(e);
+    return e;
+  };
+  return { doc: /** @type {any} */ (doc), heard, asked, fire };
+};
+const { keepScreen } = await import('../client/phone.js');
+
+await test('on a phone every tap that finds the game out of full screen asks for it again, as the finger is lifted (lost by a swipe, it comes back); in it, or by a mouse, nothing is asked', () => {
+  const { doc, heard, asked, fire } = phonePage();
+  keepScreen(doc, null);
+  if (!heard.get('pointerup')?.down) throw new Error('the tap is not heard on its way down: a button that keeps it to itself would lose full screen');
+  fire('pointerup', { pointerType: 'touch' });
+  eq(asked.length, 1, 'asked at the first tap');
+  if (asked[0]?.navigationUI !== 'hide') throw new Error('full screen asked with the browser\'s bars');
+  doc.fullscreenElement = doc.documentElement;
+  fire('pointerup', { pointerType: 'touch' });
+  eq(asked.length, 1, 'asked again in full screen');
+  doc.fullscreenElement = null; // (a swipe from the edge, a call, another app)
+  fire('pointerup', { pointerType: 'mouse' });
+  eq(asked.length, 1, 'asked by a mouse');
+  fire('pointerup', { pointerType: 'touch' });
+  eq(asked.length, 2, 'asked again after it was lost');
+});
+
+await test('two fingers never zoom a phone\'s page, from its start screen on: an iPhone\'s own gesture events are stopped', () => {
+  const { doc, fire } = phonePage();
+  keepScreen(doc, null);
+  for (const kind of ['gesturestart', 'gesturechange']) if (!fire(kind).stopped) throw new Error(`${kind} zooms the page`);
+});
+
+await test('the line that says how to have full screen shows only where a page cannot ask for it (an iPhone) and was not opened from the home screen', () => {
+  for (const [can, home, shown] of [[true, false, false], [false, false, true], [false, true, false]]) {
+    const hint = { hidden: shown }; // (as it should not be: keepScreen must set it)
+    keepScreen(phonePage({ can, home }).doc, /** @type {any} */ (hint));
+    if (hint.hidden === shown) throw new Error(`can ask: ${can}, from the home screen: ${home}: the line ${shown ? 'hidden' : 'shown'}`);
+  }
+});
+
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

@@ -5,10 +5,12 @@
 //   2. PLAYWRIGHT=/opt/npm-tools/node_modules/playwright/index.mjs URL=http://127.0.0.1:8152/ node tools/headless/touch-shots.mjs [folder]
 // A new heroine begins on the trainee island Росток (client/which-game.js): the alone part plays there; the small
 // phone's part asks for the big island, where the opening film plays (?map=island&intro).
-// Three parts: a phone of 844×390 alone (the game's buttons, a fight, the car, a talk, a fall, the pause, the bag,
-// the map, the journal, a notch, held upright); a small phone of 667×375 from the menu (the class cards, the settings,
-// the opening film, the buttons); a phone online (?online: the menu's guest, the room takes her stick's keys).
-// PART=alone|small|online runs one of them.
+// Four parts: a phone's screen before the game is built (it holds still under two fingers, full screen asked at a tap
+// and again once lost: client/phone.js keepScreen); a phone of 844×390 alone (the game's buttons, a fight, the car, a
+// talk, a fall, the pause, the bag, the map, the journal, a notch, held upright, full screen lost and back); a small
+// phone of 667×375 from the menu (the class cards, the settings, the opening film, the buttons); a phone online
+// (?online: the menu's guest, the room takes her stick's keys).
+// PART=screen|alone|small|online runs one of them.
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome', URL = process.env.URL || 'http://127.0.0.1:8092/';
 const OUT = process.argv[2] || '.', PART = process.env.PART || '';
@@ -40,6 +42,9 @@ async function phone(size, query = '', chosen = true, made = true) {
   const P = {
     page, cdp, errs, size,
     frames: n => page.evaluate(n => new Promise(done => { let k = 0; const f = () => (++k >= n ? done() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n),
+    /** Till the game is whole (client/loading.js: every detail come and read): before it the start screen lets nobody in. */
+    whole: () => page.waitForFunction(() => window.game.loading.done, null, { timeout: 600000, polling: 500 }),
+    said: () => page.evaluate(() => document.getElementById('startText').textContent),
     shot: async name => (await page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 80 }), console.log(`  ${name}.jpg`)),
     touch: (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) }),
     /** The middle of the first element `sel` finds (with `text` in it, if given); null: none shown. */
@@ -90,6 +95,38 @@ async function phone(size, query = '', chosen = true, made = true) {
 const KEYS = ['#touch .key', '#hp', '#mp', '#lvl', '#quest', '#fps', '#kills', '#pet', '#speed', '#auto'];
 const clean = (list, what) => check(!list.length, `${what}: nothing overlaps or leaves the screen${list.length ? ': ' + list.join(', ') : ''}`);
 
+// ---------------------------------------------------------------- a phone's screen, before the game is built
+if (!PART || PART === 'screen') {
+  console.log('a phone\'s screen, from the start screen on');
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await context.newPage(), cdp = await context.newCDPSession(page);
+  const whole = () => page.evaluate(() => !!document.fullscreenElement);
+  const tap = async () => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 620, y: 120, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(400);
+  };
+  await page.goto(URL, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.body.classList.contains('phone'), null, { timeout: 120000, polling: 100 });
+  const s = await page.evaluate(() => {
+    const pinch = new Event('gesturestart', { cancelable: true });
+    document.dispatchEvent(pinch);
+    return { built: !!(/** @type {any} */ (window).game), action: getComputedStyle(document.documentElement).touchAction, stopped: pinch.defaultPrevented };
+  });
+  check(!s.built && s.action === 'none' && s.stopped, `before the game is built (${s.built ? 'built already: proves nothing' : 'it is not'}) the page holds still: touch-action ${s.action}, an iPhone's pinch stopped: ${s.stopped}`);
+  await cdp.send('Input.synthesizePinchGesture', { x: 300, y: 200, scaleFactor: 2.5, gestureSourceType: 'touch' });
+  const zoom = await page.evaluate(() => visualViewport?.scale);
+  check(zoom === 1, `two fingers spread on the start screen zoom nothing (×${zoom})`);
+  await tap();
+  const first = await whole();
+  await page.evaluate(() => document.exitFullscreen?.().catch(() => {}));
+  await page.waitForTimeout(400);
+  const lost = !(await whole());
+  await tap();
+  check(first && lost && (await whole()), `full screen at the first tap (${first}), lost (${lost}) and back at the next one (${await whole()})`);
+  await context.close();
+}
+
 // ---------------------------------------------------------------- a phone of 844×390, the game alone
 if (!PART || PART === 'alone') {
   console.log('a phone of 844×390, alone');
@@ -99,6 +136,21 @@ if (!PART || PART === 'alone') {
   let s = await state();
   check(s.phone && !s.shown, 'a phone is known (body.phone); the buttons hidden on the start screen');
   await shot('touch-start');
+  // the start screen holds her until the game is whole: its line says how much has come, a tap takes nothing
+  const early = await P.said();
+  if (await page.evaluate(() => window.game.loading.done)) console.log('  (the game was whole at once: the start screen\'s hold proves nothing here)');
+  else {
+    await touch('touchStart', [[700, 200, 1]]);
+    await touch('touchEnd', []);
+    await frames(10);
+    s = await state();
+    check(/^Загружаю детали… \d+%$/.test(early) && !s.locked && !s.shown, `while the details come the start screen says so («${early}») and a tap does not play`);
+  }
+  await P.whole();
+  await frames(2);
+  const ready = await P.said();
+  check(!ready.startsWith('Загружаю'), `the game whole, the start screen asks for a tap («${ready}»)`);
+  await shot('touch-start-whole');
 
   // the start screen tapped: the game is played, her car called to her side
   await touch('touchStart', [[700, 200, 1]]);
@@ -106,6 +158,17 @@ if (!PART || PART === 'alone') {
   await frames(30);
   s = await state();
   check(s.locked && s.shown, 'a tap on the start screen plays the game: the buttons shown');
+  // full screen lost while she plays (a swipe from the edge, a call): her next touch of the world brings it back
+  {
+    const whole = () => page.evaluate(() => !!document.fullscreenElement), was = await whole();
+    await page.evaluate(() => document.exitFullscreen?.().catch(() => {}));
+    await frames(5);
+    const lost = !(await whole());
+    await touch('touchStart', [[620, 120, 2]]);
+    await touch('touchEnd', []);
+    await frames(5);
+    check(was && lost && (await whole()), `full screen as she plays (${was}), lost (${lost}) and back at her next touch of the world (${await whole()})`);
+  }
   check(s.ready > 0 && s.car >= 0 && s.car < 8, `her car called to her side as she begins (${s.car.toFixed(1)} m, called: ${s.ready > 0})`);
   clean(await P.clash(KEYS), 'the buttons and the HUD');
   await shot('touch-play');
@@ -335,8 +398,21 @@ if (!PART || PART === 'small') {
   await shot('small-menu');
   await tap('#menu button', 'Выбрать героя', 30);
   await frames(5);
+  // (a finger's swipe: the page holds still under fingers, index.html's html touch-action none, yet what scrolls scrolls)
+  const swipe = async (sel, dx, dy) => {
+    const [x, y] = await P.centre(sel);
+    await touch('touchStart', [[x, y, 50]]);
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', [[x + (dx * i) / 12, y + (dy * i) / 12, 50]]);
+      await page.waitForTimeout(30);
+    }
+    await touch('touchEnd', []);
+    await page.waitForTimeout(800); // (the scroll's glide after the finger is lifted)
+  };
   const cards = await page.evaluate(() => { const el = document.getElementById('classes'), r = el.getBoundingClientRect(); return { n: el.children.length, scroll: el.scrollWidth > el.clientWidth, top: r.top, bottom: r.bottom }; });
-  check(cards.n > 0 && cards.bottom <= 375 && cards.top > 0, `«Выбрать героя»: the class cards in a row on the screen (${cards.n}${cards.scroll ? ', scrolled by finger' : ''})`);
+  if (cards.scroll) await swipe('#classes', -250, 0);
+  const slid = await page.evaluate(() => document.getElementById('classes').scrollLeft);
+  check(cards.n > 0 && cards.bottom <= 375 && cards.top > 0 && (!cards.scroll || slid > 0), `«Выбрать героя»: the class cards in a row on the screen (${cards.n}${cards.scroll ? `, a finger slides them ${slid.toFixed(0)} px` : ''})`);
   clean(await P.clash(['#panel', '#classes']), 'the cards beside the menu');
   await shot('small-pick');
   await tap('#menu button', 'Выбрать героя', 31);
@@ -344,14 +420,15 @@ if (!PART || PART === 'small') {
   await frames(5);
   const set = await page.evaluate(() => { const p = document.getElementById('panel'); return { scroll: p.scrollHeight > p.clientHeight, buttons: [...document.querySelectorAll('#settings button')].length }; });
   await shot('small-settings');
-  await page.evaluate(() => (document.getElementById('panel').scrollTop = 1e4));
-  await frames(3);
+  if (set.scroll) await swipe('#panel', 0, -200);
+  const down = await page.evaluate(() => document.getElementById('panel').scrollTop);
   const back = await P.centre('#settings button', 'Назад');
-  check(set.buttons > 3 && !!back && back[1] < 375, `the settings: ${set.buttons} buttons, the panel ${set.scroll ? 'scrolled by finger' : 'whole'}, «Назад» reached`);
+  check(set.buttons > 3 && !!back && back[1] < 375 && (!set.scroll || down > 0), `the settings: ${set.buttons} buttons, the panel ${set.scroll ? `scrolled ${down.toFixed(0)} px by a finger` : 'whole'}, «Назад» reached`);
   await shot('small-settings-end');
   await tap('#settings button', 'Назад', 33);
   // (the game alone, as «Продолжить» would choose it: «Создать героя» loads the page anew)
   await page.evaluate(() => window.game.menu.choose(''));
+  await P.whole(); // (the start screen lets her in once the game is whole)
   await frames(5);
   await touch('touchStart', [[560, 200, 34]]);
   await touch('touchEnd', []);
@@ -387,6 +464,7 @@ if (!PART || PART === 'online') {
   check(await tap('#menu button', 'Создать героя', 50), 'the online menu: «Создать героя» (a guest) is tapped');
   const joined = await page.waitForFunction(() => window.game.net && window.game.net.link.id > 0, null, { timeout: 60000, polling: 250 }).then(() => true, () => false);
   check(joined, 'she is let into the room');
+  await P.whole(); // (the start screen lets her in once the game is whole)
   await frames(20);
   await touch('touchStart', [[700, 200, 51]]);
   await touch('touchEnd', []);

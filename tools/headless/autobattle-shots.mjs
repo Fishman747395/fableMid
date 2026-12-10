@@ -126,6 +126,7 @@ if (PART.includes('phone')) {
   const centre = sel => page.evaluate(sel => { const el = [...document.querySelectorAll(sel)].find(e => e.getClientRects().length); if (!el) return null; const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel);
   const tap = async (sel, id) => { const at = await centre(sel); if (!at) return false; await touch('touchStart', [[at[0], at[1], id]]); await touch('touchEnd', []); return true; };
   await frames(page, 20);
+  await page.waitForFunction(() => window.game.loading.done, null, { timeout: 600000, polling: 500 }); // (the start screen lets her in once the game is whole: client/loading.js)
   await touch('touchStart', [[700, 200, 1]]);
   await touch('touchEnd', []);
   await frames(page, 30);
