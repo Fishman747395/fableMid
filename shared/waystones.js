@@ -34,12 +34,17 @@ export function stonesOf(W) {
   if (list) return list;
   list = [];
   const B = startOf(W), bx = -Math.cos(B.yaw), bz = Math.sin(B.yaw), fx0 = Math.sin(B.yaw), fz0 = Math.cos(B.yaw);
-  const taken = [B, W.start, carStartOf(W), ...(W.portals || []), ...((W.kits && W.kits.list) || []), ...(/** @type {any} */ (B).dummies === false ? [] : DUMMY.at.map(([r, a]) => ({ x: B.x + bx * r + fx0 * a, z: B.z + bz * r + fz0 * a })))];
+  const taken = [B, W.start, carStartOf(W), ...(W.portals || []), ...((W.kits && W.kits.list) || []), ...(/** @type {any} */ (B).dummies === false ? [] : (/** @type {any} */ (B).dummies || DUMMY.at).map(([r, a]) => ({ x: B.x + bx * r + fx0 * a, z: B.z + bz * r + fz0 * a })))];
   for (const s of W.sites || []) if (s.car) taken.push(s.car);
   for (const k of SMITH_KEYS) taken.push(npcAt(W, k) || { x: Infinity, z: Infinity });
   for (const s of W.sites || []) {
     if ((!C.kinds.includes(s.kind) && !C.also.includes(s.key)) || !s.rise) continue;
     const R = s.rise, fx = Math.sin(R.yaw), fz = Math.cos(R.yaw), x = R.x - fz * C.side + fx * C.ahead, z = R.z + fx * C.side + fz * C.ahead;
+    if (s.stone) {
+      // (a town whose stone has a place of its own: the port's, on its platform: island-harbour.js)
+      list.push({ key: s.key, name: s.name, x: s.stone.x, y: floorAt(W, s.stone.x, s.stone.z, W.groundAt(s.stone.x, s.stone.z) + 1), z: s.stone.z, yaw: Math.atan2(R.x - s.stone.x, R.z - s.stone.z), site: s, great: !!s.stone.great });
+      continue;
+    }
     // (clear of the roads and the water, and `keep` m from where she rises and all that stands or waits there: where a game begins and its
     // car, the drill line's dummies, the place's own car, the portals, the kits' things, every smith)
     const open = p => W.roadClear(p.x, p.z, C.room) && !(W.waterAt(p.x, p.z) > W.groundAt(p.x, p.z)) && Math.hypot(R.x - p.x, R.z - p.z) >= C.keep && taken.every(q => Math.hypot(q.x - p.x, q.z - p.z) >= C.keep);

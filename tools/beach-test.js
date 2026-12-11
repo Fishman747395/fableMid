@@ -18,7 +18,7 @@ test('the beach is dressed round where the game begins, the same every time: gra
   assert.ok(D.grass.length > 300 && D.grass.length < 3000, `${D.grass.length} tufts of grass`);
   assert.ok(D.bits.length > 200 && D.bits.length < 3000, `${D.bits.length} shells, pebbles and seaweed`);
   assert.ok(D.rocks.length >= 10 && D.wood.length >= 8, `${D.rocks.length} stones, ${D.wood.length} pieces of driftwood`);
-  console.log(`      (${D.grass.length} tufts, ${D.bits.length} bits, ${D.rocks.length} stones, ${D.wood.length} driftwood, tracks of ${D.track[0].length} pieces)`);
+  console.log(`      (${D.grass.length} tufts, ${D.bits.length} bits, ${D.rocks.length} stones, ${D.wood.length} driftwood, tracks of ${D.track.length ? D.track[0].length : 0} pieces)`);
 });
 
 test('every piece lies on the coast\'s sand, out of the water, within reach of where the game begins', () => {
@@ -42,7 +42,13 @@ test('nothing lies where she rises, by her car, at the waystone, on a road, a ki
   }
 });
 
-test('her car\'s tracks run from where it waits to the nearest road; the signpost there points to Hope and to the harbour\'s village', () => {
+test('her car\'s tracks run from where it waits to the nearest road; the signpost there points to Hope and to the harbour\'s village (by the ruined port her car stands on its quay road: no tracks, no signpost, and nothing of the beach on the paving)', () => {
+  if (W.harbour) {
+    assert.ok(D.track.length === 0 && D.sign === null, 'tracks or a signpost though her car stands on the port\'s road');
+    assert.ok(W.harbour.paved(car.x, car.z) && W.harbour.paved(S.x, S.z), 'she or her car is off the port\'s paving');
+    for (const p of all()) assert.ok(!W.harbour.paved(p.x, p.z, BEACH.keep.laid - 1e-6), `a piece of the beach on the port's paving at (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`);
+    return;
+  }
   assert.equal(D.track.length, 2, 'not two ruts');
   const way = W.roadNear(car.x, car.z, 250);
   for (const r of D.track) {

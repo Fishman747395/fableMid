@@ -246,7 +246,8 @@ export class NightLights {
           v.body.add(v.under);
         }
       }
-      if (v.under) v.under.visible = on;
+      // (her own car's neon is on while she drives it: a car left standing has its lights' glow, not a pool of light under it)
+      if (v.under) v.under.visible = on && !(c.hers && !(mine && mine.view === v));
     }
     if (this.warm > 0) this.warm--;
     // her headlights: on the road before the car she drives, at night

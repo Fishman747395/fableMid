@@ -544,7 +544,8 @@ console.log(`  ok  she takes her car and drives: ${(Math.hypot(sim.car.vx, sim.c
   const { stonesOf } = await import('../shared/waystones.js'), { stoneMeshes } = await import('../client/way-stones.js');
   const stones = stonesOf(W), hope = stones.find(s => s.key === 'hope'), sands = stones.find(s => s.key === 'sands');
   const meshes = stoneMeshes(W);
-  assert.ok(stones.length >= 8 && meshes.length === stones.length * 4 && meshes.every(o => o.isSprite || (o.geometry.getAttribute('position').count > 0 && Math.abs(o.position.y - W.groundAt(o.position.x, o.position.z)) < 1)), 'the stones are not drawn, each on the ground of its town');
+  // (the port's great stone is the port's own model, client/harbour-view.js: of it only its name is here)
+  assert.ok(stones.length >= 8 && meshes.length === stones.length * 4 - 3 * stones.filter(s => s.great).length && meshes.every(o => o.isSprite || (o.geometry.getAttribute('position').count > 0 && Math.abs(o.position.y - W.groundAt(o.position.x, o.position.z)) < 1)), 'the stones are not drawn, each on the ground of its town');
   for (let i = 0; i < 200 && !game.wayBoard; i++) t = await runFrames(1, 1000 / 60, t); // (its board comes after the game has begun)
   assert.ok(game.wayBoard, 'the waystones\' board did not come');
   if (talk.on) talk.key('Escape', false);

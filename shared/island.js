@@ -41,6 +41,7 @@ import { sites, settleSites } from './island-places.js';
 import { doors } from './island-doors.js';
 import { islandWays, mineWay, deepWays } from './map-ways.js';
 import { drillLine } from './island-drill.js';
+import { harbour } from './island-harbour.js';
 import { testPacks } from './island-test-packs.js';
 import { courseBy } from './island-course.js';
 import { dailyPlaces } from './daily-arena.js';
@@ -157,6 +158,7 @@ export function buildIsland(seed = ISLE.seed) {
   settleData(W); // (the settlements and the quest places as the quests name them: config/settlements.js; last, the packs' levels known)
   stopData(W); // (the first zone's stops as the quests name them: island-stops.js)
   drillLine(W); // (the dummies of every kind, and where the game begins: it moves nothing laid before it)
+  harbour(W); // (the ruined port where the game begins: the quay road, the waystone, the hall, the wreck; it sets where she begins on the quay anew: island-harbour.js)
   testPacks(W); // (the developer's test field past the drill line: config/test-packs.js, off before players come)
   courseBy(W); // (the obstacle course by where the game begins: on free ground clear of all the rest, so after it)
   mineWay(W); // (the mine's door: where the map's plan puts it, W.mine; else a stand-in by the start, clear of all the rest, so last)

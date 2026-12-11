@@ -135,7 +135,7 @@ export class Sim {
     // the dummies: by the start, on her right (none where the map's start says so: the mine's, mine-map.js)
     const right = { x: -Math.cos(at.yaw), z: Math.sin(at.yaw) }, ahead = { x: Math.sin(at.yaw), z: Math.cos(at.yaw) };
     /** @type {Dummy[]} */
-    this.dummies = /** @type {any} */ (at).dummies === false ? [] : DUMMY.at.map(([r, a]) => {
+    this.dummies = /** @type {any} */ (at).dummies === false ? [] : (/** @type {any} */ (at).dummies || DUMMY.at).map(([r, a]) => {
       const x = at.x + right.x * r + ahead.x * a, z = at.z + right.z * r + ahead.z * a;
       return { x, y: W.surfaceAt(x, z), z, hp: DUMMY.hp, hit: 0, down: 0, dir: 0 };
     });

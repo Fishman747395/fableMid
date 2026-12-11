@@ -43,18 +43,20 @@ test('the line: every kind once, weakest first, then the dragons of levels 1, 40
   });
 });
 
-test('where the game begins and she rises: on the quay, her car on her right, the line on its yard out of her first look and off her way to Hope; a new heroine is not put out of the town', () => {
+test('where the game begins and she rises: on the quay of the ruined port, looking along the shore towards Hope, her car by her on the quay road; the line on its yard out of her first look and off her way to Hope; a new heroine is not put out of the town', () => {
   const sim = begun(), h = sim.hero, S = startOf(W), c = carStartOf(W);
-  // on Тихая Гавань's quay: DRILL.quay m inland of its pier's landward end (and what room she needs), looking inland
+  // on Тихая Гавань's quay: by its pier's landward end (DRILL.quay m inland of it, then along the port's quay: island-harbour.js), looking
+  // along the shore towards Город Надежды, never out to sea
   const pier = W.kits.sets.find(k => k.kind === 'pier' && k.at === 'harbour'), out = [[0, 1], [1, 0], [0, -1], [-1, 0]][pier.q], half = KITS.things.pier.w[1];
   const end = { x: pier.x - out[0] * half, z: pier.z - out[1] * half };
   assert.ok(S === W.begin && Math.abs(flat(S, end) - DRILL.quay) < 30 && isFree(W, S.x, S.z, HERO.r, W.groundAt(S.x, S.z)), `the game begins ${flat(S, end).toFixed(0)} m from the pier's landward end`);
-  assert.ok(Math.sin(S.yaw) * out[0] + Math.cos(S.yaw) * out[1] < -0.9, 'she does not look inland from the quay');
+  const city = W.sites.find(s => s.key === 'hope'), toHope = Math.atan2(city.x - S.x, city.z - S.z), off = Math.abs(Math.atan2(Math.sin(S.yaw - toHope), Math.cos(S.yaw - toHope)));
+  assert.ok(W.harbour && off < 0.45, `she looks ${(off * 180 / Math.PI).toFixed(0)}° away from Город Надежды`);
   assert.ok(flat(h, S) < 0.5, `she came into the world ${flat(h, S).toFixed(1)} m from it`);
   assert.ok(flat(sim.car, c) < 0.5 && flat(c, S) < DRILL.car + 6, 'her car does not wait by her');
-  // (it looks at the way out: the nearest road, within a few degrees; the first drive needs no turning round)
-  const out1 = W.roadNear(c.x, c.z, DRILL.exit), at = Math.atan2(out1.x - c.x, out1.z - c.z), turn = Math.abs(Math.atan2(Math.sin(c.yaw - at), Math.cos(c.yaw - at)));
-  assert.ok(turn < 0.05 && Math.abs(sim.car.yaw - c.yaw) < 1e-6, `her car looks ${(turn * 180 / Math.PI).toFixed(0)}° away from the nearest road`);
+  // (it stands on the port's paving and looks along the quay road, as she does: the first drive needs no turning round)
+  const turn = Math.abs(Math.atan2(Math.sin(c.yaw - S.yaw), Math.cos(c.yaw - S.yaw)));
+  assert.ok(W.harbour.paved(c.x, c.z) && turn < 0.3 && Math.abs(sim.car.yaw - c.yaw) < 1e-6 && isFree(W, c.x, c.z, 2, W.groundAt(c.x, c.z)), `her car looks ${(turn * 180 / Math.PI).toFixed(0)}° away from the quay road`);
   assert.ok(D.every(d => flat(d, G) >= DRILL.ahead - 1 && flat(d, G) < 200), 'the line is not before the yard\'s gate');
   // (what a newcomer first sees of the island is the harbour: no dummy and no pack of the test field stands within
   // her first look, 60° either side of it (or lives there: none within DRILL.wake of her), nor within 150 m of her,

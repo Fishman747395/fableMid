@@ -40,7 +40,9 @@ export function beachScatter(W) {
   const K = B.keep, sea = W.sea ?? 0, stones = stonesOf(W).filter(s => Math.hypot(s.x - S.x, s.z - S.z) < B.r + 20);
   const kits = ((W.kits && W.kits.list) || []).filter(k => Math.hypot(k.x - S.x, k.z - S.z) < B.r + 20);
   // ---- the tracks: from the car, along its look, to the nearest road, bending a little (a drive, not a ruler's line)
-  const way = W.roadNear ? W.roadNear(car.x, car.z, 250) : null, track = [[], []];
+  // (where the port's paved ground lies, island-harbour.js: her car stands on its road, so no tracks and no signpost; nothing of the beach lies on the paving)
+  const paved = W.harbour ? W.harbour.paved : null;
+  const way = !paved && W.roadNear ? W.roadNear(car.x, car.z, 250) : null, track = [[], []];
   let sign = null;
   if (way) {
     const dx = way.x - car.x, dz = way.z - car.z, len = Math.hypot(dx, dz), fx = dx / len, fz = dz / len, rx = -fz, rz = fx;
@@ -65,6 +67,7 @@ export function beachScatter(W) {
     if (W.roadClear && !W.roadClear(x, z, K.road + pad)) return false;
     if (W.dress && W.dress.by && W.dress.by(x, z, K.laid + pad) < K.laid + pad) return false;
     if (W.col && W.col.blocked(x, z)) return false;
+    if (paved && paved(x, z, K.laid + pad)) return false;
     if (sign && Math.hypot(x - sign.x, z - sign.z) < 1.5 + pad) return false;
     return !onTrack(x, z);
   };

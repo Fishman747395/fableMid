@@ -283,7 +283,8 @@ test('a waystone: a town she stands in is found (her first, where she begins, wi
   assert.ok(flat(h, sands) > 30, 'she was taken from afar: no stone by her');
   for (const i of [-1, 99, 1.5]) way(i); // (asked wrong: nothing)
   // the stones stand clear: on free ground off the roads, by where she rises, out of every smith's and each other's way
-  for (const s of stones) assert.ok(!W.col.blocked(s.x, s.z) && W.roadClear(s.x, s.z, 1) && flat(s, s.site.rise) < 20 && flat(s, s.site.rise) > 2, `${s.name}: its stone stands badly`);
+  // (the port's great stone is a rock she walks round: itself a wall, island-harbour.js)
+  for (const s of stones) assert.ok((s.great || !W.col.blocked(s.x, s.z)) && W.roadClear(s.x, s.z, 1) && flat(s, s.site.rise) < 20 && flat(s, s.site.rise) > 2, `${s.name}: its stone stands badly`);
 });
 
 run();

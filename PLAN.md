@@ -2367,6 +2367,25 @@ the world. Step 1 is the start's centre, made of the town that was (no new syste
 - **Next** (`tools/headless/out/grapelz/PROGRESS.md`): the gate open and the street inside, the tram, the market, the
   wall's overlook; the skeleton stretch dressed (pillar 2 fails between 1.2 and 3.5 km); models and pictures.
 
+## The ruined port where the game begins on the island (9 Dec; the owner: «ночь как на 220, днём просто красиво с теми же ассетами»)
+
+- **Built:** on the big island's quay (`shared/island-harbour.js`, `config/harbour.js`, after the drill line): she
+  begins on a cracked quay road looking along the cove's shore towards Город Надежды, the waystone on its platform to
+  her right, her car to her left, the port's hall, the QUARANTINE gate, barriers, signs, lamps, the ferry's wreck
+  aground, a broken overpass; every wall of it in `W.solids`. Drawn by `client/harbour-view.js` and
+  `harbour-ground.js` (fetched after the game's code): models from Blender (`tools/blender/harbour.py`, one `.glb`
+  of parts, 6.9 k triangles), photographs from Poly Haven (CC0: `assets/CREDITS-harbour.md`), signs drawn by
+  `tools/textures/harbour-tex.py`; all of it welded into one mesh a material (some fourteen draws); wet asphalt with
+  puddles that mirror the sky, the rune and the lamps; the port's own light from six places with no three.js light;
+  Город Надежды as a lit skyline at the town's own place, with no haze, fading as she comes near.
+- **The painting's sea is on the other hand.** On the island the cove lies to the LEFT of the way to Hope, so the
+  frame is the reference 220 mirrored; the true hand needs the coast replanned (the owner's word).
+- **Measured** (`tools/headless/ref-compare.py`, the log `tools/headless/out/harbour/LOG.md`): numbers guide, an
+  outside judge decides. Pictures: `tools/headless/harbour-shots.mjs`, `out/harbour/ba-night.jpg`, `ba-day.jpg`.
+- **Not built:** the night's own sky is the island's look (brighter and bluer than the painting's); foam on the
+  rocks; the far overpasses round the bay; a red wash under the tail lights; the waystones of the other towns keep
+  their stand-in; the town of Hope itself has no towers yet (the skyline is a promise, hidden within 420 m of it).
+
 ## Neon City, the greybox (8 Dec; the owner: «давай сделаем город с нуля киберпанка портал к нему рядом с варшавой и минском», «сырой город без онлайна по порталу с вечной ночью»)
 
 Step 1 on Hope dressed a European town and read as one (the owner: «просто пририсовала таблички к домам»); the city is

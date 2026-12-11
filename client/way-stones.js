@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { WAYSTONES as C } from '../shared/config/waystones.js';
 import { stonesOf } from '../shared/waystones.js';
+import { HARBOUR } from '../shared/config/harbour.js';
 import { nameSprite } from './dungeon-scene.js';
 
 // h: m, the stone's height; w: its width at the foot (its top `top` of it); band: the light's height, at `at` of the
@@ -21,7 +22,8 @@ export function stoneMeshes(W) {
   const stone = new THREE.MeshLambertMaterial({ color: L.stone, flatShading: true }), ring = new THREE.MeshLambertMaterial({ color: L.kerbPaint, flatShading: true });
   const light = new THREE.MeshBasicMaterial({ color: L.light });
   for (const s of stonesOf(W)) {
-    for (const [g, m, name] of /** @type {const} */ ([[body, stone, 'wayStone'], [band, light, 'wayBand'], [kerb, ring, 'wayKerb']])) {
+    // (the port's great stone is the port's own model, client/harbour-view.js: here only its name over it)
+    for (const [g, m, name] of /** @type {const} */ (s.great ? [] : [[body, stone, 'wayStone'], [band, light, 'wayBand'], [kerb, ring, 'wayKerb']])) {
       const o = new THREE.Mesh(g, m);
       o.position.set(s.x, s.y, s.z);
       o.rotation.y = s.yaw;
@@ -31,7 +33,7 @@ export function stoneMeshes(W) {
       out.push(o);
     }
     const label = nameSprite('Камень пути'); // (its name over it, as a portal's)
-    label.position.set(s.x, s.y + L.h + L.over, s.z);
+    label.position.set(s.x, s.y + (s.great ? HARBOUR.stone.h : L.h) + L.over, s.z);
     out.push(label);
   }
   return out;

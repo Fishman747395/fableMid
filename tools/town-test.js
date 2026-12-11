@@ -229,7 +229,9 @@ test('it plays out: its creatures felled, its reward is hers and told (a chest\'
   assert.ok(sim.hero.xp > xp || sim.hero.lvl > 3, 'she earned nothing');
   play(sim, ROAD_EVENTS.linger + 1);
   assert.equal(sim.roadEvents.it, null, 'it lingers on');
-  assert.ok(sim.roadEvents.next >= ROAD_EVENTS.every[0], 'the next one is not a way off');
+  // (the way she ran on to the trip's next point after it began is counted as it ends, road-events.js `was`: the points are 4 of the road's apart)
+  const ran = Math.max(...along.slice(1).map((p, k) => flat(p, along[k])));
+  assert.ok(sim.roadEvents.next >= ROAD_EVENTS.every[0] - ran - 2, 'the next one is not a way off');
 });
 
 test('left behind, it is over: its creatures are gone and nothing is told', () => {

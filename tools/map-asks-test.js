@@ -62,6 +62,7 @@ const ISLE_ONLY = {
   dailyArenas: 'the daily boss\'s arenas over the island\'s sea (daily-arena.js): reached only from the stone, which the old world has not',
   drill: 'the drill line of dummies (island-drill.js): the island\'s; the page names them (client/drill-names.js) where a map has one',
   begin: 'where the game begins on the island, by the drill line (island-drill.js); the old world begins at its HQ (map.js startOf)',
+  harbour: 'the ruined port where the game begins on the big island (island-harbour.js): the island\'s alone; read only behind `W.harbour` (beach-scatter.js, client/beach-dress.js, client/harbour-view.js)',
   beginCar: 'her car where the island\'s game begins (island-drill.js); the old world\'s waits by its HQ (map.js carStartOf)',
   island: 'the generated world: the page draws its far land and its water from it (client/island.js), built only there (game.js)',
   start: 'a map that says where the game begins: map.js startOf asks `W.start ||`', carStart: 'as `start`: map.js carStartOf',
@@ -103,6 +104,7 @@ const NOOB_ONLY = {
 // What the big island has and the trainee island has not: asked only behind a guard, or by the big island's own builders.
 const NOT_NOOB = {
   begin: 'the big island\'s drill line (island-drill.js): map.js startOf asks `W.begin || W.start`', beginCar: 'as `begin`: map.js carStartOf',
+  harbour: 'the big island\'s ruined port (island-harbour.js): asked only behind `W.harbour`',
   lotCut: 'the places\' lots levelled into the land: island-land.js asks `W.lotCut ?`',
   mine: 'the mine\'s door: the big island\'s alone (island.js)',
   dunDoors: 'the dungeons\' doors of the plan: the big island\'s alone (island-doors.js)',

@@ -310,13 +310,20 @@ export class BeachDress {
     const R = LOOK.ring;
     this.ringMat = new THREE.MeshBasicMaterial({ color: R.color, transparent: true, opacity: R.day, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     for (const s of stonesOf(W)) {
-      if (Math.hypot(s.x - S.x, s.z - S.z) > BEACH.r) continue;
+      if (Math.hypot(s.x - S.x, s.z - S.z) > BEACH.r || s.great) continue; // (the port's great stone has its own platform and light: harbour-view.js)
       const ring = new THREE.Mesh(new THREE.RingGeometry(WAYSTONES.r + R.r[0], WAYSTONES.r + R.r[1], 40).rotateX(-Math.PI / 2), this.ringMat);
       ring.position.set(s.x, s.y + LOOK.lift * 2, s.z);
       this.root.add(ring);
     }
     scene.add(this.root);
     glow.add(this.lights);
+    // ---- the ruined port where the game begins (a map with W.harbour): its view's code and files come after the game's
+    // own (the start screen waits for them as for a file: stream.hold), in the scene once its shaders are built
+    /** @type {import('./harbour-view.js').HarbourView | null} */
+    this.harbour = null;
+    if (W.harbour)
+      stream.hold(import('./harbour-view.js').then(m => m.harbourView(W)).then(v => v && stream.built(v.things).then(() => (scene.add(v.root), glow.add(v.glow), (this.harbour = v)))))
+        .catch(e => console.warn('the harbour did not come:', e && e.message));
     this.counts = { grass: D.grass.length, bits: D.bits.length, stones: D.rocks.length, wood: D.wood.length, lights: heads.length };
   }
 
@@ -384,6 +391,7 @@ export class BeachDress {
 
   /** A frame: the grass sways, the lights by the night's share (0 by day .. 1). @param {number} night @param {number} t  s */
   update(night, t) {
+    if (this.harbour) this.harbour.update(night, t);
     if (!this.on) return;
     this.time.value = t;
     // (the halos are of what glows: while any of it is seen the glow's pass is drawn, so by day they are hidden; for
