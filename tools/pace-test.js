@@ -11,7 +11,7 @@ import { ISLE } from '../shared/config/island.js';
 import { Sim } from '../shared/sim.js';
 import { setClass } from '../shared/classes.js';
 import { isFree } from '../shared/map.js';
-import { hopefulsOf, hopefulAt } from '../shared/hope-village.js';
+import { hopefulsOf, hopefulAt } from '../shared/hope-hopefuls.js';
 import { setLevel } from '../shared/progress.js';
 import { NOOB } from '../shared/config/noob.js';
 import { toFrame } from '../shared/hope-town.js';

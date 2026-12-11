@@ -162,7 +162,7 @@ export function buildNoob(seed = N.seed) {
   W.noob = { name: N.name, places: { ...Object.fromEntries(places.map(p => [p.key, { x: p.x, z: p.z, y: p.y, r: p.r, yaw: p.yaw }])), gate: { ...gate, y: ground(gate.x, gate.z), yaw: 0 } }, chest: { x: chest.x, z: chest.z, y: ground(chest.x, chest.z) }, pier, ship };
 
   // ---- what the big island has and this one has not: none of each
-  Object.assign(W, { villas: [], glens: [], nooks: [], town: null, hope: null, hopeTown: null, stops: [], stopLinks: {}, settlements: [], questPlaces: [], course: null, dailyStone: null, dailyArenas: [] });
+  Object.assign(W, { villas: [], glens: [], nooks: [], town: null, hope: null, hopeTown: null, hopeWall: null, stops: [], stopLinks: {}, settlements: [], questPlaces: [], course: null, dailyStone: null, dailyArenas: [] });
   W.props = { list: [], cell: () => NONE };
   W.underAt = () => null;
   return W;

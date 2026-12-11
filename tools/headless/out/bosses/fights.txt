@@ -1,0 +1,21 @@
+boss      kind              lv   health    blow   class    gear        outcome   secs   her least health   boss left
+hope      wispBlue          10   2022      46     archer   blue 10     won       4      100 % of 945      0 %
+hope      wispBlue          10   2022      46     blade    blue 10     won       10      85 % of 945      0 %
+meadows   wolf              18   4097      47     archer   blue 10     won       12      84 % of 1108     0 %
+meadows   wolf              18   4097      47     blade    blue 10     won       15      84 % of 1108     0 %
+desert    salamander        30   14865     113    archer   blue 30     won       26      72 % of 1498     0 %
+desert    salamander        30   14865     113    blade    blue 30     won       40      67 % of 1498     0 %
+woods     centaur/f1        30   16634     139    archer   blue 30     won       26      65 % of 1498     0 %
+woods     centaur/f1        30   16634     139    blade    blue 30     won       44      35 % of 1498     0 %
+tundra    wolf/ice          40   29027     150    archer   red 50      won       44      70 % of 2470     0 %
+tundra    wolf/ice          40   29027     150    blade    red 50      won       48      78 % of 2470     0 %
+ice       dragon/f1         55   55153     349    archer   red 50      won       48      58 % of 2831     0 %
+ice       dragon/f1         55   55153     349    blade    red 50      won       81      13 % of 2831     0 %
+swamps    naga              45   46323     219    archer   red 50      FELL      43       0 % of 2590     38 %
+swamps    naga              45   46323     219    blade    red 50      won       69      37 % of 2590     0 %
+crags     djinn             60   92781     373    archer   red 75      won       73      65 % of 3530     0 %
+crags     djinn             60   92781     373    blade    red 75      won       124     62 % of 3530     0 %
+heart     deathTyrant       100  867776    1630   archer   red 100     FELL      15       0 % of 5251     97 %
+heart     deathTyrant       100  867776    1630   blade    red 100     FELL      9        0 % of 5251     99 %
+super     dragon            100  2266290   1485   archer   red 100     FELL      24       0 % of 5251     98 %
+super     dragon            100  2266290   1485   blade    red 100     FELL      14       0 % of 5251     99 %

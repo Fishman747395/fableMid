@@ -99,6 +99,7 @@ import { apartAll, nearPacks } from './monster-space.js';
  * @property {number} [worth]  one of a crowd (a villa's): the share of a kill's experience it gives
  * @property {boolean} [dun]  one of a den (a dungeon's: the mine's, the deep dungeons'): its things drop oftener, rarer (config/dungeon.js DEN.pay)
  * @property {boolean} [dummy]  a dummy of the drill line (island-drill.js): it stands, strikes nobody, gives nothing, is seen by every level
+ * @property {number} [field]  a field boss (field-bosses.js): 1 a land's, 2 the island's super boss; its thing and its card are its sort's (config/field-boss.js)
  * @property {true} [shared]  online only: it is the room's creature, in her game as a body (herd.js Beast)
  * @property {number} grade  how strong it is for its kind and level (config/dungeon.js GRADES): 0 the open world's, 1-2 a
  *   dungeon's (2 seasoned), 3 a warden, 4 a dungeon's final boss. A dungeon's creature's `home` carries its leash, how near
@@ -588,7 +589,7 @@ export class Monsters {
           if (H.i + H.dir < 0 || H.i + H.dir >= H.way.length) H.dir = -H.dir;
           H.i += H.dir;
         }
-      } else goTo(W, m, tx, tz, m.speed * DEN.patrol, dt);
+      } else goTo(W, m, tx, tz, m.speed * (H.pace || DEN.patrol), dt); // (a field boss walks at a pace of its own: field-bosses.js)
       H.x = m.x;
       H.z = m.z;
       return;
@@ -712,17 +713,17 @@ export class Monsters {
     // a leader's rage: under each mark of its health it strikes the oftener
     const stage = m.boss ? RAID.stages.filter(share => m.hp <= m.max * share).length : 0;
     if (stage > m.stage && m.hp > 0) (m.stage = stage), this.sim.tell('raidStage', { stage });
-    if (m.hp <= 0) {
-      m.dead = MON.corpse;
-      m.swing = m.slam = -1;
-      if (!m.dummy) {
-        // (a dummy gives nothing: no thing, no card, no experience, no task's kill)
-        this.sim.loot.drop(m);
-        this.sim.pet.gain(m);
-        this.sim.raid.fell(m);
-        killed(this.sim, m); // (her experience: progress.js)
-      }
-    }
+    if (m.hp <= 0) this.fall(m);
     return took;
+  }
+
+  /** A creature falls. hers: its things, its experience and a task's kill are hers (a town's defenders may fell one that is not: hope-guards.js). */
+  fall(m, hers = true) {
+    m.dead = MON.corpse;
+    m.swing = m.slam = -1;
+    if (m.dummy) return; // (a dummy gives nothing: no thing, no card, no experience, no task's kill)
+    if (hers) this.sim.loot.drop(m), this.sim.pet.gain(m);
+    this.sim.raid.fell(m);
+    if (hers) killed(this.sim, m); // (her experience: progress.js)
   }
 }

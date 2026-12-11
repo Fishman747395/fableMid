@@ -162,7 +162,7 @@ export class Online {
         // (just come or just risen, nothing hurts her for a while: said, or her arrows would seem to do nothing)
         // (her PvP on: a red sword and a red name, rivals.js stepPvp; the stream's bot: «бот», its shield: bot-guard.js)
         const h = o.view.hero, who = o.pv ? '⚔ ' + o.name : o.name, me = `${o.bot ? 'бот · ' : ''}${who} · ур. ${h.lvl || 1}`;
-        const line = h.dead > 0 ? `${me} · повержен(а)` : h.aegis > 0 ? `${me} · неуязвим ещё ${clockOf(h.aegis)}` : h.safe > 0 ? `${me} · неуязвим(а) ${Math.ceil(h.safe)} с` : me;
+        const line = h.dead > 0 ? `${me} · повержен(а)` : h.aegis > 0 ? `${me} · неуязвим ещё ${clockOf(h.aegis)}` : h.safe > 0.1 ? `${me} · неуязвим(а) ${Math.ceil(h.safe)} с` : me; // (0.1: the standing peace of a walled town is no countdown, hope-wall.js keepSafe)
         if (d.name.textContent !== line) d.name.textContent = line;
         d.tag.classList.toggle('pvp', o.pv);
         d.tag.classList.toggle('bot', o.bot);

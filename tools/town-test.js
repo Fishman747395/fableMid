@@ -9,6 +9,7 @@
 // road ahead of her as she runs along it, is won when its creatures are felled (its reward hers, told) or is over
 // unmet when she leaves it behind; the same trip, the same happenings. Nothing uses luck.
 import assert from 'node:assert/strict';
+import { HOPE_WALL } from '../shared/config/hope-town.js';
 import { TOWN } from '../shared/config/town.js';
 import { ISLE } from '../shared/config/island.js';
 import { HERO } from '../shared/config/core.js';
@@ -85,10 +86,16 @@ test('the same seed builds the same town: its place, its plan, every box', () =>
 test('a bot runs by her keys from Город Надежды\'s square into the town\'s plaza: no spot she is stuck at', () => {
   const sim = alone(), S = W.sites.find(s => s.key === ISLE.home).rise;
   stand(sim, S.x, S.z, S.yaw);
-  const r = runTo(sim, { x: mid.x + 6, z: mid.z + 6 }, 60);
-  assert.ok(r.ok, r.none ? 'no way from the start to the plaza' : `stuck at ${r.at.x.toFixed(1)}, ${r.at.z.toFixed(1)} on her way to the plaza`);
-  console.log(`      from the start to the plaza: ${Math.round(r.secs)} s on foot`);
-  assert.ok(r.secs < 120, `${Math.round(r.secs)} s from the village's square to the plaza: not by the village`);
+  // (Город Надежды is walled, hope-wall.js: her way leads along the main street and the Tract out of its one gate, then
+  // round the wall; the portals' court by the gate is not walked through, a ring would take her away)
+  const H = W.hopeWall, road = W.roads.find(q => q.id === 'tract').pts, out = [];
+  for (let i = road.length - 1; i >= 0 && Math.hypot(road[i][0] - H.x, road[i][1] - H.z) < H.out + 40; i -= 3) out.push({ x: road[i][0], z: road[i][1] });
+  const first = runTo(sim, out[0], 20), gate = first.ok ? follow(sim, out.slice(1)) : first;
+  assert.ok(gate.ok, `stuck at ${gate.at.x.toFixed(1)}, ${gate.at.z.toFixed(1)} on her way out of the gate`);
+  const r = runTo(sim, { x: mid.x + 6, z: mid.z + 6 }, H.out + 60), secs = first.secs + gate.secs + r.secs;
+  assert.ok(r.ok, r.none ? 'no way from the gate to the plaza' : `stuck at ${r.at.x.toFixed(1)}, ${r.at.z.toFixed(1)} on her way to the plaza`);
+  console.log(`      from the start to the plaza: ${Math.round(secs)} s on foot`);
+  assert.ok(secs < 240, `${Math.round(secs)} s from the village's square to the plaza: not by the village`);
 });
 
 test('a bot runs through every outer block from the plaza and back: into its yard or its street, by her keys, no spot she is stuck at', () => {
@@ -184,10 +191,15 @@ const tract = W.roads.find(r => r.id === 'tract'), S0 = startOf(W);
 let i0 = 0;
 tract.pts.forEach((p, i) => flat({ x: p[0], z: p[1] }, S0) < flat({ x: tract.pts[i0][0], z: tract.pts[i0][1] }, S0) && (i0 = i));
 const along = [];
-for (let i = i0; i < tract.pts.length && tract.len[i] - tract.len[i0] < 2500; i += 4) along.push({ x: tract.pts[i][0], z: tract.pts[i][1] });
-// (the Tract is 1.8 km long: the trip goes on up the west way, to 2.5 km in all)
-const west = W.roads.find(r => r.id === 'west');
-for (let i = 4; i < west.pts.length && west.len[i] < 2500 - (tract.len.at(-1) - tract.len[i0]); i += 4) along.push({ x: west.pts[i][0], z: west.pts[i][1] });
+// (the Tract goes on through the gate of Город Надежды: the trip leaves it where the ring road does, before the gate, goes
+// round the wall by the ring road and on up the west way, to 2.5 km in all)
+const ring = W.roads.find(r => r.id === HOPE_WALL.ring.id), west = W.roads.find(r => r.id === 'west');
+let iw = tract.pts.length - 1;
+tract.pts.forEach((p, i) => Math.hypot(p[0] - ring.pts[0][0], p[1] - ring.pts[0][1]) < Math.hypot(tract.pts[iw][0] - ring.pts[0][0], tract.pts[iw][1] - ring.pts[0][1]) && (iw = i));
+for (let i = i0; i <= iw && tract.len[i] - tract.len[i0] < 2500; i += 4) along.push({ x: tract.pts[i][0], z: tract.pts[i][1] });
+for (let i = 2; i < ring.pts.length; i += 4) along.push({ x: ring.pts[i][0], z: ring.pts[i][1] });
+const ran = tract.len[iw] - tract.len[i0] + ring.len[ring.len.length - 1];
+for (let i = 4; i < west.pts.length && west.len[i] - west.len[1] < 2500 - ran; i += 4) along.push({ x: west.pts[i][0], z: west.pts[i][1] });
 /** A game with the happenings on (or not), her level counting; she runs along the Tract until `stop` says so. */
 function trip(on = true, stop = () => false) {
   const sim = alone();

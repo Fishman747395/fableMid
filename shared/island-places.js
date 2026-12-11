@@ -147,7 +147,7 @@ function siteOf(W, p, T, seed) {
     const q = along(rd, s);
     if (q.deck || along(rd, Math.max(0, s - T.r)).deck || along(rd, Math.min(total, s + T.r)).deck) continue;
     const mine = (p.x - q.x) * -q.tz + (p.z - q.z) * q.tx >= 0 ? 1 : -1; // (the plan's place is on this side of the road)
-    for (const side of [mine, -mine]) {
+    for (const side of S.side && S.side[p.key] ? [S.side[p.key]] : [mine, -mine]) { // (a place whose side of its road is said: config/island.js)
       const nx = -q.tz * side, nz = q.tx * side, x = q.x + nx * off, z = q.z + nz * off;
       if (Math.abs(x) > ISLE.edge - reach || Math.abs(z) > ISLE.edge - reach) continue;
       if (p.face && W.sites.some(o => hypot(o.x - x, o.z - z) < o.r + T.r + HAMLET.lots)) continue; // (a settlement's lot keeps off the places laid before it)
@@ -186,6 +186,7 @@ function crossroadsBy(W, h) {
     for (const e of [0, rd.pts.length - 1]) {
       const [x, z] = rd.pts[e], d = hypot(x - h.x, z - h.z);
       if (d >= bd || W.sites.some(s => hypot(s.x - x, s.z - z) < HAMLET.apart * 0.7)) continue;
+      if (Object.values(W.cities).some(c => c.keep && hypot(c.x - x, c.z - z) < c.keep + HAMLET.lots)) continue; // (not under a walled town's wall)
       const on = W.roads.some(o => o !== rd && !o.rail && !o.mouth && o.pts.some(q => hypot(q[0] - x, q[1] - z) < o.w / 2 + 12));
       if (on) (bd = d), (best = { x, z });
     }

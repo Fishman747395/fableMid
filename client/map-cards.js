@@ -113,6 +113,7 @@ export function cardOf(m, sim, camps) {
   if (m.k === 'pet' && sim.pet.it) return { title: 'Питомец', lines: [`${beastOf(sim.pet.it.kind, sim.pet.it.sub).name} · ур. ${sim.pet.it.lvl}`] };
   if (m.k === 'boss' && sim.raid.on) return { title: 'Вторжение', lines: [`${SPECIES[sim.raid.on.boss.kind].name} · ранг ${sim.raid.on.boss.tier}`] };
   if (m.k === 'mob') return { title: 'Вторжение', lines: [] };
+  if (m.k === 'field') return { title: m.name, lines: [m.sup ? 'Супербосс острова' : 'Полевой босс', `ур. ${m.lv} · ранг ${m.tier}`] };
   if (m.k === 'cop') return { title: 'Полиция', lines: [] };
   return null;
 }
@@ -122,7 +123,7 @@ export function cardOf(m, sim, camps) {
 const SCALES = [50, 100, 200, 500, 1000, 2000, 5000]; // m the scale's bar may stand for
 // what the keys do, and what the marks are
 const KEYS = isTouch() ? ['Тащи карту пальцем', 'Два пальца — масштаб', '✕ — закрыть карту'] : ['ЛКМ — тащить карту', 'Колёсико, + и − — масштаб', 'Пробел, средняя кнопка — к себе', 'M — закрыть карту']; // (a phone: client/touch.js)
-const LEGEND = [['her', 'Ты'], ['car', 'Твоя машина'], ['quest', 'Цель задания'], ['giver', 'Даёт задание (!), ждёт тебя (?)'], ['site', 'Город, деревня'], ['door', 'Подземелье, портал'], ['mark', 'Достопримечательность'], ['camp', 'Лагерь монстров'], ['raid', 'Вторжение'], ['pet', 'Питомец']];
+const LEGEND = [['her', 'Ты'], ['car', 'Твоя машина'], ['quest', 'Цель задания'], ['giver', 'Даёт задание (!), ждёт тебя (?)'], ['site', 'Город, деревня'], ['door', 'Подземелье, портал'], ['mark', 'Достопримечательность'], ['camp', 'Лагерь монстров'], ['raid', 'Вторжение'], ['field', 'Полевой босс'], ['pet', 'Питомец']];
 const box = (g, x, y, w, h, r) => (g.beginPath(), g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h));
 
 /**
@@ -190,7 +191,7 @@ export function paintLegend(g, v, tiers, M, tierColor) {
   g.fillText(m >= 1000 ? `${m / 1000} км` : `${m} м`, x + pad + len + 8, cy);
   cy += 22;
   // the marks, in two columns
-  const fills = { her: M.her, car: M.car, quest: M.quest, giver: M.quest, site: M.site, door: M.door, mark: M.landmark, camp: tierColor(tiers[tiers.length - 1] || 'D'), raid: M.raid, pet: M.pet };
+  const fills = { her: M.her, car: M.car, quest: M.quest, giver: M.quest, site: M.site, door: M.door, mark: M.landmark, camp: tierColor(tiers[tiers.length - 1] || 'D'), raid: M.raid, field: M.field[0], pet: M.pet };
   LEGEND.forEach(([k, text], i) => {
     const lx = x + pad + (i % 2) * col, ly = cy + Math.floor(i / 2) * row, ix = lx + 7;
     g.beginPath();

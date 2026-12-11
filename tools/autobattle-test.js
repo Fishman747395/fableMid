@@ -179,12 +179,15 @@ test('the rings that take her elsewhere (the mine\'s door, the portals to the ol
   assert.ok(way && way.every(p => flat(p, door) > door.r + B.rings.keep - 1.5), `her way by the door: ${JSON.stringify(way)}`);
   // (her keys: straight at a ring from 2.5 m, turned straight out; along it from within its keep, never nearer; F by a way to another map: none; no blow, no spell, no dash by one)
   const sim = heroine(), h = sim.hero;
-  Object.assign(h, { x: portal.x + portal.r + 0.6, z: portal.z, y: portal.y });
-  let k = guard(sim, { ...NO_INPUT, mx: -1, mz: 0, use: true, attack: true, spell: 'lunge', dash: true });
-  assert.ok(k.mx > 0.9 && !k.use && !k.attack && !k.spell && !k.dash, `her keys by the portal: ${JSON.stringify(k)}`);
-  Object.assign(h, { x: portal.x + portal.r + 4, z: portal.z });
-  k = guard(sim, { ...NO_INPUT, mx: -0.6, mz: 0.8 });
-  assert.ok(k.mx >= -1e-9 && k.mz > 0.7, `her walk along the portal's keep: ${JSON.stringify(k)}`);
+  // (before the ring, as it looks: the portals stand in a line in their court, hope-town.js, a keep's width apart, so
+  // out of one sideways is into the next one's keep; `t`: along the line, away from the others)
+  const fx = Math.sin(portal.yaw), fz = Math.cos(portal.yaw), next = RING.find(p => p !== portal && p.map && flat(p, portal) < 12), tx = next ? (portal.x - next.x) / flat(next, portal) : -fz, tz = next ? (portal.z - next.z) / flat(next, portal) : fx;
+  Object.assign(h, { x: portal.x + fx * (portal.r + 0.6), z: portal.z + fz * (portal.r + 0.6), y: portal.y });
+  let k = guard(sim, { ...NO_INPUT, mx: -fx, mz: -fz, use: true, attack: true, spell: 'lunge', dash: true });
+  assert.ok(k.mx * fx + k.mz * fz > 0.9 && !k.use && !k.attack && !k.spell && !k.dash, `her keys by the portal: ${JSON.stringify(k)}`);
+  Object.assign(h, { x: portal.x + fx * (portal.r + 4), z: portal.z + fz * (portal.r + 4) });
+  k = guard(sim, { ...NO_INPUT, mx: -0.6 * fx + 0.8 * tx, mz: -0.6 * fz + 0.8 * tz });
+  assert.ok(k.mx * fx + k.mz * fz >= -1e-9 && k.mx * tx + k.mz * tz > 0.7, `her walk along the portal's keep: ${JSON.stringify(k)}`);
   assert.ok(!guard(sim, { ...NO_INPUT, use: true }).use === (portal.r + 4 < B.rings.use), 'F by a portal');
   // (her car stopped by a ring at a drive's end: on a little first, never out by it; clear of it: out)
   const s3 = heroine(), c = s3.car, b3 = new AutoBattle(s3);

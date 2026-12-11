@@ -193,11 +193,11 @@ function ground(W, t) {
   const M = T.main, Ln = LOOK.line, main = t.streets.find(s => s[4] === 'main'), mark = (a0, b0, a1, b1, c) => lay(lines, W, t, boxOf(t, a0, b0, a1, b1), L.line, c);
   if (main)
     for (let a = main[0] + 2; a < main[2] - Ln.dash; a += Ln.dash + Ln.gap) {
-      if (Math.abs(Math.abs(a) - T.cross.at) < T.cross.road + 3) continue;
+      if (T.cross.at.some(o => Math.abs(Math.abs(a) - o) < T.cross.road + 3)) continue;
       mark(a, -Ln.w / 2, a + Ln.dash, Ln.w / 2, white);
       for (const e of [-1, 1]) mark(a, e * (M.road - T.park) - Ln.w / 3, a + Ln.dash * 0.6, e * (M.road - T.park) + Ln.w / 3, white);
     }
-  for (const za of [-T.cross.at - T.cross.road - 3.5, T.cross.at + T.cross.road + 0.5, -2]) for (let b = -M.road + 0.3; b < M.road - 0.3; b += Ln.zebra * 2) mark(za, b, za + 3, b + Ln.zebra, white);
+  for (const za of [-T.cross.at[0] - T.cross.road - 3.5, T.cross.at[0] + T.cross.road + 0.5, -2]) for (let b = -M.road + 0.3; b < M.road - 0.3; b += Ln.zebra * 2) mark(za, b, za + 3, b + Ln.zebra, white);
   const out = [];
   for (const [heap, mat] of [[road, groundMaterial(6)], [walk, groundMaterial(4)], [square, groundMaterial(3, 'ground-setts')], [lines, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -28 })], [kerbs, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })]]) {
     if (!heap.pos.length) continue;

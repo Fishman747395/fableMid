@@ -333,7 +333,7 @@ export function buildGrapelz(seed = N.seed) {
   growForest(W);
   growTrees(W);
   kits(W, G, () => {});
-  Object.assign(W, { villas: [], glens: [], nooks: [], town: null, hope: null, hopeTown: null, stops: [], stopLinks: {}, settlements: [], questPlaces: [], course: null, dailyStone: null, dailyArenas: [] });
+  Object.assign(W, { villas: [], glens: [], nooks: [], town: null, hope: null, hopeTown: null, hopeWall: null, stops: [], stopLinks: {}, settlements: [], questPlaces: [], course: null, dailyStone: null, dailyArenas: [] });
   W.props = { list: [], cell: () => NONE };
   W.underAt = () => null;
 

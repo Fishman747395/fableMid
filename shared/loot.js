@@ -16,6 +16,7 @@ import { rng } from './noise.js';
 import { SLASH, MANA } from './config/core.js';
 import { FIGHT, LOOT, SLOTS, AFFIX, TIER, TIERS, SPECIES, CARDS, DROPS } from './config/bestiary.js';
 import { DEN } from './config/dungeon.js';
+import { FIELD_BOSS } from './config/field-boss.js';
 import { tierIndex, kindsOf } from './monsters.js';
 import { grow, sees } from './progress.js';
 import { Enchant, enchantK } from './enchant.js';
@@ -108,15 +109,17 @@ export class Loot {
     this.sim.book.fell(m);
     if (this.sim.pet.tames(m)) return void this.sim.book.tamed(m); // (it bore her mark and luck tamed it: it rises as her pet, and leaves nothing)
     const ti = tierIndex(m.tier), D = this.sim.drops.on ? this.sim.drops : null, R = this.fate || this.random; // (D: on the ground by the body)
-    if (m.boss || R() < CARDS.drop[ti] * (1 + this.bonus.card)) {
-      const kind = m.boss ? m.kind : this.cardOf(m);
+    // (a leader: always, of its own kind; a field boss by its sort: the super boss as a leader, a land's as any creature, config/field-boss.js)
+    const B = m.field ? FIELD_BOSS.sorts[m.field] : null, sure = B ? B.card : m.boss;
+    if (sure || R() < CARDS.drop[ti] * (1 + this.bonus.card)) {
+      const kind = sure ? m.kind : this.cardOf(m);
       D ? D.card(kind, m) : this.card(kind);
     }
     this.enchant.drop(m); // (a cube now and then: where drops lie on the ground)
     let it = null;
     // (one of a den, a dungeon's: oftener, and its colour as from the tier over its own, as an elite's: DEN.pay)
     const elite = (m.grade || 0) >= LOOT.elite, up = Math.max(elite ? 1 : 0, m.dun ? DEN.pay.up : 0);
-    if (m.boss) it = this.roll(Math.max(LOOT.leaderTier, this.tier(Math.min(4, ti + 1), R)), TIER[m.tier].lv, R);
+    if (m.boss) it = this.roll(Math.max(B ? B.least : LOOT.leaderTier, this.tier(Math.min(4, ti + 1), R)), TIER[m.tier].lv, R);
     else if (R() < LOOT.item[ti] * (m.dun ? DEN.pay.drop : 1) || elite) it = this.roll(this.tier(Math.min(4, ti + up), R), TIER[m.tier].lv, R);
     if (it) D ? D.item(it, m) : this.take(it);
   }

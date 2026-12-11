@@ -78,7 +78,7 @@ import { JournalView } from './journal.js';
 import { AutoView } from './autobattle.js';
 import { MapZone } from './map-zone.js';
 import { NpcViews } from './npc-view.js';
-import { HopeVillage } from './hope-village.js';
+import { hopeLate } from './hope-late.js';
 import { isDeveloper, devLine } from './dev.js';
 import { stream, PRIO } from './stream-loader.js';
 import { Loading } from './loading.js';
@@ -167,6 +167,7 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   if (net) sim.noob.mirror = true; // (the trainee island's lessons are judged by her game on the server: shared/noob.js)
   sim.drops.on = true; // (what kills leave lies on the ground: shared/drops.js; online it lies in her game on the server, and her page is sent it: link.js)
   sim.roadEvents.on = !net; // (the road's happenings, alone: shared/road-events.js)
+  if (!net) sim.bosses.begin(); // (the field bosses, alone: shared/field-bosses.js; their ways are worked out now, not in her first step)
   // (the start screen's way to the other game: alone → online, online → alone; a click on it is no click into the game)
   // (where the game is online only, the public server, there is no other game to go to)
   Object.assign(document.getElementById('mode'), { href: net ? (onlineOnly() ? './?solo' : './') : './?online', textContent: net ? 'Одиночная игра' : 'Играть онлайн — с другими игроками', hidden: false, onclick: e => e.stopPropagation() });
@@ -261,8 +262,6 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const night = atmo.look.lights ? new NightLights(scene, W, atmo.look.lights, models.cars) : null; // the city's lights (and her headlights: a light the shaders are built with from the first frame)
   const heroView = new HeroView(scene, models.hero, models.fine);
   const folk = Object.values(npcs.people).map(p => p.at), gaze = { x: 0, y: 0, z: 0 }; // (whom she may look at while she stands: hero-life.js)
-  const hopeVillage = new HopeVillage(scene, W, models.hero, atmo.look.lights ? atmo.look.lights.neon : null); // the village of Hope alive: its would-be heroes, its board and signpost
-  gfx.add(hopeVillage); // (its walls' dress by the preset)
   const carViews = new CarViews(scene, models.cars);
   const cityLife = new CityLifeView(scene); // a real city's people and trams (city-life-view.js; their models come after the game has begun)
   const dummyViews = sim.dummies.map(d => new DummyView(scene, d));
@@ -271,6 +270,8 @@ export async function startGame({ renderer, scene, camera, sun }, canvas, hud) {
   const glow = new Glow(renderer, scene, camera); // what is of magic and of a blow shines (not on the lowest graphics)
   monsterViews.glow = glow.root; // (the spirits' sparks and lights are of what glows: wisp-fx.js)
   gfx.add(glow);
+  const hopeVillage = hopeLate(scene, W, models.hero, atmo.look.lights ? atmo.look.lights.neon : null, glow.root, sim, !net); // the village of Hope alive (its would-be heroes, its board and signpost), the town, its wall and gate: all fetched after the game has begun
+  gfx.add(hopeVillage); // (its walls' dress by the preset)
   const beach = W.begin && !old ? new (await import('./beach-dress.js')).BeachDress(scene, W, glow.root) : null; // the beach where the game begins: its grass, shells, stones, tracks, signpost and lights (client/beach-dress.js)
   if (beach) gfx.add(beach);
   const fightFx = new FightFx(glow.root, new Numbers(scene), document.getElementById('flash')); // the look of a blow

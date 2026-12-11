@@ -19,6 +19,7 @@ import { TIERS, LOOT } from '../shared/config/bestiary.js';
 import { sees } from '../shared/progress.js';
 import { placesOf, campsOf, campName, cardOf, homeKey, paintCard, paintLegend, sideMarks } from './map-cards.js';
 import { PAINT, IslePictures, paintWorld, paintCity } from './map-paint.js';
+import { fieldMarks } from './field-boss-words.js';
 
 // The map's own numbers (the picture's, not the game's; how the world is painted: map-paint.js PAINT).
 // zoom: m across the screen's shorter side, from the nearest to the farthest the map may be; opened at the one
@@ -34,7 +35,7 @@ export const MAP = {
   // paint: ms a frame the island's pictures may take while the game stands (the start screen, the pause) and while
   // the map is open (a step of a picture at least: the coarser pictures show meanwhile)
   paint: { still: 40, open: 4 },
-  her: '#ffffff', car: '#4aa3ff', pet: '#7dffa0', raid: '#ff8a1a', cops: ['#ff3030', '#3a6bff'],
+  her: '#ffffff', car: '#4aa3ff', pet: '#7dffa0', raid: '#ff8a1a', field: ['#ff2a1a', '#b040ff'], cops: ['#ff3030', '#3a6bff'],
   player: '#ff5ad1', // online: another player (shared/rivals.js)
   pvp: '#ff2020', // online: another player with her PvP on
   quest: '#ffd76a', // where her task leads (shared/quests.js)
@@ -80,6 +81,7 @@ export function marksOf(sim) {
     for (const m of R.mob) if (!m.dead && !m.gone) out.push({ k: 'mob', x: m.x, z: m.z });
     if (!R.boss.gone) out.push({ k: 'boss', x: R.boss.x, z: R.boss.z });
   }
+  out.push(...fieldMarks(sim)); // (the field bosses that walk now, where each is: field-boss-words.js)
   const p = sim.pet.it;
   if (p && !p.riding) out.push({ k: 'pet', x: p.x, z: p.z });
   if (p && p.post) out.push({ k: 'post', x: p.post.x, z: p.post.z });
@@ -471,6 +473,7 @@ export class WorldMap {
       if (m.k === 'pack') this.camps.has(homeKey(m.x, m.z)) ? camp(m.x, m.z, tierColor(m.tier)) : dot(m.x, m.z, P * 0.75, tierColor(m.tier));
       else if (m.k === 'mob') dot(m.x, m.z, M * 0.45, MAP.raid);
       else if (m.k === 'boss') (dot(m.x, m.z, M * 2.2 * pulse, '#0000', MAP.raid), dot(m.x, m.z, M, MAP.raid));
+      else if (m.k === 'field') (dot(m.x, m.z, M * (m.sup ? 2.8 : 2.2) * pulse, '#0000', MAP.field[m.sup ? 1 : 0]), dot(m.x, m.z, M * (m.sup ? 1.3 : 1), MAP.field[m.sup ? 1 : 0]));
       else if (m.k === 'post') dot(m.x, m.z, M * 0.9, '#0000', MAP.pet);
       else if (m.k === 'pet') dot(m.x, m.z, M * 0.7, MAP.pet);
       else if (m.k === 'quest') (dot(m.x, m.z, M * 2.6 * pulse, '#0000', MAP.quest), dot(m.x, m.z, M * 1.1, MAP.quest));

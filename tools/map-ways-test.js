@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { Sim, NO_INPUT } from '../shared/sim.js';
 import { isFree } from '../shared/map.js';
 import { arrivalOf } from '../shared/map-ways.js';
+import { inWall } from '../shared/hope-wall.js';
 import { MAP_WAYS } from '../shared/config/map-ways.js';
 import { MINE } from '../shared/config/mine.js';
 import { NEON } from '../shared/config/neon.js';
@@ -26,16 +27,17 @@ function into(sim, p, most = 2) {
   return h;
 }
 
-test('the island: two portals at the plan\'s place by Город Надежды, to Minsk and to Warsaw of the old world, standing free, off the road, outside the town\'s own round, facing the town', () => {
+test('the island: two portals in their court inside Город Надежды\'s wall, to Minsk and to Warsaw of the old world, standing free, off the road, clear of the houses, facing the main street', () => {
   const R = ways(ISLE), S = ISLE.byHope.portals, hope = ISLE.cities.hope;
   assert.deepEqual(R.map(p => [p.key, p.map, p.name]), MAP_WAYS.cities.map(c => [c.key, 'world', c.name]));
-  assert.ok(flat(S, hope) > hope.r + 50 && flat(S, hope) < 700, `the plan's place of the portals is ${flat(S, hope).toFixed(0)} m from the town's middle`);
+  // (the portals stand inside the wall, in their court by the gate: hope-town.js `court`, hope-wall.js)
+  assert.ok(S === ISLE.hopeTown.court && flat(S, hope) < hope.r && inWall(ISLE, S.x, S.z), `the place of the portals is ${flat(S, hope).toFixed(0)} m from the town's middle`);
   for (const p of R) {
     const d = flat(p, S);
     assert.ok(d < MAP_WAYS.ahead[1] + 45, `${p.name}: ${d.toFixed(0)} m from the plan's place`);
     assert.ok(isFree(ISLE, p.x, p.z, MAP_WAYS.room, p.y) && ISLE.roadClear(p.x, p.z, MAP_WAYS.room), `${p.name}: not free, or on a road`);
-    assert.ok(flat(p, hope) > hope.r + MAP_WAYS.room && Math.abs(p.y - ISLE.groundAt(p.x, p.z)) < 0.01, `${p.name}: in the town's own round, or off the ground`);
-    assert.ok(flat({ x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) }, hope) < flat(p, hope), `${p.name}: it does not look at the town`);
+    assert.ok(inWall(ISLE, p.x, p.z) && ISLE.hopeTown.houses.every(h => p.x < h.x0 - MAP_WAYS.room || p.x > h.x1 + MAP_WAYS.room || p.z < h.z0 - MAP_WAYS.room || p.z > h.z1 + MAP_WAYS.room) && Math.abs(p.y - ISLE.groundAt(p.x, p.z)) < 0.01, `${p.name}: outside the wall, by a house, or off the ground`);
+    assert.ok(Math.abs(p.z + Math.cos(p.yaw) * 10 - hope.z) < Math.abs(p.z - hope.z) || Math.abs(p.x + Math.sin(p.yaw) * 10 - hope.x) < Math.abs(p.x - hope.x), `${p.name}: it does not look at the main street`);
     const to = arrivalOf(ISLE, p.key);
     assert.ok(Math.abs(flat(to, p) - MAP_WAYS.out) < 0.01 && isFree(ISLE, to.x, to.z, HERO.r, ISLE.groundAt(to.x, to.z)), `${p.name}: one who comes back does not stand free before it`);
   }

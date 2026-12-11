@@ -1,0 +1,3 @@
+ref: tools/gpt/raw/dogs-lineup-a.png
+size: 1024x1024
+The ginger dachshund with the orange headband from the attached lineup, as a model sheet for 3D: standing on all four legs, seen from the front-left (three-quarter view), legs apart and straight, tail up, head level. In exactly the style, colours and proportions of the attached lineup picture. One character alone, whole from ears to paws, centred, on a plain white background, soft even light, no ground shadow, no text. Empty hands, no weapon, nothing held. Mouth closed, calm face.

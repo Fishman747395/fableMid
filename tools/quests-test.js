@@ -568,7 +568,7 @@ test('a side task to bring a thing: F picks it up where it lies (only within rea
   talkTo(sim, 'goatwife');
   assert.equal(S.on[0].id, 'goat');
   const t = thingAt(W, 'kit:shepherd@hope'), was = { ...t };
-  const at = freeSpot(W, t.x + SIDE.pick + 1.5, t.z, HERO.r, t.y, 2);
+  const at = [1, -1].map(e => freeSpot(W, t.x + e * (SIDE.pick + 1.5), t.z, HERO.r, t.y, 1)).find(Boolean) || freeSpot(W, t.x, t.z + SIDE.pick + 1.5, HERO.r, t.y, 1); // (out of reach, on whichever side of it is open: the hut stands by it)
   put(sim.hero, at.x, at.z);
   sim.step(F);
   assert.equal(S.on[0].got, 0, 'picked up from out of reach');

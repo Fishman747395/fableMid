@@ -92,9 +92,12 @@ const ISLE_ONLY = {
   bossName: 'a villa\'s boss\'s own name (villas.js): dungeons.js titleOf asks `W.bossName ?`',
   questKits: 'what settle-places.js laid where, for its own settleData: the island\'s builders alone ask it',
   town: 'the half-abandoned town by Город Надежды (town.js: its houses\' boxes in W.solids as every wall, its packs in W.packs, its chests by chests.js townSpots): the island\'s alone; town.js and chests.js ask `if (!town)`, the page draws it only `W.town ?` (late-models.js, client/town-view.js)',
+  atown: 'the abandoned town by the Tract, Old Brod (atown.js: its houses\' boxes in W.solids as every wall, its packs in W.packs): the island\'s alone; atown.js asks `if (!town)`, island-flora.js and client/terrain.js `W.atown &&`, the page draws it only `W.atown ?` (late-models.js, client/atown-view.js)',
+  darkBoss: 'is a creature the abandoned town\'s boss (atown.js: the page draws it as a land\'s boss): the island\'s alone; client/monster-views.js asks `dark &&`',
   course: 'the obstacle course by Город Надежды (island-course.js courseBy, its boxes in W.solids as every wall): the island\'s alone; the page draws it only `W.course ?` (game.js, client/course-view.js)',
   hope: 'the village of Hope\'s notice board and signpost (hope-village.js settleHope, their walls in W.solids as every wall): its people and the page ask `W.hope ?` (client/hope-village.js)',
   hopeTown: 'Город Надежды, the town (hope-town.js: its houses\' boxes in W.solids as every wall, its parked cars in W.cars, its trees in W.trees): the island\'s alone; its builders, its people (hope-folk.js), quest-places.js and island-flora.js ask `W.hopeTown ?`, the page draws it only `W.hopeTown ?` (client/hope-village.js, hope-town-view.js)',
+  hopeWall: 'Город Надежды\'s wall, its gate and its defenders\' posts (hope-wall.js: its stretches\' boxes in W.solids as every wall): the island\'s alone; hope-guards.js and inWall ask `W.hopeWall ?` (no walled town: nobody is kept safe, nobody guards), the page draws it only `W.hopeWall ?` (client/hope-village.js)',
 };
 // What only the trainee island has (shared/noob-island.js): it is an island as the big one is, and answers all the big
 // one answers but what is listed in NOT_NOOB.
@@ -107,6 +110,8 @@ const NOT_NOOB = {
   harbour: 'the big island\'s ruined port (island-harbour.js): asked only behind `W.harbour`',
   lotCut: 'the places\' lots levelled into the land: island-land.js asks `W.lotCut ?`',
   mine: 'the mine\'s door: the big island\'s alone (island.js)',
+  atown: 'the abandoned town by the Tract: the big island\'s alone (atown.js); island-flora.js and client/terrain.js ask `W.atown &&`',
+  darkBoss: 'is a creature the abandoned town\'s boss (atown.js): client/monster-views.js asks `dark &&`',
   dunDoors: 'the dungeons\' doors of the plan: the big island\'s alone (island-doors.js)',
   byHope: 'the plan\'s places by Город Надежды: the big island\'s own builders alone (island.js); daily-arena.js asks `W.byHope &&`',
   questKits: 'settle-places.js\'s own, on the big island alone',
@@ -136,7 +141,7 @@ const UNDER_ONLY = {
   chestSpots: 'a map\'s own chests (the mine\'s vault, the deep dungeons\' chests by their bosses): chests.js spotsOf asks `W.chestSpots ?` before the island\'s hidden places',
 };
 // What the big island has and the mine and the deep dungeons have not: asked only behind a guard, or by the big island's own builders.
-const TOWN = { hopeTown: 'Город Надежды, the town: the big island\'s (hope-town.js; the trainee island has it null), and every reader asks `W.hopeTown ?`' };
+const TOWN = { hopeTown: 'Город Надежды, the town: the big island\'s (hope-town.js; the trainee island has it null), and every reader asks `W.hopeTown ?`', hopeWall: 'Город Надежды\'s wall: the big island\'s (hope-wall.js; the trainee island has it null), and every reader asks `W.hopeWall ?`' };
 const NOT_MINE = { ...NOT_NOOB, ...TOWN }, NOT_DEEP = { ...NOT_NOOB, ...TOWN }, NOT_NEON = { ...NOT_NOOB, ...TOWN };
 // (the maps of an island's shell: their own, what is not theirs, what is another's, and are they under the ground)
 const SHELLS = [['mine', MINE_ONLY, NOT_MINE, { ...DEEP_ONLY, ...NEON_ONLY, ...GRAPELZ_ONLY }, true], ['deep', DEEP_ONLY, NOT_DEEP, { ...MINE_ONLY, ...NEON_ONLY, ...GRAPELZ_ONLY }, true], ['neon', NEON_ONLY, NOT_NEON, { ...MINE_ONLY, ...DEEP_ONLY, ...UNDER_ONLY, ...GRAPELZ_ONLY }, false], ['grapelz', { ...GRAPELZ_ONLY, hour: NEON_ONLY.hour }, NOT_NOOB, { ...MINE_ONLY, ...DEEP_ONLY, ...UNDER_ONLY, neon: NEON_ONLY.neon }, false]];

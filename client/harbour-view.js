@@ -35,8 +35,9 @@ export const LOOK = {
 const DIR = 'assets/', PICS = { asphalt: ['tex/harbour/asphalt.jpg', 1], asphaltN: ['tex/harbour/asphalt-n.jpg', 0], concrete: ['tex/harbour/concrete.jpg', 1], concreteN: ['tex/harbour/concrete-n.jpg', 0], rock: ['tex/harbour/rock.jpg', 1], rockN: ['tex/harbour/rock-n.jpg', 0], rust: ['tex/harbour/rust.jpg', 1], hull: ['tex/harbour/hull.jpg', 1], signs: ['tex/harbour/signs.webp', 1], skyline: ['tex/harbour/skyline.webp', 1] };
 const MODEL = DIR + 'models/harbour/harbour.glb', MODELLED = 9.6; // (m: the height the waystone is modelled at: tools/blender/harbour.py STONE_H)
 
-// Triangles gathered into one mesh: each part's own (from the model), moved to its place
-class Heap {
+// Triangles gathered into one mesh: each part's own (from the model), moved to its place (the town of Hope's wall is
+// gathered the same way: client/hope-wall-view.js)
+export class Heap {
   constructor() {
     this.p = []; this.n = []; this.u = []; this.c = []; this.i = [];
   }

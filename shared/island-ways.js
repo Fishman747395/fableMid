@@ -300,25 +300,111 @@ function unspurred(L) {
 }
 
 /**
+ * A walled town (`walls`: [{x, z, r, way, ring: {id, name, kind}}]): no way but its own way in (`way`, through its gate)
+ * comes nearer its middle than `r`. A way that began in the town (the west and the east way left Город Надежды from
+ * its middle) is cut where it crosses that round: it begins there now. A ring road (`ring`) leads to it: from where
+ * the town's own way crosses the round (the meeting before the gate) along the round, past each cut way, to the
+ * furthest (a ring road each way round, if ways were cut on both sides). Any other way with an end inside (a lane that
+ * met a cut stretch) ends on the round, where the ring road passes. The cut lines are changed in place (lineOf's) and
+ * say what was taken of them (`cut`: island-roads.js keeps their marks along them); the ring roads are returned.
+ */
+function walled(pieces, walls, groundAt, notes) {
+  const rings = [];
+  for (const T of walls) {
+    const far = L => L.x.map((x, i) => hypot(x - T.x, L.z[i] - T.z)), own = pieces.find(q => q.way.id === T.way && far(q.L).some(d => d < T.r));
+    if (!own) continue;
+    // where a line crosses the round between its points i and i + 1
+    const cross = (L, i) => {
+      const d = far(L), k = (T.r - d[i]) / (d[i + 1] - d[i]);
+      return { x: L.x[i] + (L.x[i + 1] - L.x[i]) * k, z: L.z[i] + (L.z[i + 1] - L.z[i]) * k, y: L.y[i] + (L.y[i + 1] - L.y[i]) * k };
+    };
+    const od = far(own.L), J = cross(own.L, od.findIndex((d, i) => i + 1 < od.length && d >= T.r !== od[i + 1] >= T.r)), aj = atan2(J.z - T.z, J.x - T.x);
+    const cut = [];
+    for (const q of pieces) {
+      if (q === own || q.way.kind === 'rail') continue;
+      const L = q.L, d = far(L), n = d.length;
+      if (!d.some(v => v < T.r)) continue;
+      const ins = [d[0] < T.r, d[n - 1] < T.r];
+      if (ins[0] === ins[1]) {
+        notes.push({ what: `${q.way.id}: it runs through the wall of a town (${ins[0] ? 'both its ends inside' : 'through and out'})`, at: [L.x[0], L.z[0]] });
+        continue;
+      }
+      // (kept: from where it last leaves the round to its outer end; worked on as a line that begins in the town)
+      if (ins[1]) for (const k of ['x', 'z', 'y', 'on']) L[k].reverse();
+      const e = far(L), s0 = farOf(L);
+      let i = e.length - 2;
+      while (i > 0 && !(e[i] < T.r)) i--;
+      const C = cross(L, i), gone = s0[i] + hypot(C.x - L.x[i], C.z - L.z[i]);
+      // (what is taken of it: `gone` m of its line, from its end in the town (`end`: its last points) to the round)
+      q.cut = { end: ins[1], gone };
+      for (const k of ['x', 'z']) L[k].splice(0, i + 1, C[k]);
+      L.y.splice(0, i + 1, groundAt(C.x, C.z)); // (on the round: the ground's own height, as the ring road's)
+      L.on.splice(0, i + 1, 0);
+      let turn = atan2(C.z - T.z, C.x - T.x) - aj;
+      turn -= 2 * PI * Math.round(turn / (2 * PI));
+      if (Math.min(...e) < T.r / 4) cut.push({ turn, q, L, back: ins[1] }); // (it began in the town's middle: the ring road leads to it)
+      else if (ins[1]) for (const k of ['x', 'z', 'y', 'on']) L[k].reverse();
+    }
+    // the ring road: from the meeting before the gate round to the furthest cut way, each way round there is one. It
+    // leaves the round `R.ease` m before that way and bends into it (the two are one road there: the cut way begins
+    // where the bend ends, `R.ease` m along it); a cut way it passes on its way begins on it, a meeting
+    for (const side of [1, -1]) {
+      const mine = cut.filter(c => (c.turn >= 0 ? 1 : -1) === side).sort((p, q) => Math.abs(q.turn) - Math.abs(p.turn)), last = mine[0];
+      if (!last) continue;
+      const W0 = last.L, sw = farOf(W0);
+      let b = 1;
+      while (b < sw.length - 1 && sw[b] < R.ease) b++;
+      const sweep = last.turn - (side * Math.min(R.ease, (Math.abs(last.turn) * T.r) / 2)) / T.r, n = Math.max(1, Math.round((Math.abs(sweep) * T.r) / 10)), L = { x: [], z: [], y: [], on: [] };
+      for (let k = 0; k <= n; k++) {
+        const a = aj + (sweep * k) / n, x = T.x + cos(a) * T.r, z = T.z + sin(a) * T.r;
+        L.x.push(x), L.z.push(z), L.y.push(k ? groundAt(x, z) : J.y), L.on.push(0);
+      }
+      // (the bend: from where it leaves the round, by the corner the round and the way make, to the way's point b)
+      const ax = L.x[n], az = L.z[n], cx = W0.x[0], cz = W0.z[0], bx = W0.x[b], bz = W0.z[b], m = Math.max(2, Math.round((hypot(cx - ax, cz - az) + hypot(bx - cx, bz - cz)) / 8));
+      for (let k = 1; k <= m; k++) {
+        const t = k / m, x = (1 - t) * (1 - t) * ax + 2 * t * (1 - t) * cx + t * t * bx, z = (1 - t) * (1 - t) * az + 2 * t * (1 - t) * cz + t * t * bz;
+        L.x.push(x), L.z.push(z), L.y.push(k < m ? groundAt(x, z) : W0.y[b]), L.on.push(0);
+      }
+      last.q.cut.gone += sw[b];
+      for (const k of ['x', 'z', 'y', 'on']) W0[k].splice(0, b);
+      rings.push({ way: { id: T.ring.id + (rings.length ? '-' + rings.length : ''), kind: T.ring.kind, name: T.ring.name }, L });
+    }
+    for (const c of cut) if (c.back) for (const k of ['x', 'z', 'y', 'on']) c.L[k].reverse();
+  }
+  return rings;
+}
+
+/**
  * The island's ways as the lines of its roads.
  * @param G  the generated world (worldgen/index.js generate)
  * @param {(x: number, z: number) => number} groundAt  the land's height with no road in it
- * @returns {{lines: {id: string, name: string, kind: string, x: number[], z: number[], y: number[], on: number[]}[], notes: {what: string, at: number[]}[]}}
- *   lines: a road each (on: 0 ground, 1 a deck at each point);
+ * @param {{x:number, z:number, r:number, way:string, ring:{id:string, name:string, kind:string}}[]} [walls]  the walled towns: no way but its own comes nearer than r (walled)
+ * @returns {{lines: {id: string, name: string, kind: string, x: number[], z: number[], y: number[], on: number[], cut?: {end: boolean, gone: number}}[], notes: {what: string, at: number[]}[]}}
+ *   lines: a road each (on: 0 ground, 1 a deck at each point; cut: a way cut at a walled town's round, walled);
  *   notes: what could not be done as it should (a corner left sharp, a way left out)
  */
-export function linesOf(G, groundAt) {
+export function linesOf(G, groundAt, walls = []) {
   const lines = [], notes = [], raw = [];
+  const pieces = G.ways.flatMap(way => way.parts.map(part => ({ way, part, L: lineOf(part) })));
+  const rings = walls.length ? walled(pieces, walls, groundAt, notes) : [];
+  const lineBy = new Map(pieces.map(q => [q.part, q.L]));
   for (const way of G.ways) {
     way.parts.forEach((part, k) => {
       const id = way.parts.length > 1 ? `${way.id}:${k}` : way.id;
-      (way.straight ? [lineOf(part)] : unspurred(lineOf(part))).forEach((piece, q) => {
+      (way.straight ? [lineBy.get(part)] : unspurred(lineBy.get(part))).forEach((piece, q) => {
         const L = way.straight ? piece : rounded(piece, WAYS[way.kind].grade, R.w[way.kind] + 2 * R.shoulder + R.apart, way.id, notes);
         if (!way.straight) evened(L, WAYS[way.kind].grade);
-        lines.push({ id: q ? `${id}:spur${q}` : id, name: way.name, kind: way.kind, ...L });
+        const cut = !q && (pieces.find(o => o.part === part) || {}).cut;
+        lines.push({ id: q ? `${id}:spur${q}` : id, name: way.name, kind: way.kind, ...L, ...(cut ? { cut } : {}) });
         raw.push(piece);
       });
     });
+  }
+  // (a walled town's ring roads, after every way of the plan: each of those keeps its place in the list)
+  for (const { way, L } of rings) {
+    evened(L, WAYS[way.kind].grade);
+    lines.push({ id: way.id, name: way.name, kind: way.kind, ...L });
+    raw.push(L);
   }
   // (which ends came up to another way, as the generator laid them)
   const rawBoxes = raw.map(boxOf), met = raw.map((L, li) => [0, L.x.length - 1].map(e => raw.some((o, k) => k !== li && by(rawBoxes[k], L.x[e], L.z[e], 1) && nearestOn(o, L.x[e], L.z[e]).d < 0.5)));

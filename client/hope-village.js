@@ -14,7 +14,7 @@ import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { HERO } from '../shared/config/core.js';
 import { HOPE } from '../shared/config/village.js';
-import { hopefulsOf, hopefulAt } from '../shared/hope-village.js';
+import { hopefulsOf, hopefulAt } from '../shared/hope-hopefuls.js';
 import { t as tr } from './i18n.js';
 import { stream } from './stream-loader.js';
 

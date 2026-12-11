@@ -118,7 +118,7 @@ test('its houses stand in its round, off its streets and pavements and apart, as
 
 test('her car drives the main street and each cross street end to end in its lane, hitting nothing (the parked cars at the kerb)', () => {
   const M = T.main, C = T.cross;
-  const ways = [[-H.r + 4, -M.road / 3, 1, 0, H.r - 12], [H.r - 4, M.road / 3, -1, 0, H.r - 12], ...[-1, 1].map(e => [-60, e * C.at - C.road / 3, 0, 1, 60]).map(([b0, a, da, db, end]) => [a, b0, da, db, end, true])];
+  const ways = [[-H.r + 4, -M.road / 3, 1, 0, H.r - 12], [H.r - 4, M.road / 3, -1, 0, H.r - 12], ...[-1, 1].map(e => [-60, e * C.at[0] - C.road / 3, 0, 1, 60]).map(([b0, a, da, db, end]) => [a, b0, da, db, end, true])];
   for (const [a0, b0, da, db, end, across] of ways) {
     const sim = new Sim(W), c = sim.car, [x, z] = across ? at(a0, b0) : at(a0, b0), yaw = Math.atan2(H.U[0] * da + H.V[0] * db, H.U[1] * da + H.V[1] * db);
     Object.assign(c, { x, z, yaw, y: W.groundAt(x, z), vx: 0, vz: 0, vy: 0, steer: 0, spin: 0, air: false });

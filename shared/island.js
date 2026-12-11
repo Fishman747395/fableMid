@@ -10,7 +10,7 @@
 //                        itself, W.begin, is on its quay: island-drill.js)
 //   W.cities             the plan's two cities by name, for those who build them: W.cities.harbour, W.cities.hope, each
 //                        {key, name, x, z, r, yaw} (its middle; r: m of level ground free of all that is laid by rule;
-//                        yaw: its main street's direction). The list itself is empty, as the old map's cities are none here
+//                        yaw: its main street's direction; keep: a walled town's own). The list itself is empty, as the old map's cities are none here
 //   W.mine               {x, z, y, yaw, name}: the mine's door by Тихая Гавань (where she stands to enter, facing the rock);
 //                        the mine is a map of its own
 //   W.dunDoors           {bobr, wars, minsk, msk, kiev, throne}: each {x, z, y, yaw}, where she stands before a dungeon's
@@ -54,10 +54,13 @@ import { VILLAS } from './config/villa.js';
 import { glenLots, glenPacks } from './glens.js';
 import { townLot, townWalls, townPacks } from './town.js';
 import { hopeLot, hopeWalls, hopeTrees } from './hope-town.js';
+import { hopeWall } from './hope-wall.js';
+import { atownLot, atownWalls, atownPacks } from './atown.js';
 import { props } from './island-props.js';
 import { kits } from './island-kits.js';
 import { ISLE } from './config/island.js';
 import { BY_HOPE } from './config/worldgen.js';
+import { HOPE_TOWN, HOPE_WALL } from './config/hope-town.js';
 import { DUMMY } from './config/core.js';
 
 /** The island of a seed, as a map of the game: the same from the same seed. */
@@ -70,7 +73,8 @@ export function buildIsland(seed = ISLE.seed) {
   // ---- the plan's cities, as the builders of each name them, and the plan's places by Город Надежды
   for (const key of ISLE.cities) {
     const p = G.places.find(q => q.key === key), by = W.roadNear(p.x, p.z, p.town);
-    W.cities[key] = { key, name: p.name, x: p.x, z: p.z, r: p.town, yaw: by ? atan2(by.tx, by.tz) : 0 };
+    const walled = key === HOPE_TOWN.key, r = walled ? HOPE_TOWN.round : p.town; // (Город Надежды has grown past the plan's round of it, and is walled: hope-wall.js)
+    W.cities[key] = { key, name: p.name, x: p.x, z: p.z, r, yaw: by ? atan2(by.tx, by.tz) : 0, ...(walled ? { keep: r + HOPE_WALL.keep } : {}) }; // (keep: a walled town: m from its middle all that is laid by rule keeps off)
   }
   const hope = W.cities[ISLE.home];
   W.byHope = Object.fromEntries(Object.entries(BY_HOPE).map(([k, q]) => [k, { x: q[0], z: q[1], yaw: atan2(hope.x - q[0], hope.z - q[1]) }]));
@@ -79,8 +83,9 @@ export function buildIsland(seed = ISLE.seed) {
   glenLots(W, G); // (the glens' troughs and the nooks' hollows by the start's place, dug into the land the same way: glens.js)
   townLot(W, G); // (the half-abandoned town by the start's village: its place and plan, its lot levelled the same way: town.js)
   hopeLot(W); // (Город Надежды, the elder's town: at the plan's W.cities.hope, its lot levelled the same way; the old village's lot is its: hope-town.js)
+  atownLot(W); // (the abandoned town by the Tract: atown.js)
 
-  cover(W, G, G.places.map(p => ({ x: p.x, z: p.z, r: ISLE.places.clear[p.kind] || 0 })).concat(W.sites.map(q => ({ x: q.x, z: q.z, r: q.r + ISLE.sites.zone })), W.villas.map(v => ({ x: v.x, z: v.z, r: VILLAS.grounds })), W.town ? [W.town] : [], W.hopeTown ? [W.hopeTown] : [])); // (what the ground is, the forest's share, the places kept clear: island-cover.js)
+  cover(W, G, G.places.map(p => ({ x: p.x, z: p.z, r: ISLE.places.clear[p.kind] || 0 })).concat(W.sites.map(q => ({ x: q.x, z: q.z, r: q.r + ISLE.sites.zone })), W.villas.map(v => ({ x: v.x, z: v.z, r: VILLAS.grounds })), W.town ? [W.town] : [], W.hopeTown ? [{ x: W.hopeTown.x, z: W.hopeTown.z, r: W.hopeTown.keep }] : [])); // (what the ground is, the forest's share, the places kept clear: island-cover.js)
 
   // ---- the walls: the cliffs' rock (island-land.js: W.vegCell), and what is added later (a place's houses, the forest's trunks)
   W.solids = new SparseGrid(16);
@@ -133,6 +138,8 @@ export function buildIsland(seed = ISLE.seed) {
   villaWalls(W); // (the villas' walls, floors and stairs: before anything looks for free ground)
   townWalls(W); // (the town's the same)
   hopeWalls(W); // (Город Надежды's houses, its street's things and its parked cars: hope-town.js)
+  hopeWall(W); // (its wall, its one gate where the Tract comes in, the checkpoint and the defenders' posts: hope-wall.js)
+  if (W.hopeTown && W.hopeTown.court) W.byHope.portals = W.hopeTown.court; // (the portals stand inside the wall, in their court by the gate)
   packs(W, G); // (the packs by their lands' tiers, where the land as it is now lets them stand)
   stopPacks(W, G); // (the bandits' camps at the first zone's stops: island-stops.js)
   doors(W, G); // (the portal to Warsaw's stone at the plan's place; the six dungeons are the deep map's: their doors last, deepWays)
@@ -163,6 +170,7 @@ export function buildIsland(seed = ISLE.seed) {
   courseBy(W); // (the obstacle course by where the game begins: on free ground clear of all the rest, so after it)
   mineWay(W); // (the mine's door: where the map's plan puts it, W.mine; else a stand-in by the start, clear of all the rest, so last)
   deepWays(W); // (the deep dungeons' six doors: where the map's plan puts them, W.dunDoors; else stand-ins in a row by the start, clear of the mine's door too)
+  atownWalls(W), atownPacks(W, G); // (last: nothing of the land's moves for it)
   W.underAt = () => null; // (nothing is dug under the island yet: asked as on the old world, shared/under.js)
   return W;
 }

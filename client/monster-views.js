@@ -7,9 +7,10 @@ import * as THREE from 'three';
 import { RAID, FEATS } from '../shared/config/bestiary.js';
 import { turnTo } from '../shared/hero.js';
 import { slamR } from '../shared/monsters.js';
-import { monsterLook, lookOf, lookKey, wantLook } from './monster-looks.js';
+import { monsterLook, lookOf, lookKey, wantLook, lookNow } from './monster-looks.js';
 import { beastOf, formSub } from '../shared/subs.js';
 import { LEAD } from '../shared/config/dungeon.js';
+import { sees } from '../shared/progress.js';
 import { MOVES } from '../shared/config/daily.js';
 import { moveR } from '../shared/boss-moves.js';
 import { freeBones } from './drop.js';
@@ -51,6 +52,10 @@ const FX_FOR = 0.45; // s the ring of a pet's ability is seen
 // body, and a golden diamond over its head, `gem` m wide, `over` m over its health's place, turning `spin` rad/s
 // (a sprite of the bars' own kind and a ring of the rings': no new shader comes with it)
 const ELITE = { color: 0xffc83d, ring: 0.45, gem: 0.34, over: 0.45, spin: 2 };
+// a field boss (shared/field-bosses.js: a creature's `field`), told from afar by the same marks in its own colour, bigger:
+// a land's boss blood red, the island's super boss violet
+const FIELD = { 1: { color: 0xff2a1a, ring: 0.9, gem: 0.5, over: 0.55, spin: 2 }, 2: { color: 0xb040ff, ring: 1.4, gem: 0.7, over: 0.7, spin: 2 } };
+const gems = new Map(); // (the marks → their diamond's paint)
 // what is laid on the ground stands this many m over it: the airfield's tarmac is drawn 0.12 m over the land
 const UP = 0.2;
 // a trick wound up: where it will fall, red, filling as it comes (a howl: yellow, spreading); blink: rad/s it flickers
@@ -61,7 +66,7 @@ const strip = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const bars = { back: new THREE.SpriteMaterial({ color: 0x14181e }), trail: new THREE.SpriteMaterial({ color: 0xffe9b0 }), foe: new THREE.SpriteMaterial({ color: 0xe5484d }), boss: new THREE.SpriteMaterial({ color: 0xff9f1a }), pet: new THREE.SpriteMaterial({ color: 0x46c36f }) };
 const flatRing = new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), ballShape = new THREE.SphereGeometry(0.5, 8, 6);
-const gemOf = new THREE.SpriteMaterial({ color: ELITE.color, rotation: Math.PI / 4 }); // (a square on its corner)
+const gemOf = E => gems.get(E) || gems.set(E, new THREE.SpriteMaterial({ color: E.color, rotation: Math.PI / 4 })).get(E); // (a square on its corner; one paint a colour)
 const glow = new Map();
 const glowOf = (color, see) => glow.get(color + ':' + see) || glow.set(color + ':' + see, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: see, depthWrite: false })).get(color + ':' + see);
 
@@ -85,15 +90,15 @@ function groundRing(scene, color, filled = false) {
 }
 
 class BeastView {
-  /** @param kind  its kind @param sub  its sort (SUBS) @param size  times its kind's size @param {'foe' | 'boss' | 'pet'} who @param elite  it is seasoned: its marks */
-  constructor(scene, kind, sub, size, who, elite = false) {
+  /** @param kind  its kind @param sub  its sort (SUBS) @param size  times its kind's size @param {'foe' | 'boss' | 'pet'} who @param elite  it is seasoned: its marks @param field  a field boss: 1 a land's, 2 the super boss (its look, its marks) */
+  constructor(scene, kind, sub, size, who, elite = false, field = 0) {
     this.scene = scene;
     this.size = size; // its size as it is drawn (it swells when struck)
     this.lead = who === 'boss';
     this.act = null; // a leader's acting: its whole body through a blow (boss-act.js)
     this.kind = kind;
     this.sub = sub;
-    const look = lookKey(kind, sub); // (a sort has a look of its own, under its own key; a form its kind's, tinted: monster-looks.js, monster-models.js)
+    const look = lookKey(kind, sub, field); // (a sort has a look of its own, under its own key; a form its kind's, tinted: monster-looks.js, monster-models.js)
     this.root = new THREE.Group(); // where it stands, where it looks
     this.lean = new THREE.Group(); // its body: it leans, falls, hovers
     this.lean.rotation.order = 'YXZ';
@@ -126,10 +131,11 @@ class BeastView {
       this.mark.visible = true;
     }
     this.elite = elite;
-    if (elite) {
-      this.crest = groundRing(scene, ELITE.color);
-      this.gem = new THREE.Sprite(gemOf);
-      this.gem.scale.setScalar(ELITE.gem);
+    this.marks = elite ? ELITE : FIELD[field] || null; // (an elite's golden marks, or a field boss's own)
+    if (this.marks) {
+      this.crest = groundRing(scene, this.marks.color);
+      this.gem = new THREE.Sprite(gemOf(this.marks));
+      this.gem.scale.setScalar(this.marks.gem);
       this.root.add(this.gem);
     }
     scene.add(this.root);
@@ -266,10 +272,11 @@ class BeastView {
     // an elite's marks: its golden ring, laid as the ground lies, and its diamond over its head (gone as it falls)
     if (this.crest) {
       lay(this.crest, W, A.x, A.y, A.z);
-      this.crest.scale.setScalar(m.r + ELITE.ring);
+      const E = this.marks;
+      this.crest.scale.setScalar(m.r + E.ring);
       this.crest.visible = this.gem.visible = !lies && !flies;
-      this.gem.position.set(0, m.h + (S.float || 0) * (m.k || 1) + BAR.over + ELITE.over, 0);
-      this.gem.scale.x = ELITE.gem * Math.abs(Math.cos(t * ELITE.spin)) + 0.04; // (it turns: its width swings)
+      this.gem.position.set(0, m.h + (S.float || 0) * (m.k || 1) + BAR.over + E.over, 0);
+      this.gem.scale.x = E.gem * Math.abs(Math.cos(t * E.spin)) + 0.04; // (it turns: its width swings)
     }
     if (this.mark) {
       this.mark.position.set(A.x, A.y + 0.06, A.z);
@@ -303,6 +310,7 @@ export class MonsterViews {
     this.fxAge = 0;
     /** The leaders' blows that landed in this frame (boss-act.js): where, how wide, how hard; boss-fx.js makes the dust of them. */
     this.ends = [];
+    this.asked = ''; // the look and her level the field bosses' looks were last asked for at
     // A bar of health is hidden until its creature is hurt: the first blow of the game would be the first sight of
     // a bar, and its shader would be built in that frame (counted in a headless Chrome: two shaders at her first
     // blow that lands). So one bar is drawn from the start, far under the world, where nothing of it is seen.
@@ -316,20 +324,29 @@ export class MonsterViews {
 
   /** @param {import('../shared/sim.js').Sim} sim  @param eye  the camera's place  @param t  s */
   update(sim, eye, dt, t) {
-    const drawn = new Set(), near = m => Math.abs(m.x - eye.x) < DRAW && Math.abs(m.z - eye.z) < DRAW;
+    const drawn = new Set(), near = m => Math.abs(m.x - eye.x) < DRAW && Math.abs(m.z - eye.z) < DRAW, dark = sim.world.darkBoss;
     const show = (key, m, who, lies) => {
       let v = this.views.get(key);
       // (another kind under the same number, or another look of its kind: the look was changed, or its model has come)
       const was = v && v.kind === m.kind && v.sub === m.sub && v.elite === (m.grade === LEAD) ? v : null;
-      if (v && (!was || v.look !== lookOf(lookKey(m.kind, m.sub)))) (v.drop(), (v = null));
+      const field = m.field || (dark && dark(m) ? 1 : 0);
+      if (v && (!was || v.look !== lookOf(lookKey(m.kind, m.sub, field)))) (v.drop(), (v = null));
       if (!v) {
-        this.views.set(key, (v = new BeastView(this.scene, m.kind, m.sub, m.k || 1, who, m.grade === LEAD)));
+        this.views.set(key, (v = new BeastView(this.scene, m.kind, m.sub, m.k || 1, who, m.grade === LEAD, field)));
         if (who === 'pet') for (const f of [1, 2, 3]) wantLook(lookKey(m.kind, formSub(m.kind, f))); // (its other forms' looks: there when it grows up)
         if (was) Object.assign(v, { at: was.at, walked: was.walked, fallen: was.fallen, ...(was.act ? { act: was.act } : {}) }); // (it goes on from where it stood)
       }
       v.update(m, lies, eye, dt, t, sim.world, this.ends);
       drawn.add(key);
     };
+    // (the field bosses there are for her: their looks are asked for before one is met, so that its model and its
+    // shader are there when it walks into the picture, shared/field-bosses.js; once a look, and again when she rises)
+    const B = sim.bosses && sim.bosses.list, asked = B ? lookNow() + sim.hero.lvl : '';
+    if (B && this.asked !== asked) {
+      this.asked = asked;
+      for (const b of B) if (sees(sim, b.tier)) wantLook(lookKey(b.kind, b.sub, b.sup ? 2 : 1));
+      for (const q of sim.world.packs || []) if (q.chief && sees(sim, q.tier)) wantLook(lookKey(q.kind, q.sub, 1));
+    }
     // (online another player is a body among them, drawn as herself: client/online.js)
     for (const m of sim.monsters.near) if (!m.gone && !m.player && near(m)) show(m.id, m, m.boss || m.lead ? 'boss' : 'foe', m.dead > 0 || m.down > 0); // (thrown, it lies a moment where it landed)
     const p = sim.pet.it;

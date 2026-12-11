@@ -62,12 +62,21 @@ const AS = { pirate: { kind: 'skeleton', tint: 0x9fc9a8 }, ice: { kind: 'wolf', 
 // native form has no sort and is the model as it is. A form's look goes by the key 'kind:f2'.
 const FORM_LOOK = { f1: { tint: 0xc9eccb }, f2: { tint: 0xffc98f }, f3: { tint: 0xe2a59c, glow: 0xff3010, by: 0.06 } };
 
-/** The key a creature's look goes by: its kind's, its sort's own (SUBS), or its form's ('wolf:f3'). */
-export const lookKey = (kind, sub) => (!sub ? kind : isForm(sub) ? kind + ':' + sub : sub);
+// A field boss (shared/field-bosses.js: a creature's `field`, 1 a land's boss, 2 the island's super boss) is its
+// kind's model in whatever form or sort it is of, gone dark and angry: a land's boss the dark red of old blood, burning
+// red from within; the super boss black-violet, burning violet, the more. (A size is the Sim's: its `k`.) Its look goes
+// by its creature's key and '|b1' or '|b2': 'wolf|b1', 'centaur:f1|b1', 'ice|b1'. fire: what a spirit, which is all
+// light, burns in (its own picture times a dark tint would be no light at all).
+const BOSS_LOOK = { b1: { tint: 0xa84a40, glow: 0xff1800, by: 0.05, fire: 0xff5a3c }, b2: { tint: 0x5c4284, glow: 0x8a20ff, by: 0.08, fire: 0xc070ff } };
+
+/** The key a creature's look goes by: its kind's, its sort's own (SUBS), or its form's ('wolf:f3'); a field boss's: that and '|b1', '|b2'. */
+export const lookKey = (kind, sub, field) => (!sub ? kind : isForm(sub) ? kind + ':' + sub : sub) + (field ? '|b' + field : '');
+// a key without its boss's part
+const plain = key => key.split('|')[0];
 /** The kind whose model (and whose fire, whose plain shapes) a look's key is drawn with. */
-export const kindOf = key => (AS[key] ? AS[key].kind : key.split(':')[0]);
+export const kindOf = key => (AS[plain(key)] ? AS[plain(key)].kind : plain(key).split(':')[0]);
 // how a key with no model of its own is drawn: in which kind's model, in what tint (none: it has its own)
-const asOf = key => AS[key] || (key.includes(':') ? { kind: key.split(':')[0], ...FORM_LOOK[key.split(':')[1]] } : null);
+const asOf = key => (key.includes('|') ? { kind: kindOf(key), ...BOSS_LOOK[key.split('|')[1]] } : AS[key] || (key.includes(':') ? { kind: key.split(':')[0], ...FORM_LOOK[key.split(':')[1]] } : null));
 
 // another kind's model given colours of its own: its meshes and paints copied (the file is loaded once for both kinds)
 function tinted(root, as, rigged) {
@@ -100,7 +109,7 @@ function ready(root, flat, shines) {
       else if (M.vertexColors) M.onBeforeCompile = shineByCorners;
     }
     const as = M.userData.tint;
-    if (as && shines) M.emissive.multiply(new THREE.Color(as.tint)); // (a spirit of another form burns in its tint)
+    if (as && shines) M.emissive.multiply(new THREE.Color(as.fire || as.tint)); // (a spirit of another form burns in its tint; a boss in its fire)
     else if (as && as.glow) M.emissive.set(as.glow), (M.emissiveIntensity = as.by);
     if (flat || shines || (as && as.glow)) M.needsUpdate = true;
   });
@@ -157,7 +166,7 @@ export function useLook(cheap) {
 }
 
 // is there a model for this key in a look: its own, or its kind's for a form of it (asked for when it is first drawn)
-const has = (l, key) => have[l].has(key) || (key.includes(':') && have[l].has(kindOf(key)));
+const has = (l, key) => have[l].has(key) || ((key.includes(':') || key.includes('|')) && have[l].has(kindOf(key)));
 
 /**
  * A look that will be wanted soon is asked for now (a pet's next form: the frame it grows up in draws it at once).
@@ -180,5 +189,5 @@ export function monsterLook(kind) {
     if (model) return { model: copy(model, !!rig), whole: true, ...(rig ? { rig } : {}) };
     fetchModel(look, kind, PRIO.near);
   }
-  return { model: monsterModel(kind.includes(':') ? kindOf(kind) : kind), whole: false }; // (a form's plain shapes: its kind's)
+  return { model: monsterModel(plain(kind).includes(':') ? kindOf(kind) : plain(kind)), whole: false }; // (a form's plain shapes: its kind's; a boss's: its creature's)
 }

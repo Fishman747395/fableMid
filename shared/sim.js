@@ -41,6 +41,8 @@ import { Shops } from './shops.js';
 import { UnderWays } from './under-ways.js';
 import { MetroRide } from './metro-ride.js';
 import { Garage } from './garage.js';
+import { FieldBosses } from './field-bosses.js';
+import { keepSafe } from './hope-wall.js';
 
 /**
  * What the player asks for in one step. The page fills all of it from the same keys; the Sim reads the part that fits
@@ -109,6 +111,10 @@ export class Sim {
     this.monsters = new Monsters(this); // the creatures round the cities
     this.pet = new Pet(this); // the taming, and her pet
     this.raid = new Raid(this); // the invasions of the cities
+    this.bosses = new FieldBosses(this); // the field bosses that roam the island's lands (the game alone: the page sets `on`)
+    /** The gate's defenders of the walled town (hope-guards.js): the page's game alone fetches them; null: nobody fights there. @type {import('./hope-guards.js').Guards | null} */
+    this.guards = null;
+    this.peace = true; // inside a walled town nothing goes for her (hope-wall.js keepSafe); off: a test of a fight by a house of the town
     this.roadEvents = new RoadEvents(this); // the small happenings by the first zone's roads (the game alone: the page sets `on`)
     this.quests = new Quests(this); // her tasks (quests.js): only where her level counts
     this.noob = new Noob(this); // the lessons of the trainee island (noob.js): only on its map
@@ -195,6 +201,9 @@ export class Sim {
     this.dungeons.step(was); // (a seal holds her back; a portal she stepped into takes her through)
     this.police.step(dt);
     stepLife(this, dt);
+    keepSafe(this); // (after her life's step, before the creatures: inside the town's wall nothing goes for her, hope-wall.js)
+    if (this.guards) this.guards.step(dt);
+    this.bosses.step(dt); // (before the creatures: who of the bosses is one of them in this step)
     this.monsters.step(dt);
     this.drops.step();
     this.chests.step();

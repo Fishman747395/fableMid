@@ -12,6 +12,19 @@ import { formName, nativeForm } from '../shared/subs.js';
 
 /** Whole pieces of text, by their Russian. */
 export const EXACT = {
+  // (the field bosses: their titles, the map's words; client/field-boss-words.js, map-cards.js)
+  "Вожак берега": "Alpha of the Shore",
+  "Вожак лугов": "Alpha of the Meadows",
+  "Вожак песков": "Alpha of the Sands",
+  "Вожак чащи": "Alpha of the Thicket",
+  "Вожак тундры": "Alpha of the Tundra",
+  "Вожак льдов": "Alpha of the Ice",
+  "Вожак топей": "Alpha of the Mire",
+  "Вожак утёсов": "Alpha of the Crags",
+  "Вожак кратера": "Alpha of the Crater",
+  "Гроза острова": "Terror of the Island",
+  "Полевой босс": "Field boss",
+  "Супербосс острова": "Super boss of the island",
   "Автобой (B)": "Auto-battle (B)", // (its button at the bottom left: index.html #autoBtn)
   // (the far towns: their commandants, trackers and tasks, client/town-words.js; the main thread's chapters)
   "Песчаного форпоста": "the Sand Outpost",
@@ -1260,7 +1273,7 @@ export const EXACT = {
   'Обледенелый пост': 'Frozen Post', 'Утёсный пост': 'Crag Post', 'Южная застава': 'South Gatepost', 'Северная застава': 'North Gatepost', 'Лагерь «Рубеж»': 'Camp Frontier',
   'Берег Гавани': 'Harbour Coast', 'Пустыня': 'The Desert', 'Лес и озеро': 'The Forest and the Lake', 'Тундра': 'The Tundra', 'Ледяной край': 'The Ice Land', 'Болота': 'The Swamps',
   'Небесные утёсы': 'Sky Crags', 'Кратер МИДа': 'The Crater of MID', 'Хребет': 'The Ridge', 'Острова': 'The Isles', 'Южный перевал': 'South Pass', 'Северный перевал': 'North Pass',
-  'Лесное озеро': 'Forest Lake', 'Замёрзшее озеро': 'Frozen Lake', 'Западный путь': 'The West Way', 'Восточный путь': 'The East Way', 'Дорога к МИДу': 'The Road to MID', 'Дорога к шахте': 'The Mine Lane',
+  'Лесное озеро': 'Forest Lake', 'Замёрзшее озеро': 'Frozen Lake', 'Западный путь': 'The West Way', 'Объездная': 'The Ring Road', 'Восточный путь': 'The East Way', 'Дорога к МИДу': 'The Road to MID', 'Дорога к шахте': 'The Mine Lane',
   'Кольцо кратера': 'The Crater Ring', 'Ледяной волк': 'Ice Wolf', 'Снежный йети': 'Snow Yeti', 'Западный остров': 'West Isle', 'Паром': 'The Ferry',
   'Рыбачий': 'Rybachy',
   'Тихий Брод': 'Quiet Ford',
@@ -1665,6 +1678,8 @@ export const TPL = [
   ['повержен, встанет через {0} с', 'down, back up in {0} s'],
   ['опыт {0}/{1}', 'XP {0}/{1}'],
   ['Главарь: {0} [{1}]', 'Leader: {0} [{1}]'],
+  ['Рядом бродит босс. {0}', 'A boss roams nearby. {0}'], // (the field bosses' news: hud.js SAY)
+  ['Босс повержен. {0} вернётся через {1} мин', 'The boss is down. {0} will be back in {1} min'],
   ['{0} [{1}]', '{0} [{1}]'],
   ['ОГЛУШЁН {0} с', 'STUNNED {0} s'],
   ['Босс дня: {0}', 'Boss of the day: {0}'],

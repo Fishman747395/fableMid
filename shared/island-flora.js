@@ -90,12 +90,13 @@ export function floraOf(W) {
     const T = W.town, paved = T && Math.hypot(mid[0] - T.x, mid[1] - T.z) < T.r + C ? (x, z) => (x - T.x) * (x - T.x) + (z - T.z) * (z - T.z) < T.r * T.r : null;
     // (and the town of Hope's streets, pavements and square: hope-town.js)
     const H = W.hopeTown, hope = H && Math.hypot(mid[0] - H.x, mid[1] - H.z) < H.r + 40 + C ? (x, z) => pavedAt(H, x, z) : null;
+    const O = W.atown, old = O && Math.hypot(mid[0] - O.x, mid[1] - O.z) < O.r + C ? (x, z) => O.paved(x, z, 0.3) : null;
     for (let i = 0; i < per; i++)
       for (let j = 0; j < per; j++) {
         const gi = ix * per + i, gj = iz * per + j, R = rng(((hash2(gi, gj, W.seed * 31 + 61) * 4294967296) | 0) ^ SALT);
         const x = (gi + 0.5 + (R() - 0.5) * 0.9) * step, z = (gj + 0.5 + (R() - 0.5) * 0.9) * step, roll = R(), which = R();
         const land = MIX[landAt(x, z)];
-        if (!land || (paved && paved(x, z)) || (hope && hope(x, z))) continue;
+        if (!land || (paved && paved(x, z)) || (hope && hope(x, z)) || (old && old(x, z))) continue;
         let laid = (dressed ? W.dress.at(x, z) : null) || (sandAt(x, z) ? 'sand' : null);
         if (laid === 'scrub' && sandAt(x, z)) laid = 'sand'; // (no hedge's bushes on the beach)
         if (ROWS.has(laid)) continue; // (a field's own plants: below)

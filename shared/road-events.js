@@ -88,6 +88,7 @@ export class RoadEvents {
     for (const side of [side0, -side0]) {
       const px = x - tz * side * off, pz = z + tx * side * off, y = W.surfaceAt(px, pz);
       if (!this.zone(px, pz) || W.seaAt(px, pz) || W.waterAt(px, pz) > y - 0.3 || W.zoneAt(px, pz) === 'village' || !isFree(W, px, pz, 3, y) || !W.roadClear(px, pz, 4)) continue;
+      if (W.hopeWall && Math.hypot(px - W.hopeWall.x, pz - W.hopeWall.z) < W.hopeWall.out + R.gate) continue; // (not before a walled town's gate, nor under its wall: the way to it is the safe one)
       if (W.packs && W.packs.some(p => Math.abs(p.x - px) < R.apart && Math.abs(p.z - pz) < R.apart && Math.hypot(p.x - px, p.z - pz) < R.apart)) continue;
       const kinds = this.kinds(px, pz);
       if (!kinds.length) return false;

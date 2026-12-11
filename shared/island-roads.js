@@ -17,6 +17,7 @@
 // roots go into a road's place (the page and its server build the same roads).
 import { WAYS, WAY_LIST, LAND } from './config/worldgen.js';
 import { ISLE } from './config/island.js';
+import { HOPE_TOWN, HOPE_WALL } from './config/hope-town.js';
 import { hypot } from './worldgen/det.js';
 import { linesOf } from './island-ways.js';
 
@@ -31,7 +32,9 @@ const OVER = { [LAND.rift]: 'rift', [LAND.sea]: 'bay' }, deckKind = id => OVER[W
 
 /** Gives the map W its roads, from the generated world G (after its ground: island-land.js land). */
 export function roads(W, G) {
-  const { lines, notes } = linesOf(G, W.heightAt);
+  // (Город Надежды is walled, hope-wall.js: the ways that left it from its middle begin before its gate and go round it)
+  const hope = G.places.find(p => p.key === HOPE_TOWN.key), walls = hope ? [{ x: hope.x, z: hope.z, r: HOPE_TOWN.round + HOPE_WALL.road, way: HOPE_WALL.way, ring: HOPE_WALL.ring }] : [];
+  const { lines, notes } = linesOf(G, W.heightAt, walls);
   W.roadNotes = notes;
   W.street = false;
   W.roads = lines.map(L => {
@@ -44,6 +47,11 @@ export function roads(W, G) {
     // a bridge begins a point back on the bank, as the old map's do; under it the ground is the land's own, but
     // for its two ends: there the bed comes up to the road (the abutment)
     const on = i => i >= 0 && i < n && L.on[i] === 1, deck = L.on.map((_, i) => on(i) || on(i - 1) || on(i + 1)), bed = deck.map((d, i) => (d && deck[i - 1] && deck[i + 1] ? 0 : 1));
+    // (a way cut at a walled town's round, island-ways.js walled: `gone` m of its line are no more. Its points keep how
+    // far along it they were, so that all that is laid every so far along a road stands where it stood: the first
+    // stretch of a line cut at its first points counts for what went; of one cut at its last, the last stretch)
+    if (L.cut && L.cut.end) len[n - 1] += L.cut.gone;
+    else if (L.cut) for (let i = 1; i < n; i++) len[i] += L.cut.gone;
     return { id: L.id, name: L.name || '', kind: L.kind, w: R.w[L.kind], closed: false, pts, tan, len, hs: L.y, deck, bed, paved: !!WAYS[L.kind].paved, rail: L.kind === 'rail' };
   });
   W.decks = [];

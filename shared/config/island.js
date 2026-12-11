@@ -66,6 +66,10 @@ export const ISLE = {
       village: { r: 34, houses: 6, car: 'taxi' }, camp: { r: 22, houses: 3, car: 'truck' },
     },
     fade: 20, in: 0.45, search: 240, step: 10, look: 8, lift: 7, under: 25, other: 6.5, cost: [40, 12, 25], gap: 2.5,
+    // a place's side of its road, said (1: the plan's place's own side, -1: the other): the lot of Город Надежды is where
+    // the old village's was, south of the Tract's end, when the west and the east way left the town from its middle; it is
+    // the middle the young packs' rings and the town of Тихий Брод are measured from, and they stay where they were
+    side: { hope: -1 },
     sign: { before: 16, off: 1.2, w: 5.2, h: 1.3, foot: 1.9, post: 0.3 },
     parked: { past: 9, off: 3.4, clear: 4 },
     zone: 12,

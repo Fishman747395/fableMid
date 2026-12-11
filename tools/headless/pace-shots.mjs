@@ -40,7 +40,7 @@ await page.evaluate(() => {
   // a step at which most of the village's people are out and about (not in a house), near the square's middle
   window.__busy = async () => {
     // (the page's own module: its address carries the page's version, and another address would be another module)
-    const { hopefulsOf, hopefulAt } = await import(document.querySelector('script[data-game]').src.replace('client/rec.js', 'shared/hope-village.js'));
+    const { hopefulsOf, hopefulAt } = await import(document.querySelector('script[data-game]').src.replace('client/rec.js', 'shared/hope-hopefuls.js'));
     const H = hopefulsOf(W), s = window.__site('hope');
     let best = 0, bt = 0;
     for (let t = 0; t < 600; t += 1) {

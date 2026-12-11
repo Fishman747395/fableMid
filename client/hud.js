@@ -12,6 +12,8 @@ import { ENCHANT } from '../shared/config/enchant.js';
 import { spellLevel } from '../shared/progress.js';
 import { spellsOf, specOf } from '../shared/spec.js';
 import { titleOf } from '../shared/dungeons.js';
+import { fieldNameOf, fieldName } from './field-boss-words.js';
+import { FIELD_BOSS } from '../shared/config/field-boss.js';
 import { LEAD } from '../shared/config/dungeon.js';
 import { beastOf, formAt } from '../shared/subs.js';
 import { FORMS } from '../shared/config/forms.js';
@@ -190,6 +192,9 @@ const SAY = {
   petDown: () => `Питомец повержен. Встанет через ${PET.down} с`,
   petAttack: e => `Питомцу: атакуй — ${e.name}`,
   petGo: () => 'Питомцу: иди туда',
+  // (the field bosses, shared/field-bosses.js: one is near, one has fallen)
+  fieldBoss: e => `Рядом бродит босс. ${fieldName(e, e.beast, e.sort)}`,
+  fieldBossFell: e => `Босс повержен. ${fieldName(e, e.beast, e.sort)} вернётся через ${Math.round(FIELD_BOSS.sorts[e.sup ? 2 : 1].respawn / 60)} мин`,
   raid: e => `Нашествие на ${e.city}! Главарь: ${e.name}`,
   raidWon: e => `Главарь повержен! ${e.city} спасён`,
   raidGone: e => `Нашествие ушло. Главарь (${e.name}) уцелел`,
@@ -395,9 +400,11 @@ export class Hud {
     const F = sim.daily && sim.daily.fight, D = F && F.won < 0 ? sim.daily.bossBy(F.id) : null;
     const R = sim.raid.on;
     // (else a named one of the map that she fights: Росток's boss, a villa's)
-    const W = sim.world, N = !R && !(D && !D.dead) && W.bossName ? sim.monsters.near.find(m => !m.dead && !m.gone && (m.foe || m.hp < m.max) && W.bossName(m)) : null;
+    // (a field boss first: near a villa its grade would be taken for the villa's boss's)
+    const W = sim.world, named = m => fieldNameOf(sim, m) || (W.bossName ? W.bossName(m) : null);
+    const N = !R && !(D && !D.dead) ? sim.monsters.near.find(m => !m.dead && !m.gone && (m.foe || m.hp < m.max) && named(m)) : null;
     el.boss.hidden = !R && !(D && !D.dead) && !N;
-    if (N) (this.fill(el.bossFill, N.hp / N.max), this.show(el.bossText, `${W.bossName(N)} · ${Math.ceil(N.hp)} / ${N.max}`));
+    if (N) (this.fill(el.bossFill, N.hp / N.max), this.show(el.bossText, `${named(N)} · ${Math.ceil(N.hp)} / ${N.max}${N.field ? ` · ${N.open > 0 ? `ОГЛУШЁН ${Math.ceil(N.open)} с` : `защита ${Math.ceil(N.guard)}/${RAID.guard.max}`}` : ''}`));
     if (D && !D.dead) {
       this.fill(el.bossFill, D.hp / D.max);
       this.show(el.bossText, `Босс дня: ${bossOf(F.key).name} · ${Math.ceil(D.hp)} / ${D.max} · ${D.open > 0 ? `ОГЛУШЁН ${Math.ceil(D.open)} с` : `защита ${Math.ceil(D.guard)}/${RAID.guard.max}`} · осталось ${Math.ceil(F.left)} с`);
@@ -414,7 +421,7 @@ export class Hud {
       if (!m.dead && !m.gone && d < fd) (fd = d), (foe = m);
     }
     if (foe && foe.player) this.show(el.foe, `${foe.name} · ур. ${foe.lvl || 1} · ${Math.ceil(foe.hp)}/${Math.round(foe.max)}`);
-    else this.show(el.foe, foe ? `${foe.boss ? 'Главарь: ' : ''}${titleOf(sim.world, foe) || beastOf(foe.kind, foe.sub).name} [${foe.tier}]${foe.grade === LEAD ? ' · элита' : ''}${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${foe === sim.pet.mark ? ' · метка приручения' : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
+    else this.show(el.foe, foe ? `${foe.boss && !foe.field ? 'Главарь: ' : ''}${fieldNameOf(sim, foe) || titleOf(sim.world, foe) || beastOf(foe.kind, foe.sub).name} [${foe.tier}]${foe.grade === LEAD ? ' · элита' : ''}${foe.lv ? ` · ур. ${foe.lv}` : ''} · ${Math.ceil(foe.hp)}/${foe.max}${foe === sim.pet.mark ? ' · метка приручения' : ''}${Object.keys(foe.ail).filter(k => foe.ail[k] > 0).map(k => ' · ' + AILING[k]).join('')}${sim.warlock.on(foe).map(c => ` · ${CURSE[c.sort]} ${Math.ceil(sim.warlock.left(c))} с`).join('')}${foe.marks ? ` · метки ${foe.marks}/${ASSASSIN.mark.most}` : ''}${doom && doom.id === foe.id ? ` · метка смерти ${Math.ceil(doom.left)} с` : ''}` : '');
     this.feed(sim, dt);
 
   }

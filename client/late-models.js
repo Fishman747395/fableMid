@@ -81,6 +81,9 @@ export function lateModels({ models, heroView, npcs, hopeVillage, bladeFx, net, 
       const meshes = m.townMeshes(W);
       return stream.built(meshes).then(() => meshes.forEach(o => heroView.scene.add(o)));
     }).catch(lost('town-view.js'));
+  // the abandoned town (shared/atown.js)
+  if (W && W.atown)
+    stream.hold(import('./atown-view.js').then(m => m.atownView(W)).then(meshes => stream.built(meshes).then(() => meshes.forEach(o => heroView.scene.add(o))))).catch(lost('atown-view.js'));
   if (W && W.course)
     import('./course-view.js').then(m => {
       const mesh = m.courseMesh(W);

@@ -10,6 +10,138 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## Город Надежды walled: a safe city (11 Dec): the owner's «большой город за стеной, один вход, защитники у ворот»
+
+**What.** The town's round is 1.5 times what it was (180 m: `HOPE_TOWN.round`; two cross streets and two back streets
+each side, 204 houses), and a wall stands round it (`shared/hope-wall.js`, numbers `HOPE_WALL`): sixteen stretches,
+a tower at each corner, real walls of `W.solids` of any height, **one gate**, where the Tract crosses the ring, square
+to it (a car drives through; the Tract runs on inside as before, onto the main street). A wall askew to the map's
+axes is a row of boxes cut fine (`slice`), so that a body slides along it. **The portals stand inside**, in their
+court by the gate, between the gate's road and the main street (`T.court` → `W.byHope.portals`; the same builder,
+the same four rings in their order); the park is across the main street. The daily boss's stone stays where it was,
+outside (it is not cut off). **The roads**: the generator is untouched (so are its packs, stops, hamlets, lanes); the
+island cuts the west and the east way where they cross the round 236 m from the town's middle
+(`island-ways.js walled`) and a ring road, `hope-ring` «Объездная», leads to them from the Tract 38 m before the gate,
+round the north of the wall; a cut way's points keep how far along it they were (`island-roads.js`), so every field
+and roadside thing along it stands where it stood. Of the whole island only the twelve young packs round the town
+moved (every other pack, every site and stop, all but five kits by the town are as they were).
+
+**Safe.** Inside the wall nothing goes for her and nothing hurts her: `keepSafe` (a step of her game) keeps her
+`safe` up while she is inside and strikes nobody; the creatures' own rule does the rest (alone `monsters.js foeOf`,
+online `herd.js`: the room asks her `safe` as ever, nothing new on the wire). No pack stands nearer than 285 m from
+the middle (the zone's own rule), and an invasion never begins there (the island has no city of the invasions:
+`raid.js cityAt`): **invasions are off for Hope**, by the rule that already was.
+
+**The defenders** (`shared/hope-guards.js`, numbers `config/hope-guards.js`; the game alone: the page fetches them
+after the game begins and sets `on`, as the field bosses): six heroes of five classes at their posts before the gate
+(a warlock, a healer, a blade, an assassin; two archers on the pylons' ledges), her own classes' models. A creature
+within 46 m of the gate, or inside the wall, is theirs: a blow takes 22 % of its full health (2 % of a leader's);
+nobody goes for them, nothing hurts them. What they fell is hers only if they dealt at most half of it.
+
+**The look.** `client/hope-wall-view.js` + `hope-guards-view.js`, fetched after the game begins (`client/hope-late.js`,
+which now also fetches `hope-village.js`: the start is no heavier than it was): parts from
+`tools/blender/hope-wall.py` (`assets/models/hope/wall.glb`), welded into one mesh a material (five draws), the
+port's concrete and steel (CC0), a sheet of signs of its own (`tools/textures/hope-wall-tex.py`); lit slits, the
+arch's coffers and the town's name glow by night, the lamps' halos and pools of light lead in. Pictures:
+`tools/headless/out/hope-wall/` (`hope-wall-shots.mjs`). Test: `node tools/hope-wall-test.js` (in `test:fast`).
+
+**Online, the next step (not built: no `PROTOCOL`, no server change now).** The defenders only stand (the page
+draws them at their posts). To make them fight there: (1) they are the room's, as the herd is: `Guards` stepped by
+the room over `room.herd` (`near` → the herd's creatures by the gate; `monsters.fall` → the herd's own fall, with the
+strikers' share: `afterHerd` gives a kill only to those who struck); (2) their state on the wire: six short arrays
+(place, yaw, swing, foe) only to players within `NET.sight` of the gate, only when changed, and their shots as
+notes (`PROTOCOL` + 1); (3) the page draws them `NET.behind` in the past, as the creatures. Also to decide with the
+owner: inside the wall a player is safe from players too (`hurtHero` is shut by `safe`), and one who shoots out of
+the gate is unsafe only while her blow is wound up.
+
+## The abandoned town by the Tract, Old Brod (11 Dec): the owner's «заброшенный город у Тракта», pillars 2 and 3
+
+**Where and why.** Тихий Брод is a living village (its innkeeper, two tasks, a third's skeletons), so it is kept; the
+abandoned town stands 1025 m along the Tract from the harbour (`ATOWN.find.at`), 185 m past Тихий Брод's middle, on the
+right going to Город Надежды (the left has the old castle of the task «banner»). The place was chosen by a search of
+the Tract's 400–1300 m: the most level ground by a level, straight stretch (its ground within 2.2 m of the road's
+height; the road within 0.3 m over the town's front), now a number of the plan.
+**What.** `shared/atown.js` (numbers `config/atown.js`), its houses the half-abandoned town's (`town-parts.js`): no
+wall; a main street off the Tract through a square with a dead fountain (25 m off the road, open to it from the
+harbour's side), a side street each way, 15 ruins of 2–4 storeys (three across the Tract), a fallen water tower, seven
+wrecks, signs «BROD» and «KEEP OUT», rubble; nobody lives in it. A frame along the Tract lays the plan; a house's box
+lies along the map's axes (the Tract runs 39° askew there, so the houses stand askew to their streets).
+**Nothing of the land moves for it.** It is laid LAST over a land built as if it were not there (only its lot is
+levelled early and its houses' and paving's plants cleared): every kit, every pack outside its round, every task's
+place is as before; the six packs of the land in its round are taken away (measured against the copy without it).
+Registered as a place it reshuffled 5 300 packs of the zone's one stream and changed a field boss's kind: not done.
+**The hunt.** The land's kinds (wolf, blue and red wisps) at +3 levels (10 where the land is 7), three to a pack, the
+first a seasoned one: 5 packs in the streets, 10 in the walled houses' ground storeys, and the boss by the fountain, a
+warden wolf of level 12 drawn as a land's boss (`W.darkBoss`), on a 34 m leash. No pack within 26 m of the Tract's
+middle (a room's: 13 m). `node tools/atown-fight.js`: an archer of level 7 in six blue things clears the main street's
+packs in 8 s at full health and the boss in 16 s (her lowest health ~65 %); in green things the boss takes her to ~25 %.
+Not hard for blue gear with the numbers the owner gave: the knobs are `ATOWN.up`, `size`, `boss.up`.
+**The look.** `client/atown-view.js`, fetched after the game begins: the Sim's boxes in a broken-plaster photograph
+(Poly Haven, CC0: `assets/CREDITS-atown.md`), eight draws for the whole town; broken wall tops, rafters, chimneys, ivy
+are the picture's alone; models `tools/blender/atown.py`, pictures `tools/textures/atown-tex.py`. Iterations against the
+owner's paintings: `tools/headless/out/atown/LOG.md`. Tests: `node tools/atown-test.js` (in `test:fast`).
+**Left:** online the boss's dark look (a body there has no home to tell it by); the town on the page's map (M); a
+chest; a task that sends her there; puddles and wet asphalt as the paintings'; the Tract's own surface there.
+
+## The field bosses (11 Dec): the owner's wish, pillar 4 («field bosses») and 6, the game alone
+In every land of the island that has creatures one boss roams, and one super boss on the whole island
+(`shared/field-bosses.js`, numbers `shared/config/field-boss.js`, `sim.bosses`; the page sets it on, alone only).
+- **Who.** A land's boss is its most common creature, counted in the map's open packs as the game stands them
+  (`commonIn`: the generator's packs, the zone's, the fields'; not a villa's rooms, a stop's hosts, a glen's), in the
+  form or sort it has there: Берег Гавани a blue wisp, Южные луга a wolf, Пустыня a salamander, Лес и озеро a small
+  centaur, Тундра an ice wolf, Ледяной край a small dragon, Болота a naga, Небесные утёсы a djinn, Кратер МИДа a death
+  tyrant. Its level is its land's last. The super boss lives in the crater (the strongest land with creatures, levels
+  60–100: it is reached by the rim's pass, and the level gate keeps everyone under 60 from it): the crater's NEXT most
+  common kind, a dragon, because its most common one is already its land's boss (two death tyrants in one land would
+  be one boss twice).
+- **How strong.** A boss is a creature of a warden's grade (`GRADES[3]`: health ×14, blow ×2.6, experience ×14), the
+  super boss of a dungeon's final boss's (`GRADES[4]`: ×45, ×3, ×45); the size is its own: ×1.5 and ×2 a creature of
+  its kind and form. (The brief said ×8 and ×20 for the health: the file's grades are 14 and 45, and one rule for a
+  dungeon's strong ones and the field's was kept; `FIELD_BOSS.sorts[n].hp` makes it another number in one place.) It
+  is a leader (`boss`): its guard, its blow on a circle, its rage, never stunned, afraid or asleep.
+- **Where it walks.** Six stops of its land's packs' homes spread over the land (the furthest from those taken),
+  joined by hops of 50–260 m from home to home, every hop looked over every 5 m: its own land, dry, not steep, no wall,
+  out of every town, village and villa by its leash (60 m). 1.6–10 km a way, walked there and back at 2 m/s. Far from
+  her it is no creature of the game (a few numbers a step); within `MON.wake` it is a loose creature that walks its
+  way as a dungeon's patrol does. Led 60 m from where it left its way, or over its land's border, it lets her go,
+  walks back and is whole again.
+- **The gate.** A boss of a tier her level has not opened is never one of the creatures: not stepped as one, not
+  drawn, not on the map, not told of.
+- **What it leaves.** A land's boss: a thing of blue or better every time (a leader's roll), a card as any creature
+  of its tier. The super boss: red or gold, and a card of its own kind. Back 10 minutes after it fell, the super boss
+  60, at a point of its way of its own luck, never before her eyes.
+- **No other number moves.** Its luck is `rng(seed ^ FIELD_BOSS.seed)`, its creature's number is of a range of its own
+  (`FIELD_BOSS.ids`): with the bosses on, the packs, the creatures' numbers and every other stream are what they were
+  (the test compares two games).
+- **The page.** Its look is its kind's model in its form, tinted (`monster-looks.js BOSS_LOOK`: a land's boss dark
+  blood red, the super boss black-violet, each burning from within; no new file), a ring and a diamond of its colour
+  (`monster-views.js FIELD`), its name over the fight's bar and by her («Вожак лугов: Волк», «Гроза острова: Дракон»:
+  `client/field-boss-words.js`, English in `i18n-fable.js`), a mark on the map (M) where it walks, two lines of news.
+  The looks are asked for before one is met (`MonsterViews.update`): no shader is built in the frame a boss is first
+  seen (counted in a headless Chrome: `tools/headless/boss-shots.mjs`).
+- **Measured** (`node tools/field-boss-fight.js`: a heroine of the boss's level, dressed as its land's hunters, the
+  pace-bot's keys): the first lands' bosses fall in 4–15 s, the middle lands' in 26–81 s with her health down to
+  13–78 %, the archer falls to the swamps' naga; the crater's two cannot be felled alone at level 100 (she falls in
+  9–24 s with 1–3 % of its health taken): they are for a party, which the game does not have yet.
+- **Tests.** `node tools/field-bosses-test.js` (13: who, how big and strong, its way, the roam far and near, the leash
+  and the border, the gate, the drops, the respawn, the same game twice, no other number moved, none online, the
+  fight), in `test:quick` and `test:fast`.
+- **Not done, known.** A boss's fall is not kept between visits (a page loaded again has every boss alive: its
+  record is the next step, with the online one); the auto-battle goes round a boss as round every leader (pillar 6:
+  by hand only); no sound of its own; a land's boss walks through its land's packs' homes, so a fight with it may wake
+  a pack; not seen on a real video card (headless Chrome only).
+- **The online step** (the owner's: anything of online is asked first). (1) The bosses are the room's: `Herd` gets a
+  `FieldBosses` of its own stepped by the room (`eyes()` and `wakes` of every player in the place of `sim.hero`;
+  the gate by each player's level: `Herd.wakes`, `foeOf`, `seen`), its creature one of the herd's loose ones, so
+  blows, guard and `afterHerd`'s drops work as for any creature; `loot.js drop` already reads `m.field`.
+  (2) The wire: `protocol.js packMon`/`readMon` carry `field` (a boss's look and name on the page), `PROTOCOL` + 1;
+  the map's marks need the bosses' places beyond `NET.sight` (a small word in the snapshot now and then, or a mark
+  only while near). (3) Its fall and its time back are the room's, kept across a restart if the owner wants
+  (`DATA`), one for all players of the room; who gets its things: every striker (`afterHerd`, each by her own
+  `fate`), which makes a boss a thing to fell together (pillar 7). (4) The away-play (`server/away.js`) must go round
+  a boss as the auto-battle does. (5) `tools/online-test.js`: a boss in a `bare()` room struck by two, the gate for a
+  low player, the bytes of a snapshot.
+
 ## The graphics' ten points (7 Dec): the owner's «составь 10 пунктов переображения», «делай все по порядку до утра»
 An audit (the skill `threejs-aaa-graphics-builder`'s scorecard: ~1.5 of 3, cyberpunk nowhere, loot whitening the
 picture, the town over its draw budget), then the points in the owner's order. Everything new to the picture is a

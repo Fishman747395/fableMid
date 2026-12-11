@@ -35,6 +35,7 @@ export function kit(W) {
     sim.life = Infinity;
     sim.monsters.packs = [];
     sim.raid.next = Infinity;
+    sim.peace = false; // (nor the peace of a walled town, hope-wall.js: the tests of a fight stand her by a house of it; tools/hope-wall-test.js turns it on)
     return sim;
   }
   /** She stands at a place, on the floor there. */
