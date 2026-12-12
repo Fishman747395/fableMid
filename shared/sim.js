@@ -116,6 +116,8 @@ export class Sim {
     this.guards = null;
     this.peace = true; // inside a walled town nothing goes for her (hope-wall.js keepSafe); off: a test of a fight by a house of the town
     this.roadEvents = new RoadEvents(this); // the small happenings by the first zone's roads (the game alone: the page sets `on`)
+    /** What rises in the cemetery by night (graves.js): the page's game alone fetches it, as the defenders. @type {import('./graves.js').Graves | null} */
+    this.graves = null;
     this.quests = new Quests(this); // her tasks (quests.js): only where her level counts
     this.noob = new Noob(this); // the lessons of the trainee island (noob.js): only on its map
     this.daily = new DailyFight(this); // the daily boss challenge: her record, her fight in her arena (daily-fight.js)
@@ -215,6 +217,7 @@ export class Sim {
     this.pet.step(inp, dt);
     this.raid.step(dt);
     this.roadEvents.step();
+    if (this.graves) this.graves.step();
     this.quests.step();
     this.noob.step();
     this.daily.step(dt);

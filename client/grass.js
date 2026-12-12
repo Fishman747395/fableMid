@@ -315,6 +315,7 @@ export class Grass {
     if (A && Math.abs(x - A.x) < A.len / 2 + 12 && z > A.z - A.w / 2 - 3 && z < A.z + 62) return null; // (the runway, its apron, the hangar)
     if (W.ponds.some(p => Math.hypot(x - p.x, z - p.z) < p.wr + 2) || W.villages.some(v => Math.hypot(x - v.x, z - v.z) < 70)) return null;
     if ((W.noVeg || []).some(q => x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ)) return null;
+    if (W.infra && W.infra.paved(x, z, -0.4)) return null; // (a station's tarmac, a field's soil, a yard: shared/infra.js)
     if (W.camps.some(c => Math.hypot(x - c.x, z - c.z) < 12) || W.arenas.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 20)) return null;
     const THIN = { desert: 0.2, canyon: 0.35, steppe: 0.7, mountains: 0.6, swamp: 0.8, forest: 0.5, taiga: 0.5 };
     // (the island's grounds say themselves how thick their grass is, none on its crust, glass, snow and sand: client/island-ground.js)

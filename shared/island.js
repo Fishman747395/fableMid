@@ -56,6 +56,7 @@ import { townLot, townWalls, townPacks } from './town.js';
 import { hopeLot, hopeWalls, hopeTrees } from './hope-town.js';
 import { hopeWall } from './hope-wall.js';
 import { atownLot, atownWalls, atownPacks } from './atown.js';
+import { infraLots, infra } from './infra.js';
 import { props } from './island-props.js';
 import { kits } from './island-kits.js';
 import { ISLE } from './config/island.js';
@@ -84,6 +85,7 @@ export function buildIsland(seed = ISLE.seed) {
   townLot(W, G); // (the half-abandoned town by the start's village: its place and plan, its lot levelled the same way: town.js)
   hopeLot(W); // (Город Надежды, the elder's town: at the plan's W.cities.hope, its lot levelled the same way; the old village's lot is its: hope-town.js)
   atownLot(W); // (the abandoned town by the Tract: atown.js)
+  infraLots(W); // (the gas station's and the checkpoint's ground on the Tract: infra.js)
 
   cover(W, G, G.places.map(p => ({ x: p.x, z: p.z, r: ISLE.places.clear[p.kind] || 0 })).concat(W.sites.map(q => ({ x: q.x, z: q.z, r: q.r + ISLE.sites.zone })), W.villas.map(v => ({ x: v.x, z: v.z, r: VILLAS.grounds })), W.town ? [W.town] : [], W.hopeTown ? [{ x: W.hopeTown.x, z: W.hopeTown.z, r: W.hopeTown.keep }] : [])); // (what the ground is, the forest's share, the places kept clear: island-cover.js)
 
@@ -171,6 +173,7 @@ export function buildIsland(seed = ISLE.seed) {
   mineWay(W); // (the mine's door: where the map's plan puts it, W.mine; else a stand-in by the start, clear of all the rest, so last)
   deepWays(W); // (the deep dungeons' six doors: where the map's plan puts them, W.dunDoors; else stand-ins in a row by the start, clear of the mine's door too)
   atownWalls(W), atownPacks(W, G); // (last: nothing of the land's moves for it)
+  infra(W); // (the roadside's sites, the farms and the yards round Город Надежды: over the island as it stands, infra.js)
   W.underAt = () => null; // (nothing is dug under the island yet: asked as on the old world, shared/under.js)
   return W;
 }

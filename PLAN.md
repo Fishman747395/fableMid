@@ -10,6 +10,38 @@ Each milestone: write, tests, the owner looks at it in the game, then the next.
 | 2 | Online: the copied server, a new snapshot, a new `PROTOCOL`; the browser predicts with the same Sim | first slice built 14 Nov (below, «Online, the first slice»), then the shared creatures («Online, stage A») and the players' cars («Online, stage B»): players in one room, archer against archer; on the public server since the owner's word the same evening («чтобы люди заходили и могли играть со мной»); next the Fable polish from the F8 logs |
 | 3 | The game's systems, in the order the owner names (**next, the owner on 13 Nov: the shop and progress**): the police, spells and monsters, the shop and progress, jobs, races, aircraft and the dragons, the dungeons' play, the MID duels. **The story is not built at all until the rest of the game is ready** (the owner, 13 Nov): do not propose it, do not prepare for it | the police: built 13 Nov (first cut, below), **not yet driven by the owner**; the monsters (with the fight, the cards, the taming, the pet, the invasions, the things that drop): built 13 Nov at night with the owner asleep (below), **not yet played by the owner**; the classes: the frame and the archer built 13 Nov, the assassin and the healer 14 Nov (below), **not yet played by the owner**; progress (levels 1-100, ranks, tiers and spells by level, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the start in МИД by the Defenders' HQ and the dungeons' play (six dungeons by MID's plans, alone and online): built 15 Nov at night (below), **not yet played by the owner**; the rest not started |
 
+## The infrastructure by the roads and round Город Надежды (11 Dec, night): the owner's paintings `tools/gpt/raw/infra-*.png`, pillar 2
+
+Built by an agent overnight; the owner looks in the morning. **A layer over the island, laid last** (`shared/infra.js
+infra(W)`, after the abandoned town's packs): it moves nothing (`tools/infra-test.js` builds the island with the layer
+off and compares every pack, kit, prop, place, stop, task, portal and road). One early step, `infraLots`, levels the
+gas station's ground into the hillside on the Tract (a lot by the wolves' den at 1416 m re-rolled kits and a task's
+place: the checkpoint there has no lot and stands on the land as it lies).
+
+- **The roadside** (`INFRA`): along `tract`, `west`, `east`, `hope-ring` a site every 470 m ± 60 (the kinds in turn:
+  billboard, bus stop, motel, wreck, station, checkpoint; one that does not fit there gives way to a small one), the
+  longest stretch with none 622 m on the Tract, 570 m west, 599 m east (25 s at 25 m/s). The hero pair by name
+  (`fixed`): the station at 1410 m on the right, the checkpoint at 1426 m on the left. Power poles with wires along the
+  Tract and the ring road.
+- **Round the town** (`HOPE_INFRA`, `shared/infra-hope.js`): each place found by its bearing from the town's middle
+  and how far, the nearest ring first: the scrapyard (east, on the hill), the cemetery (north-east, the highest
+  ground that fits), the pumping station (south-east), the market (before the gate, left of the Tract), the turbines
+  and five pylons (north), two farms (north: three plots; west: five), a yard where at least three plots fit.
+- **The rules of a place** (`infra-parts.js clearOf`, `unfit`): no pack's home on its ground, no portal, task, stop,
+  place of the plan, the wall's keep, the abandoned town, the start within its round; every wall's corner on dry
+  ground clear of every road by 1.2 m and of every wall and trunk by 1 m; no kit's ground under it; no roadside site
+  within 18 m of another road (a junction's corner: the test's driver cut one through a motel).
+- **The dead of the cemetery** (`shared/graves.js`, `GRAVES`): by night (21:30 to 4:30 of the step's hour), she
+  within 70 m, up to three skeletons of her level rise by the graves; at dawn, or she 140 m off, they are gone. The
+  game alone (fetched after it begins, as the gate's defenders).
+- **One look**: `tools/infra/build-models.py` (a flat colour a face, one rule of wear, no pictures, one material);
+  `client/infra-view.js`: a mesh a site, instanced rows, fences and graves, one mesh of signs, of wires, of laid
+  ground; by night halos and pools of what glows, no light.
+- **Open**: the start's weight guard (`tools/load-test.js`, 5.16 MB) fails by 46 KB: the builder is shared code of
+  `buildIsland` and cannot come after the game begins without two maps (the server's and the page's); the owner's
+  word is needed (raise it with a note, as every builder before, or lay the layer late on the page). Car upgrades at
+  the garage, living farmers and traders, wolves that come for the farms, the dead online: not built.
+
 ## Город Надежды walled: a safe city (11 Dec): the owner's «большой город за стеной, один вход, защитники у ворот»
 
 **What.** The town's round is 1.5 times what it was (180 m: `HOPE_TOWN.round`; two cross streets and two back streets

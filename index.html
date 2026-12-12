@@ -217,7 +217,8 @@
   #panel h1 { margin: 2px 0 6px; font: 700 68px/1 'Cormorant Garamond', Georgia, serif; letter-spacing: 8px; color: #e9fbf8; }
   #startText { margin: 0; font-size: 16px; color: #cfe9e5; }
   #whole { margin: 0; font-size: 12px; color: #ffd76a; } /* (an iPhone's Safari has no full screen for a page: how to have it, client/phone.js keepScreen) */
-  #panel .credit { margin: auto 0 0; padding-top: 12px; font-size: 12px; color: #8fa8a5; } /* (the real cities are OpenStreetMap's: its licence, ODbL, asks it be said where they are seen) */
+  #panel .credit { margin: auto 0 0; padding-top: 12px; font-size: 12px; color: #8fa8a5; }
+  #panel .credit.more { margin: 0; padding-top: 3px; font-size: 10px; } /* (the roadside's models: their licences ask their authors be named: assets/CREDITS-infra.md) */ /* (the real cities are OpenStreetMap's: its licence, ODbL, asks it be said where they are seen) */
   body:has(#start:not([hidden])) #keys { left: calc(min(460px, 92vw) + 20px); } /* (the keys' help, clear of the panel) */
   body.menu #keys { visibility: hidden; } /* (in the menu the world is seen clear, and what is new; the keys' help is the pause's) */
   /* a new heroine's first load, and a load on her way (the ship, a portal): one line over the clear world (client/menu.js `go`) */
@@ -473,7 +474,7 @@
     <span data-if="isle">B — автобой: охотится на месте 15 минут и переезжает, делает задания (задание в журнале — «▶ Автобой»); подземелья, боссы и события — только сама; любая клавиша или клик — управление обратно</span>
   </div>
 </div>
-<div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p class="beta">MID.NOW OPEN BETA</p><p id="startText">Загрузка…</p><p id="whole" hidden>Во весь экран: «Поделиться» → «На экран „Домой“»</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p></div><div id="classes" hidden></div>
+<div id="start"><div id="panel"><p class="world">Мир MID</p><h1>FABLE</h1><p class="beta">MID.NOW OPEN BETA</p><p id="startText">Загрузка…</p><p id="whole" hidden>Во весь экран: «Поделиться» → «На экран „Домой“»</p><div id="menu" hidden></div><div id="settings" hidden></div><div id="classNote"></div><a id="mode" hidden></a><div id="keep" hidden></div><div id="gfx"></div><div id="look"></div><div id="jolt"></div><p class="credit">Минск и Варшава: © участники OpenStreetMap</p><p class="credit more">Модели у дорог: Atomic Realm (atomicrealm.itch.io); J-Toastie, KolosStudios, Zsky, Poly by Google, Max Hancock, Richard A (poly.pizza, CC BY 3.0)</p></div><div id="classes" hidden></div>
 <aside id="whatsNew"><h2>Что нового</h2><ul>
 <li><b>Порталы в Минск и Варшаву</b>Стоят у Города Надежды: подойди и нажми F.</li>
 <li><b>Минск и Варшава онлайн</b>Через портал ты попадаешь в город вместе с другими игроками.</li>

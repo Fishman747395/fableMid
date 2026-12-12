@@ -199,6 +199,7 @@ const SAY = {
   raidWon: e => `Главарь повержен! ${e.city} спасён`,
   raidGone: e => `Нашествие ушло. Главарь (${e.name}) уцелел`,
   road: e => (ROAD_SAY[e.what] && ROAD_SAY[e.what][e.of]) || '',
+  graves: () => 'На кладбище у города поднялись мертвецы',
   // the daily boss (shared/daily-fight.js; its board: client/daily-view.js)
   dailyNo: e => DAILY_NO[e.why] || '',
   dailyStart: e => `Босс дня: ${e.name}. У тебя ${e.left} с`,

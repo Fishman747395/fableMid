@@ -300,6 +300,7 @@ export class Terrain {
       if (A && Math.abs(x - A.x) < A.len / 2 + 1.5 && Math.abs(z - A.z) < A.w / 2 + 1.5) continue; // (the runway's tarmac: no tuft grows through it)
       if (W.town && (x - W.town.x) * (x - W.town.x) + (z - W.town.z) * (z - W.town.z) < W.town.r * W.town.r) continue; // (nor through the town's paving: client/town-view.js)
       if (W.atown && W.atown.paved(x, z, 0.4)) continue; // (the abandoned town's paving)
+      if (W.infra && W.infra.paved(x, z, -0.6)) continue; // (a station's tarmac, a field's soil: shared/infra.js)
       const y = W.groundAt(x, z);
       if ((W.rivers && W.riverAt(x, z, 1)) || (W.waterAt && W.waterAt(x, z) > y)) continue; // (a river; the island's water: a lake's, a river's bed)
       const tn = isle ? isle.tuft(x, z) : TINT[land] || TINT.fields, f = 0.8 + r2 * 0.4;

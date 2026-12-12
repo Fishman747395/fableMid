@@ -111,7 +111,8 @@ export function growForest(W) {
   // page lays the fallen leaves)
   const open = (x, z, pad) =>
     forestDepth(W, x, z) > 0 && W.zoneAt(x, z) === 'forest' && W.roadClear(x, z, pad) && !W.riverAt(x, z, 2) && !W.noVeg.some(a => x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ);
-  W.forest = { cell, open, depth: (x, z) => forestDepth(W, x, z) };
+  // (forget: the cells made so far are made anew when asked for: for a builder that lays walls or lots once the forest has grown)
+  W.forest = { cell, open, depth: (x, z) => forestDepth(W, x, z), forget: () => cells.clear() };
   // the collisions' plants from now on: the map's own and the forest's, in squares small enough to look through
   W.col.veg = {
     cell: F.bucket,

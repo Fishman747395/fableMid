@@ -1,0 +1,873 @@
+[
+ {
+  "f": "tools/headless/out/infra/parts/barn-big.glb",
+  "tris": 4220,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   12.22,
+   12.47,
+   13
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/barn.glb",
+  "tris": 2910,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   11.75,
+   9.13,
+   12.5
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/barrel-red.glb",
+  "tris": 411,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.71,
+   0.95,
+   0.73
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/barrel.glb",
+  "tris": 411,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.71,
+   0.95,
+   0.73
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/billboard.glb",
+  "tris": 228,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   8.2,
+   9.5,
+   2.1
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/boom.glb",
+  "tris": 132,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   5.82,
+   1.45,
+   0.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/booth.glb",
+  "tris": 132,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.9,
+   2.7,
+   3.05
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/bus-stop.glb",
+  "tris": 456,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4.08,
+   2.9,
+   2.64
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/cab.glb",
+  "tris": 2258,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.91,
+   2.81,
+   6.4
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/can.glb",
+  "tris": 358,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.21,
+   0.6,
+   0.44
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/canopy.glb",
+  "tris": 108,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   12.16,
+   5,
+   7.16
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/crane.glb",
+  "tris": 5727,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   10.88,
+   17,
+   18.03
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/crate.glb",
+  "tris": 513,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.97,
+   1,
+   0.98
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/crop-corn.glb",
+  "tris": 12,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4,
+   1.7,
+   0.64
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/crop-green.glb",
+  "tris": 12,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4,
+   0.55,
+   0.64
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/crop-wheat.glb",
+  "tris": 16,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4,
+   1,
+   0.64
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/crypt.glb",
+  "tris": 180,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   6.8,
+   7.3,
+   8.8
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/debris.glb",
+  "tris": 424,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3.2,
+   0.25,
+   3.97
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/dumpster.glb",
+  "tris": 302,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.4,
+   2,
+   1.27
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/farmer-b.glb",
+  "tris": 120,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.76,
+   1.9,
+   0.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/farmer.glb",
+  "tris": 144,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.85,
+   1.9,
+   0.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/farmhouse.glb",
+  "tris": 988,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   15,
+   9.35,
+   16.75
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/fence.glb",
+  "tris": 188,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4,
+   0.75,
+   0.11
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/garage.glb",
+  "tris": 1575,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   14,
+   6.16,
+   16.15
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/grave-cross.glb",
+  "tris": 36,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.09,
+   1.82,
+   0.52
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/grave-slab.glb",
+  "tris": 36,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.2,
+   1.14,
+   2.4
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/grave.glb",
+  "tris": 24,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.22,
+   1.22,
+   0.38
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/greenhouse.glb",
+  "tris": 560,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   5.32,
+   4.2,
+   8.18
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/guard.glb",
+  "tris": 132,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.93,
+   1.84,
+   0.37
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/hoop.glb",
+  "tris": 168,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   5.12,
+   2.86,
+   10.1
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/jersey.glb",
+  "tris": 84,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.4,
+   0.9,
+   0.7
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/lamp.glb",
+  "tris": 48,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.4,
+   6,
+   1.7
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/mechanic.glb",
+  "tris": 132,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.76,
+   1.9,
+   0.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/motel.glb",
+  "tris": 4126,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   20,
+   14.22,
+   23.84
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/pallets.glb",
+  "tris": 1122,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.5,
+   1.5,
+   1.22
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/pipe.glb",
+  "tris": 48,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   6.1,
+   0.92,
+   0.76
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/pole.glb",
+  "tris": 528,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4.45,
+   8.6,
+   1.83
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/pump-house.glb",
+  "tris": 84,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   7.4,
+   5.2,
+   5.4
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/pump.glb",
+  "tris": 60,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.02,
+   1.9,
+   0.64
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/pylon.glb",
+  "tris": 660,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   10,
+   22,
+   5.06
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/reservoir.glb",
+  "tris": 96,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   14,
+   1,
+   11.2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/sandbags.glb",
+  "tris": 168,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.98,
+   1.08,
+   0.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/scarecrow.glb",
+  "tris": 1092,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.93,
+   2.5,
+   0.61
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/searchlight.glb",
+  "tris": 36,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.8,
+   1.3,
+   0.84
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/sheet-a.glb",
+  "tris": 140,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3,
+   3,
+   0.26
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/sheet-b.glb",
+  "tris": 140,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3,
+   3,
+   0.26
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/sheet-c.glb",
+  "tris": 344,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3,
+   3,
+   0.58
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/shop.glb",
+  "tris": 5407,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   12.8,
+   4.3,
+   8
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/stack-2.glb",
+  "tris": 2172,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.53,
+   1.8,
+   4.7
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/stack-3.glb",
+  "tris": 3258,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.56,
+   2.67,
+   4.67
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/stack-4.glb",
+  "tris": 4344,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.65,
+   3.54,
+   4.72
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/stall.glb",
+  "tris": 72,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3,
+   1.3,
+   1
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/tanker.glb",
+  "tris": 780,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3.49,
+   3.74,
+   8.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/tent-blue.glb",
+  "tris": 120,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4.2,
+   3.3,
+   4.2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/tent-red.glb",
+  "tris": 120,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4.2,
+   3.3,
+   4.2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/tent-sand.glb",
+  "tris": 120,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   4.2,
+   3.3,
+   4.2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/tower.glb",
+  "tris": 416,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3.7,
+   9.5,
+   3.7
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/tractor.glb",
+  "tris": 1659,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.34,
+   2.18,
+   3.9
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/trader.glb",
+  "tris": 132,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.76,
+   1.9,
+   0.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/trestle.glb",
+  "tris": 655,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.08,
+   1.15,
+   0.78
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/truck.glb",
+  "tris": 2998,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.38,
+   3.44,
+   9.5
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/turbine.glb",
+  "tris": 584,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   20.66,
+   34,
+   6.85
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/tyre.glb",
+  "tris": 316,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   0.95,
+   0.31,
+   0.96
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/water-tower.glb",
+  "tris": 1158,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3.67,
+   13,
+   3.75
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/windmill.glb",
+  "tris": 584,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   7.57,
+   11,
+   6.34
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/wreck-b.glb",
+  "tris": 2172,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   2.21,
+   1.51,
+   4.6
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/headless/out/infra/parts/wreck.glb",
+  "tris": 2412,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   1.73,
+   1.3,
+   4.7
+  ],
+  "minY": 0
+ }
+]

@@ -96,7 +96,7 @@ export function floraOf(W) {
         const gi = ix * per + i, gj = iz * per + j, R = rng(((hash2(gi, gj, W.seed * 31 + 61) * 4294967296) | 0) ^ SALT);
         const x = (gi + 0.5 + (R() - 0.5) * 0.9) * step, z = (gj + 0.5 + (R() - 0.5) * 0.9) * step, roll = R(), which = R();
         const land = MIX[landAt(x, z)];
-        if (!land || (paved && paved(x, z)) || (hope && hope(x, z)) || (old && old(x, z))) continue;
+        if (!land || (paved && paved(x, z)) || (hope && hope(x, z)) || (old && old(x, z)) || (W.infra && W.infra.paved(x, z, 0.2))) continue; // (…; the infrastructure's laid ground: infra.js)
         let laid = (dressed ? W.dress.at(x, z) : null) || (sandAt(x, z) ? 'sand' : null);
         if (laid === 'scrub' && sandAt(x, z)) laid = 'sand'; // (no hedge's bushes on the beach)
         if (ROWS.has(laid)) continue; // (a field's own plants: below)

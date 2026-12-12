@@ -1,0 +1,1124 @@
+[
+ {
+  "f": "tools/free-assets/polypizza/pp-barn-A6UkPq33aZ.glb",
+  "tris": 3007,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "256x256"
+  ],
+  "size": [
+   0.5,
+   0.44,
+   0.7
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-barn-vSqQNA7ez6.glb",
+  "tris": 2910,
+  "meshes": 14,
+  "mats": 4,
+  "tex": [],
+  "size": [
+   7.73,
+   6.01,
+   8.22
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-basic-semi-truck-with-spikes-kGA4N3G7Jv.glb",
+  "tris": 2258,
+  "meshes": 5,
+  "mats": 5,
+  "tex": [],
+  "size": [
+   2.6,
+   3.83,
+   8.73
+  ],
+  "minY": -0.66
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-big-barn-q1N3xn2SpC.glb",
+  "tris": 4220,
+  "meshes": 14,
+  "mats": 4,
+  "tex": [],
+  "size": [
+   7.73,
+   7.89,
+   8.22
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-billboard-2Kl87jaGQEB.glb",
+  "tris": 1930,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   440.19,
+   670,
+   618.39
+  ],
+  "minY": -15
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-billboard-71gPkTkcnHg.glb",
+  "tris": 206,
+  "meshes": 4,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   0.39,
+   0.56,
+   0.23
+  ],
+  "minY": -0.28
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-billboard-e5jmUgocmaT.glb",
+  "tris": 1930,
+  "meshes": 3,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   440.19,
+   670,
+   618.39
+  ],
+  "minY": -15
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-billboard-eeP3ZFAapFq.glb",
+  "tris": 4676,
+  "meshes": 3,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   218.28,
+   231.94,
+   64.25
+  ],
+  "minY": -0.91
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-broken-car-Y67erogmR9.glb",
+  "tris": 5432,
+  "meshes": 4,
+  "mats": 4,
+  "tex": [],
+  "size": [
+   2.64,
+   1.76,
+   5.49
+  ],
+  "minY": -0.1
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-bus-stop-OWczicNWhO.glb",
+  "tris": 456,
+  "meshes": 2,
+  "mats": 2,
+  "tex": [],
+  "size": [
+   38.31,
+   27.2,
+   24.76
+  ],
+  "minY": -18.32
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-caravan-aiDmjN8uOmA.glb",
+  "tris": 4692,
+  "meshes": 8,
+  "mats": 8,
+  "tex": [],
+  "size": [
+   80.09,
+   38.91,
+   42.75
+  ],
+  "minY": -0.92
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-cargo-truck-Fy3WI3uXNQ.glb",
+  "tris": 4287,
+  "meshes": 22,
+  "mats": 8,
+  "tex": [],
+  "size": [
+   1.68,
+   2.42,
+   6.68
+  ],
+  "minY": -0.02
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-crane-aZFdGwasy60.glb",
+  "tris": 12638,
+  "meshes": 53,
+  "mats": 4,
+  "tex": [],
+  "size": [
+   46.82,
+   73.68,
+   77.98
+  ],
+  "minY": 3.28
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-crane-gCcpjaxFdv.glb",
+  "tris": 9918,
+  "meshes": 8,
+  "mats": 6,
+  "tex": [],
+  "size": [
+   1.6,
+   14.61,
+   21.13
+  ],
+  "minY": -0.02
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-crops-Ro6K0Yg7mx.glb",
+  "tris": 35076,
+  "meshes": 6,
+  "mats": 6,
+  "tex": [],
+  "size": [
+   1.79,
+   0.32,
+   1.56
+  ],
+  "minY": -0.01
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-debris-pile-WrIiMMxyEP.glb",
+  "tris": 424,
+  "meshes": 3,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   2.12,
+   0.16,
+   2.63
+  ],
+  "minY": 0.01
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-dumpster-PKsbolkZSr.glb",
+  "tris": 302,
+  "meshes": 3,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   2.44,
+   2.03,
+   1.3
+  ],
+  "minY": -0.04
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-farm-5GDbUJV2vQb.glb",
+  "tris": 988,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "256x256"
+  ],
+  "size": [
+   193.54,
+   120.6,
+   216.13
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-fence-e02PFKKhbr.glb",
+  "tris": 188,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   5.89,
+   1.1,
+   0.17
+  ],
+  "minY": -0.01
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-field-of-wheat-eWhaaKNh755.glb",
+  "tris": 4385,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "2048x2048"
+  ],
+  "size": [
+   16.21,
+   13.45,
+   8.16
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-garage-workshop-4IWDBFbcO9E.glb",
+  "tris": 1575,
+  "meshes": 69,
+  "mats": 7,
+  "tex": [
+   "256x256",
+   "128x128"
+  ],
+  "size": [
+   13000,
+   5721,
+   15000
+  ],
+  "minY": -50
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-gas-station-7rUkCX-AIR2.glb",
+  "tris": 53922,
+  "meshes": 361,
+  "mats": 59,
+  "tex": [],
+  "size": [
+   8.7,
+   3.14,
+   8.31
+  ],
+  "minY": -0.4
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-gas-tank-RoCvKBGkoC.glb",
+  "tris": 1004,
+  "meshes": 3,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   1.01,
+   1.39,
+   1.01
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-glass-house-6mn15NKtrwa.glb",
+  "tris": 20180,
+  "meshes": 142,
+  "mats": 15,
+  "tex": [],
+  "size": [
+   3.33,
+   1.95,
+   2.87
+  ],
+  "minY": -0.71
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-greenhouse-exys3emjr1.glb",
+  "tris": 560,
+  "meshes": 2,
+  "mats": 2,
+  "tex": [],
+  "size": [
+   0.6,
+   0.62,
+   0.6
+  ],
+  "minY": 0.01
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-guard-tower-sbaM8I229r.glb",
+  "tris": 416,
+  "meshes": 2,
+  "mats": 2,
+  "tex": [],
+  "size": [
+   1.49,
+   3.84,
+   1.49
+  ],
+  "minY": -0.02
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-hostel-e0NvYcgQABj.glb",
+  "tris": 4126,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "2048x2048"
+  ],
+  "size": [
+   395.44,
+   235.93,
+   331.72
+  ],
+  "minY": -3.96
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-inn-5W70utpRBxD.glb",
+  "tris": 3122,
+  "meshes": 9,
+  "mats": 9,
+  "tex": [],
+  "size": [
+   18.6,
+   14.21,
+   25.55
+  ],
+  "minY": -0.06
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-metal-fence-qWKhREFj7H.glb",
+  "tris": 218,
+  "meshes": 2,
+  "mats": 2,
+  "tex": [
+   "894x894"
+  ],
+  "size": [
+   3.55,
+   2.88,
+   0.11
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-radio-tower-eWEYV9ppUjv.glb",
+  "tris": 1326,
+  "meshes": 4,
+  "mats": 4,
+  "tex": [],
+  "size": [
+   8.15,
+   34.2,
+   9.23
+  ],
+  "minY": -0.26
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-scarecrow-7qFs_DjjuVp.glb",
+  "tris": 2185,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "2048x2048"
+  ],
+  "size": [
+   2.65,
+   3.43,
+   0.87
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-telephone-pole-4Hazwkymnyg.glb",
+  "tris": 3948,
+  "meshes": 70,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   4763.11,
+   11889.64,
+   52373.98
+  ],
+  "minY": -804.08
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-telephone-pole-7YIloiV4cAt.glb",
+  "tris": 6528,
+  "meshes": 5,
+  "mats": 5,
+  "tex": [],
+  "size": [
+   5.87,
+   10.85,
+   10.4
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-tractor-5TGoA5N14c5.glb",
+  "tris": 2766,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "2048x2048"
+  ],
+  "size": [
+   9.35,
+   8.62,
+   15.49
+  ],
+  "minY": -0.04
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-tractor-eiXGnD1wN5q.glb",
+  "tris": 2766,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "2048x2048"
+  ],
+  "size": [
+   9.35,
+   8.62,
+   15.49
+  ],
+  "minY": -0.04
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-truck-cXw6oiFtZ8.glb",
+  "tris": 7474,
+  "meshes": 6,
+  "mats": 3,
+  "tex": [
+   "512x512"
+  ],
+  "size": [
+   2.71,
+   2.88,
+   5.26
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-truck-tank-64ayx6pW3O.glb",
+  "tris": 780,
+  "meshes": 7,
+  "mats": 7,
+  "tex": [],
+  "size": [
+   10.89,
+   4.74,
+   4.42
+  ],
+  "minY": -0.19
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-warehouse-fsxbktzB1zo.glb",
+  "tris": 7194,
+  "meshes": 6,
+  "mats": 6,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   60.53,
+   49.5,
+   102.56
+  ],
+  "minY": 0.22
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-watch-tower-cMxuj2gt7D.glb",
+  "tris": 3200,
+  "meshes": 5,
+  "mats": 5,
+  "tex": [],
+  "size": [
+   0.81,
+   1.45,
+   0.89
+  ],
+  "minY": -0.01
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-watch-tower-f2J0aSLVi4.glb",
+  "tris": 700,
+  "meshes": 3,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   0.5,
+   1.46,
+   0.52
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-water-tower-9JYqZyTiVkU.glb",
+  "tris": 698,
+  "meshes": 37,
+  "mats": 4,
+  "tex": [],
+  "size": [
+   0.72,
+   1,
+   0.74
+  ],
+  "minY": -0.38
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-water-tower-tMK8bhapAK.glb",
+  "tris": 1158,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "512x512"
+  ],
+  "size": [
+   2.65,
+   9.38,
+   2.71
+  ],
+  "minY": -0.03
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-wind-turbine-3JKnKecvdMI.glb",
+  "tris": 388,
+  "meshes": 8,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   3.47,
+   5.89,
+   0.97
+  ],
+  "minY": -3.29
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-wind-turbine-8Tke6WIyZtg.glb",
+  "tris": 584,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [],
+  "size": [
+   21.96,
+   36.15,
+   7.28
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-windmill-4Y4tjjVXFFD.glb",
+  "tris": 1330,
+  "meshes": 7,
+  "mats": 3,
+  "tex": [],
+  "size": [
+   6232.5,
+   9845.65,
+   824.71
+  ],
+  "minY": -370.82
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-windmill-ctIRaIM3zXu.glb",
+  "tris": 584,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "512x512"
+  ],
+  "size": [
+   1.63,
+   2.36,
+   1.36
+  ],
+  "minY": -1.02
+ },
+ {
+  "f": "tools/free-assets/polypizza/pp-wooden-fence-ecGdK1XryiQ.glb",
+  "tris": 192,
+  "meshes": 8,
+  "mats": 2,
+  "tex": [],
+  "size": [
+   0.18,
+   0.73,
+   1.59
+  ],
+  "minY": -0.03
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/gas-station-free/FREE/gltf/jerry_can_with_nozzle.glb",
+  "tris": 716,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   0.28,
+   0.88,
+   0.65
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/gas-station-free/FREE/gltf/pallet_cluster_1.glb",
+  "tris": 3740,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   1.61,
+   1.62,
+   1.31
+  ],
+  "minY": -0.07
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/gas-station-free/FREE/gltf/road_barrier.glb",
+  "tris": 1310,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   1,
+   1.06,
+   0.72
+  ],
+  "minY": -0.02
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/barrel.glb",
+  "tris": 1032,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   0.68,
+   0.91,
+   0.7
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/box_1.glb",
+  "tris": 1712,
+  "meshes": 3,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   1.13,
+   1.16,
+   1.13
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/car.glb",
+  "tris": 5364,
+  "meshes": 5,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2.15,
+   1.48,
+   5.74
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/electric_pole_1.glb",
+  "tris": 528,
+  "meshes": 11,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   3.44,
+   6.66,
+   1.42
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/ground_1.glb",
+  "tris": 568,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   0.17,
+   2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/ground_2.glb",
+  "tris": 380,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   0.15,
+   2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/ground_planks.glb",
+  "tris": 980,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   0.17,
+   2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/ground_road_1_L.glb",
+  "tris": 408,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   0.12,
+   2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/ground_road_1_R.glb",
+  "tris": 444,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   0.12,
+   2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/ground_road_2_L.glb",
+  "tris": 408,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   0.12,
+   2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/ground_road_2_R.glb",
+  "tris": 444,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   0.12,
+   2
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/metal_board_1.glb",
+  "tris": 140,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   1.11,
+   1.11,
+   0.08
+  ],
+  "minY": -0.55
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/metal_board_2.glb",
+  "tris": 140,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   1.11,
+   1.58,
+   0.08
+  ],
+  "minY": -0.79
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/metal_board_3.glb",
+  "tris": 204,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   1.58,
+   0.95,
+   0.1
+  ],
+  "minY": -0.47
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/tire.glb",
+  "tris": 792,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   0.81,
+   0.26,
+   0.82
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_1.glb",
+  "tris": 124,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.31
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_1_brick.glb",
+  "tris": 7548,
+  "meshes": 20,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.4
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_1_door_boarded.glb",
+  "tris": 1336,
+  "meshes": 5,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.36
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_1_hole.glb",
+  "tris": 5992,
+  "meshes": 14,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.31
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_1_window_1.glb",
+  "tris": 588,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.36
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_1_window_2.glb",
+  "tris": 556,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.36
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_column.glb",
+  "tris": 12,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   0.31,
+   2,
+   0.31
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_concrete_metal.glb",
+  "tris": 860,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.38
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_metal_1.glb",
+  "tris": 140,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.18
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_metal_2.glb",
+  "tris": 140,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.18
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wall_spiked.glb",
+  "tris": 1288,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2,
+   0.31
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wheel.glb",
+  "tris": 1256,
+  "meshes": 1,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   0.82,
+   0.26,
+   0.81
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wooden_spike_barricade.glb",
+  "tris": 1644,
+  "meshes": 9,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   1.79,
+   1.49,
+   1.93
+  ],
+  "minY": 0
+ },
+ {
+  "f": "tools/free-assets/atomic-realm/starter-free/3. Models/gltf/wooden_wall.glb",
+  "tris": 984,
+  "meshes": 2,
+  "mats": 1,
+  "tex": [
+   "1024x1024"
+  ],
+  "size": [
+   2,
+   2.05,
+   0.28
+  ],
+  "minY": 0
+ }
+]

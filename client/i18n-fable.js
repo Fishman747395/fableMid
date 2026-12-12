@@ -288,6 +288,7 @@ export const EXACT = {
   'У дороги раненый: «Та тварь, что меня порвала, где-то рядом. Убей её»': 'A wounded man by the road: «The thing that tore me up is somewhere near. Kill it»',
   'Твари у машины перебиты — багажник твой': 'The creatures at the car are dead: its boot is yours',
   'Телега отбита! Возница делится грузом': 'The cart is saved! The carter shares his load',
+  'На кладбище у города поднялись мертвецы': 'The dead have risen in the cemetery by the town',
   'Раненый: «Сдохла? Вот и славно. Держи, а я поползу к лекарю»': 'The wounded man: «Dead? Good. Here, take this; I\'ll crawl off to a healer»',
   // ---------- the daily boss (config/daily.js, client/daily-view.js, client/hud.js)
   'Камень вызова': 'The challenge stone',
@@ -344,6 +345,7 @@ export const EXACT = {
   'Код игры': 'The game\'s code',
   'Карта мира': 'The world map',
   'Минск и Варшава: © участники OpenStreetMap': 'Minsk and Warsaw: © OpenStreetMap contributors',
+  'Модели у дорог: Atomic Realm (atomicrealm.itch.io); J-Toastie, KolosStudios, Zsky, Poly by Google, Max Hancock, Richard A (poly.pizza, CC BY 3.0)': 'Roadside models: Atomic Realm (atomicrealm.itch.io); J-Toastie, KolosStudios, Zsky, Poly by Google, Max Hancock, Richard A (poly.pizza, CC BY 3.0)',
   'Модели героев': 'Heroes\' models',
   'Совет: чем ближе к МИДу, тем темнее мир и сильнее монстры': 'Tip: the nearer to MID, the darker the world and the stronger the monsters',
   'Портал в Город Надежды': 'Portal to the Town of Hope',
